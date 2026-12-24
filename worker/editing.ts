@@ -10,7 +10,12 @@ import {
   personalDetails,
   statusHistory,
 } from "../db/schema"
-import { canEdit, relationTo, type Section } from "../shared/access"
+import {
+  canEdit,
+  relationTo,
+  type Relation,
+  type Section,
+} from "../shared/access"
 import {
   editableParts,
   emergencyContactList,
@@ -27,16 +32,23 @@ import { Refusal } from "./refusal"
 
 type Values = Record<string, unknown>
 type Employee = typeof employees.$inferSelect
-type Context = { db: Database; actor: Actor; code: string; today: string }
+export type Context = {
+  db: Database
+  actor: Actor
+  code: string
+  today: string
+}
 
 /**
  * Finds the record and locks it, so that two people saving at once take turns.
- * Refuses unless this person may edit every section involved.
+ * Refuses unless this person may change every section involved,
+ * or see them when "allows" is canView.
  */
-async function openForEditing(
+export async function openRecord(
   tx: Database,
   { actor, code, today }: Context,
-  sections: readonly Section[]
+  sections: readonly Section[],
+  allows: (relation: Relation, section: Section) => boolean = canEdit
 ): Promise<Employee> {
   const [employee] = await tx
     .select()
@@ -54,13 +66,13 @@ async function openForEditing(
     employeeId: employee.id,
     managerId: job?.managerId ?? null,
   })
-  if (!sections.every((section) => canEdit(relation, section))) {
+  if (!sections.every((section) => allows(relation, section))) {
     throw new Refusal("not_allowed")
   }
   return employee
 }
 
-function log(
+export function log(
   tx: Database,
   actor: Actor,
   employeeId: string,
@@ -83,7 +95,7 @@ export async function editPart(
 
   return explainRefusals(
     context.db.transaction(async (tx) => {
-      const employee = await openForEditing(tx, context, sectionsOfPart[known])
+      const employee = await openRecord(tx, context, sectionsOfPart[known])
       const values: Values = parseInput<Values>(editableParts[known], input)
       const existing = await valuesOf(tx, known, employee)
       const fields = Object.keys(values).filter(
@@ -187,7 +199,7 @@ export async function saveEmergencyContacts(
   input: unknown
 ): Promise<void> {
   await context.db.transaction(async (tx) => {
-    const employee = await openForEditing(tx, context, ["emergencyContacts"])
+    const employee = await openRecord(tx, context, ["emergencyContacts"])
     const contacts = parseInput(emergencyContactList, input)
 
     await tx
@@ -216,7 +228,7 @@ export async function changeJob(
 ): Promise<void> {
   await explainRefusals(
     context.db.transaction(async (tx) => {
-      const employee = await openForEditing(tx, context, ["job"])
+      const employee = await openRecord(tx, context, ["job"])
       const change = parseInput(jobChange, input)
       requireAfterJoining(employee, change.effectiveFrom)
 
@@ -239,7 +251,7 @@ export async function changeStatus(
   input: unknown
 ): Promise<void> {
   await context.db.transaction(async (tx) => {
-    const employee = await openForEditing(tx, context, ["employmentDates"])
+    const employee = await openRecord(tx, context, ["employmentDates"])
     const change = parseInput(statusChange, input)
     requireAfterJoining(employee, change.effectiveFrom)
 
@@ -271,7 +283,7 @@ export async function cancelPlannedChange(
 ): Promise<void> {
   const table = kind === "job" ? jobHistory : statusHistory
   await context.db.transaction(async (tx) => {
-    const employee = await openForEditing(tx, context, [
+    const employee = await openRecord(tx, context, [
       kind === "job" ? "job" : "employmentDates",
     ])
     // The entry from the joining date always stays.

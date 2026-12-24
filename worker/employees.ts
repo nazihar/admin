@@ -35,6 +35,7 @@ import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
 import { getLists } from "./lists"
+import { savedOfficialIds } from "./official-ids"
 import { Refusal } from "./refusal"
 
 /** Opening these on someone else's record is written to the activity log. */
@@ -259,6 +260,10 @@ export async function getEmployee(
       bloodGroup: null,
       religion: null,
     }
+  }
+
+  if (may("officialIds")) {
+    record.officialIds = await savedOfficialIds(db, employee.id)
   }
 
   const opened = loggedSections.filter((section) => record[section])

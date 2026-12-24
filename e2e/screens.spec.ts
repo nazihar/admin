@@ -28,6 +28,7 @@ for (const path of [
   "/employees/NZ-0008/edit/work",
   "/employees/NZ-0008/edit/emergency-contacts",
   "/employees/NZ-0008/edit/job",
+  "/employees/NZ-0008/edit/official-ids",
   "/requests",
   "/settings",
   "/sign-in",
@@ -159,6 +160,35 @@ test("planning a job change and cancelling it", async ({ page }, testInfo) => {
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: /^Cancel the change/ }).click()
   await expect(page.getByText("Planned")).toHaveCount(0)
+})
+
+test("saving, showing and removing an official ID", async ({
+  page,
+}, testInfo) => {
+  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  await page.goto(`/employees/${code}/edit/official-ids`)
+  await page.getByLabel("NID number").fill("123")
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByText("An NID number has")).toBeVisible()
+  problems = [] // The browser reports the refusal above by itself.
+  await page.getByLabel("NID number").fill("000 000 0000")
+  await page.getByRole("button", { name: "Save changes" }).click()
+
+  await expect(page).toHaveURL(`/employees/${code}`)
+  await expect(page.getByText("0000000000")).toHaveCount(0)
+  await page.getByRole("button", { name: "Show: NID number" }).click()
+  await expect(page.getByText("0000000000")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Hide: NID number" }).click()
+  await expect(page.getByText("0000000000")).toHaveCount(0)
+
+  await page.getByRole("link", { name: "Edit: Official IDs" }).click()
+  await page.getByRole("checkbox").click()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page).toHaveURL(`/employees/${code}`)
+  await expect(
+    page.getByRole("button", { name: "Show: NID number" })
+  ).toHaveCount(0)
 })
 
 test("suggesting a change, and HR deciding", async ({

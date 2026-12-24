@@ -25,6 +25,7 @@ import {
 } from "./employees"
 import { parseInput } from "./input"
 import { addListEntry, changeListEntry, getLists } from "./lists"
+import { revealOfficialId, saveOfficialIds } from "./official-ids"
 import { Refusal } from "./refusal"
 import { getRequest, listRequests } from "./request-lists"
 import {
@@ -39,6 +40,8 @@ export type Bindings = {
   APP_ENV: string
   /** A secret, so it is not in wrangler.jsonc. */
   DATABASE_URL?: string
+  /** Also a secret. See worker/encryption.ts. */
+  ID_ENCRYPTION_KEY?: string
 }
 
 type AppEnv = {
@@ -143,6 +146,21 @@ export function createApp({ identify, openDatabase }: Services) {
     await cancelPlannedChange(editing(c), kind, date)
     return c.body(null, 204)
   })
+
+  const withKey = (c: AppContext) => ({
+    ...editing(c),
+    idKey: c.env.ID_ENCRYPTION_KEY,
+  })
+
+  app.patch("/employees/:code/officialIds", async (c) => {
+    await saveOfficialIds(withKey(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  // Not a GET, because looking is written to the activity log.
+  app.post("/employees/:code/officialIds/:field/reveal", async (c) =>
+    c.json(await revealOfficialId(withKey(c), c.req.param("field")))
+  )
 
   app.patch("/employees/:code/:part", async (c) =>
     c.json(await editPart(editing(c), c.req.param("part"), await input(c)))

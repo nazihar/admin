@@ -22,16 +22,19 @@ Never paste a key or a connection string into a chat, an issue or a pull request
 
 ## 3. GitHub
 
-Add these four [repository secrets](https://github.com/nazihar/admin/settings/secrets/actions) with **New repository secret**:
+Add these five [repository secrets](https://github.com/nazihar/admin/settings/secrets/actions) with **New repository secret**:
 
-| Name                    | Value                              |
-| ----------------------- | ---------------------------------- |
-| `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account ID          |
-| `CLOUDFLARE_API_TOKEN`  | The Cloudflare token               |
-| `TEST_DATABASE_URL`     | The `admin-test` connection string |
-| `TEST_NEON_AUTH_URL`    | The `admin-test` Auth base URL     |
+| Name                    | Value                                            |
+| ----------------------- | ------------------------------------------------ |
+| `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account ID                        |
+| `CLOUDFLARE_API_TOKEN`  | The Cloudflare token                             |
+| `TEST_DATABASE_URL`     | The `admin-test` connection string               |
+| `TEST_NEON_AUTH_URL`    | The `admin-test` Auth base URL                   |
+| `TEST_ID_KEY`           | A long random password of at least 40 characters |
 
-If a key is ever exposed, delete it in Cloudflare or reset it in Neon, then save the new one here.
+`TEST_ID_KEY` encrypts NID, passport and TIN numbers. Let your password manager create it, and keep a copy there. **If it is lost, those numbers can't be read again.** Never replace it once numbers are saved.
+
+If a Cloudflare or Neon key is ever exposed, delete it in Cloudflare or reset it in Neon, then save the new one here.
 
 ## 4. Require passing checks
 

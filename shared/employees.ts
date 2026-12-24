@@ -7,6 +7,7 @@ import {
   type EmploymentType,
 } from "./employment"
 import type { Lists } from "./lists"
+import type { OfficialIdField } from "./official-ids"
 import { optionalText, phone } from "./profile"
 
 /** The short form HR fills in. Everything else can be added to the record later. */
@@ -102,6 +103,8 @@ export type EmployeeRecord = {
     bloodGroup: string | null
     religion: string | null
   }
+  /** Which numbers are saved. Seeing one is a separate, logged request. */
+  officialIds?: Record<OfficialIdField, boolean>
 }
 
 export type NewEmployeeOptions = Lists & { nextNumber: number }
