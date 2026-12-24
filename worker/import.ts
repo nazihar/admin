@@ -18,7 +18,7 @@ import {
   type ImportProblem,
   type ImportResult,
 } from "../shared/import-result"
-import type { ListName } from "../shared/lists"
+import type { JobListName } from "../shared/lists"
 import { requireHr, type Actor } from "./actor"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
@@ -68,7 +68,7 @@ export async function importEmployees(
       }
       return [list, [...missing.values()].sort()]
     })
-  ) as Record<ListName, string[]>
+  ) as Record<JobListName, string[]>
 
   const added = save && problems.length === 0
   if (added) {
@@ -164,7 +164,7 @@ async function addPeople(
   tx: Database,
   actor: Actor,
   people: ImportedPerson[],
-  newNames: Record<ListName, string[]>
+  newNames: Record<JobListName, string[]>
 ) {
   const listIds: Record<string, Map<string, string>> = {}
   for (const { list, field, table } of lists) {

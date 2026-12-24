@@ -18,9 +18,9 @@ import { downloadTemplate, readExcel } from "@/lib/excel"
 import { describeProblem, readPeople } from "@/lib/import-file"
 import { cn } from "@/lib/utils"
 import { mostImported, type ImportResult } from "../../shared/import-result"
-import { listNames, type ListName } from "../../shared/lists"
+import { jobListNames, type JobListName } from "../../shared/lists"
 
-const newNameLabels: Record<ListName, string> = {
+const newNameLabels: Record<JobListName, string> = {
   departments: "New departments",
   designations: "New designations",
   locations: "New locations",
@@ -155,7 +155,7 @@ function CheckResult({
             {ignoredHeaders.join(", ")}
           </p>
         )}
-        {listNames
+        {jobListNames
           .filter((list) => newNames[list].length > 0)
           .map((list) => (
             <p key={list} className="break-words">

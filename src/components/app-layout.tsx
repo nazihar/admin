@@ -6,6 +6,7 @@ import {
   HouseIcon,
   InboxIcon,
   KeyRoundIcon,
+  LaptopIcon,
   ListChecksIcon,
   SettingsIcon,
   UserPlusIcon,
@@ -56,6 +57,7 @@ function linksFor({ roles, employee }: Me) {
       label: "Activity",
       icon: HistoryIcon,
     },
+    isHr && { to: "/equipment", label: "Equipment", icon: LaptopIcon },
     isHr && { to: "/settings", label: "Settings", icon: SettingsIcon },
   ]
   return links.filter((link) => link !== false && link !== null)
@@ -66,6 +68,7 @@ const otherTitles = [
   ["/requests/", "Request"],
   ["/checklists/", "Checklist"],
   ["/tasks/", "Task"],
+  ["/equipment/", "Equipment"],
   ["/leave/new", "Request leave"],
   ["/leave/calendar", "Leave calendar"],
   ["/attendance/change", "Ask for a change"],

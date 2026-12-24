@@ -24,6 +24,10 @@ const refusalsByConstraint: Record<string, () => Refusal> = {
     new Refusal("number_taken", ["deviceNumber"]),
   shifts_name_key: () => new Refusal("name_taken", ["name"]),
   leave_types_name_key: () => new Refusal("name_taken", ["name"]),
+  equipment_types_name_key: () => new Refusal("name_taken", ["name"]),
+  equipment_tag_key: () => new Refusal("number_taken", ["tag"]),
+  equipment_type_id_equipment_types_id_fk: () =>
+    new Refusal("invalid", ["typeId"]),
   locations_name_key: () => new Refusal("name_taken", ["name"]),
   job_history_department_id_departments_id_fk: () =>
     new Refusal("invalid", ["departmentId"]),

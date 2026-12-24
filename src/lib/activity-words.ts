@@ -45,6 +45,10 @@ const actionWords: Record<ActivityAction, string> = {
   "task.removed": "Removed a task from a checklist",
   "task.done": "Finished a task on a checklist",
   "task.reopened": "Opened a finished task again",
+  "equipment.added": "Added equipment",
+  "equipment.changed": "Changed equipment",
+  "equipment.given": "Gave equipment to someone",
+  "equipment.returned": "Took equipment back",
   "request.sent": "Sent a request",
   "request.withdrawn": "Withdrew a request",
   "leave.cancelled": "Cancelled approved leave",
@@ -92,6 +96,7 @@ const names: Record<string, string> = {
   departments: "Departments",
   designations: "Designations",
   locations: "Locations",
+  equipmentTypes: "Equipment types",
 }
 
 /** Such as "Changed the record: Full name, Work phone". */

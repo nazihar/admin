@@ -36,6 +36,7 @@ import { getBackground, getConsents, getHrNotes } from "./background"
 import { currentJobs, currentStatuses } from "./current"
 import { getCustomAnswers } from "./custom-fields"
 import type { Database } from "./database"
+import { getHeldEquipment } from "./equipment"
 import { explainRefusals, parseInput } from "./input"
 import { getLists } from "./lists"
 import { savedOfficialIds } from "./official-ids"
@@ -273,6 +274,9 @@ export async function getEmployee(
     record.background = await getBackground(db, employee.id)
   }
   if (may("consent")) record.consents = await getConsents(db, employee.id)
+  if (may("equipment")) {
+    record.equipment = await getHeldEquipment(db, employee.id)
+  }
   if (may("hrOnly")) {
     record.hrNotes = await getHrNotes(db, employee.id)
     record.attendanceSetup = await getAttendanceSetup(db, employee.id)

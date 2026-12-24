@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
 import { BackgroundList } from "@/components/background-lists"
+import { EquipmentItems } from "@/components/equipment-items"
 import { History } from "@/components/history"
 import { LoadProblem } from "@/components/load-problem"
 import { OfficialId } from "@/components/official-ids"
@@ -332,6 +333,16 @@ function Record({ record }: { record: EmployeeRecord }) {
           <p className="text-sm text-muted-foreground">
             The hours of each day, and days that were late or missed.
           </p>
+        </Section>
+      )}
+
+      {record.equipment && (
+        <Section title="Company equipment">
+          {record.equipment.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing given out.</p>
+          ) : (
+            <EquipmentItems equipment={record.equipment} canOpen={isHr} />
+          )}
         </Section>
       )}
 

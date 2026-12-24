@@ -45,6 +45,9 @@ export const statuses = {
   open: { label: "Not complete", tone: "gray" },
   todo: { label: "To do", tone: "amber" },
   overdue: { label: "Overdue", tone: "red" },
+  given: { label: "Given out", tone: "blue" },
+  available: { label: "Available", tone: "green" },
+  retired: { label: "Not in use", tone: "gray" },
   done: { label: "Done", tone: "green" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 

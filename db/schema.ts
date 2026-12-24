@@ -92,6 +92,18 @@ export const locations = pgTable(
   (table) => [uniqueIndex("locations_name_key").on(sql`lower(${table.name})`)]
 )
 
+export const equipmentTypes = pgTable(
+  "equipment_types",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    active: boolean().notNull().default(true),
+  },
+  (table) => [
+    uniqueIndex("equipment_types_name_key").on(sql`lower(${table.name})`),
+  ]
+)
+
 // Identity and work contact
 
 export const employees = pgTable(
@@ -780,6 +792,55 @@ export const checklistTasks = pgTable(
     check(
       "checklist_tasks_done",
       sql`(${table.doneAt} is null) = (${table.doneBy} is null)`
+    ),
+  ]
+)
+
+// Company equipment. Who has a thing is its own dated entry, so its history
+// stays when it moves on to the next person.
+
+export const equipment = pgTable(
+  "equipment",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => equipmentTypes.id),
+    name: text().notNull(),
+    /** The number on the company's own sticker, if it has one. */
+    tag: text(),
+    serialNumber: text("serial_number"),
+    note: text(),
+    /** False when it is broken, sold or lost. */
+    active: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (table) => [uniqueIndex("equipment_tag_key").on(sql`lower(${table.tag})`)]
+)
+
+export const equipmentHolders = pgTable(
+  "equipment_holders",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    equipmentId: uuid("equipment_id")
+      .notNull()
+      .references(() => equipment.id),
+    employeeId: employeeId(),
+    givenOn: date("given_on").notNull(),
+    returnedOn: date("returned_on"),
+    /** What HR wrote when it came back, such as its condition. */
+    note: text(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("equipment_holders_employee_idx").on(table.employeeId),
+    index("equipment_holders_equipment_idx").on(table.equipmentId),
+    uniqueIndex("equipment_holders_one_now_key")
+      .on(table.equipmentId)
+      .where(sql`${table.returnedOn} is null`),
+    check(
+      "equipment_holders_dates",
+      sql`${table.returnedOn} is null or ${table.givenOn} <= ${table.returnedOn}`
     ),
   ]
 )

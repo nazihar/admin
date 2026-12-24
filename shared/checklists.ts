@@ -1,4 +1,5 @@
 import type { PersonLink } from "./employees"
+import type { HeldEquipment } from "./equipment"
 
 export const checklistKinds = ["joining", "leaving"] as const
 export type ChecklistKind = (typeof checklistKinds)[number]
@@ -55,7 +56,11 @@ export type ChecklistTask = {
   doneBy: string | null
 }
 
-export type Checklist = ChecklistSummary & { tasks: ChecklistTask[] }
+export type Checklist = ChecklistSummary & {
+  tasks: ChecklistTask[]
+  /** For someone who leaves: what they still have to give back. */
+  equipment: HeldEquipment[]
+}
 
 export type Checklists = {
   open: ChecklistSummary[]

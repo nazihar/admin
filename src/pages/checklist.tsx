@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
 import { ChecklistBreadcrumb } from "@/components/checklist-breadcrumb"
+import { EquipmentItems } from "@/components/equipment-items"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
@@ -57,6 +58,16 @@ export function ChecklistPage() {
       ) : checklist ? (
         <>
           <Summary checklist={checklist} />
+          {checklist.equipment.length > 0 && (
+            <Card>
+              <CardHeader className="border-b">
+                <CardTitle>Equipment to give back</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <EquipmentItems equipment={checklist.equipment} canOpen />
+              </CardContent>
+            </Card>
+          )}
           <ListCard
             title="Tasks"
             empty="No tasks."

@@ -131,13 +131,19 @@ describe("a record", () => {
       "background",
       "consents",
       "customFields",
+      "equipment",
     ].sort()
     expect(await sectionsFor(hr, "NZ-0003")).toEqual(
       [...all, "hrNotes", "attendanceSetup"].sort()
     )
     expect(await sectionsFor(teamMember, "NZ-0003")).toEqual(all)
     expect(await sectionsFor(manager, "NZ-0003")).toEqual(
-      [...publicSections, "employmentDates", "emergencyContacts"].sort()
+      [
+        ...publicSections,
+        "employmentDates",
+        "emergencyContacts",
+        "equipment",
+      ].sort()
     )
     for (const person of [colleague, admin]) {
       expect(await sectionsFor(person, "NZ-0003")).toEqual(

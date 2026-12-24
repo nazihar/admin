@@ -23,6 +23,7 @@ import { requireHr, type Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { log } from "./editing"
+import { getHeldEquipment } from "./equipment"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 import { findPerson, taskText } from "./usual-tasks"
@@ -176,6 +177,10 @@ export async function getChecklist(
     and(eq(checklists.id, id), notAbout(actor))
   )
   if (!checklist) throw new Refusal("not_found")
+  const [{ employeeId }] = await db
+    .select({ employeeId: checklists.employeeId })
+    .from(checklists)
+    .where(eq(checklists.id, id))
   const tasks = await db
     .select(taskColumns)
     .from(checklistTasks)
@@ -184,7 +189,14 @@ export async function getChecklist(
     .leftJoin(doer, eq(doer.id, users.employeeId))
     .where(eq(checklistTasks.checklistId, id))
     .orderBy(asc(checklistTasks.dueOn), asc(checklistTasks.title))
-  return { ...checklist, tasks: tasks.map(toTask) }
+  return {
+    ...checklist,
+    tasks: tasks.map(toTask),
+    equipment:
+      checklist.kind === "leaving"
+        ? await getHeldEquipment(db, employeeId)
+        : [],
+  }
 }
 
 /** Copies the usual tasks, and works out who does each and by when. */

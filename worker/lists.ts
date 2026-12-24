@@ -1,17 +1,25 @@
 import { asc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 
-import { activityLog, departments, designations, locations } from "../db/schema"
+import {
+  activityLog,
+  departments,
+  designations,
+  equipmentTypes,
+  locations,
+} from "../db/schema"
 import { listNames, type ListName, type Lists } from "../shared/lists"
 import { requireHr, type Actor } from "./actor"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 
-const tables = { departments, designations, locations } satisfies Record<
-  ListName,
-  unknown
->
+const tables = {
+  departments,
+  designations,
+  locations,
+  equipmentTypes,
+} satisfies Record<ListName, unknown>
 
 const name = z.string().trim().min(1).max(100)
 const newEntry = z.strictObject({ name })
@@ -40,6 +48,7 @@ export async function getLists(db: Database, actor: Actor): Promise<Lists> {
     departments: await entries("departments"),
     designations: await entries("designations"),
     locations: await entries("locations"),
+    equipmentTypes: await entries("equipmentTypes"),
   }
 }
 
