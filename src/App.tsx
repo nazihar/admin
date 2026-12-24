@@ -19,6 +19,7 @@ import {
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
 import { LeaveSettingsPage } from "@/pages/leave-settings"
 import { NewEmployeePage } from "@/pages/new-employee"
+import { RequestLeavePage } from "@/pages/request-leave"
 import { RequestPage } from "@/pages/request"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsPage } from "@/pages/settings"
@@ -36,6 +37,7 @@ export function App() {
             <Route index element={<HomePage />} />
             <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/leave" element={<LeavePage />} />
+            <Route path="/leave/new" element={<RequestLeavePage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/requests/:id" element={<RequestPage />} />
             <Route path="/users" element={<UsersPage />} />

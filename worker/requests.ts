@@ -153,10 +153,10 @@ export async function withdrawRequest(
 }
 
 /**
- * HR decides profile changes, but never their own. An admin may step in only
- * when the person asking is in HR.
+ * HR may decide everyone's requests except their own. An admin may step in
+ * only when the person asking is in HR.
  */
-export async function canDecideProfileChange(
+export async function canDecideAsHr(
   db: Database,
   actor: Actor,
   employeeId: string
@@ -202,7 +202,7 @@ export async function decideProfileChange(
     const request = await lockRequest(tx, requestId)
     const { section, employeeId } = request
     if (!isSuggestSection(section)) throw new Refusal("not_found")
-    if (!(await canDecideProfileChange(tx, actor, employeeId))) {
+    if (!(await canDecideAsHr(tx, actor, employeeId))) {
       throw new Refusal("not_allowed")
     }
     if (request.status !== "pending") throw new Refusal("already_decided")
@@ -238,6 +238,14 @@ export async function decideProfileChange(
       details: { requestId, section, fields: Object.keys(request.after) },
     })
   })
+}
+
+export async function kindOfRequest(db: Database, requestId: string) {
+  const [request] = await db
+    .select({ kind: requests.kind })
+    .from(requests)
+    .where(eq(requests.id, requestId))
+  return request?.kind
 }
 
 async function lockRequest(db: Database, requestId: string) {

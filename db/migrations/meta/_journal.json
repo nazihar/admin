@@ -57,6 +57,13 @@
       "when": 1798145066313,
       "tag": "0007_leave_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798145391464,
+      "tag": "0008_leave_requests",
+      "breakpoints": true
     }
   ]
 }

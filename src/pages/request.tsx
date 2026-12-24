@@ -37,11 +37,15 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { Refused, requestQuery, useAnswerRequest } from "@/lib/api"
-import { formatDate, formatDay } from "@/lib/format"
+import { formatDate, formatDay, formatDays, formatLeave } from "@/lib/format"
 import { backgroundLabels, suggestSectionLabels } from "@/lib/labels"
 import { recordForms } from "@/lib/record-fields"
 import { buttonTones, statuses } from "@/lib/status"
-import type { RequestDetails } from "../../shared/requests"
+import type {
+  LeaveDetails,
+  ProfileChangeDetails,
+  RequestDetails,
+} from "../../shared/requests"
 import type { SuggestedValue } from "../../shared/suggestions"
 
 export function RequestPage() {
@@ -60,7 +64,7 @@ export function RequestPage() {
           <BreadcrumbSeparator />
           <BreadcrumbItem>
             <BreadcrumbPage>
-              {request ? suggestSectionLabels[request.section] : "Request"}
+              {request ? titleOf(request) : "Request"}
             </BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
@@ -76,6 +80,11 @@ export function RequestPage() {
   )
 }
 
+const titleOf = (request: RequestDetails) =>
+  request.kind === "leave"
+    ? request.typeName
+    : suggestSectionLabels[request.section]
+
 function problemWith(error: Error | null): string | null {
   if (!error) return null
   if (!(error instanceof Refused)) {
@@ -84,14 +93,13 @@ function problemWith(error: Error | null): string | null {
   if (error.code === "record_changed") {
     return "The record changed a moment ago. Check the values, then decide again."
   }
+  if (error.code === "not_enough_days") {
+    return "There are not enough days left for this. HR can correct the balance."
+  }
   return "Someone may have already answered this. Reload the page to see."
 }
 
-function RequestCard({ request }: { request: RequestDetails }) {
-  const { employee, section, status, changes, decidedAt } = request
-  const { mutate, error, isPending } = useAnswerRequest(request.id)
-  const [isRefusing, setIsRefusing] = useState(false)
-  const title = suggestSectionLabels[section]
+function ChangeList({ section, changes }: ProfileChangeDetails) {
   const fields =
     section === "background"
       ? Object.entries(backgroundLabels).map(([name, label]) => ({
@@ -100,7 +108,6 @@ function RequestCard({ request }: { request: RequestDetails }) {
           kind: "list",
         }))
       : recordForms[section].fields
-  const recordChanged = changes.some((change) => change.now !== undefined)
 
   const show = (name: string, value: SuggestedValue) => {
     if (Array.isArray(value)) return <BackgroundList entries={value} />
@@ -112,6 +119,76 @@ function RequestCard({ request }: { request: RequestDetails }) {
   }
 
   return (
+    <ul className="flex flex-col gap-4 text-sm">
+      {changes.map((change) => (
+        <li key={change.field} className="flex flex-col gap-1">
+          <span className="font-medium">
+            {fields.find(({ name }) => name === change.field)?.label ??
+              change.field}
+          </span>
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <div className="min-w-0 break-words">
+              <dt className="text-xs text-muted-foreground">Before</dt>
+              <dd>{show(change.field, change.before)}</dd>
+            </div>
+            <div className="min-w-0 break-words">
+              <dt className="text-xs text-muted-foreground">Asked for</dt>
+              <dd>{show(change.field, change.after)}</dd>
+            </div>
+            {change.now !== undefined && (
+              <div className="min-w-0 break-words">
+                <dt className="text-xs text-destructive">On the record now</dt>
+                <dd>{show(change.field, change.now)}</dd>
+              </div>
+            )}
+          </dl>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function LeaveInfo({
+  days,
+  left,
+  note,
+  status,
+  dueOn,
+  ...dates
+}: LeaveDetails) {
+  const rows = [
+    ["Dates", formatLeave(dates)],
+    ["Uses", formatDays(days)],
+    ["Days left now", left !== null && formatDays(left)],
+    ["Answer by", status === "pending" && formatDate(dueOn)],
+    ["Note", note],
+  ]
+  return (
+    <dl className="grid gap-4 text-sm sm:grid-cols-2">
+      {rows.map(
+        ([label, value]) =>
+          value && (
+            <div key={String(label)} className="min-w-0 break-words">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          )
+      )}
+    </dl>
+  )
+}
+
+function RequestCard({ request }: { request: RequestDetails }) {
+  const { employee, status, decidedAt } = request
+  const { mutate, error, isPending } = useAnswerRequest(request.id)
+  const [isRefusing, setIsRefusing] = useState(false)
+  const [isCancelling, setIsCancelling] = useState(false)
+  const recordChanged =
+    request.kind === "profile_change" &&
+    request.changes.some((change) => change.now !== undefined)
+  const canCancel = request.kind === "leave" && request.canCancel
+
+  return (
     <Card>
       <CardHeader className="border-b">
         <CardTitle>
@@ -120,41 +197,18 @@ function RequestCard({ request }: { request: RequestDetails }) {
           </Link>
         </CardTitle>
         <CardDescription>
-          {title}, sent {formatDay(request.sentAt)}
+          {titleOf(request)}, sent {formatDay(request.sentAt)}
         </CardDescription>
         <CardAction>
           <StatusBadge status={status} />
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <ul className="flex flex-col gap-4 text-sm">
-          {changes.map((change) => (
-            <li key={change.field} className="flex flex-col gap-1">
-              <span className="font-medium">
-                {fields.find(({ name }) => name === change.field)?.label ??
-                  change.field}
-              </span>
-              <dl className="grid gap-2 sm:grid-cols-2">
-                <div className="min-w-0 break-words">
-                  <dt className="text-xs text-muted-foreground">Before</dt>
-                  <dd>{show(change.field, change.before)}</dd>
-                </div>
-                <div className="min-w-0 break-words">
-                  <dt className="text-xs text-muted-foreground">Asked for</dt>
-                  <dd>{show(change.field, change.after)}</dd>
-                </div>
-                {change.now !== undefined && (
-                  <div className="min-w-0 break-words">
-                    <dt className="text-xs text-destructive">
-                      On the record now
-                    </dt>
-                    <dd>{show(change.field, change.now)}</dd>
-                  </div>
-                )}
-              </dl>
-            </li>
-          ))}
-        </ul>
+        {request.kind === "leave" ? (
+          <LeaveInfo {...request} />
+        ) : (
+          <ChangeList {...request} />
+        )}
         {recordChanged && (
           <p className="text-sm text-destructive">
             The record changed after this was sent. Approving replaces what is
@@ -164,7 +218,8 @@ function RequestCard({ request }: { request: RequestDetails }) {
         {decidedAt && (
           <div className="flex flex-col gap-1 text-sm">
             <span className="text-xs text-muted-foreground">
-              {statuses[status].label} on {formatDay(decidedAt)} by
+              {statuses[status === "cancelled" ? "approved" : status].label} on{" "}
+              {formatDay(decidedAt)} by
             </span>
             {request.decidedBy && <PersonName name={request.decidedBy} />}
             {request.reason && (
@@ -176,10 +231,12 @@ function RequestCard({ request }: { request: RequestDetails }) {
         )}
       </CardContent>
 
-      {(request.canDecide || (request.isMine && status === "pending")) && (
+      {(request.canDecide ||
+        canCancel ||
+        (request.isMine && status === "pending")) && (
         <CardFooter className="flex-wrap justify-end gap-2">
           <p role="alert" className="text-sm text-destructive">
-            {!isRefusing && problemWith(error)}
+            {!isRefusing && !isCancelling && problemWith(error)}
           </p>
           {request.canDecide ? (
             <>
@@ -206,6 +263,10 @@ function RequestCard({ request }: { request: RequestDetails }) {
                 Approve
               </Button>
             </>
+          ) : canCancel ? (
+            <Button variant="outline" onClick={() => setIsCancelling(true)}>
+              Cancel this leave
+            </Button>
           ) : (
             <Button
               variant="outline"
@@ -217,6 +278,38 @@ function RequestCard({ request }: { request: RequestDetails }) {
           )}
         </CardFooter>
       )}
+
+      <Dialog open={isCancelling} onOpenChange={setIsCancelling}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel this leave?</DialogTitle>
+            <DialogDescription>
+              The days go back to the balance. To take the leave after all, it
+              has to be requested again.
+            </DialogDescription>
+          </DialogHeader>
+          <p role="alert" className="text-sm text-destructive">
+            {problemWith(error)}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCancelling(false)}>
+              Keep it
+            </Button>
+            <Button
+              className={buttonTones[statuses.cancelled.tone]}
+              disabled={isPending}
+              onClick={() =>
+                mutate(
+                  { type: "cancel" },
+                  { onSuccess: () => setIsCancelling(false) }
+                )
+              }
+            >
+              Cancel leave
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={isRefusing} onOpenChange={setIsRefusing}>
         <DialogContent>

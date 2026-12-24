@@ -54,6 +54,7 @@ export const requestStatusEnum = pgEnum("request_status", [
   "approved",
   "refused",
   "withdrawn",
+  "cancelled",
 ])
 
 // Lists HR can change in settings. Entries are switched off, never deleted.
@@ -472,7 +473,7 @@ export const requests = pgTable(
     ),
     check(
       "requests_decision_recorded",
-      sql`(${table.status} in ('approved', 'refused')) = (${table.decidedBy} is not null and ${table.decidedAt} is not null)`
+      sql`case when ${table.status} in ('pending', 'withdrawn') then ${table.decidedBy} is null and ${table.decidedAt} is null else ${table.decidedBy} is not null and ${table.decidedAt} is not null end`
     ),
     check(
       "requests_refusal_has_reason",
@@ -499,6 +500,34 @@ export const activityLog = pgTable(
   (table) => [
     index("activity_log_employee_idx").on(table.employeeId, table.at),
     index("activity_log_actor_idx").on(table.actorId, table.at),
+  ]
+)
+
+export const halfDayEnum = pgEnum("half_day", ["morning", "afternoon"])
+
+/** The part of a request that only leave has. */
+export const leaveRequests = pgTable(
+  "leave_requests",
+  {
+    requestId: uuid("request_id")
+      .primaryKey()
+      .references(() => requests.id),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => leaveTypes.id),
+    startsOn: date("starts_on").notNull(),
+    endsOn: date("ends_on").notNull(),
+    halfDay: halfDayEnum("half_day"),
+    /** Counted when it was sent, such as { "2026": 3 }. */
+    daysByYear: jsonb("days_by_year").$type<Record<string, number>>().notNull(),
+    note: text(),
+  },
+  (table) => [
+    index("leave_requests_dates_idx").on(table.startsOn, table.endsOn),
+    check(
+      "leave_requests_dates",
+      sql`${table.startsOn} <= ${table.endsOn} and (${table.halfDay} is null or ${table.startsOn} = ${table.endsOn})`
+    ),
   ]
 )
 

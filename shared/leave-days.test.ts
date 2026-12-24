@@ -1,6 +1,12 @@
 import { expect, it } from "vitest"
 
-import { addYears, earnedDays, workingDates } from "./leave-days"
+import {
+  addYears,
+  answerDueOn,
+  earnedDays,
+  leaveDaysByYear,
+  workingDates,
+} from "./leave-days"
 
 const office = { weekend: [5, 6], holidays: new Set(["2027-02-21"]) }
 
@@ -32,4 +38,25 @@ it("rounds earned days up to the next half", () => {
   expect(earnedDays(248, 18)).toBe(14)
   expect(earnedDays(243, 18)).toBe(13.5)
   expect(earnedDays(0, 18)).toBe(0)
+})
+
+it("counts the days of a leave in each year", () => {
+  const leave = { startsOn: "2026-12-30", endsOn: "2027-01-03", halfDay: null }
+  expect(leaveDaysByYear(leave, false, office)).toEqual({ 2026: 2, 2027: 1 })
+  expect(leaveDaysByYear(leave, true, office)).toEqual({ 2026: 2, 2027: 3 })
+
+  const morning = {
+    startsOn: "2027-01-03",
+    endsOn: "2027-01-03",
+    halfDay: "morning" as const,
+  }
+  expect(leaveDaysByYear(morning, false, office)).toEqual({ 2027: 0.5 })
+  const friday = { ...morning, startsOn: "2027-01-01", endsOn: "2027-01-01" }
+  expect(leaveDaysByYear(friday, false, office)).toEqual({})
+})
+
+it("gives the last day to answer", () => {
+  expect(answerDueOn("2027-01-01", "2027-02-01")).toBe("2027-01-08")
+  expect(answerDueOn("2027-01-01", "2027-01-06")).toBe("2027-01-04")
+  expect(answerDueOn("2027-01-01", "2026-12-30")).toBe("2027-01-01")
 })

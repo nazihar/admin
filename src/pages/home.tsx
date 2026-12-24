@@ -48,13 +48,13 @@ export function HomePage() {
     return <Skeleton className="h-64 max-w-5xl" aria-label="Loading" />
   }
 
-  const { toDecide, mine } = requests.data
+  const { decides, toDecide, mine } = requests.data
   const { upcoming, myMissing, incomplete } = home.data
   const waiting = mine.filter(({ status }) => status === "pending")
 
   return (
     <div className="grid max-w-5xl items-start gap-4 lg:grid-cols-2">
-      {me.roles.length > 0 && (
+      {decides && (
         <ListCard title="Waiting for you" empty="Nothing is waiting for you.">
           {toDecide.map((request) => (
             <RequestItem key={request.id} request={request} />

@@ -13,6 +13,9 @@ export const refusalStatus = {
   email_taken: 409,
   date_conflict: 409,
   name_taken: 409,
+  not_enough_days: 409,
+  already_away: 409,
+  no_working_days: 422,
 } as const
 export type RefusalCode = keyof typeof refusalStatus
 

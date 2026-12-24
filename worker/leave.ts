@@ -1,6 +1,7 @@
+import { eq } from "drizzle-orm"
 import { z } from "zod"
 
-import { leaveEntries } from "../db/schema"
+import { leaveEntries, leaveRequests, requests } from "../db/schema"
 import { canView } from "../shared/access"
 import type { EmployeeLeave } from "../shared/leave"
 import { yearOf } from "../shared/leave-days"
@@ -8,6 +9,7 @@ import { officeToday } from "../shared/today"
 import { log, openRecord, type Context } from "./editing"
 import { parseInput } from "./input"
 import { balanceOf, bringUpToDate, entriesOf } from "./leave-entries"
+import { findOpenLeave, waitingDays } from "./leave-requests"
 import { getLeaveSettings } from "./leave-settings"
 import { Refusal } from "./refusal"
 
@@ -18,6 +20,16 @@ export async function getEmployeeLeave(
     const person = await openRecord(tx, context, ["leave"], canView)
     const settings = await getLeaveSettings(tx)
     const entries = await bringUpToDate(tx, person, settings, context.today)
+    const open = await findOpenLeave(tx, person.id)
+    const leaves = await tx
+      .select({
+        requestId: leaveRequests.requestId,
+        startsOn: leaveRequests.startsOn,
+        endsOn: leaveRequests.endsOn,
+      })
+      .from(leaveRequests)
+      .innerJoin(requests, eq(requests.id, leaveRequests.requestId))
+      .where(eq(requests.employeeId, person.id))
     const year = yearOf(context.today)
 
     return {
@@ -27,22 +39,35 @@ export async function getEmployeeLeave(
         context.actor.roles.includes("hr") &&
         context.actor.employeeId !== person.id,
       balances: settings.types
-        .map(({ id, name, grant, instructions, active }) => {
-          const type = { id, name, grant, instructions, active }
+        .map(({ id, name, grant, countsDaysOff, instructions, active }) => {
+          const type = {
+            id,
+            name,
+            grant,
+            countsDaysOff,
+            instructions,
+            active,
+          }
           const own = entriesOf(entries, type, year)
           return {
             type,
             left: grant === "none" ? null : balanceOf(own, type, year),
+            waiting: waitingDays(open, type, year),
             entries: own.toReversed().map((entry) => ({
               id: entry.id,
               kind: entry.kind,
               days: entry.days,
               note: entry.note,
+              leave:
+                leaves.find(({ requestId }) => requestId === entry.requestId) ??
+                null,
               date: officeToday(entry.createdAt),
             })),
           }
         })
         .filter(({ type, entries }) => type.active || entries.length > 0),
+      weekend: settings.weekend,
+      holidays: settings.holidays.map(({ date }) => date),
     }
   })
 }
@@ -83,7 +108,7 @@ export async function correctBalance(
       createdBy: context.actor.userId,
     })
     await log(tx, context.actor, person.id, "leave.corrected", {
-      field: type.name,
+      part: "leave",
       days,
     })
   })

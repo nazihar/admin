@@ -40,3 +40,44 @@ export function workingDates(
 /** Days earned for the days worked, rounded up to the next half. */
 export const earnedDays = (worked: number, workDaysPerDay: number) =>
   Math.ceil((worked / workDaysPerDay) * 2) / 2
+
+export const halfDays = ["morning", "afternoon"] as const
+export type HalfDay = (typeof halfDays)[number]
+
+export type LeaveDates = {
+  startsOn: string
+  endsOn: string
+  /** Only for leave of a single day. */
+  halfDay: HalfDay | null
+}
+
+/** How many days a leave uses up in each calendar year, such as { 2026: 3 }. */
+export function leaveDaysByYear(
+  { startsOn, endsOn, halfDay }: LeaveDates,
+  countsDaysOff: boolean,
+  office: OfficeDays
+): Record<string, number> {
+  const dates = workingDates(
+    startsOn,
+    endsOn,
+    countsDaysOff ? { weekend: [], holidays: new Set() } : office
+  )
+  const byYear: Record<string, number> = {}
+  for (const date of dates) {
+    const year = yearOf(date)
+    byYear[year] = (byYear[year] ?? 0) + (halfDay ? 0.5 : 1)
+  }
+  return byYear
+}
+
+export const sumDays = (byYear: Record<string, number>) =>
+  Object.values(byYear).reduce((sum, days) => sum + days, 0)
+
+/**
+ * The Labour Act gives seven days to answer, or until two days before the
+ * leave if that is sooner.
+ */
+export function answerDueOn(sentOn: string, startsOn: string): string {
+  const [soonest] = [addDays(sentOn, 7), addDays(startsOn, -2)].sort()
+  return soonest < sentOn ? sentOn : soonest
+}

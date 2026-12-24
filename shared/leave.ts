@@ -15,14 +15,21 @@ export type LeaveEntry = {
   /** Below zero when days were used or taken away. */
   days: number
   note: string | null
+  /** The leave that used the days, or gave them back. */
+  leave: { requestId: string; startsOn: string; endsOn: string } | null
   /** The day it was written down. */
   date: string
 }
 
 export type LeaveBalance = {
-  type: Pick<LeaveType, "id" | "name" | "grant" | "instructions" | "active">
+  type: Pick<
+    LeaveType,
+    "id" | "name" | "grant" | "countsDaysOff" | "instructions" | "active"
+  >
   /** Empty for a type without a balance. */
   left: number | null
+  /** Days in requests that still wait for an answer. */
+  waiting: number
   /** Newest first. This year's for a yearly type, otherwise all of them. */
   entries: LeaveEntry[]
 }
@@ -33,4 +40,7 @@ export type EmployeeLeave = {
   /** HR may correct everyone's balances except their own. */
   canCorrect: boolean
   balances: LeaveBalance[]
+  /** For counting the days of a new request. */
+  weekend: number[]
+  holidays: string[]
 }

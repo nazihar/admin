@@ -27,6 +27,7 @@ import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
 import type { ImportResult } from "../../shared/import-result"
 import type { EmployeeLeave } from "../../shared/leave"
+import type { LeaveDates } from "../../shared/leave-days"
 import type { LeaveSettings, LeaveType } from "../../shared/leave-settings"
 import type { ListName, Lists } from "../../shared/lists"
 import type {
@@ -158,8 +159,17 @@ export function useSuggestChange(section: SuggestSection) {
   })
 }
 
+export function useRequestLeave() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (leave: LeaveDates & { typeId: string; note: string | null }) =>
+      request<{ id: string }>("/leave-requests", "POST", leave),
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
 type RequestAnswer =
-  | { type: "withdraw" }
+  | { type: "withdraw" | "cancel" }
   | { type: "decide"; approve: true; evenIfRecordChanged: boolean }
   | { type: "decide"; approve: false; reason: string }
 
@@ -168,7 +178,7 @@ export function useAnswerRequest(id: string) {
   return useMutation({
     mutationFn: async ({ type, ...decision }: RequestAnswer) => {
       const path = `/requests/${encodeURIComponent(id)}`
-      if (type === "withdraw") await request(`${path}/withdraw`, "POST")
+      if (type !== "decide") await request(`${path}/${type}`, "POST")
       else await request(`${path}/decision`, "POST", decision)
     },
     // Also after a refusal, which often means someone else answered first.
