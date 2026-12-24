@@ -8,6 +8,18 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["src/**/*.test.{ts,tsx}", "worker/**/*.test.ts"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "code",
+          include: ["{src,shared,worker}/**/*.test.{ts,tsx}"],
+        },
+      },
+      {
+        extends: true,
+        test: { name: "database", include: ["db/**/*.db.test.ts"] },
+      },
+    ],
   },
 })

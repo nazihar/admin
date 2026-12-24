@@ -11,3 +11,4 @@ worker-configuration.d.ts
 dist/
 test-results/
 playwright-report/
+db/migrations/meta/

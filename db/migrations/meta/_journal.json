@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798138331832,
+      "tag": "0000_employee_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798138332480,
+      "tag": "0001_protect_activity_log",
+      "breakpoints": true
+    }
+  ]
+}
