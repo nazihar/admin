@@ -1,4 +1,4 @@
-import { and, asc, eq, gte } from "drizzle-orm"
+import { and, asc, eq, gte, inArray } from "drizzle-orm"
 
 import { leaveEntries, type employees } from "../db/schema"
 import {
@@ -32,30 +32,65 @@ export const balanceOf = (...of: Parameters<typeof entriesOf>) =>
   entriesOf(...of).reduce((sum, { days }) => sum + days, 0)
 
 /**
- * Adds the days this person has gained since the last look, so no nightly job
- * is needed. Call it with the employee's row locked. Returns all the entries.
+ * Adds the days that people have gained since the last look, so no nightly job
+ * is needed. Call it with the employees' rows locked. Returns all the entries
+ * of each person, by their ID.
  */
+export async function bringAllUpToDate(
+  db: Database,
+  people: Person[],
+  settings: LeaveSettings,
+  today: string,
+  lastYear = yearOf(today)
+): Promise<Map<string, EntryRow[]>> {
+  const entries = new Map<string, EntryRow[]>(people.map(({ id }) => [id, []]))
+  if (people.length === 0) return entries
+  const collect = (rows: EntryRow[]) => {
+    for (const row of rows) entries.get(row.employeeId)?.push(row)
+  }
+
+  collect(
+    await db
+      .select()
+      .from(leaveEntries)
+      .where(inArray(leaveEntries.employeeId, [...entries.keys()]))
+      .orderBy(asc(leaveEntries.createdAt))
+  )
+  const missing = people.flatMap((person) =>
+    settings.types
+      .filter(({ active }) => active)
+      .flatMap((type) =>
+        missingGrants(
+          type,
+          entries.get(person.id)!,
+          person,
+          settings,
+          today,
+          lastYear
+        )
+      )
+  )
+  if (missing.length > 0) {
+    collect(await db.insert(leaveEntries).values(missing).returning())
+  }
+  return entries
+}
+
 export async function bringUpToDate(
   db: Database,
   person: Person,
   settings: LeaveSettings,
   today: string,
-  lastYear = yearOf(today)
+  lastYear?: number
 ): Promise<EntryRow[]> {
-  const saved = await db
-    .select()
-    .from(leaveEntries)
-    .where(eq(leaveEntries.employeeId, person.id))
-    .orderBy(asc(leaveEntries.createdAt))
-  const missing = settings.types
-    .filter(({ active }) => active)
-    .flatMap((type) =>
-      missingGrants(type, saved, person, settings, today, lastYear)
-    )
-  if (missing.length === 0) return saved
-
-  const added = await db.insert(leaveEntries).values(missing).returning()
-  return [...saved, ...added]
+  const entries = await bringAllUpToDate(
+    db,
+    [person],
+    settings,
+    today,
+    lastYear
+  )
+  return entries.get(person.id)!
 }
 
 function missingGrants(

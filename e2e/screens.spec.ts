@@ -710,3 +710,53 @@ test("moving around with the menu", async ({ page }, testInfo) => {
   await expect(page.getByLabel("Full name")).toBeVisible()
   await expect(page.getByRole("dialog")).toHaveCount(0)
 })
+
+test("importing leave balances from Excel", async ({ page }, testInfo) => {
+  // Each width changes someone else, because both share the database.
+  const number = testInfo.project.name === "phone" ? "NZ-0004" : "NZ-0008"
+  await page.goto("/settings/leave")
+  await page
+    .getByRole("group", { name: "Balances" })
+    .getByRole("link", { name: "Import" })
+    .click()
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download template" }).click()
+  const [headers, ...people] = await readSheet(
+    await readFile(await (await download).path())
+  )
+  const casual = headers.indexOf("Casual leave")
+  expect(people.map(([id]) => id)).toContain(number)
+
+  const file = async (days: string | number) => ({
+    name: "balances.xlsx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(
+      await (
+        await makeExcel([
+          {
+            sheet: "Leave balances",
+            widths: [],
+            rows: [
+              ["Employee ID", String(headers[casual])],
+              [number, days],
+            ],
+          },
+        ])
+      ).arrayBuffer()
+    ),
+  })
+  await page.getByLabel("Excel file").setInputFiles(await file("many"))
+  await expect(
+    page.getByText("Row 2: Casual leave must be a number of days")
+  ).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await page.getByLabel("Excel file").setInputFiles(await file(3.5))
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Save 1 balance" }).click()
+  await expect(page).toHaveURL("/settings/leave")
+
+  await page.goto(`/employees/${number}/leave`)
+  await expect(page.getByText("Balance from Excel")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+})

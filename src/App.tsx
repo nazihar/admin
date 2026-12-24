@@ -18,6 +18,7 @@ import {
 } from "@/pages/leave-setting-forms"
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
+import { ImportBalancesPage } from "@/pages/import-balances"
 import { LeaveSettingsPage } from "@/pages/leave-settings"
 import { NewEmployeePage } from "@/pages/new-employee"
 import { RequestLeavePage } from "@/pages/request-leave"
@@ -58,6 +59,10 @@ export function App() {
             <Route
               path="/settings/leave/holidays/new"
               element={<HolidayPage />}
+            />
+            <Route
+              path="/settings/leave/balances"
+              element={<ImportBalancesPage />}
             />
             <Route path="/settings/leave/week" element={<WorkingWeekPage />} />
             <Route path="/settings/fields/new" element={<CustomFieldPage />} />

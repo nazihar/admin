@@ -12,10 +12,10 @@ type Sheet = {
   sheet: string
   widths: number[]
   /** The first row is the header. */
-  rows: string[][]
+  rows: (string | number)[][]
 }
 
-/** Every value is saved as text, so Excel never runs it as a formula. */
+/** Words are saved as text, so Excel never runs them as a formula. */
 export async function makeExcel(sheets: Sheet[]): Promise<Blob> {
   const { default: write } =
     await import("write-excel-file/universal-single-thread")
@@ -26,8 +26,9 @@ export async function makeExcel(sheets: Sheet[]): Promise<Blob> {
       columns: widths.map((width) => ({ width })),
       data: rows.map((row, index) =>
         row.map((value) => ({
-          value,
-          type: String,
+          ...(typeof value === "number"
+            ? { value, type: Number }
+            : { value, type: String }),
           ...(index === 0 ? { fontWeight: "bold" as const } : {}),
         }))
       ),
