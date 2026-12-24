@@ -1,0 +1,115 @@
+import { eq } from "drizzle-orm"
+import { afterAll, beforeAll, expect, it } from "vitest"
+
+import { addSampleData, sampleSignIn } from "../db/sample-data"
+import { employees, employmentTerms, statusHistory } from "../db/schema"
+import { freshDatabase } from "../db/test-database"
+import { findActor } from "./actor"
+import { saveEmergencyContacts } from "./editing"
+import { getHome } from "./home"
+
+const today = "2026-12-01"
+const { db, close } = await freshDatabase()
+afterAll(close)
+
+const hr = 1
+const teamMember = 3
+const manager = 5
+const admin = 6
+
+const homeOf = async (person: number) =>
+  getHome(db, (await findActor(db, sampleSignIn(person), today))!, today)
+const idOf = async (number: number) => {
+  const [row] = await db
+    .select()
+    .from(employees)
+    .where(eq(employees.number, number))
+  return row.id
+}
+
+beforeAll(async () => {
+  await addSampleData(db)
+  await db.insert(employmentTerms).values([
+    // On probation, and the end has passed.
+    { employeeId: await idOf(3), probationEnd: "2026-11-20" },
+    // Confirmed already, so the old probation date doesn't matter.
+    {
+      employeeId: await idOf(2),
+      probationEnd: "2026-11-20",
+      contractEnd: "2026-12-20",
+    },
+    { employeeId: await idOf(4), contractEnd: "2027-06-01" },
+    { employeeId: await idOf(7), contractEnd: "2026-12-05" },
+  ])
+  await db.insert(statusHistory).values([
+    {
+      employeeId: await idOf(5),
+      effectiveFrom: "2026-12-10",
+      status: "left",
+    },
+    {
+      employeeId: await idOf(hr),
+      effectiveFrom: "2026-12-11",
+      status: "notice",
+    },
+  ])
+})
+
+it("shows HR everyone's dates, but not planned changes about themselves", async () => {
+  const { upcoming } = await homeOf(hr)
+  expect(
+    upcoming.map(({ kind, date, employee }) => [kind, date, employee.code])
+  ).toEqual([
+    ["probation_ends", "2026-11-20", "NZ-0003"],
+    ["status_change", "2026-12-10", "NZ-0005"],
+    ["contract_ends", "2026-12-20", "NZ-0002"],
+  ])
+})
+
+it("shows others only their own dates and their team's", async () => {
+  const codes = async (person: number) =>
+    (await homeOf(person)).upcoming.map(({ employee }) => employee.code)
+  expect(await codes(teamMember)).toEqual(["NZ-0003"])
+  // Nobody learns here that a manager is about to leave.
+  expect(await codes(manager)).toEqual(["NZ-0003"])
+  expect(await codes(admin)).toEqual([])
+})
+
+it("lists incomplete records for HR only", async () => {
+  const { incomplete } = await homeOf(hr)
+  const codes = incomplete!.map(({ employee }) => employee.code)
+  expect(codes).toContain("NZ-0003")
+  expect(codes).not.toContain("NZ-0001")
+  expect(codes).not.toContain("NZ-0007")
+
+  for (const person of [teamMember, manager, admin]) {
+    const home = await homeOf(person)
+    expect(Object.keys(home).sort()).toEqual(["myMissing", "upcoming"])
+    expect(home.myMissing).toEqual(["emergencyContact", "dateOfBirth"])
+  }
+})
+
+it("tells HR when someone changes their own emergency contacts", async () => {
+  const save = async (person: number) =>
+    saveEmergencyContacts(
+      {
+        db,
+        actor: (await findActor(db, sampleSignIn(person), today))!,
+        code: "NZ-0003",
+        today,
+      },
+      [{ name: "Sample", relationship: "Sister", phone: "01000 000009" }]
+    )
+  await save(hr)
+  expect((await homeOf(hr)).contactChanges).toEqual([])
+
+  await save(teamMember)
+  await save(teamMember)
+  expect((await homeOf(hr)).contactChanges).toEqual([
+    {
+      employee: { code: "NZ-0003", fullName: "Champa Testwala" },
+      changedAt: expect.any(String) as string,
+    },
+  ])
+  expect((await homeOf(teamMember)).myMissing).toEqual(["dateOfBirth"])
+})

@@ -24,7 +24,7 @@ export function RecordBreadcrumb({
     <Breadcrumb>
       <BreadcrumbList>
         <BreadcrumbItem>
-          <BreadcrumbLink render={<Link to="/" />}>
+          <BreadcrumbLink render={<Link to="/employees" />}>
             {isHr ? "Employees" : "Directory"}
           </BreadcrumbLink>
         </BreadcrumbItem>

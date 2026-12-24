@@ -1,0 +1,155 @@
+import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { Link } from "react-router"
+
+import { ListCard } from "@/components/list-card"
+import { LoadProblem } from "@/components/load-problem"
+import { PersonItem } from "@/components/person-item"
+import { RequestItem } from "@/components/request-item"
+import { StatusBadge } from "@/components/status-badge"
+import { Badge } from "@/components/ui/badge"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { homeQuery, meQuery, requestsQuery } from "@/lib/api"
+import { formatDate } from "@/lib/format"
+import { recordDetailLabels } from "@/lib/labels"
+import { cn } from "@/lib/utils"
+import type { Home, RecordDetail, UpcomingDate } from "../../shared/home"
+import { officeToday } from "../../shared/today"
+
+const firstShown = 5
+
+const upcomingLabels: Record<UpcomingDate["kind"], string> = {
+  probation_ends: "Probation ends",
+  contract_ends: "Contract ends",
+  joins: "Joins",
+  job_change: "Job change",
+  status_change: "Status change",
+}
+
+const names = (missing: RecordDetail[]) =>
+  missing.map((detail) => recordDetailLabels[detail]).join(", ")
+
+export function HomePage() {
+  const { data: me } = useQuery(meQuery)
+  const home = useQuery(homeQuery)
+  const requests = useQuery(requestsQuery)
+
+  const error = home.error ?? requests.error
+  if (error) {
+    return (
+      <LoadProblem
+        error={error}
+        retry={() => Promise.all([home.refetch(), requests.refetch()])}
+      />
+    )
+  }
+  if (!me || !home.data || !requests.data) {
+    return <Skeleton className="h-64 max-w-5xl" aria-label="Loading" />
+  }
+
+  const { toDecide, mine } = requests.data
+  const { upcoming, myMissing, incomplete } = home.data
+  const waiting = mine.filter(({ status }) => status === "pending")
+
+  return (
+    <div className="grid max-w-5xl items-start gap-4 lg:grid-cols-2">
+      {me.roles.length > 0 && (
+        <ListCard title="Waiting for you" empty="Nothing is waiting for you.">
+          {toDecide.map((request) => (
+            <RequestItem key={request.id} request={request} />
+          ))}
+        </ListCard>
+      )}
+      {me.employee && (
+        <ListCard
+          title="Your requests"
+          empty="None of your requests are waiting."
+        >
+          {waiting.map((request) => (
+            <RequestItem key={request.id} request={request} />
+          ))}
+        </ListCard>
+      )}
+      {me.employee && myMissing.length > 0 && (
+        <ListCard
+          title="Missing from your record"
+          empty={names(myMissing)}
+          action={
+            <Link
+              to={`/employees/${me.employee.code}`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Open your record
+            </Link>
+          }
+        />
+      )}
+      <ListCard title="Upcoming dates" empty="Nothing in the next 30 days.">
+        {upcoming.map((entry) => (
+          <UpcomingItem
+            key={`${entry.kind} ${entry.date} ${entry.employee.code}`}
+            entry={entry}
+          />
+        ))}
+      </ListCard>
+      {incomplete && <IncompleteRecords people={incomplete} />}
+    </div>
+  )
+}
+
+function UpcomingItem({ entry }: { entry: UpcomingDate }) {
+  const { kind, date, employee } = entry
+  const isPast = date < officeToday()
+
+  return (
+    <PersonItem
+      name={employee.fullName}
+      to={`/employees/${employee.code}`}
+      description={`${upcomingLabels[kind]}, ${formatDate(date)}`}
+      badge={
+        kind === "status_change" ? (
+          <StatusBadge status={entry.status} />
+        ) : (
+          isPast && <Badge variant="destructive">Passed</Badge>
+        )
+      }
+    />
+  )
+}
+
+function IncompleteRecords({
+  people,
+}: {
+  people: NonNullable<Home["incomplete"]>
+}) {
+  const [showsAll, setShowsAll] = useState(false)
+  const shown = showsAll ? people : people.slice(0, firstShown)
+
+  return (
+    <ListCard
+      title="Records with missing details"
+      empty="Every record is complete."
+      action={
+        people.length > firstShown && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowsAll(!showsAll)}
+          >
+            {showsAll ? "Show fewer" : `Show all ${people.length}`}
+          </Button>
+        )
+      }
+    >
+      {shown.map(({ employee, missing }) => (
+        <PersonItem
+          key={employee.code}
+          name={employee.fullName}
+          to={`/employees/${employee.code}`}
+          description={names(missing)}
+        />
+      ))}
+    </ListCard>
+  )
+}

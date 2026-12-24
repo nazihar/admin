@@ -1,5 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
-import { InboxIcon, SettingsIcon, UserPlusIcon, UsersIcon } from "lucide-react"
+import {
+  HouseIcon,
+  InboxIcon,
+  SettingsIcon,
+  UserPlusIcon,
+  UsersIcon,
+} from "lucide-react"
 import { Link, Navigate, Outlet, useLocation } from "react-router"
 
 import { LoadProblem } from "@/components/load-problem"
@@ -21,17 +27,23 @@ import {
 import { meQuery, Refused } from "@/lib/api"
 import type { Me } from "../../shared/employees"
 
+const home = { to: "/", label: "Home", icon: HouseIcon }
 const requests = { to: "/requests", label: "Requests", icon: InboxIcon }
 
 function linksFor(me: Me) {
   return me.roles.includes("hr")
     ? [
-        { to: "/", label: "Employees", icon: UsersIcon },
+        home,
+        { to: "/employees", label: "Employees", icon: UsersIcon },
         { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
         requests,
         { to: "/settings", label: "Settings", icon: SettingsIcon },
       ]
-    : [{ to: "/", label: "Directory", icon: UsersIcon }, requests]
+    : [
+        home,
+        { to: "/employees", label: "Directory", icon: UsersIcon },
+        requests,
+      ]
 }
 
 function AppMenu({ links }: { links: ReturnType<typeof linksFor> }) {

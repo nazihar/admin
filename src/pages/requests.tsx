@@ -1,42 +1,10 @@
-import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 
+import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { RequestItem } from "@/components/request-item"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ItemGroup } from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
 import { meQuery, requestsQuery } from "@/lib/api"
-import type { RequestSummary } from "../../shared/requests"
-
-function RequestList({
-  title,
-  empty,
-  requests,
-}: {
-  title: string
-  empty: ReactNode
-  requests: RequestSummary[]
-}) {
-  return (
-    <Card role="group" aria-label={title}>
-      <CardHeader className="border-b">
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {requests.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{empty}</p>
-        ) : (
-          <ItemGroup className="gap-2">
-            {requests.map((request) => (
-              <RequestItem key={request.id} request={request} />
-            ))}
-          </ItemGroup>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
 
 export function RequestsPage() {
   const { data: lists, error, refetch } = useQuery(requestsQuery)
@@ -51,25 +19,28 @@ export function RequestsPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       {decides && (
-        <RequestList
-          title="Waiting for you"
-          empty="Nothing is waiting for you."
-          requests={lists.toDecide}
-        />
+        <ListCard title="Waiting for you" empty="Nothing is waiting for you.">
+          {lists.toDecide.map((request) => (
+            <RequestItem key={request.id} request={request} />
+          ))}
+        </ListCard>
       )}
       {me.employee && (
-        <RequestList
+        <ListCard
           title="Your requests"
           empty="To ask for a change, open your profile and choose Suggest a change."
-          requests={lists.mine}
-        />
+        >
+          {lists.mine.map((request) => (
+            <RequestItem key={request.id} request={request} />
+          ))}
+        </ListCard>
       )}
       {decides && (
-        <RequestList
-          title="Decided"
-          empty="Decided requests will appear here."
-          requests={lists.decided}
-        />
+        <ListCard title="Decided" empty="Decided requests will appear here.">
+          {lists.decided.map((request) => (
+            <RequestItem key={request.id} request={request} />
+          ))}
+        </ListCard>
       )}
     </div>
   )

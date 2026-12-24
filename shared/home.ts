@@ -1,0 +1,30 @@
+import type { PersonLink } from "./employees"
+import type { EmploymentStatus } from "./employment"
+
+export type UpcomingDate = {
+  date: string
+  employee: PersonLink
+} & (
+  | { kind: "probation_ends" | "contract_ends" | "joins" | "job_change" }
+  | { kind: "status_change"; status: EmploymentStatus }
+)
+
+export const recordDetails = [
+  "emergencyContact",
+  "dateOfBirth",
+  "presentAddress",
+  "nid",
+  "consent",
+] as const
+export type RecordDetail = (typeof recordDetails)[number]
+
+export type Home = {
+  /** Soonest first. An end date that has passed stays until HR acts on it. */
+  upcoming: UpcomingDate[]
+  /** What is missing from this person's own record, if they can add it. */
+  myMissing: RecordDetail[]
+  /** HR only: records with something missing. */
+  incomplete?: { employee: PersonLink; missing: RecordDetail[] }[]
+  /** HR only: people who changed their own emergency contacts lately. */
+  contactChanges?: { employee: PersonLink; changedAt: string }[]
+}

@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { EditRecordPage } from "@/pages/edit-record"
 import { EmployeePage } from "@/pages/employee"
 import { EmployeesPage } from "@/pages/employees"
+import { HomePage } from "@/pages/home"
 import { NewEmployeePage } from "@/pages/new-employee"
 import { RequestPage } from "@/pages/request"
 import { RequestsPage } from "@/pages/requests"
@@ -18,7 +19,8 @@ export function App() {
         <Routes>
           <Route path="/sign-in" element={<SignInPage />} />
           <Route element={<AppLayout />}>
-            <Route index element={<EmployeesPage />} />
+            <Route index element={<HomePage />} />
+            <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/requests/:id" element={<RequestPage />} />
             <Route path="/settings" element={<SettingsPage />} />

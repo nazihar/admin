@@ -4,6 +4,7 @@ import { BellIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { PersonAvatar } from "@/components/person"
+import { PersonItem } from "@/components/person-item"
 import { RequestItem } from "@/components/request-item"
 import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
@@ -28,7 +29,8 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { requestsQuery } from "@/lib/api"
+import { homeQuery, requestsQuery } from "@/lib/api"
+import { formatDay } from "@/lib/format"
 import type { Me } from "../../shared/employees"
 
 function ThemeSwitcher() {
@@ -60,14 +62,20 @@ function isRecent(moment: string | null) {
   return age < daysShown * 24 * 60 * 60 * 1000
 }
 
-/** What waits for this person, and recent answers to their own requests. */
+/**
+ * What waits for this person, and recent answers to their own requests.
+ * HR also hears about changed emergency contacts.
+ */
 function Notifications() {
   const [open, setOpen] = useState(false)
   const { data: lists } = useQuery(requestsQuery)
+  const { data: home } = useQuery(homeQuery)
+  const contactChanges = home?.contactChanges ?? []
   const waiting = lists?.toDecide ?? []
   const answered = (lists?.mine ?? []).filter(({ decidedAt }) =>
     isRecent(decidedAt)
   )
+  const count = waiting.length + answered.length + contactChanges.length
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -95,17 +103,23 @@ function Notifications() {
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
           <PopoverTitle>Notifications</PopoverTitle>
-          {waiting.length + answered.length === 0 && (
-            <PopoverDescription>Nothing new.</PopoverDescription>
-          )}
+          {count === 0 && <PopoverDescription>Nothing new.</PopoverDescription>}
         </PopoverHeader>
-        {waiting.length + answered.length > 0 && (
+        {count > 0 && (
           <ItemGroup
             className="max-h-80 gap-2 overflow-y-auto"
             onClick={() => setOpen(false)}
           >
             {[...waiting, ...answered].map((request) => (
               <RequestItem key={request.id} request={request} />
+            ))}
+            {contactChanges.map(({ employee, changedAt }) => (
+              <PersonItem
+                key={employee.code}
+                name={employee.fullName}
+                to={`/employees/${employee.code}`}
+                description={`Changed emergency contacts, ${formatDay(changedAt)}`}
+              />
             ))}
           </ItemGroup>
         )}
