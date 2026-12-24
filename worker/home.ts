@@ -17,6 +17,7 @@ import { recordDetails, type Home, type UpcomingDate } from "../shared/home"
 import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
+import { busiestHour, manyReveals } from "./reveals"
 
 const daysAhead = 30
 const daysOfNews = 7
@@ -70,8 +71,10 @@ export async function getHome(
       .map(({ employee, missing }) => ({ employee, missing }))
     home.contactChanges = await contactChanges(db, actor)
   }
-  if (actor.roles.includes("admin"))
+  if (actor.roles.includes("admin")) {
     home.exports = await recentExports(db, actor)
+    home.manyReveals = await peopleWithManyReveals(db, actor)
+  }
   return home
 }
 
@@ -100,6 +103,45 @@ async function recentExports(db: Database, actor: Actor) {
     name: name ?? email,
     exportedAt: at.toISOString(),
   }))
+}
+
+/** Someone may be collecting ID numbers. The newest case comes first. */
+async function peopleWithManyReveals(db: Database, actor: Actor) {
+  const rows = await db
+    .select({
+      userId: users.id,
+      name: employees.fullName,
+      email: users.email,
+      at: activityLog.at,
+      number: sql<string>`${activityLog.employeeId} || ':' || (${activityLog.details}->>'field')`,
+    })
+    .from(activityLog)
+    .innerJoin(users, eq(users.id, activityLog.actorId))
+    .leftJoin(employees, eq(employees.id, users.employeeId))
+    .where(
+      and(
+        ne(activityLog.actorId, actor.userId),
+        eq(activityLog.action, "official_id.revealed"),
+        gte(activityLog.at, recently())
+      )
+    )
+
+  const byUser = new Map<string, typeof rows>()
+  for (const row of rows) {
+    const reveals = byUser.get(row.userId)
+    if (reveals) reveals.push(row)
+    else byUser.set(row.userId, [row])
+  }
+  return [...byUser.values()]
+    .map((reveals) => ({ person: reveals[0], ...busiestHour(reveals) }))
+    .filter(({ count }) => count >= manyReveals)
+    .sort((one, other) => other.at.getTime() - one.at.getTime())
+    .map(({ person, count, at }) => ({
+      userId: person.userId,
+      name: person.name ?? person.email,
+      count,
+      at: at.toISOString(),
+    }))
 }
 
 async function findPeople(db: Database, actor: Actor, today: string) {

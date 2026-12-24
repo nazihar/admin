@@ -64,21 +64,26 @@ function isRecent(moment: string | null) {
 
 /**
  * What waits for this person, and recent answers to their own requests.
- * HR also hears about changed emergency contacts, and admins about
- * exports.
+ * HR also hears about changed emergency contacts, and admins about exports
+ * and people who showed many ID numbers.
  */
 function Notifications() {
   const [open, setOpen] = useState(false)
   const { data: lists } = useQuery(requestsQuery)
   const { data: home } = useQuery(homeQuery)
   const exports = home?.exports ?? []
+  const manyReveals = home?.manyReveals ?? []
   const contactChanges = home?.contactChanges ?? []
   const waiting = lists?.toDecide ?? []
   const answered = (lists?.mine ?? []).filter(({ decidedAt }) =>
     isRecent(decidedAt)
   )
   const count =
-    waiting.length + answered.length + contactChanges.length + exports.length
+    waiting.length +
+    answered.length +
+    manyReveals.length +
+    contactChanges.length +
+    exports.length
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -113,6 +118,15 @@ function Notifications() {
             className="max-h-80 gap-2 overflow-y-auto"
             onClick={() => setOpen(false)}
           >
+            {manyReveals.map(({ userId, name, count, at }) => (
+              <PersonItem
+                key={userId}
+                name={name}
+                to="/activity"
+                description={`Saw ${count} ID numbers in an hour, ${formatDay(at)}`}
+                badge={<Badge variant="destructive">Check</Badge>}
+              />
+            ))}
             {[...waiting, ...answered].map((request) => (
               <RequestItem key={request.id} request={request} />
             ))}
