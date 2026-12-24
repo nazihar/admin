@@ -10,6 +10,8 @@ import {
 } from "@/pages/attendance-setting-forms"
 import { AttendanceSettingsPage } from "@/pages/attendance-settings"
 import { ShiftPage } from "@/pages/shift"
+import { AttendancePage, EmployeeAttendancePage } from "@/pages/attendance"
+import { AttendanceTeamPage } from "@/pages/attendance-team"
 import { ActivityPage } from "@/pages/activity"
 import { CorrectLeavePage } from "@/pages/correct-leave"
 import { CustomFieldPage } from "@/pages/custom-field"
@@ -51,6 +53,12 @@ export function App() {
             <Route path="/leave" element={<LeavePage />} />
             <Route path="/leave/calendar" element={<LeaveCalendarPage />} />
             <Route path="/leave/new" element={<RequestLeavePage />} />
+            <Route path="/attendance" element={<AttendancePage />} />
+            <Route path="/attendance/team" element={<AttendanceTeamPage />} />
+            <Route
+              path="/employees/:code/attendance"
+              element={<EmployeeAttendancePage />}
+            />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/requests/:id" element={<RequestPage />} />
             <Route path="/users" element={<UsersPage />} />

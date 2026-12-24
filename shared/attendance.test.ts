@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest"
+
+import { addUp, judgeDay } from "./attendance"
+
+const times = {
+  effectiveFrom: "2026-01-01",
+  startsAt: "09:00",
+  endsAt: "18:00",
+  graceMinutes: 10,
+  fullDayHours: 6,
+}
+const judge = (day: Partial<Parameters<typeof judgeDay>[0]>) =>
+  judgeDay({
+    date: "2026-03-01",
+    firstAt: null,
+    lastAt: null,
+    times,
+    leave: null,
+    holiday: null,
+    isWeekend: false,
+    isOpen: false,
+    ...day,
+  })
+const at = (firstAt: string, lastAt = firstAt) => ({ firstAt, lastAt })
+const morning = { typeName: "Casual leave", halfDay: "morning" as const }
+const fullLeave = { typeName: "Casual leave", halfDay: null }
+
+describe("a day", () => {
+  it.each([
+    ["present", at("09:10", "18:00"), null],
+    ["present and late", at("09:11", "18:00"), 11],
+    ["half", at("09:00", "14:59"), null],
+    ["present after exactly the full hours", at("09:00", "15:00"), null],
+    ["absent", {}, null],
+    ["missing", at("09:00"), null],
+    ["missing after two punches in a row", at("09:00", "09:04"), null],
+    ["holiday", { ...at("11:00", "15:00"), holiday: "Eid" }, null],
+    ["weekend", { ...at("11:00", "15:00"), isWeekend: true }, null],
+    ["open", { ...at("09:30"), isOpen: true }, 30],
+    ["leave", { leave: fullLeave }, null],
+    [
+      "present with the morning off",
+      { ...at("14:00", "18:00"), leave: morning },
+      null,
+    ],
+    ["absent with the morning off", { leave: morning }, null],
+  ])("is %s", (words, day, lateMinutes) => {
+    const judged = judge(day)
+    expect(judged.result).toBe(words.split(" ")[0])
+    expect(judged.lateMinutes).toBe(lateMinutes)
+  })
+
+  it("has hours only with two punches", () => {
+    expect(judge(at("09:05", "17:35"))).toMatchObject({
+      minutes: 510,
+      lastAt: "17:35",
+    })
+    expect(judge(at("09:05"))).toMatchObject({ minutes: null, lastAt: null })
+  })
+})
+
+it("adds up to the number of working days", () => {
+  const days = [
+    judge(at("09:00", "18:00")),
+    judge(at("09:30", "13:00")),
+    judge({}),
+    judge(at("09:00")),
+    judge({ leave: fullLeave }),
+    judge({ ...at("14:00", "18:00"), leave: morning }),
+    judge({ leave: morning }),
+    judge({ isWeekend: true }),
+    judge({ isOpen: true }),
+  ]
+  expect(addUp(days)).toEqual({
+    present: 2,
+    absent: 2,
+    leave: 2,
+    missing: 1,
+    late: 1,
+  })
+})

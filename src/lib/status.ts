@@ -33,6 +33,15 @@ export const statuses = {
   none: { label: "No login", tone: "gray" },
   withdrawn: { label: "Withdrawn", tone: "gray" },
   cancelled: { label: "Cancelled", tone: "gray" },
+  present: { label: "Present", tone: "green" },
+  late: { label: "Late", tone: "amber" },
+  half: { label: "Half day", tone: "amber" },
+  absent: { label: "Absent", tone: "red" },
+  missing: { label: "Punch missing", tone: "red" },
+  leave: { label: "On leave", tone: "blue" },
+  holiday: { label: "Holiday", tone: "gray" },
+  weekend: { label: "Weekend", tone: "gray" },
+  open: { label: "Not complete", tone: "gray" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 
 export type Status = keyof typeof statuses

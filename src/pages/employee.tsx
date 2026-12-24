@@ -321,6 +321,20 @@ function Record({ record }: { record: EmployeeRecord }) {
         </Section>
       )}
 
+      {record.relation !== "other" && (
+        <Section
+          title="Attendance"
+          edit={{
+            to: `/employees/${identity.code}/attendance`,
+            label: "Open",
+          }}
+        >
+          <p className="text-sm text-muted-foreground">
+            The hours of each day, and days that were late or missed.
+          </p>
+        </Section>
+      )}
+
       {record.consents && (
         <Section
           title="Consent"

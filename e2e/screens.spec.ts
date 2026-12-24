@@ -764,7 +764,7 @@ test("importing leave balances from Excel", async ({ page }, testInfo) => {
 test("setting up shifts", async ({ page }, testInfo) => {
   const name = `Shift ${testInfo.project.name}`
   await page.goto("/settings")
-  await page.getByRole("link", { name: "Attendance" }).click()
+  await page.getByRole("link", { name: /Shifts and working hours/ }).click()
   await expectNoSidewaysScroll(page)
   await page.getByRole("link", { name: "Add shift" }).click()
   await page.getByLabel("Name").fill(name)
@@ -846,5 +846,38 @@ test("importing punches and matching a number", async ({ page }, testInfo) => {
   await expect(page.getByLabel("Device number")).toHaveValue(number)
   await page.getByLabel("Device number").fill("")
   await expect(page.getByText("stay with this person")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+})
+
+test("seeing one's own days, and a manager the team's", async ({
+  page,
+  baseURL,
+}) => {
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  await signInAs(6)
+  await page.goto("/attendance")
+  await expect(page.getByRole("group", { name: "Summary" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Team" })).toBeHidden()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Previous month" }).click()
+  await expect(page.getByRole("button", { name: "Next month" })).toBeEnabled()
+
+  await signInAs(5)
+  await page.goto("/attendance")
+  await page.getByRole("link", { name: "Team" }).click()
+  await expect(page.getByRole("link", { name: /Farid Specimen/ })).toBeVisible()
+  await expect(page.getByRole("link", { name: /Babul Example/ })).toBeHidden()
+  await page.getByRole("button", { name: "Previous day" }).click()
+  const row = page.getByRole("link", { name: /Farid Specimen/ })
+  await expect(row).toContainText("9:25 am to 6:05 pm")
+  await expectNoSidewaysScroll(page)
+
+  await row.click()
+  await expect(page).toHaveURL("/employees/NZ-0006/attendance")
   await expectNoSidewaysScroll(page)
 })

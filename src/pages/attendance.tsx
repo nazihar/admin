@@ -1,0 +1,165 @@
+import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { Link, useParams } from "react-router"
+
+import { ListCard } from "@/components/list-card"
+import { LoadProblem } from "@/components/load-problem"
+import { PersonName } from "@/components/person"
+import { RecordBreadcrumb } from "@/components/record-breadcrumb"
+import { StatusBadge } from "@/components/status-badge"
+import { StepButtons } from "@/components/step-buttons"
+import { buttonVariants } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from "@/components/ui/item"
+import { Skeleton } from "@/components/ui/skeleton"
+import { attendanceMonthQuery, meQuery } from "@/lib/api"
+import { describeDay, statusOf } from "@/lib/attendance-words"
+import { formatCount, formatDate, formatDays, weekdays } from "@/lib/format"
+import { describeTimes } from "@/lib/shifts"
+import { cn } from "@/lib/utils"
+import type { AttendanceMonth } from "../../shared/attendance"
+import { addDays } from "../../shared/leave-days"
+import { officeToday } from "../../shared/today"
+
+/** The signed-in person's own days. */
+export function AttendancePage() {
+  const { data: me } = useQuery(meQuery)
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      {!me ? (
+        <Skeleton className="h-64" aria-label="Loading" />
+      ) : me.employee ? (
+        <Month code={me.employee.code} isOwn />
+      ) : (
+        <Empty>
+          <EmptyHeader>
+            <EmptyDescription>
+              This login has no employee record, so it has no attendance.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+    </div>
+  )
+}
+
+/** Someone's days, for their manager and HR. */
+export function EmployeeAttendancePage() {
+  const { code = "" } = useParams()
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <RecordBreadcrumb code={code} form="Attendance" />
+      <Month code={code} />
+    </div>
+  )
+}
+
+function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
+  const thisMonth = officeToday().slice(0, 7)
+  const [month, setMonth] = useState(thisMonth)
+  const { data, error, refetch } = useQuery(attendanceMonthQuery(code, month))
+  const move = (days: number) => () =>
+    setMonth(addDays(`${month}-01`, days).slice(0, 7))
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StepButtons
+          unit="month"
+          label={formatDate(`${month}-01`).slice(2)}
+          onBack={move(-1)}
+          onForward={month < thisMonth ? move(31) : undefined}
+        />
+        {isOwn && data?.hasTeam && (
+          <Link
+            to="/attendance/team"
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            Team
+          </Link>
+        )}
+        {!isOwn && data && <PersonName name={data.employee.fullName} />}
+      </div>
+      {error ? (
+        <LoadProblem error={error} retry={refetch} />
+      ) : data ? (
+        <>
+          <Totals {...data} />
+          <Days days={data.days} />
+        </>
+      ) : (
+        <Skeleton className="h-64" aria-label="Loading" />
+      )}
+    </>
+  )
+}
+
+function Totals({ totals, shift }: AttendanceMonth) {
+  const rows = [
+    ["Present", formatDays(totals.present)],
+    ["Absent", formatDays(totals.absent)],
+    ["On leave", formatDays(totals.leave)],
+    ["Late", formatCount(totals.late, "time", "times")],
+    ...(totals.missing > 0
+      ? [["Punch missing", formatDays(totals.missing)]]
+      : []),
+  ]
+  return (
+    <Card role="group" aria-label="Summary">
+      <CardHeader className="border-b">
+        <CardTitle>Summary</CardTitle>
+        <CardDescription>
+          {shift.name}, {describeTimes(shift)}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
+  )
+}
+
+function Days({ days }: Pick<AttendanceMonth, "days">) {
+  return (
+    <ListCard title="Days" empty="No days are counted in this month.">
+      {days.map((day) => (
+        <div role="listitem" key={day.date}>
+          <Item variant="outline" size="sm">
+            <ItemContent className="min-w-0">
+              <ItemTitle>
+                {weekdays[new Date(day.date).getUTCDay()]},{" "}
+                {formatDate(day.date).replace(/ \d+$/, "")}
+              </ItemTitle>
+              <ItemDescription>{describeDay(day)}</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <StatusBadge status={statusOf(day)} />
+            </ItemActions>
+          </Item>
+        </div>
+      ))}
+    </ListCard>
+  )
+}

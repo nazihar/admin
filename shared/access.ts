@@ -14,6 +14,7 @@ export const sections = [
   "background",
   "consent",
   "leave",
+  "attendance",
   "hrOnly",
 ] as const
 export type Section = (typeof sections)[number]
@@ -60,6 +61,7 @@ const levels: Record<Section, Record<Relation, Level>> = {
   background: { self: "suggest", manager: "none", hr: "edit", other: "none" },
   consent: { self: "view", manager: "none", hr: "edit", other: "none" },
   leave: { self: "view", manager: "view", hr: "edit", other: "none" },
+  attendance: { self: "view", manager: "view", hr: "edit", other: "none" },
   hrOnly: { self: "none", manager: "none", hr: "edit", other: "none" },
 }
 

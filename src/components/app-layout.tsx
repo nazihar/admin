@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import {
   CalendarDaysIcon,
+  ClockIcon,
   HistoryIcon,
   HouseIcon,
   InboxIcon,
@@ -41,6 +42,7 @@ function linksFor({ roles, employee }: Me) {
     },
     isHr && { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
     employee && { to: "/leave", label: "Leave", icon: CalendarDaysIcon },
+    employee && { to: "/attendance", label: "Attendance", icon: ClockIcon },
     { to: "/requests", label: "Requests", icon: InboxIcon },
     roles.includes("admin") && {
       to: "/users",
@@ -62,6 +64,7 @@ const otherTitles = [
   ["/requests/", "Request"],
   ["/leave/new", "Request leave"],
   ["/leave/calendar", "Leave calendar"],
+  ["/attendance/team", "Team attendance"],
   ["/users/", "User"],
   ["/settings/fields/", "Custom field"],
   ["/settings/leave", "Leave settings"],
