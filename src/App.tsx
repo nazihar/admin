@@ -6,6 +6,7 @@ import { ActivityPage } from "@/pages/activity"
 import { EditRecordPage } from "@/pages/edit-record"
 import { EmployeePage } from "@/pages/employee"
 import { EmployeesPage } from "@/pages/employees"
+import { ExportEmployeesPage } from "@/pages/export-employees"
 import { HomePage } from "@/pages/home"
 import { ImportEmployeesPage } from "@/pages/import-employees"
 import { NewEmployeePage } from "@/pages/new-employee"
@@ -32,6 +33,7 @@ export function App() {
             <Route path="/activity" element={<ActivityPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/employees/new" element={<NewEmployeePage />} />
+            <Route path="/employees/export" element={<ExportEmployeesPage />} />
             <Route path="/employees/import" element={<ImportEmployeesPage />} />
             <Route path="/employees/:code" element={<EmployeePage />} />
             <Route

@@ -7,7 +7,7 @@ import { officialIdLabels, roleLabels } from "./labels"
 import { recordForms } from "./record-fields"
 
 export const activityKindLabels: Record<ActivityKind, string> = {
-  looked: "Looked at details",
+  looked: "Views and exports",
   records: "Records",
   requests: "Requests",
   logins: "Logins and roles",
@@ -17,6 +17,7 @@ export const activityKindLabels: Record<ActivityKind, string> = {
 const actionWords: Record<ActivityAction, string> = {
   "employee.viewed": "Opened private details",
   "official_id.revealed": "Showed an ID number",
+  "employees.exported": "Exported employees to Excel",
   "request.viewed": "Opened a request",
   "employee.added": "Added the employee",
   "employee.edited": "Changed the record",
@@ -47,6 +48,8 @@ const names: Record<string, string> = {
   ),
   ...officialIdLabels,
   ...roleLabels,
+  work: "Work details",
+  left: "People who have left",
   personalContact: "Personal contact",
   personal: "Personal details",
   background: "Background",
