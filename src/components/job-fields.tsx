@@ -11,11 +11,11 @@ import { fieldProblem } from "@/lib/api"
 import { employmentTypeLabels } from "@/lib/labels"
 import type { JobChange } from "../../shared/editing"
 import type {
-  Choice,
   EmployeeSummary,
   NewEmployeeOptions,
 } from "../../shared/employees"
 import { employmentTypes } from "../../shared/employment"
+import type { ListEntry } from "../../shared/lists"
 
 type Job = Omit<JobChange, "effectiveFrom">
 
@@ -24,7 +24,11 @@ const typeItems = employmentTypes.map((value) => ({
   label: employmentTypeLabels[value],
 }))
 
-const asOption = ({ id, name }: Choice) => ({ value: id, label: name })
+/** Entries that are switched off stay only where they are already used. */
+const usable = (entries: ListEntry[], current?: string | null) =>
+  entries
+    .filter(({ id, active }) => active || id === current)
+    .map(({ id, name }) => ({ value: id, label: name }))
 
 /** The job part of the forms for a new employee and for a job change. */
 export function JobFields({
@@ -54,7 +58,7 @@ export function JobFields({
         <SearchSelect
           id="departmentId"
           defaultValue={current?.departmentId}
-          options={options.departments.map(asOption)}
+          options={usable(options.departments, current?.departmentId)}
           placeholder="Search departments"
           required
         />
@@ -67,7 +71,7 @@ export function JobFields({
         <SearchSelect
           id="designationId"
           defaultValue={current?.designationId}
-          options={options.designations.map(asOption)}
+          options={usable(options.designations, current?.designationId)}
           placeholder="Search designations"
           required
         />
@@ -103,7 +107,7 @@ export function JobFields({
         <SearchSelect
           id="locationId"
           defaultValue={current?.locationId}
-          options={options.locations.map(asOption)}
+          options={usable(options.locations, current?.locationId)}
           placeholder="Search locations"
         />
       </FormField>

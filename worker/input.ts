@@ -15,6 +15,9 @@ const refusalsByConstraint: Record<string, () => Refusal> = {
   employees_number_unique: () => new Refusal("number_taken", ["number"]),
   employees_company_email_key: () =>
     new Refusal("email_taken", ["companyEmail"]),
+  departments_name_key: () => new Refusal("name_taken", ["name"]),
+  designations_name_key: () => new Refusal("name_taken", ["name"]),
+  locations_name_key: () => new Refusal("name_taken", ["name"]),
   job_history_department_id_departments_id_fk: () =>
     new Refusal("invalid", ["departmentId"]),
   job_history_designation_id_designations_id_fk: () =>

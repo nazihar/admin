@@ -28,6 +28,7 @@ for (const path of [
   "/employees/NZ-0008/edit/work",
   "/employees/NZ-0008/edit/emergency-contacts",
   "/employees/NZ-0008/edit/job",
+  "/settings",
   "/sign-in",
 ]) {
   test(`${path} fits the screen`, async ({ page }) => {
@@ -157,6 +158,30 @@ test("planning a job change and cancelling it", async ({ page }, testInfo) => {
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: /^Cancel the change/ }).click()
   await expect(page.getByText("Planned")).toHaveCount(0)
+})
+
+test("managing the department list", async ({ page }, testInfo) => {
+  const name = `Department ${testInfo.project.name}`
+  await page.goto("/settings")
+  const card = page.getByRole("group", { name: "Departments" })
+  await card.getByLabel("New department").fill(name)
+  await card.getByRole("button", { name: "Add", exact: true }).click()
+
+  await card.getByRole("button", { name: `Change ${name}` }).click()
+  await page.getByRole("menuitem", { name: "Rename" }).click()
+  await page.getByLabel("Name", { exact: true }).fill(`${name} two`)
+  await page.getByRole("button", { name: "Save name" }).click()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+
+  await card.getByRole("button", { name: `Change ${name} two` }).click()
+  await page.getByRole("menuitem", { name: "Switch off" }).click()
+  await expect(
+    card.getByRole("listitem").filter({ hasText: `${name} two` })
+  ).toContainText("Off")
+
+  await page.goto("/employees/new")
+  await page.getByLabel("Department").fill(name)
+  await expect(page.getByText("No results found.")).toBeVisible()
 })
 
 test("employees can edit only their emergency contacts", async ({

@@ -6,6 +6,7 @@ import {
   type EmploymentStatus,
   type EmploymentType,
 } from "./employment"
+import type { Lists } from "./lists"
 import { optionalText, phone } from "./profile"
 
 /** The short form HR fills in. Everything else can be added to the record later. */
@@ -103,11 +104,4 @@ export type EmployeeRecord = {
   }
 }
 
-export type Choice = { id: string; name: string }
-
-export type NewEmployeeOptions = {
-  nextNumber: number
-  departments: Choice[]
-  designations: Choice[]
-  locations: Choice[]
-}
+export type NewEmployeeOptions = Lists & { nextNumber: number }

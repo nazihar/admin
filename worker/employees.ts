@@ -30,18 +30,15 @@ import {
   type NewEmployeeOptions,
   type StatusEntry,
 } from "../shared/employees"
-import type { Actor } from "./actor"
+import { requireHr, type Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
+import { getLists } from "./lists"
 import { Refusal } from "./refusal"
 
 /** Opening these on someone else's record is written to the activity log. */
 const loggedSections = ["personalContact", "personal"] as const
-
-const requireHr = (actor: Actor) => {
-  if (!actor.roles.includes("hr")) throw new Refusal("not_allowed")
-}
 
 export async function getMe(db: Database, actor: Actor): Promise<Me> {
   const [row] = await db
@@ -282,23 +279,13 @@ export async function getNewEmployeeOptions(
 ): Promise<NewEmployeeOptions> {
   requireHr(actor)
 
-  const choices = (
-    table: typeof departments | typeof designations | typeof locations
-  ) =>
-    db
-      .select({ id: table.id, name: table.name })
-      .from(table)
-      .where(eq(table.active, true))
-      .orderBy(asc(table.name))
   const [{ highest }] = await db
     .select({ highest: max(employees.number) })
     .from(employees)
 
   return {
     nextNumber: (highest ?? 0) + 1,
-    departments: await choices(departments),
-    designations: await choices(designations),
-    locations: await choices(locations),
+    ...(await getLists(db, actor)),
   }
 }
 

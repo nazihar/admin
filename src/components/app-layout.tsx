@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { UserPlusIcon, UsersIcon } from "lucide-react"
+import { SettingsIcon, UserPlusIcon, UsersIcon } from "lucide-react"
 import { Link, Navigate, Outlet, useLocation } from "react-router"
 
 import { LoadProblem } from "@/components/load-problem"
@@ -26,6 +26,7 @@ function linksFor(me: Me) {
     ? [
         { to: "/", label: "Employees", icon: UsersIcon },
         { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
+        { to: "/settings", label: "Settings", icon: SettingsIcon },
       ]
     : [{ to: "/", label: "Directory", icon: UsersIcon }]
 }
