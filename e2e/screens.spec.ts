@@ -284,6 +284,38 @@ test("suggesting a change, and HR deciding", async ({
   }
 })
 
+test("suggesting education, and HR approving", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const number = testInfo.project.name === "phone" ? 5 : 8
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+
+  await signInAs(number)
+  await page.goto(`/employees/NZ-000${number}`)
+  await page.getByRole("link", { name: "Suggest a change: Background" }).click()
+  await page.getByRole("button", { name: "Add education" }).click()
+  await page.getByLabel("Qualification").fill("Sample diploma")
+  await page.getByLabel("Institution").fill("Example College")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Send to HR" }).click()
+  await expect(page).toHaveURL(/\/requests\/.+/)
+
+  await signInAs(1)
+  await page.reload()
+  await expect(page.getByText("Sample diploma")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Approve" }).click()
+  await expect(page.getByText("Approved", { exact: true })).toBeVisible()
+  await page.goto(`/employees/NZ-000${number}`)
+  await expect(page.getByText("Sample diploma")).toBeVisible()
+})
+
 test("managing the department list", async ({ page }, testInfo) => {
   const name = `Department ${testInfo.project.name}`
   await page.goto("/settings")
@@ -346,7 +378,7 @@ test("employees can change only what is theirs to change", async ({
   await expect(page.getByText("Personal details")).toBeVisible()
   await expect(
     page.getByRole("link", { name: /^(Edit|Change|Suggest a change):/ })
-  ).toHaveCount(3)
+  ).toHaveCount(4)
 
   await page.goto("/employees/NZ-0003/edit/work")
   await expect(page.getByText("Not available to you")).toBeVisible()

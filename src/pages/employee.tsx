@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { BackgroundList } from "@/components/background-lists"
 import { LoadProblem } from "@/components/load-problem"
 import { OfficialId } from "@/components/official-ids"
 import { PersonAvatar, PersonName } from "@/components/person"
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils"
 import { formatDate, formatDay } from "@/lib/format"
 import { employmentTypeLabels, officialIdLabels } from "@/lib/labels"
 import type { Background } from "../../shared/background"
+import type { SuggestSection } from "../../shared/suggestions"
 import type { EmployeeRecord, JobEntry } from "../../shared/employees"
 import { officialIdFields } from "../../shared/official-ids"
 import { officeToday } from "../../shared/today"
@@ -77,49 +79,18 @@ function Details({ rows }: { rows: Row[] }) {
 }
 
 /** From one date to another, when only one of them may be known. */
-function period(from: string | null, to: string | null): string | null {
-  if (from && to) return `${formatDate(from)} to ${formatDate(to)}`
-  if (from) return `From ${formatDate(from)}`
-  return to && `Until ${formatDate(to)}`
-}
-
 function BackgroundDetails({ education, employers }: Background) {
   if (education.length + employers.length === 0) return <NotAdded />
 
-  const lists = [
-    {
-      title: "Education",
-      entries: education.map((entry) => [
-        entry.qualification,
-        entry.institution,
-        entry.year,
-      ]),
-    },
-    {
-      title: "Past employers",
-      entries: employers.map((entry) => [
-        entry.company,
-        entry.designation,
-        period(entry.startedOn, entry.endedOn),
-      ]),
-    },
-  ]
   return (
     <div className="grid gap-4 text-sm sm:grid-cols-2">
-      {lists.map(({ title, entries }) => (
+      {[
+        { title: "Education", entries: education },
+        { title: "Past employers", entries: employers },
+      ].map(({ title, entries }) => (
         <div key={title} className="min-w-0">
           <h3 className="text-xs text-muted-foreground">{title}</h3>
-          {entries.length === 0 && <NotAdded />}
-          <ul className="flex flex-col gap-2">
-            {entries.map(([name, ...rest], index) => (
-              <li key={index} className="break-words">
-                {name}
-                <div className="text-xs text-muted-foreground">
-                  {rest.filter(Boolean).join(", ")}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <BackgroundList entries={entries} />
         </div>
       ))}
     </div>
@@ -203,7 +174,7 @@ function Record({ record }: { record: EmployeeRecord }) {
     to: `/employees/${identity.code}/edit/${form}`,
     label,
   })
-  const suggestOrEdit = (section: "personalContact" | "personal") =>
+  const suggestOrEdit = (section: SuggestSection) =>
     isHr
       ? link(section)
       : record.relation === "self" && link(section, "Suggest a change")
@@ -366,7 +337,7 @@ function Record({ record }: { record: EmployeeRecord }) {
       )}
 
       {record.background && (
-        <Section title="Background" edit={isHr && link("background")}>
+        <Section title="Background" edit={suggestOrEdit("background")}>
           <BackgroundDetails {...record.background} />
         </Section>
       )}

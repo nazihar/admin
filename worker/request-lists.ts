@@ -14,6 +14,7 @@ import type {
   RequestLists,
   RequestSummary,
 } from "../shared/requests"
+import type { SuggestedValue } from "../shared/suggestions"
 import type { Actor } from "./actor"
 import type { Database } from "./database"
 import { parseInput } from "./input"
@@ -23,6 +24,7 @@ import {
   currentValues,
   isSuggestSection,
 } from "./requests"
+import { isSameValue } from "./same-value"
 
 const shownHistory = 50
 
@@ -168,14 +170,19 @@ export async function getRequest(
     })
   }
 
-  const text = (value: unknown) => (value == null ? null : String(value))
+  const shown = (value: unknown) =>
+    value == null || Array.isArray(value)
+      ? ((value ?? null) as SuggestedValue)
+      : String(value)
   return {
     ...summary,
     changes: fields.map((field) => ({
       field,
-      before: text(row.before[field]),
-      after: text(row.after[field]),
-      ...(now[field] !== row.before[field] ? { now: text(now[field]) } : {}),
+      before: shown(row.before[field]),
+      after: shown(row.after[field]),
+      ...(isSameValue(now[field], row.before[field])
+        ? {}
+        : { now: shown(now[field]) }),
     })),
     reason: row.reason,
     decidedBy: row.deciderName ?? row.deciderEmail,

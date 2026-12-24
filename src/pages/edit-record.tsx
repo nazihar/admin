@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
-import { BackgroundForm } from "@/components/background-form"
+import { BackgroundFields, BackgroundForm } from "@/components/background-form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -45,11 +45,11 @@ import {
   startingValues,
   type RecordField,
 } from "@/lib/record-fields"
-import { officialIdLabels } from "@/lib/labels"
+import { officialIdLabels, suggestSectionLabels } from "@/lib/labels"
 import { readText, useRecordForm } from "@/lib/record-form"
 import { buttonTones, statuses } from "@/lib/status"
 import type { EditablePart } from "../../shared/editing"
-import type { SuggestSection } from "../../shared/profile"
+import type { SuggestSection } from "../../shared/suggestions"
 import {
   officialIdFields,
   type OfficialIdChanges,
@@ -86,7 +86,7 @@ const isPart = (form: string): form is EditablePart =>
   Object.hasOwn(recordForms, form)
 
 const isSuggestable = (form: string): form is SuggestSection =>
-  form === "personalContact" || form === "personal"
+  Object.hasOwn(suggestSectionLabels, form)
 
 export function EditRecordPage() {
   const { code = "", form = "" } = useParams()
@@ -147,27 +147,40 @@ function SuggestForm({
   const navigate = useNavigate()
   const { mutate, error, isPending, reset } = useSuggestChange(section)
   const recordPath = `/employees/${record.identity.code}`
+  const goBack = () => void navigate(recordPath)
+  const shared = {
+    record,
+    label: "Send to HR",
+    onChange: () => {
+      if (error) reset()
+    },
+    footerProps: { error, isPending, cancelTo: recordPath },
+  }
+  const send = (changes: Record<string, unknown>) =>
+    mutate(changes, {
+      onSuccess: ({ id }) => void navigate(`/requests/${id}`),
+      onError: (error) => {
+        if (error instanceof Refused && error.code === "nothing_changed") {
+          goBack()
+        }
+      },
+    })
 
   return (
     <>
       <p className="text-sm text-muted-foreground">
         HR checks your changes before they appear on your record.
       </p>
-      <FieldsForm
-        record={record}
-        part={section}
-        label="Send to HR"
-        onUnchanged={() => void navigate(recordPath)}
-        onSave={(changes) =>
-          mutate(changes, {
-            onSuccess: ({ id }) => void navigate(`/requests/${id}`),
-          })
-        }
-        onChange={() => {
-          if (error) reset()
-        }}
-        footerProps={{ error, isPending, cancelTo: recordPath }}
-      />
+      {section === "background" ? (
+        <BackgroundFields {...shared} onSave={send} />
+      ) : (
+        <FieldsForm
+          {...shared}
+          part={section}
+          onUnchanged={goBack}
+          onSave={send}
+        />
+      )}
     </>
   )
 }

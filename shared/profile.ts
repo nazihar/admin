@@ -36,10 +36,3 @@ export const personal = z.strictObject({
     .nullable(),
   religion: optionalText(50),
 })
-
-/** Sections that hold one row for each employee. Background lists come later. */
-export const suggestedChanges = {
-  personalContact: personalContact.partial(),
-  personal: personal.partial(),
-}
-export type SuggestSection = keyof typeof suggestedChanges

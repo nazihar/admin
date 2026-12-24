@@ -1,4 +1,5 @@
 import type { CustomFieldKind } from "../../shared/custom-fields"
+import type { SuggestSection } from "../../shared/suggestions"
 import type { Role } from "../../shared/access"
 import type { RecordDetail } from "../../shared/home"
 import type { OfficialIdField } from "../../shared/official-ids"
@@ -31,4 +32,15 @@ export const customFieldKindLabels: Record<CustomFieldKind, string> = {
   text: "Text",
   date: "Date",
   choice: "List to choose from",
+}
+
+export const suggestSectionLabels: Record<SuggestSection, string> = {
+  personalContact: "Personal contact",
+  personal: "Personal details",
+  background: "Background",
+}
+
+export const backgroundLabels = {
+  education: "Education",
+  employers: "Past employers",
 }

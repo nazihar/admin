@@ -55,34 +55,46 @@ export async function getBackground(
   }
 }
 
+/** Replaces each list that is given. */
+export async function replaceBackground(
+  tx: Database,
+  employeeId: string,
+  { education, employers }: Partial<Background>
+): Promise<void> {
+  if (education) {
+    await tx
+      .delete(educationRecords)
+      .where(eq(educationRecords.employeeId, employeeId))
+    if (education.length > 0) {
+      await tx
+        .insert(educationRecords)
+        .values(education.map((entry) => ({ ...entry, employeeId })))
+    }
+  }
+  if (employers) {
+    await tx
+      .delete(previousEmployers)
+      .where(eq(previousEmployers.employeeId, employeeId))
+    if (employers.length > 0) {
+      await tx
+        .insert(previousEmployers)
+        .values(employers.map((entry) => ({ ...entry, employeeId })))
+    }
+  }
+}
+
 export async function saveBackground(
   context: Context,
   input: unknown
 ): Promise<void> {
   await context.db.transaction(async (tx) => {
     const { id: employeeId } = await openRecord(tx, context, ["background"])
-    const { education, employers } = parseInput(background, input)
-
-    await tx
-      .delete(educationRecords)
-      .where(eq(educationRecords.employeeId, employeeId))
-    await tx
-      .delete(previousEmployers)
-      .where(eq(previousEmployers.employeeId, employeeId))
-    if (education.length > 0) {
-      await tx
-        .insert(educationRecords)
-        .values(education.map((entry) => ({ ...entry, employeeId })))
-    }
-    if (employers.length > 0) {
-      await tx
-        .insert(previousEmployers)
-        .values(employers.map((entry) => ({ ...entry, employeeId })))
-    }
+    const lists = parseInput(background, input)
+    await replaceBackground(tx, employeeId, lists)
     await log(tx, context.actor, employeeId, "employee.edited", {
       part: "background",
-      education: education.length,
-      employers: employers.length,
+      education: lists.education.length,
+      employers: lists.employers.length,
     })
   })
 }

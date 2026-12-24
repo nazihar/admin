@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import {
   activityLog,
+  employees,
   personalContacts,
   personalDetails,
   requests,
@@ -10,41 +11,62 @@ import {
   users,
 } from "../db/schema"
 import { canSuggest } from "../shared/access"
-import { suggestedChanges, type SuggestSection } from "../shared/profile"
+import type { Background } from "../shared/background"
+import { suggestedChanges, type SuggestSection } from "../shared/suggestions"
 import type { Actor } from "./actor"
+import { getBackground, replaceBackground } from "./background"
 import type { Database } from "./database"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
+import { isSameValue } from "./same-value"
 
 type Values = Record<string, unknown>
 
 const tables = {
   personalContact: personalContacts,
   personal: personalDetails,
-} satisfies Record<SuggestSection, unknown>
+} satisfies Record<Exclude<SuggestSection, "background">, unknown>
 
 export function isSuggestSection(
   section: string | null
 ): section is SuggestSection {
-  return section !== null && Object.hasOwn(tables, section)
+  return section !== null && Object.hasOwn(suggestedChanges, section)
 }
 
-/** Locks the row so that two decisions can't overwrite each other. */
+/** Locks the values so that two decisions can't overwrite each other. */
 export async function currentValues(
   db: Database,
   section: SuggestSection,
   employeeId: string,
   fields: string[]
 ): Promise<Values> {
+  const row = await findValues(db, section, employeeId)
+  return Object.fromEntries(
+    fields.map((field) => [field, row?.[field] ?? null])
+  )
+}
+
+async function findValues(
+  db: Database,
+  section: SuggestSection,
+  employeeId: string
+): Promise<Values | undefined> {
+  if (section === "background") {
+    // The lists have no row of their own, so editing them locks the employee.
+    await db
+      .select({ id: employees.id })
+      .from(employees)
+      .where(eq(employees.id, employeeId))
+      .for("update")
+    return getBackground(db, employeeId)
+  }
   const table = tables[section]
   const [row] = await db
     .select()
     .from(table)
     .where(eq(table.employeeId, employeeId))
     .for("update")
-  return Object.fromEntries(
-    fields.map((field) => [field, (row as Values | undefined)?.[field] ?? null])
-  )
+  return row
 }
 
 export async function suggestChange(
@@ -73,7 +95,8 @@ export async function suggestChange(
     )
     const changed = Object.keys(values).filter(
       (field) =>
-        values[field] !== undefined && values[field] !== existing[field]
+        values[field] !== undefined &&
+        !isSameValue(values[field], existing[field])
     )
     if (changed.length === 0) throw new Refusal("nothing_changed")
 
@@ -191,7 +214,7 @@ export async function decideProfileChange(
       const fields = Object.keys(request.after)
       const existing = await currentValues(tx, section, employeeId, fields)
       const changedMeanwhile = fields.some(
-        (field) => existing[field] !== request.before[field]
+        (field) => !isSameValue(existing[field], request.before[field])
       )
       if (changedMeanwhile && !decision.evenIfRecordChanged) {
         throw new Refusal("record_changed")
@@ -233,6 +256,11 @@ async function saveValues(
   employeeId: string,
   values: Values
 ) {
+  if (section === "background") {
+    // Checked when it was sent, so it has the right shape.
+    await replaceBackground(db, employeeId, values as Partial<Background>)
+    return
+  }
   const changes = { ...values, updatedAt: new Date() }
 
   if (section === "personalContact") {

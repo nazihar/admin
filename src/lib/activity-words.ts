@@ -3,7 +3,12 @@ import {
   type ActivityEntry,
   type ActivityKind,
 } from "../../shared/activity"
-import { officialIdLabels, roleLabels } from "./labels"
+import {
+  backgroundLabels,
+  officialIdLabels,
+  roleLabels,
+  suggestSectionLabels,
+} from "./labels"
 import { recordForms } from "./record-fields"
 
 export const activityKindLabels: Record<ActivityKind, string> = {
@@ -52,9 +57,9 @@ const names: Record<string, string> = {
   ...roleLabels,
   work: "Work details",
   left: "People who have left",
-  personalContact: "Personal contact",
-  personal: "Personal details",
-  background: "Background",
+  ...suggestSectionLabels,
+  ...backgroundLabels,
+  customFields: "More details",
   emergencyContacts: "Emergency contacts",
   departments: "Departments",
   designations: "Designations",

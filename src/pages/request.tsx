@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { CheckIcon, XIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
+import { BackgroundList } from "@/components/background-lists"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
@@ -37,9 +38,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { Refused, requestQuery, useAnswerRequest } from "@/lib/api"
 import { formatDate, formatDay } from "@/lib/format"
+import { backgroundLabels, suggestSectionLabels } from "@/lib/labels"
 import { recordForms } from "@/lib/record-fields"
 import { buttonTones, statuses } from "@/lib/status"
 import type { RequestDetails } from "../../shared/requests"
+import type { SuggestedValue } from "../../shared/suggestions"
 
 export function RequestPage() {
   const { id = "" } = useParams()
@@ -57,7 +60,7 @@ export function RequestPage() {
           <BreadcrumbSeparator />
           <BreadcrumbItem>
             <BreadcrumbPage>
-              {request ? recordForms[request.section].title : "Request"}
+              {request ? suggestSectionLabels[request.section] : "Request"}
             </BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
@@ -88,10 +91,19 @@ function RequestCard({ request }: { request: RequestDetails }) {
   const { employee, section, status, changes, decidedAt } = request
   const { mutate, error, isPending } = useAnswerRequest(request.id)
   const [isRefusing, setIsRefusing] = useState(false)
-  const { title, fields } = recordForms[section]
+  const title = suggestSectionLabels[section]
+  const fields =
+    section === "background"
+      ? Object.entries(backgroundLabels).map(([name, label]) => ({
+          name,
+          label,
+          kind: "list",
+        }))
+      : recordForms[section].fields
   const recordChanged = changes.some((change) => change.now !== undefined)
 
-  const show = (name: string, value: string | null) => {
+  const show = (name: string, value: SuggestedValue) => {
+    if (Array.isArray(value)) return <BackgroundList entries={value} />
     if (value === null) {
       return <span className="text-muted-foreground">Not added</span>
     }

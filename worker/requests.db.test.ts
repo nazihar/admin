@@ -13,6 +13,7 @@ import {
 import { freshDatabase } from "../db/test-database"
 import type { Role } from "../shared/access"
 import type { Actor } from "./actor"
+import { getBackground, replaceBackground } from "./background"
 import { Refusal } from "./refusal"
 import { decideProfileChange, suggestChange, withdrawRequest } from "./requests"
 
@@ -121,6 +122,68 @@ describe("sending a request", () => {
         suggestChange(db, worker, "personal", { religion: "Sample" })
       )
     ).toBe("accepted")
+  })
+})
+
+describe("education and past employers", () => {
+  const degree = {
+    qualification: "Sample degree",
+    institution: "Example University",
+    year: 2015,
+  }
+  const school = { ...degree, qualification: "Sample school", year: null }
+  const employer = {
+    company: "Example Ltd",
+    designation: null,
+    startedOn: "2020-01-01",
+    endedOn: null,
+  }
+
+  it("replaces only the lists that changed", async () => {
+    const { employeeId } = worker
+    await replaceBackground(db, employeeId, {
+      education: [degree],
+      employers: [employer],
+    })
+    const id = await suggestChange(db, worker, "background", {
+      education: [school, degree],
+      employers: [employer],
+    })
+    const [request] = await db
+      .select()
+      .from(requests)
+      .where(eq(requests.id, id))
+    expect(request.before).toEqual({ education: [degree] })
+
+    await decideProfileChange(db, hr, id, approve)
+    expect(await getBackground(db, employeeId)).toEqual({
+      education: [degree, school],
+      employers: [employer],
+    })
+  })
+
+  it("refuses the same lists in another order", async () => {
+    await replaceBackground(db, worker.employeeId, {
+      education: [degree, school],
+    })
+    expect(
+      await codeOf(
+        suggestChange(db, worker, "background", {
+          education: [school, degree],
+          employers: [],
+        })
+      )
+    ).toBe("nothing_changed")
+  })
+
+  it("notices that HR changed the list meanwhile", async () => {
+    const id = await suggestChange(db, worker, "background", {
+      education: [degree],
+    })
+    await replaceBackground(db, worker.employeeId, { education: [school] })
+    expect(await codeOf(decideProfileChange(db, hr, id, approve))).toBe(
+      "record_changed"
+    )
   })
 })
 

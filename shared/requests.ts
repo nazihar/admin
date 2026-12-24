@@ -1,5 +1,5 @@
 import type { PersonLink } from "./employees"
-import type { SuggestSection } from "./profile"
+import type { SuggestedValue, SuggestSection } from "./suggestions"
 
 export type RequestStatus = "pending" | "approved" | "refused" | "withdrawn"
 
@@ -25,10 +25,10 @@ export type RequestLists = {
 export type RequestDetails = RequestSummary & {
   changes: {
     field: string
-    before: string | null
-    after: string | null
+    before: SuggestedValue
+    after: SuggestedValue
     /** Only while it waits, and only if the record changed after sending. */
-    now?: string | null
+    now?: SuggestedValue
   }[]
   reason: string | null
   /** The decider's name, or their email if they are not an employee. */

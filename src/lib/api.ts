@@ -32,7 +32,7 @@ import type {
   OfficialIdField,
 } from "../../shared/official-ids"
 import type { RequestDetails, RequestLists } from "../../shared/requests"
-import type { SuggestSection } from "../../shared/profile"
+import type { SuggestSection } from "../../shared/suggestions"
 import type { UserEntry } from "../../shared/users"
 import type { Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
