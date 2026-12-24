@@ -1,4 +1,9 @@
+import { readFile } from "node:fs/promises"
+
 import { expect, test, type Page } from "@playwright/test"
+import { readSheet } from "read-excel-file/universal-single-thread"
+
+import { makeExcel } from "../src/lib/excel"
 
 let problems: string[]
 
@@ -25,6 +30,7 @@ for (const path of [
   "/",
   "/employees",
   "/employees/new",
+  "/employees/import",
   "/employees/NZ-0008",
   "/employees/NZ-0008/edit/work",
   "/employees/NZ-0008/edit/emergency-contacts",
@@ -376,6 +382,69 @@ test("the home page leads to a record that needs details", async ({
   }
   await page.getByRole("link", { name: "Employees" }).first().click()
   await expect(page.getByLabel("Search employees")).toBeVisible()
+})
+
+test("importing people from Excel", async ({ page }, testInfo) => {
+  const first = testInfo.project.name === "phone" ? 501 : 601
+  await page.goto("/employees/import")
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download template" }).click()
+  const template = await readSheet(
+    await readFile(await (await download).path())
+  )
+  const headers = template[0].map(String)
+
+  const excel = async (answers: Record<string, string>[]) => ({
+    name: "people.xlsx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(
+      await (
+        await makeExcel([
+          {
+            sheet: "Employees",
+            widths: [],
+            rows: [
+              headers,
+              ...answers.map((person) =>
+                headers.map((header) => person[header] ?? "")
+              ),
+            ],
+          },
+        ])
+      ).arrayBuffer()
+    ),
+  })
+  const person = (number: number, changes = {}) => ({
+    "Employee ID": `NZ-0${number}`,
+    "Full name": `Imported Sample ${number}`,
+    "Company email": `import${number}@example.com`,
+    "Primary mobile": "01000 000000",
+    "Joining date": "31/01/2024",
+    Department: "IT",
+    Designation: `Tester ${first}`,
+    "Employment type": "Permanent",
+    Status: "Confirmed",
+    ...changes,
+  })
+
+  await page
+    .getByLabel("Excel file")
+    .setInputFiles(await excel([person(first, { "Joining date": "soon" })]))
+  await expect(
+    page.getByText("Row 2: Joining date is missing or not valid.")
+  ).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await page
+    .getByLabel("Excel file")
+    .setInputFiles(await excel([person(first), person(first + 1)]))
+  await expect(page.getByText(`Tester ${first}`)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Import 2 people" }).click()
+
+  await expect(page).toHaveURL("/employees")
+  await page.getByLabel("Search employees").fill(`Imported Sample ${first + 1}`)
+  await expect(page.getByRole("status")).toHaveText("1 person")
 })
 
 test("an admin switches a login off and on, and gives a role", async ({

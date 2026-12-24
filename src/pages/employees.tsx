@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { SearchIcon, UserPlusIcon, XIcon } from "lucide-react"
+import { SearchIcon, UploadIcon, UserPlusIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { FacetedFilter } from "@/components/faceted-filter"
@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/table"
 import { employeesQuery, useIsHr } from "@/lib/api"
 import { findEmployees, type Filters } from "@/lib/find-employees"
+import { cn } from "@/lib/utils"
 import { badgeTones, statuses } from "@/lib/status"
 import type { EmployeeSummary } from "../../shared/employees"
 import { employmentStatuses } from "../../shared/employment"
@@ -125,10 +126,19 @@ function EmployeeList({ everyone }: { everyone: EmployeeSummary[] }) {
           )}
         </div>
         {isHr && (
-          <Link to="/employees/new" className={buttonVariants()}>
-            <UserPlusIcon />
-            Add employee
-          </Link>
+          <div className="flex justify-end gap-2">
+            <Link
+              to="/employees/import"
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              <UploadIcon />
+              Import
+            </Link>
+            <Link to="/employees/new" className={buttonVariants()}>
+              <UserPlusIcon />
+              Add employee
+            </Link>
+          </div>
         )}
       </div>
 
