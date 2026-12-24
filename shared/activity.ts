@@ -27,6 +27,7 @@ export const activityActions = {
   "leave.corrected": "records",
   "request.sent": "requests",
   "request.withdrawn": "requests",
+  "leave.cancelled": "requests",
   "request.approved": "requests",
   "request.refused": "requests",
   "user.invited": "logins",

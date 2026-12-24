@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "react-router"
 
 import { LoadProblem } from "@/components/load-problem"
 import {
@@ -11,7 +12,7 @@ import {
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { employeeLeaveQuery } from "@/lib/api"
-import { formatDate, formatDays } from "@/lib/format"
+import { formatDate, formatDays, formatLeave } from "@/lib/format"
 import { leaveEntryLabels } from "@/lib/labels"
 import type { LeaveBalance, LeaveEntry } from "../../shared/leave"
 
@@ -26,7 +27,7 @@ export function LeaveBalances({ code }: { code: string }) {
   ))
 }
 
-function BalanceCard({ type, left, entries }: LeaveBalance) {
+function BalanceCard({ type, left, waiting, entries }: LeaveBalance) {
   return (
     <Card role="group" aria-label={type.name}>
       <CardHeader className="border-b">
@@ -37,6 +38,7 @@ function BalanceCard({ type, left, entries }: LeaveBalance) {
             : type.grant === "earned"
               ? "Unused days carry over"
               : "For this calendar year"}
+          {waiting > 0 && `, ${formatDays(waiting)} waiting for an answer`}
         </CardDescription>
         {left !== null && (
           <CardAction className="font-medium">
@@ -59,13 +61,26 @@ function BalanceCard({ type, left, entries }: LeaveBalance) {
   )
 }
 
-function Entry({ kind, days, note, date }: LeaveEntry) {
+function Entry({ kind, days, note, date, leave }: LeaveEntry) {
   return (
     <li className="flex items-start justify-between gap-4">
       <div className="min-w-0">
-        <p>{leaveEntryLabels[kind]}</p>
+        <p>
+          {leave ? (
+            <Link
+              to={`/requests/${leave.requestId}`}
+              className="underline underline-offset-4"
+            >
+              {leaveEntryLabels[kind]}
+            </Link>
+          ) : (
+            leaveEntryLabels[kind]
+          )}
+        </p>
         <p className="text-xs break-words text-muted-foreground">
-          {[formatDate(date), note].filter(Boolean).join(", ")}
+          {leave
+            ? formatLeave({ ...leave, halfDay: null })
+            : [formatDate(date), note].filter(Boolean).join(", ")}
         </p>
       </div>
       <span className="shrink-0 tabular-nums">

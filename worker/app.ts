@@ -40,6 +40,7 @@ import { exportEmployees } from "./export"
 import { getHome } from "./home"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
+import { cancelLeave, decideLeave, requestLeave } from "./leave-requests"
 import { correctBalance, getEmployeeLeave } from "./leave"
 import {
   addHoliday,
@@ -55,6 +56,7 @@ import { Refusal } from "./refusal"
 import { getRequest, listRequests } from "./request-lists"
 import {
   decideProfileChange,
+  kindOfRequest,
   parseDecision,
   suggestChange,
   withdrawRequest,
@@ -308,7 +310,7 @@ export function createApp({ identify, openDatabase }: Services) {
   })
 
   app.get("/requests", async (c) =>
-    c.json(await listRequests(c.var.db, c.var.actor))
+    c.json(await listRequests(c.var.db, c.var.actor, c.var.today))
   )
 
   app.post("/requests/:section", async (c) => {
@@ -319,13 +321,32 @@ export function createApp({ identify, openDatabase }: Services) {
   })
 
   app.get("/requests/:id", async (c) =>
-    c.json(await getRequest(c.var.db, c.var.actor, c.req.param("id")))
+    c.json(
+      await getRequest(c.var.db, c.var.actor, c.req.param("id"), c.var.today)
+    )
   )
 
   app.post("/requests/:id/decision", async (c) => {
     const id = parseInput(z.uuid(), c.req.param("id"))
     const decision = parseDecision(await input(c))
-    await decideProfileChange(c.var.db, c.var.actor, id, decision)
+    const { db, actor, today } = c.var
+    if ((await kindOfRequest(db, id)) === "leave") {
+      await decideLeave(db, actor, id, decision, today)
+    } else {
+      await decideProfileChange(db, actor, id, decision)
+    }
+    return c.body(null, 204)
+  })
+
+  app.post("/leave-requests", async (c) => {
+    const { db, actor, today } = c.var
+    const id = await requestLeave(db, actor, today, await input(c))
+    return c.json({ id }, 201)
+  })
+
+  app.post("/requests/:id/cancel", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await cancelLeave(c.var.db, c.var.actor, id, c.var.today)
     return c.body(null, 204)
   })
 

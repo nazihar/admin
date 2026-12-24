@@ -60,6 +60,7 @@ function linksFor({ roles, employee }: Me) {
 /** For pages that are not in the menu, by how their address starts. */
 const otherTitles = [
   ["/requests/", "Request"],
+  ["/leave/new", "Request leave"],
   ["/users/", "User"],
   ["/settings/fields/", "Custom field"],
   ["/settings/leave", "Leave settings"],

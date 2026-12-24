@@ -1,0 +1,241 @@
+import { eq } from "drizzle-orm"
+import { afterAll, beforeAll, expect, it } from "vitest"
+
+import { addSampleData, sampleSignIn } from "../db/sample-data"
+import {
+  employees,
+  holidays,
+  leaveTypes,
+  officeSettings,
+  requests,
+  users,
+} from "../db/schema"
+import { freshDatabase } from "../db/test-database"
+import { addDays } from "../shared/leave-days"
+import type { LeaveDetails, RequestLists } from "../shared/requests"
+import { findActor } from "./actor"
+import { correctBalance, getEmployeeLeave } from "./leave"
+import {
+  cancelLeave,
+  decideLeave,
+  getLeaveDetails,
+  requestLeave,
+} from "./leave-requests"
+import { Refusal } from "./refusal"
+import { getRequest, listRequests } from "./request-lists"
+import { withdrawRequest } from "./requests"
+
+const { db, close } = await freshDatabase()
+afterAll(close)
+
+// People in the sample data. The manager leads the team member and the admin.
+const hr = 1
+const colleague = 2
+const teamMember = 3
+const manager = 5
+const admin = 6
+// A Sunday, and a working day.
+const today = "2027-03-07"
+const approve = { approve: true } as const
+
+const actor = async (person: number, on = today) =>
+  (await findActor(db, sampleSignIn(person), on))!
+const typeId = async (name: string) =>
+  (await db.select().from(leaveTypes).where(eq(leaveTypes.name, name)))[0].id
+const ask = async (
+  person: number,
+  startsOn: string,
+  endsOn = startsOn,
+  { type = "Casual leave", halfDay = null as string | null, on = today } = {}
+) => {
+  const id = await requestLeave(db, await actor(person, on), on, {
+    typeId: await typeId(type),
+    startsOn,
+    endsOn,
+    halfDay,
+    note: null,
+  })
+  // It is saved with the real time, which is not the day of the test.
+  await db
+    .update(requests)
+    .set({ createdAt: new Date(`${on}T04:00:00Z`) })
+    .where(eq(requests.id, id))
+  return id
+}
+const decide = async (person: number, id: string, on = today) =>
+  decideLeave(db, await actor(person, on), id, approve, on)
+const cancel = async (person: number, id: string, on = today) =>
+  cancelLeave(db, await actor(person, on), id, on)
+const codeOf = (work: Promise<unknown>) =>
+  work.then(
+    () => "accepted",
+    (error: unknown) => {
+      if (error instanceof Refusal) return error.code
+      throw error
+    }
+  )
+const casual = async (person: number, on = today) => {
+  const code = `NZ-000${person}`
+  const { balances } = await getEmployeeLeave({
+    db,
+    actor: await actor(person, on),
+    code,
+    today: on,
+  })
+  const { left, waiting } = balances[0]
+  return { left, waiting }
+}
+const lists = async (person: number, on = today) =>
+  listRequests(db, await actor(person, on), on)
+const ids = (list: RequestLists["mine"]) => list.map(({ id }) => id)
+
+beforeAll(async () => {
+  await addSampleData(db)
+  await db.update(officeSettings).set({ leaveStartsOn: "2026-12-01" })
+  await db.insert(holidays).values({ date: "2027-03-17", name: "Sample day" })
+})
+
+it("counts only working days, and takes them off when approved", async () => {
+  // Tuesday to the next Sunday, with a holiday and a weekend inside.
+  const id = await ask(teamMember, "2027-03-16", "2027-03-21")
+  expect(await casual(teamMember)).toEqual({ left: 10, waiting: 3 })
+
+  await decide(manager, id)
+  expect(await casual(teamMember)).toEqual({ left: 7, waiting: 0 })
+  expect(await codeOf(decide(manager, id))).toBe("already_decided")
+})
+
+it("goes to the manager, while HR looks on", async () => {
+  const id = await ask(teamMember, "2027-04-04")
+  expect(ids((await lists(manager)).toDecide)).toEqual([id])
+  expect(ids((await lists(hr)).toDecide)).toEqual([])
+  expect(ids((await lists(hr)).waitingForManager)).toEqual([id])
+  for (const person of [colleague, admin]) {
+    const { toDecide, waitingForManager, decided } = await lists(person)
+    expect([...toDecide, ...waitingForManager, ...decided]).toEqual([])
+    expect(await codeOf(decide(person, id))).toBe("not_allowed")
+    expect(await codeOf(getRequest(db, await actor(person), id, today))).toBe(
+      "not_found"
+    )
+  }
+  expect(await codeOf(decide(teamMember, id))).toBe("not_allowed")
+  await withdrawRequest(db, await actor(teamMember), id)
+  expect(ids((await lists(manager)).toDecide)).toEqual([])
+})
+
+it("comes to HR when the manager is late, away or has no login", async () => {
+  const id = await ask(teamMember, "2027-05-02")
+  const waitsForHr = async (on: string) =>
+    ids((await lists(hr, on)).toDecide).includes(id)
+  const after = (days: number) => addDays(today, days)
+  expect(await waitsForHr(after(1))).toBe(false)
+  expect(await waitsForHr(after(7))).toBe(true)
+
+  const managersLeave = await ask(manager, after(2), undefined, {
+    type: "Maternity leave",
+    on: after(1),
+  })
+  await decide(hr, managersLeave, after(1))
+  expect(await waitsForHr(after(2))).toBe(true)
+  await cancel(manager, managersLeave, after(1))
+  expect(await waitsForHr(after(2))).toBe(false)
+
+  const [{ id: managerId }] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.number, manager))
+  await db
+    .update(users)
+    .set({ disabledAt: new Date() })
+    .where(eq(users.employeeId, managerId))
+  expect(await waitsForHr(after(1))).toBe(true)
+  await db
+    .update(users)
+    .set({ disabledAt: null })
+    .where(eq(users.employeeId, managerId))
+  await withdrawRequest(db, await actor(teamMember), id)
+})
+
+it("refuses dates that clash, but not two halves of a day", async () => {
+  const day = "2027-06-06"
+  const first = await ask(colleague, day, day, { halfDay: "morning" })
+  expect(await codeOf(ask(colleague, day))).toBe("already_away")
+  expect(await codeOf(ask(colleague, day, day, { halfDay: "morning" }))).toBe(
+    "already_away"
+  )
+  const second = await ask(colleague, day, day, { halfDay: "afternoon" })
+  expect(await casual(colleague)).toEqual({ left: 10, waiting: 1 })
+  for (const id of [first, second]) {
+    await withdrawRequest(db, await actor(colleague), id)
+  }
+})
+
+it.each([
+  ["2027-03-12", "2027-03-13", null, "no_working_days"],
+  ["2027-04-04", "2027-04-01", null, "invalid"],
+  ["2027-04-04", "2027-04-05", "morning", "invalid"],
+  ["2027-01-31", "2027-01-31", null, "invalid"],
+  ["2028-03-08", "2028-03-08", null, "invalid"],
+  // 11 working days, with 10 in the balance.
+  ["2027-04-04", "2027-04-18", null, "not_enough_days"],
+])("refuses %s to %s, half %s, as %s", async (from, to, halfDay, code) => {
+  expect(await codeOf(ask(colleague, from, to, { halfDay }))).toBe(code)
+})
+
+it("splits a leave over the new year between both balances", async () => {
+  const on = "2027-12-01"
+  const id = await ask(colleague, "2027-12-29", "2028-01-03", { on })
+  await decide(hr, id, on)
+  // Wednesday and Thursday, then Sunday and Monday.
+  expect(await casual(colleague, on)).toEqual({ left: 8, waiting: 0 })
+  expect(await casual(colleague, "2028-01-10")).toEqual({ left: 8, waiting: 0 })
+})
+
+it("checks the balance again when it is approved", async () => {
+  const id = await ask(colleague, "2027-07-04", "2027-07-08")
+  await correctBalance(
+    { db, actor: await actor(hr), code: "NZ-0002", today },
+    { typeId: await typeId("Casual leave"), left: 1, note: "Sample" }
+  )
+  expect(await codeOf(decide(hr, id))).toBe("not_enough_days")
+  await decideLeave(
+    db,
+    await actor(hr),
+    id,
+    { approve: false, reason: "No days left" },
+    today
+  )
+  const details = (await getRequest(
+    db,
+    await actor(colleague),
+    id,
+    today
+  )) as LeaveDetails
+  expect(details).toMatchObject({
+    status: "refused",
+    reason: "No days left",
+    decidedBy: "Ayesha Sample",
+    canCancel: false,
+  })
+})
+
+it("gives the days back when leave is cancelled", async () => {
+  const start = "2027-08-01"
+  const before = await casual(admin)
+  const id = await ask(admin, start, "2027-08-02")
+  await decide(manager, id)
+  const canCancel = async (person: number, on: string) =>
+    (await getLeaveDetails(db, await actor(person, on), id, on)).canCancel
+
+  expect(await canCancel(admin, "2027-07-31")).toBe(true)
+  expect(await canCancel(admin, start)).toBe(false)
+  expect(await canCancel(manager, start)).toBe(false)
+  expect(await codeOf(cancel(admin, id, start))).toBe("not_allowed")
+  expect(await codeOf(cancel(colleague, id))).toBe("not_found")
+
+  await cancel(hr, id, start)
+  expect(await casual(admin)).toEqual(before)
+  expect(await codeOf(cancel(hr, id, start))).toBe("already_decided")
+  // The dates are free again.
+  expect(await codeOf(ask(admin, start))).toBe("accepted")
+})

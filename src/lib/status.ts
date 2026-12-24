@@ -32,6 +32,7 @@ export const statuses = {
   disabled: { label: "Switched off", tone: "red" },
   none: { label: "No login", tone: "gray" },
   withdrawn: { label: "Withdrawn", tone: "gray" },
+  cancelled: { label: "Cancelled", tone: "gray" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 
 export type Status = keyof typeof statuses

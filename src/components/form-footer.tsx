@@ -3,14 +3,22 @@ import { Link } from "react-router"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Refused } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import type { RefusalCode } from "../../shared/refusals"
+
+const wordsFor: Partial<Record<RefusalCode, string>> = {
+  already_pending:
+    "A request for this section is already waiting. Withdraw it first.",
+  not_enough_days: "Not sent. You don't have enough days left for this.",
+  already_away: "Not sent. You already have leave or a request on these days.",
+  no_working_days: "Not sent. These are all days off.",
+}
 
 function words(error: Error): string {
   if (!(error instanceof Refused)) {
     return "Not saved. Check your connection, then try again."
   }
-  if (error.code === "already_pending") {
-    return "A request for this section is already waiting. Withdraw it first."
-  }
+  const known = wordsFor[error.code]
+  if (known) return known
   return error.fields.length > 0
     ? "Not saved. Check the marked fields."
     : "Not saved. You may not have access to this anymore."

@@ -1,3 +1,4 @@
+import type { LeaveDates } from "../../shared/leave-days"
 import { officeTimeZone, officeToday } from "../../shared/today"
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", {
@@ -45,3 +46,11 @@ export const weekdays = [
 
 export const formatDays = (days: number) =>
   `${days} ${days === 1 ? "day" : "days"}`
+
+/** Such as "4 January 2026, morning" or "4 January 2026 to 6 January 2026". */
+export function formatLeave({ startsOn, endsOn, halfDay }: LeaveDates): string {
+  if (startsOn !== endsOn) {
+    return `${formatDate(startsOn)} to ${formatDate(endsOn)}`
+  }
+  return halfDay ? `${formatDate(startsOn)}, ${halfDay}` : formatDate(startsOn)
+}

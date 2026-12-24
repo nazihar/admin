@@ -43,6 +43,7 @@ for (const path of [
   "/employees/NZ-0008/leave",
   "/employees/NZ-0008/leave/correct",
   "/leave",
+  "/leave/new",
   "/requests",
   "/settings",
   "/settings/fields/new",
@@ -431,6 +432,57 @@ test("correcting a leave balance", async ({ page, baseURL }, testInfo) => {
   await expect(page.getByText("7.5 days left")).toBeVisible()
   await expect(page.getByText(/Balance from before this tool/)).toBeVisible()
   await expect(page.getByRole("link", { name: /Correct/ })).toHaveCount(0)
+})
+
+test("requesting leave, and the manager deciding", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  // Both report to person 5, and each screen size uses another one.
+  const isPhone = testInfo.project.name === "phone"
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  // A Sunday some weeks ahead, which is a working day.
+  const day = new Date()
+  day.setUTCDate(day.getUTCDate() + 28 - day.getUTCDay())
+  const date = day.toISOString().slice(0, 10)
+
+  await signInAs(isPhone ? 3 : 6)
+  await page.goto("/leave")
+  await page.getByRole("link", { name: "Request leave" }).click()
+  await page.getByLabel("Leave type").click()
+  await page.getByRole("option", { name: "Casual leave" }).click()
+  await page.getByLabel("First day").fill(date)
+  await expect(page.getByText("This uses 1 day.")).toBeVisible()
+  await page.getByLabel("Part of the day").click()
+  await page.getByRole("option", { name: "Morning only" }).click()
+  await expect(page.getByText("This uses 0.5 days.")).toBeVisible()
+  await page.getByLabel("Note (optional)").fill("Sample note")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Send request" }).click()
+  await expect(page).toHaveURL(/\/requests\/.+/)
+  await expect(page.getByText("Waiting", { exact: true })).toBeVisible()
+  const address = page.url()
+
+  await signInAs(5)
+  await page.goto("/")
+  await expect(page.getByText("Waiting for you")).toBeVisible()
+  await page.goto(address)
+  await expect(page.getByText("Sample note")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Approve" }).click()
+  await expect(page.getByText("Approved", { exact: true })).toBeVisible()
+
+  await signInAs(isPhone ? 3 : 6)
+  await page.goto(address)
+  await page.getByRole("button", { name: "Cancel this leave" }).click()
+  await page.getByRole("button", { name: "Cancel leave", exact: true }).click()
+  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
 test("employees can change only what is theirs to change", async ({

@@ -1,5 +1,6 @@
 import type { CustomFieldKind } from "../../shared/custom-fields"
 import type { LeaveEntryKind } from "../../shared/leave"
+import type { HalfDay } from "../../shared/leave-days"
 import type { LeaveGrant } from "../../shared/leave-settings"
 import type { SuggestSection } from "../../shared/suggestions"
 import type { Role } from "../../shared/access"
@@ -58,4 +59,9 @@ export const leaveEntryLabels: Record<LeaveEntryKind, string> = {
   corrected: "Corrected by HR",
   used: "Leave taken",
   returned: "Leave cancelled",
+}
+
+export const halfDayLabels: Record<HalfDay, string> = {
+  morning: "Morning only",
+  afternoon: "Afternoon only",
 }

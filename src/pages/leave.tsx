@@ -19,7 +19,12 @@ export function LeavePage() {
       {!me ? (
         <Skeleton className="h-64" aria-label="Loading" />
       ) : me.employee ? (
-        <LeaveBalances code={me.employee.code} />
+        <>
+          <Link to="/leave/new" className={cn(buttonVariants(), "self-end")}>
+            Request leave
+          </Link>
+          <LeaveBalances code={me.employee.code} />
+        </>
       ) : (
         <Empty>
           <EmptyHeader>

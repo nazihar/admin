@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest"
 import { addSampleData, sampleSignIn } from "../db/sample-data"
 import { activityLog, userRoles, users } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
-import type { RequestDetails, RequestLists } from "../shared/requests"
+import type { ProfileChangeDetails, RequestLists } from "../shared/requests"
 import { createApp } from "./app"
 
 const { db, close } = await freshDatabase()
@@ -60,7 +60,7 @@ async function send(
 const lists = async (person: number) =>
   (await send(person, "GET", "")).body as RequestLists
 const details = async (person: number, id: string) =>
-  (await send(person, "GET", `/${id}`)).body as RequestDetails
+  (await send(person, "GET", `/${id}`)).body as ProfileChangeDetails
 const suggest = async (person: number, section: string, changes: object) =>
   ((await send(person, "POST", `/${section}`, changes)).body as { id: string })
     .id
@@ -76,7 +76,12 @@ it("shows a request to its sender and HR, and to nobody else", async () => {
     { id, employee: { code: "NZ-0003" }, section: "personalContact" },
   ])
   for (const person of [colleague, manager, admin]) {
-    expect(await lists(person)).toEqual({ toDecide: [], mine: [], decided: [] })
+    expect(await lists(person)).toMatchObject({
+      toDecide: [],
+      waitingForManager: [],
+      mine: [],
+      decided: [],
+    })
     expect((await send(person, "GET", `/${id}`)).status).toBe(404)
   }
 })

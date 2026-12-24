@@ -15,12 +15,18 @@ export function RequestsPage() {
     return <Skeleton className="h-64 max-w-3xl" aria-label="Loading" />
   }
 
-  const decides = me.roles.length > 0
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      {decides && (
+      {lists.decides && (
         <ListCard title="Waiting for you" empty="Nothing is waiting for you.">
           {lists.toDecide.map((request) => (
+            <RequestItem key={request.id} request={request} />
+          ))}
+        </ListCard>
+      )}
+      {lists.waitingForManager.length > 0 && (
+        <ListCard title="Waiting for a manager" empty="">
+          {lists.waitingForManager.map((request) => (
             <RequestItem key={request.id} request={request} />
           ))}
         </ListCard>
@@ -28,14 +34,14 @@ export function RequestsPage() {
       {me.employee && (
         <ListCard
           title="Your requests"
-          empty="To ask for a change, open your profile and choose Suggest a change."
+          empty="Ask for leave under Leave, or suggest a change on your own profile."
         >
           {lists.mine.map((request) => (
             <RequestItem key={request.id} request={request} />
           ))}
         </ListCard>
       )}
-      {decides && (
+      {lists.decides && (
         <ListCard title="Decided" empty="Decided requests will appear here.">
           {lists.decided.map((request) => (
             <RequestItem key={request.id} request={request} />

@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, exists, ne, sql, type SQL } from "drizzle-orm"
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
@@ -10,19 +21,23 @@ import {
   users,
 } from "../db/schema"
 import type {
+  ProfileChangeSummary,
   RequestDetails,
   RequestLists,
   RequestSummary,
 } from "../shared/requests"
 import type { SuggestedValue } from "../shared/suggestions"
 import type { Actor } from "./actor"
+import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { parseInput } from "./input"
+import { findLeaveRequests, getLeaveDetails } from "./leave-requests"
 import { Refusal } from "./refusal"
 import {
-  canDecideProfileChange,
+  canDecideAsHr,
   currentValues,
   isSuggestSection,
+  kindOfRequest,
 } from "./requests"
 import { isSameValue } from "./same-value"
 
@@ -48,11 +63,12 @@ type SummaryRow = {
   decidedAt: Date | null
 }
 
-function toSummary(row: SummaryRow): RequestSummary {
+function toSummary(row: SummaryRow): ProfileChangeSummary {
   // The query asks for profile changes only, and those always have a section.
   if (!isSuggestSection(row.section)) throw new Error("Unknown section")
   return {
     id: row.id,
+    kind: "profile_change",
     status: row.status,
     employee: { code: row.code, fullName: row.fullName },
     section: row.section,
@@ -62,7 +78,7 @@ function toSummary(row: SummaryRow): RequestSummary {
 }
 
 /**
- * The same rule as canDecideProfileChange, for a whole list: HR decides for
+ * The same rule as canDecideAsHr, for a whole list: HR decides for
  * everyone, and an admin only for people in HR. Nobody decides for themselves.
  */
 function othersToDecide(db: Database, actor: Actor): SQL | undefined {
@@ -84,11 +100,25 @@ function othersToDecide(db: Database, actor: Actor): SQL | undefined {
   return and(notOwn, isInHr)
 }
 
+const newestFirst = (
+  of: (request: RequestSummary) => string | null,
+  ...lists: RequestSummary[][]
+) =>
+  lists
+    .flat()
+    .sort((one, other) => (of(other) ?? "").localeCompare(of(one) ?? ""))
+    .slice(0, shownHistory)
+
 export async function listRequests(
   db: Database,
-  actor: Actor
+  actor: Actor,
+  today: string
 ): Promise<RequestLists> {
-  const find = async (where: SQL | undefined, order: SQL, limit?: number) => {
+  const findChanges = async (
+    where: SQL | undefined,
+    order: SQL,
+    limit?: number
+  ) => {
     const query = db
       .select(summaryColumns)
       .from(requests)
@@ -98,38 +128,96 @@ export async function listRequests(
       .$dynamic()
     return (await (limit ? query.limit(limit) : query)).map(toSummary)
   }
+  const findLeave = async (where: SQL | undefined, limit?: number) =>
+    (await findLeaveRequests(db, today, where, limit)).map(
+      ({ summary }) => summary
+    )
 
+  const isPending = eq(requests.status, "pending")
+  const isDecided = sql`${requests.status} in ('approved', 'refused', 'cancelled')`
   const others = othersToDecide(db, actor)
+  const team = await myTeam(db, actor, today)
+  const fromTeam =
+    team.length > 0 ? inArray(requests.employeeId, team) : undefined
+  const reachable = or(others, fromTeam)
+
+  const waitingChanges = others
+    ? await findChanges(and(others, isPending), asc(requests.createdAt))
+    : []
+  const waitingLeave = reachable
+    ? await findLeaveRequests(db, today, and(reachable, isPending))
+    : []
+  const isForMe = ({ managerId, needsHr }: (typeof waitingLeave)[number]) =>
+    needsHr || managerId === actor.employeeId
+
+  const mine = actor.employeeId
+    ? eq(requests.employeeId, actor.employeeId)
+    : undefined
   return {
-    toDecide: others
-      ? await find(
-          and(others, eq(requests.status, "pending")),
-          asc(requests.createdAt)
+    decides: reachable !== undefined,
+    toDecide: [
+      ...waitingChanges,
+      ...waitingLeave.filter(isForMe).map(({ summary }) => summary),
+    ].sort((one, other) => one.sentAt.localeCompare(other.sentAt)),
+    waitingForManager: waitingLeave
+      .filter((leave) => !isForMe(leave))
+      .map(({ summary }) => summary),
+    mine: mine
+      ? newestFirst(
+          ({ sentAt }) => sentAt,
+          await findChanges(mine, desc(requests.createdAt), shownHistory),
+          await findLeave(mine, shownHistory)
         )
       : [],
-    mine: actor.employeeId
-      ? await find(
-          eq(requests.employeeId, actor.employeeId),
-          desc(requests.createdAt),
-          shownHistory
-        )
-      : [],
-    decided: others
-      ? await find(
-          and(others, sql`${requests.status} in ('approved', 'refused')`),
-          desc(requests.decidedAt),
-          shownHistory
-        )
-      : [],
+    decided: newestFirst(
+      ({ decidedAt }) => decidedAt,
+      others
+        ? await findChanges(
+            and(others, isDecided),
+            desc(requests.decidedAt),
+            shownHistory
+          )
+        : [],
+      reachable ? await findLeave(and(reachable, isDecided), shownHistory) : []
+    ),
   }
+}
+
+/** The people who report to this person now. */
+async function myTeam(
+  db: Database,
+  actor: Actor,
+  today: string
+): Promise<string[]> {
+  if (!actor.employeeId) return []
+  const jobs = currentJobs(db, today)
+  const rows = await db
+    .select({ employeeId: jobs.employeeId })
+    .from(jobs)
+    .where(eq(jobs.managerId, actor.employeeId))
+  return rows.map(({ employeeId }) => employeeId)
 }
 
 export async function getRequest(
   db: Database,
   actor: Actor,
-  id: string
+  id: string,
+  today: string
 ): Promise<RequestDetails> {
   const requestId = parseInput(z.uuid(), id)
+  if ((await kindOfRequest(db, requestId)) === "leave") {
+    const { decidedByUser, ...details } = await getLeaveDetails(
+      db,
+      actor,
+      requestId,
+      today
+    )
+    return {
+      ...details,
+      decidedBy: decidedByUser && (await nameOfUser(db, decidedByUser)),
+    }
+  }
+
   const decider = alias(employees, "decider")
   const [row] = await db
     .select({
@@ -149,7 +237,7 @@ export async function getRequest(
   if (!row) throw new Refusal("not_found")
 
   const isMine = row.employeeId === actor.employeeId
-  const mayDecide = await canDecideProfileChange(db, actor, row.employeeId)
+  const mayDecide = await canDecideAsHr(db, actor, row.employeeId)
   // Say "not found" so that nobody learns about other people's requests.
   if (!isMine && !mayDecide) throw new Refusal("not_found")
 
@@ -189,4 +277,13 @@ export async function getRequest(
     isMine,
     canDecide: isPending && mayDecide,
   }
+}
+
+async function nameOfUser(db: Database, userId: string): Promise<string> {
+  const [user] = await db
+    .select({ name: employees.fullName, email: users.email })
+    .from(users)
+    .leftJoin(employees, eq(employees.id, users.employeeId))
+    .where(eq(users.id, userId))
+  return user.name ?? user.email
 }
