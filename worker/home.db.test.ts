@@ -2,7 +2,13 @@ import { eq } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
-import { employees, employmentTerms, statusHistory } from "../db/schema"
+import {
+  activityLog,
+  employees,
+  employmentTerms,
+  statusHistory,
+  users,
+} from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { findActor } from "./actor"
 import { saveEmergencyContacts } from "./editing"
@@ -113,4 +119,30 @@ it("tells HR when someone changes their own emergency contacts", async () => {
     },
   ])
   expect((await homeOf(teamMember)).myMissing).toEqual(["dateOfBirth"])
+})
+
+it("warns admins when someone shows many ID numbers within an hour", async () => {
+  const [{ id: hrUser }] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.employeeId, await idOf(hr)))
+  const show = async (number: number, field: string) =>
+    db.insert(activityLog).values({
+      actorId: hrUser,
+      action: "official_id.revealed",
+      employeeId: await idOf(number),
+      details: { field },
+    })
+
+  for (const field of ["nid", "passport", "tin"]) {
+    for (const person of [2, 3, 4]) await show(person, field)
+  }
+  await show(2, "nid")
+  expect((await homeOf(admin)).manyReveals).toEqual([])
+
+  await show(5, "nid")
+  expect((await homeOf(admin)).manyReveals).toMatchObject([
+    { userId: hrUser, count: 10 },
+  ])
+  expect(await homeOf(hr)).not.toHaveProperty("manyReveals")
 })

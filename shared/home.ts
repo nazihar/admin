@@ -29,4 +29,6 @@ export type Home = {
   contactChanges?: { employee: PersonLink; changedAt: string }[]
   /** Admins only: exports to Excel by other people lately. */
   exports?: { id: number; name: string; exportedAt: string }[]
+  /** Admins only: other people who showed many ID numbers within an hour. */
+  manyReveals?: { userId: string; name: string; count: number; at: string }[]
 }
