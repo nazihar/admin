@@ -64,6 +64,17 @@ export type AttendanceTeam = {
   people: { employee: PersonLink; day: AttendanceDay }[]
 }
 
+export type AttendanceReportPart = {
+  /** People who had no counted day in the month are left out. */
+  people: {
+    employee: PersonLink
+    days: AttendanceDay[]
+    totals: AttendanceTotals
+  }[]
+  /** Ask for the part after this one. Empty for the last part. */
+  next: number | null
+}
+
 /** People can ask to correct a day for this long, and plan home this far. */
 export const daysToCorrect = 30
 

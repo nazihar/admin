@@ -499,6 +499,8 @@ export const punches = pgTable(
     // The same file can be imported twice without doubling anything.
     primaryKey({ columns: [table.deviceNumber, table.punchedAt] }),
     index("punches_employee_idx").on(table.employeeId, table.punchedAt),
+    // Every attendance page asks for the newest punch.
+    index("punches_time_idx").on(table.punchedAt),
   ]
 )
 

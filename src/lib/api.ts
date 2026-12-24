@@ -25,7 +25,11 @@ import type { ActivityPage } from "../../shared/activity"
 import type { CustomField } from "../../shared/custom-fields"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
-import type { AttendanceMonth, AttendanceTeam } from "../../shared/attendance"
+import type {
+  AttendanceMonth,
+  AttendanceReportPart,
+  AttendanceTeam,
+} from "../../shared/attendance"
 import type {
   AttendanceSettings,
   Shift,
@@ -372,6 +376,26 @@ export const attendanceTeamQuery = (date: string) =>
   queryOptions({
     queryKey: ["attendance", "team", date],
     queryFn: () => request<AttendanceTeam>(`/attendance?date=${date}`),
+  })
+
+/** Everyone's month. It comes in parts, which are fetched one by one. */
+export const attendanceReportQuery = (month: string) =>
+  queryOptions({
+    queryKey: ["attendance", "report", month],
+    queryFn: async () => {
+      const people: AttendanceReportPart["people"] = []
+      let after: number | null = null
+      do {
+        const part: AttendanceReportPart = await request(
+          "/attendance/report",
+          "POST",
+          { month, after }
+        )
+        people.push(...part.people)
+        after = part.next
+      } while (after !== null)
+      return people
+    },
   })
 
 export const attendanceSettingsQuery = queryOptions({

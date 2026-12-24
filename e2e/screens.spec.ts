@@ -928,3 +928,18 @@ test("asking to correct a day, and the manager deciding", async ({
     .click()
   await expect(page).toHaveURL(/\/requests\//)
 })
+
+test("the monthly attendance report", async ({ page }) => {
+  await page.goto("/attendance/team")
+  await page.getByRole("link", { name: "Monthly report" }).click()
+  await page.getByRole("button", { name: "Previous month" }).click()
+  await expect(page.getByRole("link", { name: /Farid Specimen/ })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Export to Excel" }).click()
+  const [headers, first] = await readSheet(
+    await readFile(await (await download).path())
+  )
+  expect(headers.slice(0, 3)).toEqual(["Employee ID", "Full name", "Present"])
+  expect(first[0]).toBe("NZ-0001")
+})

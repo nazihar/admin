@@ -12,6 +12,7 @@ import { AttendanceSettingsPage } from "@/pages/attendance-settings"
 import { ShiftPage } from "@/pages/shift"
 import { AttendancePage, EmployeeAttendancePage } from "@/pages/attendance"
 import { AttendanceTeamPage } from "@/pages/attendance-team"
+import { AttendanceReportPage } from "@/pages/attendance-report"
 import { ActivityPage } from "@/pages/activity"
 import { CorrectLeavePage } from "@/pages/correct-leave"
 import { CustomFieldPage } from "@/pages/custom-field"
@@ -58,6 +59,10 @@ export function App() {
             <Route
               path="/attendance/change"
               element={<RequestCorrectionPage />}
+            />
+            <Route
+              path="/attendance/report"
+              element={<AttendanceReportPage />}
             />
             <Route path="/attendance/team" element={<AttendanceTeamPage />} />
             <Route

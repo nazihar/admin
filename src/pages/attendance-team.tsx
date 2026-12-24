@@ -17,12 +17,13 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { attendanceTeamQuery, useIsHr } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
 import { formatDate, weekdays } from "@/lib/format"
 import { badgeTones, statuses, type Status } from "@/lib/status"
+import { cn } from "@/lib/utils"
 import { addDays } from "../../shared/leave-days"
 import { officeToday } from "../../shared/today"
 
@@ -44,19 +45,29 @@ export function AttendanceTeamPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/attendance" />}>
-              Attendance
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{isHr ? "Everyone" : "Your team"}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink render={<Link to="/attendance" />}>
+                Attendance
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>{isHr ? "Everyone" : "Your team"}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        {isHr && (
+          <Link
+            to="/attendance/report"
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            Monthly report
+          </Link>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <StepButtons
           unit="day"

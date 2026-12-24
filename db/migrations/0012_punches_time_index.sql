@@ -1,0 +1,1 @@
+CREATE INDEX "punches_time_idx" ON "punches" USING btree ("punched_at");

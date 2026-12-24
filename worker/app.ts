@@ -41,7 +41,11 @@ import { getHome } from "./home"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
 import { getBalanceSheet, importBalances } from "./leave-import"
-import { getAttendanceMonth, getAttendanceTeam } from "./attendance"
+import {
+  getAttendanceMonth,
+  getAttendanceReport,
+  getAttendanceTeam,
+} from "./attendance"
 import {
   addShift,
   cancelShiftTimes,
@@ -304,6 +308,12 @@ export function createApp({ identify, openDatabase }: Services) {
   app.get("/attendance", async (c) => {
     const { db, actor, today } = c.var
     return c.json(await getAttendanceTeam(db, actor, today, c.req.query()))
+  })
+
+  // Not a GET, because opening it is written to the activity log.
+  app.post("/attendance/report", async (c) => {
+    const { db, actor, today } = c.var
+    return c.json(await getAttendanceReport(db, actor, today, await input(c)))
   })
 
   app.get("/leave-settings", async (c) => {

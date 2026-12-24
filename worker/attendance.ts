@@ -4,6 +4,7 @@ import {
   between,
   desc,
   eq,
+  gt,
   gte,
   inArray,
   lte,
@@ -22,6 +23,7 @@ import {
   punches,
   requests,
   statusHistory,
+  activityLog,
 } from "../db/schema"
 import { canView } from "../shared/access"
 import {
@@ -29,6 +31,7 @@ import {
   judgeDay,
   type AttendanceDay,
   type AttendanceMonth,
+  type AttendanceReportPart,
   type AttendanceTeam,
 } from "../shared/attendance"
 import {
@@ -38,7 +41,7 @@ import {
 } from "../shared/attendance-settings"
 import { addDays } from "../shared/leave-days"
 import { officeTimeZone } from "../shared/today"
-import type { Actor } from "./actor"
+import { requireHr, type Actor } from "./actor"
 import { getAttendanceSettings } from "./attendance-settings"
 import { waitingCorrections } from "./corrections"
 import { currentJobs } from "./current"
@@ -258,11 +261,10 @@ export async function getAttendanceMonth(
   input: unknown
 ): Promise<AttendanceMonth> {
   const { month } = parseInput(monthQuery, input)
+  const [from, to] = monthEnds(month)
   return context.db.transaction(async (tx) => {
     const person = await openRecord(tx, context, ["attendance"], canView)
     const settings = await getAttendanceSettings(tx)
-    const from = `${month}-01`
-    const to = addDays(addDays(from, 31).slice(0, 7) + "-01", -1)
     const found = await findDays(
       tx,
       [person],
@@ -291,6 +293,13 @@ export async function getAttendanceMonth(
       hasTeam: await hasTeam(tx, context.actor, context.today),
     }
   })
+}
+
+/** The first and the last day of a month such as "2026-02". */
+function monthEnds(month: string): [first: string, last: string] {
+  const first = `${month}-01`
+  const nextMonth = addDays(first, 31).slice(0, 7)
+  return [first, addDays(`${nextMonth}-01`, -1)]
 }
 
 async function hasTeam(db: Database, actor: Actor, today: string) {
@@ -338,5 +347,57 @@ export async function getAttendanceTeam(
       const [day] = days.get(id) ?? []
       return day ? [{ employee: { code, fullName }, day }] : []
     }),
+  }
+}
+
+/** Few enough to work out within the time that a request has. */
+const peopleInPart = 25
+
+const reportQuery = z.strictObject({
+  ...monthQuery.shape,
+  /** The last employee number of the part before. */
+  after: z.int().min(0).nullable(),
+})
+
+/** Everyone's month, for HR, in parts. Opening it is written to the log. */
+export async function getAttendanceReport(
+  db: Database,
+  actor: Actor,
+  today: string,
+  input: unknown
+): Promise<AttendanceReportPart> {
+  requireHr(actor)
+  const { month, after } = parseInput(reportQuery, input)
+  const [from, to] = monthEnds(month)
+
+  const people = await db
+    .select({
+      id: employees.id,
+      number: employees.number,
+      code: employees.code,
+      fullName: employees.fullName,
+      joiningDate: employees.joiningDate,
+    })
+    .from(employees)
+    .where(after === null ? undefined : gt(employees.number, after))
+    .orderBy(asc(employees.number))
+    .limit(peopleInPart)
+  const settings = await getAttendanceSettings(db)
+  const found = await findDays(db, people, settings, from, to, today)
+  if (after === null) {
+    await db.insert(activityLog).values({
+      actorId: actor.userId,
+      action: "attendance.reported",
+      details: { month },
+    })
+  }
+  return {
+    people: people.flatMap(({ id, code, fullName }) => {
+      const days = found.get(id)!
+      return days.length > 0
+        ? [{ employee: { code, fullName }, days, totals: addUp(days) }]
+        : []
+    }),
+    next: people.length === peopleInPart ? people.at(-1)!.number : null,
   }
 }
