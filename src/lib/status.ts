@@ -43,6 +43,9 @@ export const statuses = {
   holiday: { label: "Holiday", tone: "gray" },
   weekend: { label: "Weekend", tone: "gray" },
   open: { label: "Not complete", tone: "gray" },
+  todo: { label: "To do", tone: "amber" },
+  overdue: { label: "Overdue", tone: "red" },
+  done: { label: "Done", tone: "green" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 
 export type Status = keyof typeof statuses

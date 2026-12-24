@@ -16,6 +16,20 @@ import {
   withdrawConsent,
 } from "./background"
 import {
+  addTask,
+  cancelChecklist,
+  changeTask,
+  finishTask,
+  getChecklist,
+  getTask,
+  listChecklists,
+  listWaitingTasks,
+  moveChecklist,
+  removeTask,
+  reopenTask,
+  startChecklist,
+} from "./checklists"
+import {
   addCustomField,
   changeCustomField,
   listCustomFields,
@@ -405,6 +419,57 @@ export function createApp({ identify, openDatabase }: Services) {
     const id = parseInput(z.uuid(), c.req.param("id"))
     const { db, actor, today } = c.var
     await changeUsualTask(db, actor, today, id, await input(c))
+    return c.body(null, 204)
+  })
+
+  const idOf = (c: AppContext) => parseInput(z.uuid(), c.req.param("id"))
+
+  app.get("/checklists", async (c) => c.json(await listChecklists(c.var)))
+
+  app.post("/checklists", async (c) =>
+    c.json({ id: await startChecklist(c.var, await input(c)) }, 201)
+  )
+
+  app.get("/checklists/:id", async (c) =>
+    c.json(await getChecklist(c.var, idOf(c)))
+  )
+
+  app.patch("/checklists/:id", async (c) => {
+    await moveChecklist(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/checklists/:id/cancel", async (c) => {
+    await cancelChecklist(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/checklists/:id/tasks", async (c) => {
+    await addTask(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/tasks", async (c) => c.json(await listWaitingTasks(c.var)))
+
+  app.get("/tasks/:id", async (c) => c.json(await getTask(c.var, idOf(c))))
+
+  app.patch("/tasks/:id", async (c) => {
+    await changeTask(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/tasks/:id", async (c) => {
+    await removeTask(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/tasks/:id/done", async (c) => {
+    await finishTask(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/tasks/:id/reopen", async (c) => {
+    await reopenTask(c.var, idOf(c))
     return c.body(null, 204)
   })
 

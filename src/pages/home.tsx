@@ -8,13 +8,15 @@ import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { RequestItem } from "@/components/request-item"
 import { StatusBadge } from "@/components/status-badge"
+import { WaitingTaskItem } from "@/components/task-item"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { homeQuery, meQuery, requestsQuery } from "@/lib/api"
+import { homeQuery, meQuery, requestsQuery, waitingTasksQuery } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { recordDetailLabels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
+import type { WaitingTask } from "../../shared/checklists"
 import type { Home, RecordDetail, UpcomingDate } from "../../shared/home"
 import { officeToday } from "../../shared/today"
 
@@ -36,16 +38,20 @@ export function HomePage() {
   const home = useQuery(homeQuery)
   const requests = useQuery(requestsQuery)
 
-  const error = home.error ?? requests.error
+  const tasks = useQuery(waitingTasksQuery)
+
+  const error = home.error ?? requests.error ?? tasks.error
   if (error) {
     return (
       <LoadProblem
         error={error}
-        retry={() => Promise.all([home.refetch(), requests.refetch()])}
+        retry={() =>
+          Promise.all([home.refetch(), requests.refetch(), tasks.refetch()])
+        }
       />
     )
   }
-  if (!me || !home.data || !requests.data) {
+  if (!me || !home.data || !requests.data || !tasks.data) {
     return <Skeleton className="h-64 max-w-5xl" aria-label="Loading" />
   }
 
@@ -62,6 +68,7 @@ export function HomePage() {
           ))}
         </ListCard>
       )}
+      {tasks.data.length > 0 && <YourTasks tasks={tasks.data} />}
       {me.employee && (
         <ListCard
           title="Your requests"
@@ -112,6 +119,34 @@ export function HomePage() {
       </ListCard>
       {incomplete && <IncompleteRecords people={incomplete} />}
     </div>
+  )
+}
+
+/** Tasks for someone who joins or leaves, the most urgent first. */
+function YourTasks({ tasks }: { tasks: WaitingTask[] }) {
+  const [showsAll, setShowsAll] = useState(false)
+  const shown = showsAll ? tasks : tasks.slice(0, firstShown)
+
+  return (
+    <ListCard
+      title="Your tasks"
+      empty="Nothing to do."
+      action={
+        tasks.length > firstShown && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowsAll(!showsAll)}
+          >
+            {showsAll ? "Show fewer" : `Show all ${tasks.length}`}
+          </Button>
+        )
+      }
+    >
+      {shown.map((task) => (
+        <WaitingTaskItem key={task.id} task={task} />
+      ))}
+    </ListCard>
   )
 }
 

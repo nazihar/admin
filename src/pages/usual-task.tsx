@@ -7,8 +7,8 @@ import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
-import { SearchSelect } from "@/components/search-select"
 import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { TaskPersonField, TaskTextFields } from "@/components/task-fields"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -18,7 +18,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Textarea } from "@/components/ui/textarea"
 import {
   employeesQuery,
   fieldProblem,
@@ -136,42 +135,7 @@ function TaskForm({
             : "Task when someone leaves"
         }
       >
-        <div className="sm:col-span-2">
-          <FormField
-            id="title"
-            label="Task"
-            problem={fieldProblem(error, "title", "Enter what has to be done.")}
-          >
-            <Input
-              id="title"
-              name="title"
-              placeholder="Such as: Prepare a computer and email account"
-              defaultValue={task?.title}
-              maxLength={150}
-              autoComplete="off"
-              required
-            />
-          </FormField>
-        </div>
-        <div className="sm:col-span-2">
-          <FormField
-            id="details"
-            label="Details"
-            problem={fieldProblem(
-              error,
-              "details",
-              "Enter at most 1,000 letters."
-            )}
-          >
-            <Textarea
-              id="details"
-              name="details"
-              placeholder="Such as: Ask the manager which programs they need"
-              defaultValue={task?.details ?? undefined}
-              maxLength={1000}
-            />
-          </FormField>
-        </div>
+        <TaskTextFields task={task} error={error} />
         <FormField id="doer" label="Who does it">
           <Select
             items={doerItems}
@@ -191,30 +155,11 @@ function TaskForm({
           </Select>
         </FormField>
         {doer === "someone" && (
-          <FormField
-            id="person"
-            label="Person"
-            problem={fieldProblem(
-              error,
-              "person",
-              "Choose someone who works here now."
-            )}
-          >
-            <SearchSelect
-              id="person"
-              placeholder="Search employees"
-              people
-              options={people
-                .filter(({ status }) => status !== "left")
-                .map(({ code, fullName }) => ({
-                  value: code,
-                  label: fullName,
-                  detail: code,
-                }))}
-              defaultValue={task?.person?.code}
-              required
-            />
-          </FormField>
+          <TaskPersonField
+            people={people}
+            code={task?.person?.code}
+            error={error}
+          />
         )}
         <FormField id="when" label="When">
           <Select

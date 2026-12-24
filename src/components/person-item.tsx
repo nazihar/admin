@@ -31,7 +31,9 @@ export function PersonItem({
         </ItemMedia>
         <ItemContent className="min-w-0">
           <ItemTitle>{name}</ItemTitle>
-          <ItemDescription>{description}</ItemDescription>
+          <ItemDescription className="line-clamp-none">
+            {description}
+          </ItemDescription>
         </ItemContent>
         {badge && <ItemActions>{badge}</ItemActions>}
       </Item>
