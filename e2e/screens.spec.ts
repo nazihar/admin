@@ -29,6 +29,9 @@ for (const path of [
   "/employees/NZ-0008/edit/emergency-contacts",
   "/employees/NZ-0008/edit/job",
   "/employees/NZ-0008/edit/official-ids",
+  "/employees/NZ-0008/edit/background",
+  "/employees/NZ-0008/edit/consent",
+  "/employees/NZ-0008/edit/note",
   "/requests",
   "/settings",
   "/sign-in",
@@ -189,6 +192,39 @@ test("saving, showing and removing an official ID", async ({
   await expect(
     page.getByRole("button", { name: "Show: NID number" })
   ).toHaveCount(0)
+})
+
+test("background, consent and HR notes", async ({ page }, testInfo) => {
+  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  const record = `/employees/${code}`
+  await page.goto(`${record}/edit/background`)
+  await page.getByRole("button", { name: "Add education" }).click()
+  await page.getByRole("button", { name: "Add education" }).click()
+  await page.getByLabel("Qualification").last().fill("Sample degree")
+  await page.getByLabel("Institution").last().fill("Example University")
+  await page.getByRole("button", { name: "Remove: Education 1" }).click()
+  await page.getByRole("button", { name: "Add past employer" }).click()
+  await page.getByLabel("Company").fill("Example Ltd")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page).toHaveURL(record)
+  await expect(page.getByText("Sample degree")).toBeVisible()
+  await expect(page.getByText("Example Ltd")).toBeVisible()
+
+  await page.getByRole("link", { name: "Add: Consent" }).click()
+  await page.getByLabel("Given on").fill("2026-01-04")
+  await page.getByLabel("What they agreed to").fill("Sample wording")
+  await page.getByRole("button", { name: "Save consent" }).click()
+  await page.getByRole("link", { name: "Withdraw: Consent" }).click()
+  await page.getByLabel("Withdrawn on").fill("2026-02-01")
+  await page.getByRole("button", { name: "Withdraw consent" }).click()
+  await expect(page.getByText("withdrawn on 1 February 2026")).toBeVisible()
+
+  await page.getByRole("link", { name: "Add: HR notes" }).click()
+  await page.getByRole("textbox", { name: "Note" }).fill("Sample note")
+  await page.getByRole("button", { name: "Save note" }).click()
+  await expect(page.getByText("Sample note")).toBeVisible()
+  await expectNoSidewaysScroll(page)
 })
 
 test("suggesting a change, and HR deciding", async ({

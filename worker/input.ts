@@ -7,7 +7,7 @@ export function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input)
   if (parsed.success) return parsed.data
 
-  const fields = parsed.error.issues.map(({ path }) => String(path[0] ?? ""))
+  const fields = parsed.error.issues.map(({ path }) => path.join("."))
   throw new Refusal("invalid", [...new Set(fields)].filter(Boolean))
 }
 

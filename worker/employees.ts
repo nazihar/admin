@@ -31,6 +31,7 @@ import {
   type StatusEntry,
 } from "../shared/employees"
 import { requireHr, type Actor } from "./actor"
+import { getBackground, getConsents, getHrNotes } from "./background"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
@@ -39,7 +40,7 @@ import { savedOfficialIds } from "./official-ids"
 import { Refusal } from "./refusal"
 
 /** Opening these on someone else's record is written to the activity log. */
-const loggedSections = ["personalContact", "personal"] as const
+const loggedSections = ["personalContact", "personal", "background"] as const
 
 export async function getMe(db: Database, actor: Actor): Promise<Me> {
   const [row] = await db
@@ -265,6 +266,12 @@ export async function getEmployee(
   if (may("officialIds")) {
     record.officialIds = await savedOfficialIds(db, employee.id)
   }
+
+  if (may("background")) {
+    record.background = await getBackground(db, employee.id)
+  }
+  if (may("consent")) record.consents = await getConsents(db, employee.id)
+  if (may("hrOnly")) record.hrNotes = await getHrNotes(db, employee.id)
 
   const opened = loggedSections.filter((section) => record[section])
   if (relation !== "self" && opened.length > 0) {

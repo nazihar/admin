@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import type { Relation, Role } from "./access"
+import type { Background, Consent, HrNote } from "./background"
 import {
   employmentTypes,
   type EmploymentStatus,
@@ -105,6 +106,10 @@ export type EmployeeRecord = {
   }
   /** Which numbers are saved. Seeing one is a separate, logged request. */
   officialIds?: Record<OfficialIdField, boolean>
+  background?: Background
+  /** Newest first, like the notes. */
+  consents?: Consent[]
+  hrNotes?: HrNote[]
 }
 
 export type NewEmployeeOptions = Lists & { nextNumber: number }

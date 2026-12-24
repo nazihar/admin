@@ -2,9 +2,15 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { BackgroundForm } from "@/components/background-form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
+import {
+  ConsentForm,
+  HrNoteForm,
+  WithdrawConsentForm,
+} from "@/components/hr-forms"
 import { JobFields, readJobFields } from "@/components/job-fields"
 import { LoadProblem } from "@/components/load-problem"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
@@ -31,7 +37,6 @@ import {
   fieldProblem,
   newEmployeeOptionsQuery,
   Refused,
-  useChangeRecord,
   useSuggestChange,
 } from "@/lib/api"
 import {
@@ -41,6 +46,7 @@ import {
   type RecordField,
 } from "@/lib/record-fields"
 import { officialIdLabels } from "@/lib/labels"
+import { readText, useRecordForm } from "@/lib/record-form"
 import { buttonTones, statuses } from "@/lib/status"
 import type { EditablePart } from "../../shared/editing"
 import type { SuggestSection } from "../../shared/profile"
@@ -67,6 +73,10 @@ const otherForms: Record<
     Form: EmergencyContactsForm,
   },
   "official-ids": { title: "Official IDs", Form: OfficialIdsForm },
+  background: { title: "Background", Form: BackgroundForm },
+  consent: { title: "Consent", Form: ConsentForm },
+  "withdraw-consent": { title: "Withdraw consent", Form: WithdrawConsentForm },
+  note: { title: "HR note", Form: HrNoteForm },
   job: { title: "Job change", Form: JobForm },
   status: { title: "Status change", Form: StatusForm },
 }
@@ -110,32 +120,6 @@ export function EditRecordPage() {
     </div>
   )
 }
-
-/** The saving, error and way back that all the forms here share. */
-function useRecordForm(record: EmployeeRecord) {
-  const navigate = useNavigate()
-  const { code } = record.identity
-  const { mutate, error, isPending, reset } = useChangeRecord(code)
-  const recordPath = `/employees/${code}`
-
-  return {
-    error,
-    save: (change: Parameters<typeof mutate>[0]) =>
-      mutate(change, {
-        onSuccess: ({ code }) => void navigate(`/employees/${code}`),
-      }),
-    goBack: () => void navigate(recordPath),
-    formProps: {
-      className: "flex flex-col gap-4",
-      onChange: () => {
-        if (error) reset()
-      },
-    },
-    footerProps: { error, isPending, cancelTo: recordPath },
-  }
-}
-
-const readText = (form: FormData, name: string) => String(form.get(name) ?? "")
 
 /** Saves at once, for HR. */
 function PartForm({ record, part }: FormProps & { part: EditablePart }) {

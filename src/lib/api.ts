@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 
+import type { Background, NewConsent } from "../../shared/background"
 import type {
   EditablePart,
   EmergencyContact,
@@ -195,6 +196,10 @@ type RecordChange =
   | { type: "part"; part: EditablePart; changes: Record<string, unknown> }
   | { type: "officialIds"; changes: OfficialIdChanges }
   | { type: "emergencyContacts"; contacts: EmergencyContact[] }
+  | { type: "background"; background: Background }
+  | { type: "consent"; consent: NewConsent }
+  | { type: "withdrawConsent"; id: string; withdrawnOn: string }
+  | { type: "note"; note: string }
   | { type: "job"; change: JobChange }
   | { type: "status"; change: StatusChange }
   | { type: "cancel"; kind: "job" | "status"; effectiveFrom: string }
@@ -214,6 +219,20 @@ export function useChangeRecord(code: string) {
           break
         case "emergencyContacts":
           await request(`${path}/emergency-contacts`, "PUT", change.contacts)
+          break
+        case "background":
+          await request(`${path}/background`, "PUT", change.background)
+          break
+        case "consent":
+          await request(`${path}/consents`, "POST", change.consent)
+          break
+        case "withdrawConsent":
+          await request(`${path}/consents/${change.id}/withdraw`, "POST", {
+            withdrawnOn: change.withdrawnOn,
+          })
+          break
+        case "note":
+          await request(`${path}/notes`, "POST", { note: change.note })
           break
         case "job":
           await request(`${path}/job`, "POST", change.change)
