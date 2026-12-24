@@ -1,35 +1,25 @@
-import { useEffect, useState } from "react"
+import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
-type Status = "checking" | "running" | "unavailable"
-
-const statusText: Record<Status, string> = {
-  checking: "Checking the server…",
-  running: "Server is running",
-  unavailable: "The server can't be reached",
-}
+import { AppLayout } from "@/components/app-layout"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { EmployeesPage } from "@/pages/employees"
+import { NewEmployeePage } from "@/pages/new-employee"
+import { SignInPage } from "@/pages/sign-in"
 
 export function App() {
-  const [status, setStatus] = useState<Status>("checking")
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    fetch("/api/health", { signal: controller.signal })
-      .then((response) => setStatus(response.ok ? "running" : "unavailable"))
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus("unavailable")
-      })
-
-    return () => controller.abort()
-  }, [])
-
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-1 p-4 text-sm">
-      <h1 className="text-lg font-medium">Admin</h1>
-      <p role="status" className="text-muted-foreground">
-        {statusText[status]}
-      </p>
-    </main>
+    <TooltipProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/sign-in" element={<SignInPage />} />
+          <Route element={<AppLayout />}>
+            <Route index element={<EmployeesPage />} />
+            <Route path="/employees/new" element={<NewEmployeePage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </TooltipProvider>
   )
 }
 

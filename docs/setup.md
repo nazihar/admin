@@ -32,3 +32,11 @@ Add these four [repository secrets](https://github.com/nazihar/admin/settings/se
 | `TEST_NEON_AUTH_URL`    | The `admin-test` Auth base URL     |
 
 If a key is ever exposed, delete it in Cloudflare or reset it in Neon, then save the new one here.
+
+## 4. Require passing checks
+
+This makes GitHub refuse a merge into `master` until the automated checks pass.
+
+1. Download [branch-rules.json](../.github/branch-rules.json).
+2. Open [the repository's rulesets](https://github.com/nazihar/admin/settings/rules), then **New ruleset**, **Import a ruleset**, and choose the file.
+3. Check that it says **Active**, then **Create**.

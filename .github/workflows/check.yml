@@ -47,3 +47,40 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run test:e2e
+
+  test-site:
+    name: Publish to the test site
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [code, screens]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: test-site
+    steps:
+      - name: Look for the Cloudflare connection
+        id: connection
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Cloudflare is not connected yet, so nothing was published. See docs/setup.md."
+          fi
+      - if: steps.connection.outputs.ready
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.connection.outputs.ready
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.connection.outputs.ready
+        run: npm ci && npm run build
+      - if: steps.connection.outputs.ready
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
