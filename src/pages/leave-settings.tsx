@@ -45,6 +45,7 @@ export function LeaveSettingsPage() {
           <LeaveTypes types={data.types} />
           <WorkingWeek {...data} />
           <Holidays holidays={data.holidays} />
+          <Balances />
         </>
       ) : (
         <Skeleton className="h-64" aria-label="Loading" />
@@ -99,6 +100,23 @@ function LeaveTypes({ types }: { types: LeaveType[] }) {
         </div>
       ))}
     </ListCard>
+  )
+}
+
+function Balances() {
+  return (
+    <Card role="group" aria-label="Balances">
+      <CardHeader className="border-b">
+        <CardTitle>Balances</CardTitle>
+        <CardAction>
+          <CardLink to="/settings/leave/balances">Import</CardLink>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="text-sm text-muted-foreground">
+        Set how many days everyone has left from an Excel file, such as when you
+        start using this tool.
+      </CardContent>
+    </Card>
   )
 }
 

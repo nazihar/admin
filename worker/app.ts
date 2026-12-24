@@ -40,6 +40,7 @@ import { exportEmployees } from "./export"
 import { getHome } from "./home"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
+import { getBalanceSheet, importBalances } from "./leave-import"
 import { getLeaveMonth } from "./leave-calendar"
 import { cancelLeave, decideLeave, requestLeave } from "./leave-requests"
 import { correctBalance, getEmployeeLeave } from "./leave"
@@ -337,6 +338,15 @@ export function createApp({ identify, openDatabase }: Services) {
       await decideProfileChange(db, actor, id, decision)
     }
     return c.body(null, 204)
+  })
+
+  app.get("/leave-balances", async (c) =>
+    c.json(await getBalanceSheet(c.var.db, c.var.actor, c.var.today))
+  )
+
+  app.post("/leave-balances", async (c) => {
+    const { db, actor, today } = c.var
+    return c.json(await importBalances(db, actor, today, await input(c)))
   })
 
   app.get("/leave-calendar", async (c) => {

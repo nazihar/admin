@@ -1,9 +1,8 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { DownloadIcon } from "lucide-react"
 import { Link, useNavigate } from "react-router"
 
-import { FormField } from "@/components/form-field"
+import { ImportProblems, ImportSteps } from "@/components/import-steps"
 import { LoadProblem } from "@/components/load-problem"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -14,15 +13,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { importEmployees, Refused, useIsHr } from "@/lib/api"
 import { downloadTemplate, readExcel } from "@/lib/excel"
 import { describeProblem, readPeople } from "@/lib/import-file"
 import { cn } from "@/lib/utils"
 import { mostImported, type ImportResult } from "../../shared/import-result"
 import { listNames, type ListName } from "../../shared/lists"
-
-const mostProblemsShown = 50
 
 const newNameLabels: Record<ListName, string> = {
   departments: "New departments",
@@ -103,46 +99,14 @@ export function ImportEmployeesPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle>1. Fill in the template</CardTitle>
-          <CardDescription>
-            One row for each person. The second sheet explains the columns.
-          </CardDescription>
-        </CardHeader>
-        <CardFooter className="justify-end">
-          <Button
-            variant="outline"
-            disabled={isBusy}
-            onClick={() => void run(downloadTemplate)}
-          >
-            <DownloadIcon />
-            Download template
-          </Button>
-        </CardFooter>
-      </Card>
-
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle>2. Choose your file</CardTitle>
-          <CardDescription>
-            It is checked first. Nobody is added until you choose Import.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <FormField id="file" label="Excel file" problem={problem}>
-            <Input
-              id="file"
-              type="file"
-              accept=".xlsx"
-              disabled={isBusy}
-              // Lets HR choose the same file again after correcting it.
-              onClick={(event) => (event.currentTarget.value = "")}
-              onChange={(event) => void choose(event.target.files?.[0])}
-            />
-          </FormField>
-        </CardContent>
-      </Card>
+      <ImportSteps
+        template="One row for each person. The second sheet explains the columns."
+        file="It is checked first. Nobody is added until you choose Import."
+        problem={problem}
+        isBusy={isBusy}
+        onDownload={() => void run(downloadTemplate)}
+        onChoose={(file) => void choose(file)}
+      />
 
       {checked && (
         <CheckResult
@@ -182,23 +146,9 @@ function CheckResult({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
-        {problems.length > 0 && (
-          <ul className="flex flex-col gap-1">
-            {problems.slice(0, mostProblemsShown).map((problem) => (
-              <li
-                key={`${problem.row} ${problem.field}`}
-                className="break-words"
-              >
-                {describeProblem(problem, rows)}
-              </li>
-            ))}
-          </ul>
-        )}
-        {problems.length > mostProblemsShown && (
-          <p className="text-muted-foreground">
-            The first {mostProblemsShown} are shown.
-          </p>
-        )}
+        <ImportProblems
+          problems={problems.map((problem) => describeProblem(problem, rows))}
+        />
         {ignoredHeaders.length > 0 && (
           <p className="break-words">
             <span className="font-medium">Columns left out:</span>{" "}

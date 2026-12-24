@@ -140,7 +140,8 @@ const recordColumns: Column[] = [
 
 export const importColumns = [...mainColumns, ...recordColumns]
 
-const plain = (value: unknown) =>
+/** Words that differ only in capitals and spaces are the same. */
+export const plain = (value: unknown) =>
   String(value ?? "")
     .trim()
     .replace(/\s+/g, " ")
@@ -188,16 +189,20 @@ export function readPeople(sheet: SheetData): ImportFile {
   }
 }
 
+/** Takes "NZ-0007" and "7". */
+export function readCode(text: string): number | string {
+  const digits = text.toUpperCase().startsWith(employeeCodePrefix)
+    ? text.slice(employeeCodePrefix.length)
+    : text
+  return parseEmployeeNumber(digits) ?? text
+}
+
 /** What can't be read is sent as it is, and the server names the problem. */
 function readCell({ kind, choices }: Column, cell: unknown): unknown {
   const text = String(cell).trim()
   switch (kind) {
-    case "code": {
-      const digits = text.toUpperCase().startsWith(employeeCodePrefix)
-        ? text.slice(employeeCodePrefix.length)
-        : text
-      return parseEmployeeNumber(digits) ?? text
-    }
+    case "code":
+      return readCode(text)
     case "tel":
       // Excel drops the first 0 when it takes a mobile for a number.
       return typeof cell === "number" && /^1\d{9}$/.test(text)

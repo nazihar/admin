@@ -29,6 +29,10 @@ import type { ImportResult } from "../../shared/import-result"
 import type { EmployeeLeave } from "../../shared/leave"
 import type { LeaveMonth } from "../../shared/leave-calendar"
 import type { LeaveDates } from "../../shared/leave-days"
+import type {
+  LeaveBalanceSheet,
+  LeaveImportResult,
+} from "../../shared/leave-import"
 import type { LeaveSettings, LeaveType } from "../../shared/leave-settings"
 import type { ListName, Lists } from "../../shared/lists"
 import type {
@@ -271,6 +275,13 @@ export const leaveMonthQuery = (month: string) =>
     queryKey: ["leave", "month", month],
     queryFn: () => request<LeaveMonth>(`/leave-calendar?month=${month}`),
   })
+
+export const getBalanceSheet = () =>
+  request<LeaveBalanceSheet>("/leave-balances")
+
+/** Checks the balances from a file, and with "save" also saves them. */
+export const importBalances = (list: { people: unknown[]; save: boolean }) =>
+  request<LeaveImportResult>("/leave-balances", "POST", list)
 
 export const leaveSettingsQuery = queryOptions({
   queryKey: ["leave-settings"],
