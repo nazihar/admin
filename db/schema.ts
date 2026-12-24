@@ -57,23 +57,37 @@ export const requestStatusEnum = pgEnum("request_status", [
 
 // Lists HR can change in settings. Entries are switched off, never deleted.
 
-export const departments = pgTable("departments", {
-  id: uuid().primaryKey().defaultRandom(),
-  name: text().notNull().unique(),
-  active: boolean().notNull().default(true),
-})
+export const departments = pgTable(
+  "departments",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    active: boolean().notNull().default(true),
+  },
+  (table) => [uniqueIndex("departments_name_key").on(sql`lower(${table.name})`)]
+)
 
-export const designations = pgTable("designations", {
-  id: uuid().primaryKey().defaultRandom(),
-  name: text().notNull().unique(),
-  active: boolean().notNull().default(true),
-})
+export const designations = pgTable(
+  "designations",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    active: boolean().notNull().default(true),
+  },
+  (table) => [
+    uniqueIndex("designations_name_key").on(sql`lower(${table.name})`),
+  ]
+)
 
-export const locations = pgTable("locations", {
-  id: uuid().primaryKey().defaultRandom(),
-  name: text().notNull().unique(),
-  active: boolean().notNull().default(true),
-})
+export const locations = pgTable(
+  "locations",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    active: boolean().notNull().default(true),
+  },
+  (table) => [uniqueIndex("locations_name_key").on(sql`lower(${table.name})`)]
+)
 
 // Identity and work contact
 

@@ -19,6 +19,7 @@ import type {
   NewEmployee,
   NewEmployeeOptions,
 } from "../../shared/employees"
+import type { ListName, Lists } from "../../shared/lists"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
 
 /** The server refused, and said why. */
@@ -102,6 +103,31 @@ export function useAddEmployee() {
       request<{ code: string }>("/employees", "POST", employee),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: employeesQuery.queryKey }),
+  })
+}
+
+export const listsQuery = queryOptions({
+  queryKey: ["lists"],
+  queryFn: () => request<Lists>("/lists"),
+})
+
+type ListChange =
+  | { type: "add"; name: string }
+  | { type: "change"; id: string; name?: string; active?: boolean }
+
+export function useChangeList(list: ListName) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (change: ListChange) => {
+      if (change.type === "add") {
+        await request(`/lists/${list}`, "POST", { name: change.name })
+      } else {
+        const { id, name, active } = change
+        await request(`/lists/${list}/${id}`, "PATCH", { name, active })
+      }
+    },
+    // A new name also shows on every record that uses it.
+    onSuccess: () => queryClient.invalidateQueries(),
   })
 }
 

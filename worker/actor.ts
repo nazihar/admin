@@ -4,6 +4,7 @@ import { userRoles, users } from "../db/schema"
 import type { Viewer } from "../shared/access"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
+import { Refusal } from "./refusal"
 
 /** The signed-in person. userId is their row in our users table. */
 export type Actor = Viewer & { userId: string }
@@ -37,4 +38,8 @@ export async function findActor(
     employeeId: first.employeeId,
     roles: rows.flatMap((row) => (row.role ? [row.role] : [])),
   }
+}
+
+export function requireHr(actor: Actor): void {
+  if (!actor.roles.includes("hr")) throw new Refusal("not_allowed")
 }

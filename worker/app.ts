@@ -24,6 +24,7 @@ import {
   listEmployees,
 } from "./employees"
 import { parseInput } from "./input"
+import { addListEntry, changeListEntry, getLists } from "./lists"
 import { Refusal } from "./refusal"
 import { officeToday } from "../shared/today"
 
@@ -139,6 +140,26 @@ export function createApp({ identify, openDatabase }: Services) {
   app.patch("/employees/:code/:part", async (c) =>
     c.json(await editPart(editing(c), c.req.param("part"), await input(c)))
   )
+
+  app.get("/lists", async (c) => c.json(await getLists(c.var.db, c.var.actor)))
+
+  app.post("/lists/:list", async (c) =>
+    c.json(
+      await addListEntry(
+        c.var.db,
+        c.var.actor,
+        c.req.param("list"),
+        await input(c)
+      ),
+      201
+    )
+  )
+
+  app.patch("/lists/:list/:id", async (c) => {
+    const { list, id } = c.req.param()
+    await changeListEntry(c.var.db, c.var.actor, list, id, await input(c))
+    return c.body(null, 204)
+  })
 
   app.notFound((c) => {
     const body: RefusalBody = { error: "not_found" }
