@@ -1,0 +1,39 @@
+import type { z } from "zod"
+
+import { Refusal } from "./refusal"
+
+/** Checks what was sent, and names the fields that are wrong. */
+export function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input)
+  if (parsed.success) return parsed.data
+
+  const fields = parsed.error.issues.map(({ path }) => String(path[0] ?? ""))
+  throw new Refusal("invalid", [...new Set(fields)].filter(Boolean))
+}
+
+const refusalsByConstraint: Record<string, () => Refusal> = {
+  employees_number_unique: () => new Refusal("number_taken", ["number"]),
+  employees_company_email_key: () =>
+    new Refusal("email_taken", ["companyEmail"]),
+  job_history_department_id_departments_id_fk: () =>
+    new Refusal("invalid", ["departmentId"]),
+  job_history_designation_id_designations_id_fk: () =>
+    new Refusal("invalid", ["designationId"]),
+  job_history_location_id_locations_id_fk: () =>
+    new Refusal("invalid", ["locationId"]),
+  job_history_manager_id_employees_id_fk: () =>
+    new Refusal("invalid", ["managerId"]),
+  job_history_not_own_manager: () => new Refusal("invalid", ["managerId"]),
+}
+
+/** Turns a broken database rule into a refusal the person can act on. */
+export async function explainRefusals<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined
+    const constraint = (cause as { constraint?: string } | undefined)
+      ?.constraint
+    throw (constraint && refusalsByConstraint[constraint]?.()) || error
+  }
+}
