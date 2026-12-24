@@ -1,8 +1,10 @@
 import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { SearchIcon, UserPlusIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { FacetedFilter } from "@/components/faceted-filter"
+import { LoadProblem } from "@/components/load-problem"
 import { PersonAvatar, PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -26,6 +28,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -34,30 +37,39 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  departments,
-  employmentStatuses,
-  findPeople,
-  samplePeople,
-  type Filters,
-} from "@/lib/sample-people"
+import { employeesQuery, useIsHr } from "@/lib/api"
+import { findEmployees, type Filters } from "@/lib/find-employees"
 import { badgeTones, statuses } from "@/lib/status"
+import type { EmployeeSummary } from "../../shared/employees"
+import { employmentStatuses } from "../../shared/employment"
 
 const noFilters: Filters = { search: "", departments: [], statuses: [] }
 
 export function EmployeesPage() {
+  const { data: everyone, error, refetch } = useQuery(employeesQuery)
+
+  if (error) return <LoadProblem error={error} retry={refetch} />
+  if (!everyone) return <Skeleton className="h-64" aria-label="Loading" />
+  return <EmployeeList everyone={everyone} />
+}
+
+function EmployeeList({ everyone }: { everyone: EmployeeSummary[] }) {
+  const isHr = useIsHr()
   const [filters, setFilters] = useState(noFilters)
-  const people = findPeople(samplePeople, filters)
+  const people = findEmployees(everyone, filters)
+  const departments = [
+    ...new Set(everyone.flatMap(({ department }) => department ?? [])),
+  ].sort()
 
   const change = (changes: Partial<Filters>) =>
     setFilters((current) => ({ ...current, ...changes }))
 
   // Each count ignores its own filter, so it shows what choosing it would add.
-  const inAnyDepartment = findPeople(samplePeople, {
+  const inAnyDepartment = findEmployees(everyone, {
     ...filters,
     departments: [],
   })
-  const withAnyStatus = findPeople(samplePeople, { ...filters, statuses: [] })
+  const withAnyStatus = findEmployees(everyone, { ...filters, statuses: [] })
 
   return (
     <>
@@ -87,18 +99,21 @@ export function EmployeesPage() {
             selected={filters.departments}
             onChange={(departments) => change({ departments })}
           />
-          <FacetedFilter
-            title="Status"
-            options={employmentStatuses.map((status) => ({
-              value: status,
-              label: statuses[status].label,
-              badgeClassName: badgeTones[statuses[status].tone],
-              count: withAnyStatus.filter((person) => person.status === status)
-                .length,
-            }))}
-            selected={filters.statuses}
-            onChange={(statuses) => change({ statuses })}
-          />
+          {isHr && (
+            <FacetedFilter
+              title="Status"
+              options={employmentStatuses.map((status) => ({
+                value: status,
+                label: statuses[status].label,
+                badgeClassName: badgeTones[statuses[status].tone],
+                count: withAnyStatus.filter(
+                  (person) => person.status === status
+                ).length,
+              }))}
+              selected={filters.statuses}
+              onChange={(statuses) => change({ statuses })}
+            />
+          )}
           {filters.departments.length + filters.statuses.length > 0 && (
             <Button
               variant="ghost"
@@ -109,10 +124,12 @@ export function EmployeesPage() {
             </Button>
           )}
         </div>
-        <Link to="/employees/new" className={buttonVariants()}>
-          <UserPlusIcon />
-          Add employee
-        </Link>
+        {isHr && (
+          <Link to="/employees/new" className={buttonVariants()}>
+            <UserPlusIcon />
+            Add employee
+          </Link>
+        )}
       </div>
 
       <p role="status" className="text-xs text-muted-foreground">
@@ -136,23 +153,27 @@ export function EmployeesPage() {
                 <Item
                   variant="outline"
                   size="sm"
-                  render={<Link to={`/employees/${person.id}`} />}
+                  render={<Link to={`/employees/${person.code}`} />}
                 >
                   <ItemMedia>
-                    <PersonAvatar name={person.name} />
+                    <PersonAvatar name={person.fullName} />
                   </ItemMedia>
                   <ItemContent className="min-w-0">
-                    <ItemTitle>{person.name}</ItemTitle>
+                    <ItemTitle>{person.fullName}</ItemTitle>
                     <ItemDescription>
-                      {person.designation}, {person.department}
+                      {[person.designation, person.department]
+                        .filter(Boolean)
+                        .join(", ")}
                     </ItemDescription>
                     <span className="text-xs text-muted-foreground">
-                      {person.id}
+                      {person.code}
                     </span>
                   </ItemContent>
-                  <ItemActions>
-                    <StatusBadge status={person.status} />
-                  </ItemActions>
+                  {isHr && person.status && (
+                    <ItemActions>
+                      <StatusBadge status={person.status} />
+                    </ItemActions>
+                  )}
                 </Item>
               </div>
             ))}
@@ -167,28 +188,34 @@ export function EmployeesPage() {
                   <TableHead>Designation</TableHead>
                   <TableHead>Department</TableHead>
                   <TableHead>Email</TableHead>
-                  <TableHead>Status</TableHead>
+                  {isHr && <TableHead>Status</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {people.map((person) => (
                   <TableRow key={person.id} className="relative">
-                    <TableCell className="tabular-nums">{person.id}</TableCell>
+                    <TableCell className="tabular-nums">
+                      {person.code}
+                    </TableCell>
                     <TableCell className="font-medium">
                       {/* The link is stretched over the whole row. */}
                       <Link
-                        to={`/employees/${person.id}`}
+                        to={`/employees/${person.code}`}
                         className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                       >
-                        <PersonName name={person.name} />
+                        <PersonName name={person.fullName} />
                       </Link>
                     </TableCell>
                     <TableCell>{person.designation}</TableCell>
                     <TableCell>{person.department}</TableCell>
-                    <TableCell>{person.email}</TableCell>
-                    <TableCell>
-                      <StatusBadge status={person.status} />
-                    </TableCell>
+                    <TableCell>{person.companyEmail}</TableCell>
+                    {isHr && (
+                      <TableCell>
+                        {person.status && (
+                          <StatusBadge status={person.status} />
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

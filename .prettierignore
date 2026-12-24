@@ -9,6 +9,7 @@ yarn.lock
 worker-configuration.d.ts
 .wrangler/
 dist/
+dist-local/
 test-results/
 playwright-report/
 db/migrations/meta/

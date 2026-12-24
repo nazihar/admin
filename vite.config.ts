@@ -4,11 +4,30 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), cloudflare()],
-  resolve: {
-    alias: {
-      "@": resolve(import.meta.dirname, "./src"),
+export default defineConfig(({ mode }) => {
+  // "--mode sample" runs with made-up people and no sign-in. See worker/local.ts.
+  const local = mode === "sample"
+
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      cloudflare(
+        local
+          ? {
+              configPath: "wrangler.local.jsonc",
+              config: {
+                vars: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "" },
+              },
+            }
+          : {}
+      ),
+    ],
+    build: { outDir: local ? "dist-local" : "dist" },
+    resolve: {
+      alias: {
+        "@": resolve(import.meta.dirname, "./src"),
+      },
     },
-  },
+  }
 })

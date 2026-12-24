@@ -1,23 +1,12 @@
 import { z } from "zod"
 
 import type { Relation, Role } from "./access"
+import {
+  employmentTypes,
+  type EmploymentStatus,
+  type EmploymentType,
+} from "./employment"
 import { optionalText, phone } from "./profile"
-
-export const employmentStatuses = [
-  "probation",
-  "confirmed",
-  "notice",
-  "left",
-] as const
-export type EmploymentStatus = (typeof employmentStatuses)[number]
-
-export const employmentTypes = [
-  "permanent",
-  "contract",
-  "part_time",
-  "intern",
-] as const
-export type EmploymentType = (typeof employmentTypes)[number]
 
 /** The short form HR fills in. Everything else can be added to the record later. */
 export const newEmployee = z.strictObject({

@@ -25,6 +25,7 @@ for (const path of ["/", "/employees/new", "/employees/NZ-0008", "/sign-in"]) {
   test(`${path} fits the screen`, async ({ page }) => {
     await page.goto(path)
     await expect(page.getByRole("button").first()).toBeVisible()
+    await expect(page.getByLabel("Loading")).toHaveCount(0)
     await expectNoSidewaysScroll(page)
   })
 }
@@ -51,7 +52,7 @@ test("finding an employee", async ({ page }) => {
   await page.keyboard.press("Escape")
 
   await page.getByRole("button", { name: "Reset" }).click()
-  await expect(page.getByRole("status")).toHaveText("8 people")
+  await expect(page.getByLabel("Search employees")).toHaveValue("")
 })
 
 test("opening a person from anywhere on their row", async ({
@@ -66,19 +67,68 @@ test("opening a person from anywhere on their row", async ({
   await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2)
 
   await expect(page).toHaveURL("/employees/NZ-0003")
-  await page.getByRole("button", { name: "Approve" }).click()
-  await expect(page.getByText("Approved")).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Champa Testwala" })
+  ).toBeVisible()
 })
 
 test("choosing an employee number", async ({ page }) => {
   await page.goto("/employees/new")
   const number = page.getByLabel("Employee ID")
 
-  await expect(number).toHaveValue("0009")
+  await expect(number).toHaveValue(/^[0-9]{4}$/)
   await number.fill("3")
   await expect(page.getByText("NZ-0003 is already used.")).toBeVisible()
   await number.fill("250")
   await expect(page.getByText("is already used")).toHaveCount(0)
+})
+
+test("adding an employee", async ({ page }, testInfo) => {
+  // Both screen sizes share the made-up people, so each adds its own person.
+  const number = testInfo.project.name === "phone" ? "0301" : "0302"
+  await page.goto("/employees/new")
+  await page.getByLabel("Employee ID").fill(number)
+  await page.getByLabel("Full name").fill("Jamal Tryout")
+  await page.getByLabel("Company email").fill(`person${number}@example.com`)
+  await page.getByLabel("Primary mobile").fill("01000 000301")
+  await page.getByLabel("Department").fill("it")
+  await page.getByRole("option", { name: "IT", exact: true }).click()
+  await page.getByLabel("Designation").fill("support")
+  await page.getByRole("option", { name: "Support Engineer" }).click()
+  await page.getByLabel("Reporting manager").fill("esha")
+  await page.getByRole("option", { name: "Esha Demo" }).click()
+  await page.getByLabel("Employment type").click()
+  await page.getByRole("option", { name: "Contract" }).click()
+  await page.getByLabel("Status").click()
+  await page.getByRole("option", { name: "On probation" }).click()
+  await page.getByLabel("Joining date").fill("2026-02-01")
+  await page.getByRole("button", { name: "Add employee" }).click()
+
+  await expect(page).toHaveURL(`/employees/NZ-${number}`)
+  await expect(
+    page.getByRole("heading", { name: "Jamal Tryout" })
+  ).toBeVisible()
+  await expect(page.getByText("Esha Demo")).toBeVisible()
+  await expect(page.getByText("Contract", { exact: true })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+})
+
+test("a colleague sees the directory without private details", async ({
+  page,
+  baseURL,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-2", url: baseURL }])
+  await page.goto("/")
+  await expect(page.getByRole("heading", { name: "Directory" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Status" })).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Add employee" })).toHaveCount(0)
+
+  await page.goto("/employees/NZ-0003")
+  await expect(page.getByText("person3@example.com")).toBeVisible()
+  await expect(page.getByText("Personal details")).toHaveCount(0)
+  await expect(page.getByText("Employment type")).toHaveCount(0)
 })
 
 test("searching a long list in a form", async ({ page }) => {

@@ -26,7 +26,8 @@ export function SignInPage() {
         <CardHeader>
           <CardTitle>Sign in to Admin</CardTitle>
           <CardDescription>
-            Sample screen. Don't type a real password; anything works.
+            Sign-in isn't connected yet, so this form doesn't check anything.
+            Don't type a real password.
           </CardDescription>
         </CardHeader>
         <CardContent>

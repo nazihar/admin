@@ -1,14 +1,12 @@
 import { useState, type FormEvent } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { useNavigate } from "react-router"
 
+import { FormField } from "@/components/form-field"
 import { FormSection } from "@/components/form-section"
+import { LoadProblem } from "@/components/load-problem"
 import { SearchSelect } from "@/components/search-select"
 import { Button } from "@/components/ui/button"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   InputGroup,
@@ -23,167 +21,293 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { departments, designations, samplePeople } from "@/lib/sample-people"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  employeesQuery,
+  newEmployeeOptionsQuery,
+  Refused,
+  useAddEmployee,
+} from "@/lib/api"
+import { employmentTypeLabels } from "@/lib/labels"
+import { statuses } from "@/lib/status"
 import {
   employeeCodePrefix,
   formatEmployeeCode,
   parseEmployeeNumber,
-  suggestEmployeeNumber,
 } from "../../shared/employee-code"
+import type {
+  Choice,
+  EmployeeSummary,
+  NewEmployee,
+  NewEmployeeOptions,
+} from "../../shared/employees"
+import { employmentTypes } from "../../shared/employment"
 
-const employmentTypes = ["Permanent", "Contract", "Part-time", "Intern"]
+const typeItems = employmentTypes.map((value) => ({
+  value,
+  label: employmentTypeLabels[value],
+}))
+const statusItems = (["probation", "confirmed"] as const).map((value) => ({
+  value,
+  label: statuses[value].label,
+}))
 
-const asOption = (name: string) => ({ value: name, label: name })
-
-const usedNumbers = samplePeople.map((person) => person.number)
-const suggestedNumber = formatEmployeeCode(
-  suggestEmployeeNumber(usedNumbers)
-).slice(employeeCodePrefix.length)
-
-function problemWithNumber(text: string): string | null {
-  const number = parseEmployeeNumber(text)
-  if (number === null) return "Enter a number, such as 0009."
-  if (usedNumbers.includes(number)) {
-    return `${formatEmployeeCode(number)} is already used.`
-  }
-  return null
-}
+const asOption = ({ id, name }: Choice) => ({ value: id, label: name })
 
 export function NewEmployeePage() {
-  const [checked, setChecked] = useState(false)
+  const options = useQuery(newEmployeeOptionsQuery)
+  const everyone = useQuery(employeesQuery)
+
+  const error = options.error ?? everyone.error
+  if (error) {
+    return (
+      <LoadProblem
+        error={error}
+        retry={() => Promise.all([options.refetch(), everyone.refetch()])}
+      />
+    )
+  }
+  if (!options.data || !everyone.data) {
+    return <Skeleton className="h-64 max-w-3xl" aria-label="Loading" />
+  }
+  return <NewEmployeeForm options={options.data} everyone={everyone.data} />
+}
+
+function NewEmployeeForm({
+  options,
+  everyone,
+}: {
+  options: NewEmployeeOptions
+  everyone: EmployeeSummary[]
+}) {
+  const navigate = useNavigate()
+  const { mutate, isPending, error, reset } = useAddEmployee()
+  const [suggestedNumber] = useState(() =>
+    formatEmployeeCode(options.nextNumber).slice(employeeCodePrefix.length)
+  )
   const [number, setNumber] = useState(suggestedNumber)
-  const numberProblem = problemWithNumber(number)
+
+  const refused = (field: keyof NewEmployee, problem: string) =>
+    error instanceof Refused && error.fields.includes(field) ? problem : null
+
+  function problemWithNumber() {
+    const parsed = parseEmployeeNumber(number)
+    if (parsed === null) return "Enter a number, such as 0009."
+    const code = formatEmployeeCode(parsed)
+    const isUsed =
+      everyone.some((person) => person.code === code) ||
+      refused("number", "used") !== null
+    return isUsed ? `${code} is already used.` : null
+  }
+  const numberProblem = problemWithNumber()
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setChecked(numberProblem === null)
+    const parsedNumber = parseEmployeeNumber(number)
+    if (parsedNumber === null || numberProblem) return
+
+    const form = new FormData(event.currentTarget)
+    const text = (name: string) => String(form.get(name) ?? "")
+    mutate(
+      {
+        number: parsedNumber,
+        fullName: text("fullName"),
+        companyEmail: text("companyEmail"),
+        primaryMobile: text("primaryMobile"),
+        joiningDate: text("joiningDate"),
+        departmentId: text("departmentId"),
+        designationId: text("designationId"),
+        managerId: text("managerId") || null,
+        locationId: text("locationId") || null,
+        employmentType: text("employmentType") as NewEmployee["employmentType"],
+        status: text("status") as NewEmployee["status"],
+      },
+      { onSuccess: ({ code }) => void navigate(`/employees/${code}`) }
+    )
   }
 
   return (
     <form
       className="flex max-w-3xl flex-col gap-4"
       onSubmit={handleSubmit}
-      onChange={() => setChecked(false)}
+      onChange={() => error && reset()}
     >
       <FormSection title="Person">
-        <Field data-invalid={numberProblem !== null}>
-          <FieldLabel htmlFor="number">Employee ID</FieldLabel>
+        <FormField
+          id="number"
+          label="Employee ID"
+          help={`Suggested: ${suggestedNumber}. You can type any unused number.`}
+          problem={numberProblem}
+        >
           <InputGroup>
             <InputGroupAddon>
               <InputGroupText>{employeeCodePrefix}</InputGroupText>
             </InputGroupAddon>
             <InputGroupInput
               id="number"
-              name="number"
               inputMode="numeric"
               autoComplete="off"
               placeholder={suggestedNumber}
               value={number}
               onChange={(event) => setNumber(event.target.value)}
               aria-invalid={numberProblem !== null}
-              aria-describedby="number-help"
               required
             />
           </InputGroup>
-          {numberProblem ? (
-            <FieldError id="number-help">{numberProblem}</FieldError>
-          ) : (
-            <FieldDescription id="number-help">
-              Suggested: {suggestedNumber}. You can type any unused number.
-            </FieldDescription>
-          )}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="name">Full name</FieldLabel>
+        </FormField>
+        <FormField
+          id="fullName"
+          label="Full name"
+          problem={refused("fullName", "Enter the person's name.")}
+        >
           <Input
-            id="name"
-            name="name"
+            id="fullName"
+            name="fullName"
             placeholder="As written on the NID"
             autoComplete="off"
+            maxLength={200}
             required
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="email">Company email</FieldLabel>
+        </FormField>
+        <FormField
+          id="companyEmail"
+          label="Company email"
+          problem={refused(
+            "companyEmail",
+            error instanceof Refused && error.code === "email_taken"
+              ? "Someone else already has this email."
+              : "Enter a full email address."
+          )}
+        >
           <Input
-            id="email"
-            name="email"
+            id="companyEmail"
+            name="companyEmail"
             type="email"
             placeholder="name@company.com"
             autoComplete="off"
             required
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="mobile">Primary mobile</FieldLabel>
+        </FormField>
+        <FormField
+          id="primaryMobile"
+          label="Primary mobile"
+          problem={refused(
+            "primaryMobile",
+            "Enter a phone number, such as 01000 000000."
+          )}
+        >
           <Input
-            id="mobile"
-            name="mobile"
+            id="primaryMobile"
+            name="primaryMobile"
             type="tel"
             placeholder="01XXX XXXXXX"
             autoComplete="off"
             required
           />
-        </Field>
+        </FormField>
       </FormSection>
 
       <FormSection title="Job">
-        <Field>
-          <FieldLabel htmlFor="department">Department</FieldLabel>
+        <FormField
+          id="departmentId"
+          label="Department"
+          problem={refused("departmentId", "Choose a department.")}
+        >
           <SearchSelect
-            id="department"
-            options={departments.map(asOption)}
+            id="departmentId"
+            options={options.departments.map(asOption)}
             placeholder="Search departments"
             required
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="designation">Designation</FieldLabel>
+        </FormField>
+        <FormField
+          id="designationId"
+          label="Designation"
+          problem={refused("designationId", "Choose a designation.")}
+        >
           <SearchSelect
-            id="designation"
-            options={designations.map(asOption)}
+            id="designationId"
+            options={options.designations.map(asOption)}
             placeholder="Search designations"
             required
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="manager">Reporting manager</FieldLabel>
+        </FormField>
+        <FormField
+          id="managerId"
+          label="Reporting manager"
+          problem={refused("managerId", "Choose someone from the list.")}
+        >
           <SearchSelect
-            id="manager"
-            options={samplePeople.map((person) => ({
-              value: person.id,
-              label: person.name,
-            }))}
+            id="managerId"
+            options={everyone
+              .filter((person) => person.status !== "left")
+              .map((person) => ({
+                value: person.id,
+                label: person.fullName,
+                detail: person.code,
+              }))}
             people
             placeholder="Search people"
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="employment-type">Employment type</FieldLabel>
-          <Select name="employment-type" required>
-            <SelectTrigger id="employment-type" className="w-full">
+        </FormField>
+        <FormField
+          id="locationId"
+          label="Work location"
+          problem={refused("locationId", "Choose a location from the list.")}
+        >
+          <SearchSelect
+            id="locationId"
+            options={options.locations.map(asOption)}
+            placeholder="Search locations"
+          />
+        </FormField>
+        <FormField id="employmentType" label="Employment type">
+          <Select name="employmentType" items={typeItems} required>
+            <SelectTrigger id="employmentType" className="w-full">
               <SelectValue placeholder="Choose a type" />
             </SelectTrigger>
             <SelectContent>
-              {employmentTypes.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {type}
+              {typeItems.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="joining-date">Joining date</FieldLabel>
-          <Input id="joining-date" name="joining-date" type="date" required />
-        </Field>
+        </FormField>
+        <FormField id="status" label="Status">
+          <Select name="status" items={statusItems} required>
+            <SelectTrigger id="status" className="w-full">
+              <SelectValue placeholder="Choose a status" />
+            </SelectTrigger>
+            <SelectContent>
+              {statusItems.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField
+          id="joiningDate"
+          label="Joining date"
+          problem={refused("joiningDate", "Enter a date.")}
+        >
+          <Input id="joiningDate" name="joiningDate" type="date" required />
+        </FormField>
       </FormSection>
 
       <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-        <p role="status" className="text-sm text-muted-foreground">
-          {checked && "This is a sample, so nothing was saved."}
+        <p role="alert" className="text-sm text-destructive">
+          {error &&
+            (error instanceof Refused
+              ? "Not saved. Check the marked fields."
+              : "Not saved. Check your connection, then try again.")}
         </p>
-        <Button type="submit">Add employee</Button>
+        <Button type="submit" disabled={isPending}>
+          Add employee
+        </Button>
       </div>
     </form>
   )
