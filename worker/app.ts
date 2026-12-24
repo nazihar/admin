@@ -262,7 +262,7 @@ export function createApp({ identify, openDatabase }: Services) {
     c.json(await listRequests(c.var.db, c.var.actor))
   )
 
-  app.post("/requests/:section{personalContact|personal}", async (c) => {
+  app.post("/requests/:section", async (c) => {
     const { db, actor } = c.var
     const section = c.req.param("section")
     const id = await suggestChange(db, actor, section, await input(c))

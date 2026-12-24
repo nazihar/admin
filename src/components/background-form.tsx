@@ -85,8 +85,36 @@ function AddButton({
   )
 }
 
-export function BackgroundForm({ record }: { record: EmployeeRecord }) {
-  const { error, save, formProps, footerProps } = useRecordForm(record)
+type FormProps = { record: EmployeeRecord }
+
+/** Saves at once, for HR. */
+export function BackgroundForm({ record }: FormProps) {
+  const { save, formProps, footerProps } = useRecordForm(record)
+
+  return (
+    <BackgroundFields
+      record={record}
+      label="Save changes"
+      onSave={(background) => save({ type: "background", background })}
+      onChange={formProps.onChange}
+      footerProps={footerProps}
+    />
+  )
+}
+
+export function BackgroundFields({
+  record,
+  label,
+  onSave,
+  onChange,
+  footerProps,
+}: FormProps & {
+  label: string
+  onSave: (background: Background) => void
+  onChange: () => void
+  footerProps: { error: Error | null; isPending: boolean; cancelTo: string }
+}) {
+  const { error } = footerProps
   const education = useEntries(record.background?.education ?? [])
   const employers = useEntries(record.background?.employers ?? [])
 
@@ -94,7 +122,7 @@ export function BackgroundForm({ record }: { record: EmployeeRecord }) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const read = (id: string) => readText(form, id).trim()
-    const background: Background = {
+    onSave({
       education: education.entries.map(({ key }) => ({
         qualification: read(`qualification-${key}`),
         institution: read(`institution-${key}`),
@@ -106,12 +134,15 @@ export function BackgroundForm({ record }: { record: EmployeeRecord }) {
         startedOn: read(`startedOn-${key}`) || null,
         endedOn: read(`endedOn-${key}`) || null,
       })),
-    }
-    save({ type: "background", background })
+    })
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <form
+      className="flex flex-col gap-4"
+      onChange={onChange}
+      onSubmit={handleSubmit}
+    >
       {education.entries.map(({ key, value }, index) => (
         <EntrySection
           key={`education-${key}`}
@@ -214,7 +245,7 @@ export function BackgroundForm({ record }: { record: EmployeeRecord }) {
         Add past employer
       </AddButton>
 
-      <FormFooter label="Save changes" {...footerProps} />
+      <FormFooter label={label} {...footerProps} />
     </form>
   )
 }
