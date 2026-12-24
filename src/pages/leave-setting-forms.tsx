@@ -60,7 +60,7 @@ function FormPage({
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <SettingsBreadcrumb page={title(data)} leave />
+      <SettingsBreadcrumb page={title(data)} parent="leave" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (

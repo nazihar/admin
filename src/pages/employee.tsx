@@ -3,13 +3,13 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
 import { BackgroundList } from "@/components/background-lists"
+import { History } from "@/components/history"
 import { LoadProblem } from "@/components/load-problem"
 import { OfficialId } from "@/components/official-ids"
 import { PersonAvatar, PersonName } from "@/components/person"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import { StatusBadge } from "@/components/status-badge"
-import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardAction,
@@ -26,7 +26,6 @@ import type { Background } from "../../shared/background"
 import type { SuggestSection } from "../../shared/suggestions"
 import type { EmployeeRecord, JobEntry } from "../../shared/employees"
 import { officialIdFields } from "../../shared/official-ids"
-import { officeToday } from "../../shared/today"
 
 type Row = [label: string, value: ReactNode]
 
@@ -119,48 +118,6 @@ function jobRows(job: JobEntry): Row[] {
     rows.push(["Employment type", employmentTypeLabels[job.employmentType]])
   }
   return rows
-}
-
-function History({
-  entries,
-  onCancel,
-}: {
-  entries: { effectiveFrom: string; content: ReactNode }[]
-  /** Given to HR only, who can cancel a change before it starts. */
-  onCancel?: (effectiveFrom: string) => void
-}) {
-  const today = officeToday()
-
-  return (
-    <ol className="flex flex-col gap-3 text-sm">
-      {entries.map(({ effectiveFrom, content }, index) => (
-        <li key={effectiveFrom} className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="text-xs text-muted-foreground">
-              From {formatDate(effectiveFrom)}
-            </div>
-            {content}
-          </div>
-          {/* The last entry is from the joining date, so it always stays. */}
-          {effectiveFrom > today && index < entries.length - 1 && (
-            <>
-              <Badge variant="outline">Planned</Badge>
-              {onCancel && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Cancel the change planned for ${formatDate(effectiveFrom)}`}
-                  onClick={() => onCancel(effectiveFrom)}
-                >
-                  Cancel
-                </Button>
-              )}
-            </>
-          )}
-        </li>
-      ))}
-    </ol>
-  )
 }
 
 function Record({ record }: { record: EmployeeRecord }) {
@@ -386,6 +343,32 @@ function Record({ record }: { record: EmployeeRecord }) {
               </li>
             ))}
           </ul>
+        </Section>
+      )}
+
+      {record.attendanceSetup && (
+        <Section title="Attendance setup" edit={link("attendance")}>
+          <Details
+            rows={[
+              ["Device number", record.attendanceSetup.deviceNumber],
+              ...(record.attendanceSetup.shifts.length === 0
+                ? [["Shift", record.attendanceSetup.usualShift] as Row]
+                : []),
+            ]}
+          />
+          {record.attendanceSetup.shifts.length > 0 && (
+            <div className="mt-3">
+              <h3 className="mb-1 text-xs text-muted-foreground">Shifts</h3>
+              <History
+                entries={record.attendanceSetup.shifts.map(
+                  ({ effectiveFrom, name }) => ({
+                    effectiveFrom,
+                    content: name,
+                  })
+                )}
+              />
+            </div>
+          )}
         </Section>
       )}
 

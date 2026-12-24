@@ -6,6 +6,7 @@ import { BackgroundFields, BackgroundForm } from "@/components/background-form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
+import { AttendanceSetupForm } from "@/components/attendance-setup-form"
 import {
   ConsentForm,
   HrNoteForm,
@@ -77,6 +78,7 @@ const otherForms: Record<
   background: { title: "Background", Form: BackgroundForm },
   consent: { title: "Consent", Form: ConsentForm },
   "withdraw-consent": { title: "Withdraw consent", Form: WithdrawConsentForm },
+  attendance: { title: "Attendance setup", Form: AttendanceSetupForm },
   note: { title: "HR note", Form: HrNoteForm },
   job: { title: "Job change", Form: JobForm },
   status: { title: "Status change", Form: StatusForm },

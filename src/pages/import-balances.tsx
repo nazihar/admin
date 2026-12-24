@@ -121,7 +121,7 @@ export function ImportBalancesPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <SettingsBreadcrumb leave page="Import balances" />
+      <SettingsBreadcrumb parent="leave" page="Import balances" />
       <ImportSteps
         template="It lists everyone with the days they have left now. Write the right number of days, and leave a cell empty to keep it as it is."
         file="It is checked first. Nothing changes until you choose Save."

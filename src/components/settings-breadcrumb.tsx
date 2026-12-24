@@ -9,13 +9,15 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-/** The way back to the settings, through the leave settings if "leave" is set. */
+const parents = { leave: "Leave", attendance: "Attendance" }
+
+/** The way back to the settings, through the part it belongs to. */
 export function SettingsBreadcrumb({
   page,
-  leave = false,
+  parent,
 }: {
   page: string
-  leave?: boolean
+  parent?: keyof typeof parents
 }) {
   return (
     <Breadcrumb>
@@ -26,11 +28,11 @@ export function SettingsBreadcrumb({
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
-        {leave && (
+        {parent && (
           <>
             <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to="/settings/leave" />}>
-                Leave
+              <BreadcrumbLink render={<Link to={`/settings/${parent}`} />}>
+                {parents[parent]}
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
