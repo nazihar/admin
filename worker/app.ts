@@ -1,12 +1,21 @@
-import { Hono } from "hono"
+import { Hono, type Context } from "hono"
 import { csrf } from "hono/csrf"
 import { HTTPException } from "hono/http-exception"
 import { routePath } from "hono/route"
 import { secureHeaders } from "hono/secure-headers"
 
+import { z } from "zod"
+
 import { refusalStatus, type RefusalBody } from "../shared/refusals"
 import { findActor, type Actor } from "./actor"
 import type { Database, OpenDatabase } from "./database"
+import {
+  cancelPlannedChange,
+  changeJob,
+  changeStatus,
+  editPart,
+  saveEmergencyContacts,
+} from "./editing"
 import {
   addEmployee,
   getEmployee,
@@ -14,6 +23,7 @@ import {
   getNewEmployeeOptions,
   listEmployees,
 } from "./employees"
+import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 import { officeToday } from "./today"
 
@@ -23,6 +33,12 @@ export type Bindings = {
   DATABASE_URL?: string
 }
 
+type AppEnv = {
+  Bindings: Bindings
+  Variables: { db: Database; actor: Actor; today: string }
+}
+type AppContext = Context<AppEnv>
+
 type Services = {
   /** The sign-in service's ID for whoever sent this request, once confirmed. */
   identify: (request: Request, env: Bindings) => Promise<string | null>
@@ -30,10 +46,7 @@ type Services = {
 }
 
 export function createApp({ identify, openDatabase }: Services) {
-  const app = new Hono<{
-    Bindings: Bindings
-    Variables: { db: Database; actor: Actor; today: string }
-  }>().basePath("/api")
+  const app = new Hono<AppEnv>().basePath("/api")
 
   app.use(
     secureHeaders({
@@ -72,6 +85,15 @@ export function createApp({ identify, openDatabase }: Services) {
     }
   })
 
+  const input = (c: AppContext): Promise<unknown> =>
+    c.req.json<unknown>().catch(() => null)
+  const editing = (c: AppContext) => ({
+    db: c.var.db,
+    actor: c.var.actor,
+    today: c.var.today,
+    code: c.req.param("code") ?? "",
+  })
+
   app.get("/me", async (c) => c.json(await getMe(c.var.db, c.var.actor)))
 
   app.get("/employees", async (c) =>
@@ -79,8 +101,7 @@ export function createApp({ identify, openDatabase }: Services) {
   )
 
   app.post("/employees", async (c) => {
-    const input: unknown = await c.req.json().catch(() => null)
-    return c.json(await addEmployee(c.var.db, c.var.actor, input), 201)
+    return c.json(await addEmployee(c.var.db, c.var.actor, await input(c)), 201)
   })
 
   app.get("/employees/new", async (c) =>
@@ -91,6 +112,32 @@ export function createApp({ identify, openDatabase }: Services) {
     c.json(
       await getEmployee(c.var.db, c.var.actor, c.req.param("code"), c.var.today)
     )
+  )
+
+  app.put("/employees/:code/emergency-contacts", async (c) => {
+    await saveEmergencyContacts(editing(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/employees/:code/job", async (c) => {
+    await changeJob(editing(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/employees/:code/status", async (c) => {
+    await changeStatus(editing(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/employees/:code/:kind{job|status}/:date", async (c) => {
+    const kind = c.req.param("kind") === "job" ? "job" : "status"
+    const date = parseInput(z.iso.date(), c.req.param("date"))
+    await cancelPlannedChange(editing(c), kind, date)
+    return c.body(null, 204)
+  })
+
+  app.patch("/employees/:code/:part", async (c) =>
+    c.json(await editPart(editing(c), c.req.param("part"), await input(c)))
   )
 
   app.notFound((c) => {

@@ -33,6 +33,7 @@ import {
 import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
+import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 
 /** Opening these on someone else's record is written to the activity log. */
@@ -308,16 +309,10 @@ export async function addEmployee(
 ): Promise<{ code: string }> {
   requireHr(actor)
 
-  const parsed = newEmployee.safeParse(input)
-  if (!parsed.success) {
-    throw new Refusal("invalid", [
-      ...new Set(parsed.error.issues.map((issue) => String(issue.path[0]))),
-    ])
-  }
-  const values = parsed.data
+  const values = parseInput(newEmployee, input)
 
-  try {
-    return await db.transaction(async (tx) => {
+  return explainRefusals(
+    db.transaction(async (tx) => {
       const [employee] = await tx
         .insert(employees)
         .values({
@@ -354,28 +349,5 @@ export async function addEmployee(
       })
       return { code: employee.code }
     })
-  } catch (error) {
-    throw explain(error) ?? error
-  }
-}
-
-const refusalsByConstraint: Record<string, () => Refusal> = {
-  employees_number_unique: () => new Refusal("number_taken", ["number"]),
-  employees_company_email_key: () =>
-    new Refusal("email_taken", ["companyEmail"]),
-  job_history_department_id_departments_id_fk: () =>
-    new Refusal("invalid", ["departmentId"]),
-  job_history_designation_id_designations_id_fk: () =>
-    new Refusal("invalid", ["designationId"]),
-  job_history_location_id_locations_id_fk: () =>
-    new Refusal("invalid", ["locationId"]),
-  job_history_manager_id_employees_id_fk: () =>
-    new Refusal("invalid", ["managerId"]),
-}
-
-/** Turns a broken database rule into a refusal the person can act on. */
-function explain(error: unknown): Refusal | undefined {
-  const cause = error instanceof Error ? error.cause : undefined
-  const constraint = (cause as { constraint?: string } | undefined)?.constraint
-  return constraint ? refusalsByConstraint[constraint]?.() : undefined
+  )
 }
