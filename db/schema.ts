@@ -81,8 +81,8 @@ export const employees = pgTable(
   "employees",
   {
     id: uuid().primaryKey().defaultRandom(),
-    /** Given by the database and never reused. */
-    number: integer().notNull().unique().generatedAlwaysAsIdentity(),
+    /** Chosen by HR. People who leave keep their row, so it is never reused. */
+    number: integer().notNull().unique(),
     /** NZ-0001. Numbers after 9999 simply get longer. */
     code: text()
       .notNull()
@@ -100,6 +100,10 @@ export const employees = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
+    check(
+      "employees_number_range",
+      sql`${table.number} between 1 and 999999999`
+    ),
     uniqueIndex("employees_company_email_key").on(
       sql`lower(${table.companyEmail})`
     ),

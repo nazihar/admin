@@ -1,0 +1,2 @@
+ALTER TABLE "employees" ALTER COLUMN "number" DROP IDENTITY;--> statement-breakpoint
+ALTER TABLE "employees" ADD CONSTRAINT "employees_number_range" CHECK ("employees"."number" between 1 and 999999999);
