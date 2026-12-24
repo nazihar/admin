@@ -43,6 +43,10 @@ for (const path of [
   "/requests",
   "/settings",
   "/settings/fields/new",
+  "/settings/leave",
+  "/settings/leave/types/new",
+  "/settings/leave/holidays/new",
+  "/settings/leave/week",
   "/sign-in",
 ]) {
   test(`${path} fits the screen`, async ({ page }) => {
@@ -365,6 +369,41 @@ test("a custom field appears on the record", async ({ page }, testInfo) => {
     page.getByRole("link", { name: "Edit: More details" })
   ).toBeVisible()
   await expect(page.getByText("Large", { exact: true })).toBeVisible()
+})
+
+test("setting up leave", async ({ page }, testInfo) => {
+  const isPhone = testInfo.project.name === "phone"
+  const name = isPhone ? "Study leave" : "Travel leave"
+  await page.goto("/settings")
+  await page.getByRole("link", { name: /^Leave/ }).click()
+  await expect(page.getByText("14 days each calendar year")).toBeVisible()
+
+  await page.getByRole("link", { name: "Add type" }).click()
+  await page.getByLabel("Name", { exact: true }).fill(name)
+  await page.getByLabel("How people get days").click()
+  await page.getByRole("option", { name: "A fixed number each year" }).click()
+  await page.getByLabel("Days each year").fill("2.5")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Add leave type" }).click()
+  await expect(page).toHaveURL("/settings/leave")
+  await page.getByRole("link", { name }).click()
+  await page.getByRole("checkbox", { name: "In use" }).click()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByRole("link", { name })).toContainText("Off")
+
+  const year = new Date().getFullYear() + (isPhone ? 1 : 2)
+  await page.getByRole("link", { name: "Add holiday" }).click()
+  await page.getByLabel("Name", { exact: true }).fill("Sample feast")
+  await page.getByLabel("First day").fill(`${year}-03-01`)
+  await page.getByLabel("Last day").fill(`${year}-03-02`)
+  await page.getByRole("button", { name: "Add holiday" }).click()
+  await expect(page).toHaveURL("/settings/leave")
+  await expect(page.getByText(`2 March ${year}`)).toBeVisible()
+  await page
+    .getByRole("button", { name: `Remove Sample feast, 1 March ${year}` })
+    .click()
+  await expect(page.getByText(`1 March ${year}`)).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
 })
 
 test("employees can change only what is theirs to change", async ({

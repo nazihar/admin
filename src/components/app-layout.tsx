@@ -60,6 +60,7 @@ const otherTitles = [
   ["/requests/", "Request"],
   ["/users/", "User"],
   ["/settings/fields/", "Custom field"],
+  ["/settings/leave", "Leave settings"],
   ["/employees/export", "Export employees"],
   ["/employees/import", "Import employees"],
   ["/employees/", "Employee details"],

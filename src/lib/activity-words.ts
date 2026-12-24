@@ -45,6 +45,11 @@ const actionWords: Record<ActivityAction, string> = {
   "list.changed": "Changed a list",
   "custom_field.added": "Added a custom field",
   "custom_field.changed": "Changed a custom field",
+  "leave_type.added": "Added a leave type",
+  "leave_type.changed": "Changed a leave type",
+  "holiday.added": "Added a holiday",
+  "holiday.removed": "Removed a holiday",
+  "working_week.changed": "Changed the working week",
 }
 
 const names: Record<string, string> = {

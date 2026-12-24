@@ -31,3 +31,14 @@ const momentFormat = new Intl.DateTimeFormat("en-GB", {
 export function formatMoment(moment: string): string {
   return momentFormat.format(new Date(moment))
 }
+
+/** In the order that the database and JavaScript count them. */
+export const weekdays = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+]

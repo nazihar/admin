@@ -8,7 +8,7 @@ import { z } from "zod"
 
 import { refusalStatus, type RefusalBody } from "../shared/refusals"
 import { getActivity } from "./activity"
-import { findActor, type Actor } from "./actor"
+import { findActor, requireHr, type Actor } from "./actor"
 import {
   addConsent,
   addHrNote,
@@ -40,6 +40,14 @@ import { exportEmployees } from "./export"
 import { getHome } from "./home"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
+import {
+  addHoliday,
+  addLeaveType,
+  changeLeaveType,
+  changeWorkingWeek,
+  getLeaveSettings,
+  removeHoliday,
+} from "./leave-settings"
 import { addListEntry, changeListEntry, getLists } from "./lists"
 import { revealOfficialId, saveOfficialIds } from "./official-ids"
 import { Refusal } from "./refusal"
@@ -255,6 +263,37 @@ export function createApp({ identify, openDatabase }: Services) {
   app.patch("/custom-fields/:id", async (c) => {
     const id = parseInput(z.uuid(), c.req.param("id"))
     await changeCustomField(c.var.db, c.var.actor, id, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/leave-settings", async (c) => {
+    requireHr(c.var.actor)
+    return c.json(await getLeaveSettings(c.var.db))
+  })
+
+  app.post("/leave-types", async (c) => {
+    await addLeaveType(c.var.db, c.var.actor, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.patch("/leave-types/:id", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await changeLeaveType(c.var.db, c.var.actor, id, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/holidays", async (c) => {
+    await addHoliday(c.var.db, c.var.actor, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/holidays/:date", async (c) => {
+    await removeHoliday(c.var.db, c.var.actor, c.req.param("date"))
+    return c.body(null, 204)
+  })
+
+  app.patch("/working-week", async (c) => {
+    await changeWorkingWeek(c.var.db, c.var.actor, await input(c))
     return c.body(null, 204)
   })
 

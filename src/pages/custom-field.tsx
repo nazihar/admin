@@ -1,26 +1,13 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate, useParams } from "react-router"
+import { useNavigate, useParams } from "react-router"
 
+import { CheckField } from "@/components/check-field"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-} from "@/components/ui/field"
+import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -56,21 +43,9 @@ export function CustomFieldPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/settings" />}>
-              Settings
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>
-              {id ? (field?.name ?? "Custom field") : "New custom field"}
-            </BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+      <SettingsBreadcrumb
+        page={id ? (field?.name ?? "Custom field") : "New custom field"}
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : !fields ? (
@@ -188,34 +163,21 @@ function CustomFieldForm({ field }: { field?: CustomField }) {
             </FormField>
           </div>
         )}
-        <Field orientation="horizontal" className="sm:col-span-2">
-          <Checkbox
-            id="employeeCanSee"
-            checked={employeeCanSee}
-            onCheckedChange={setEmployeeCanSee}
-          />
-          <FieldContent>
-            <FieldLabel htmlFor="employeeCanSee">
-              Employees see their own answer
-            </FieldLabel>
-            <FieldDescription>Otherwise only HR sees it.</FieldDescription>
-          </FieldContent>
-        </Field>
+        <CheckField
+          id="employeeCanSee"
+          label="Employees see their own answer"
+          help="Otherwise only HR sees it."
+          checked={employeeCanSee}
+          onChange={setEmployeeCanSee}
+        />
         {field && (
-          <Field orientation="horizontal" className="sm:col-span-2">
-            <Checkbox
-              id="active"
-              checked={active}
-              onCheckedChange={setActive}
-            />
-            <FieldContent>
-              <FieldLabel htmlFor="active">In use</FieldLabel>
-              <FieldDescription>
-                Without this, the field is hidden from records that have no
-                answer yet.
-              </FieldDescription>
-            </FieldContent>
-          </Field>
+          <CheckField
+            id="active"
+            label="In use"
+            help="Without this, the field is hidden from records that have no answer yet."
+            checked={active}
+            onChange={setActive}
+          />
         )}
       </FormSection>
       <FormFooter

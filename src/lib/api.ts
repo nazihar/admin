@@ -26,6 +26,7 @@ import type { CustomField } from "../../shared/custom-fields"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
 import type { ImportResult } from "../../shared/import-result"
+import type { LeaveSettings, LeaveType } from "../../shared/leave-settings"
 import type { ListName, Lists } from "../../shared/lists"
 import type {
   OfficialIdChanges,
@@ -227,6 +228,50 @@ export function useSaveCustomField(id: string | undefined) {
         : request<void>("/custom-fields", "POST", field),
     // The field also shows on every record.
     onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
+export const leaveSettingsQuery = queryOptions({
+  queryKey: ["leave-settings"],
+  queryFn: () => request<LeaveSettings>("/leave-settings"),
+})
+
+type LeaveSettingsChange =
+  | { type: "addType"; values: Omit<LeaveType, "id" | "active"> }
+  | { type: "changeType"; id: string; values: Omit<LeaveType, "id" | "grant"> }
+  | {
+      type: "addHoliday"
+      values: { name: string; startsOn: string; endsOn: string }
+    }
+  | { type: "removeHoliday"; date: string }
+  | {
+      type: "changeWeek"
+      values: Pick<LeaveSettings, "weekend" | "startsOn">
+    }
+
+export function useChangeLeaveSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (change: LeaveSettingsChange) => {
+      switch (change.type) {
+        case "addType":
+          return request<void>("/leave-types", "POST", change.values)
+        case "changeType":
+          return request<void>(
+            `/leave-types/${change.id}`,
+            "PATCH",
+            change.values
+          )
+        case "addHoliday":
+          return request<void>("/holidays", "POST", change.values)
+        case "removeHoliday":
+          return request<void>(`/holidays/${change.date}`, "DELETE")
+        case "changeWeek":
+          return request<void>("/working-week", "PATCH", change.values)
+      }
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: leaveSettingsQuery.queryKey }),
   })
 }
 

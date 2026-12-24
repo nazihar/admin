@@ -10,6 +10,12 @@ import { EmployeesPage } from "@/pages/employees"
 import { ExportEmployeesPage } from "@/pages/export-employees"
 import { HomePage } from "@/pages/home"
 import { ImportEmployeesPage } from "@/pages/import-employees"
+import {
+  HolidayPage,
+  LeaveTypePage,
+  WorkingWeekPage,
+} from "@/pages/leave-setting-forms"
+import { LeaveSettingsPage } from "@/pages/leave-settings"
 import { NewEmployeePage } from "@/pages/new-employee"
 import { RequestPage } from "@/pages/request"
 import { RequestsPage } from "@/pages/requests"
@@ -33,6 +39,20 @@ export function App() {
             <Route path="/users/:id" element={<UserPage />} />
             <Route path="/activity" element={<ActivityPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings/leave" element={<LeaveSettingsPage />} />
+            <Route
+              path="/settings/leave/types/new"
+              element={<LeaveTypePage />}
+            />
+            <Route
+              path="/settings/leave/types/:id"
+              element={<LeaveTypePage />}
+            />
+            <Route
+              path="/settings/leave/holidays/new"
+              element={<HolidayPage />}
+            />
+            <Route path="/settings/leave/week" element={<WorkingWeekPage />} />
             <Route path="/settings/fields/new" element={<CustomFieldPage />} />
             <Route path="/settings/fields/:id" element={<CustomFieldPage />} />
             <Route path="/employees/new" element={<NewEmployeePage />} />
