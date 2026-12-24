@@ -43,6 +43,11 @@ test("finding an employee", async ({ page }) => {
   await page.getByRole("option", { name: "Accounts" }).click()
   await page.getByRole("option", { name: "Sales" }).click()
   await expect(page.getByRole("status")).toHaveText("4 people")
+
+  const filter = page.getByRole("button", { name: "Department" })
+  await expect(filter).toContainText("AccountsSales")
+  await page.getByRole("option", { name: "IT" }).click()
+  await expect(filter).toContainText("3 selected")
   await page.keyboard.press("Escape")
 
   await page.getByRole("button", { name: "Reset" }).click()
@@ -82,6 +87,10 @@ test("searching a long list in a form", async ({ page }) => {
   await page.getByRole("option", { name: "Support Engineer" }).click()
 
   await expect(page.getByLabel("Designation")).toHaveValue("Support Engineer")
+
+  await page.getByLabel("Reporting manager").fill("esha")
+  await page.getByRole("option", { name: "Esha Demo" }).click()
+  await expect(page.getByLabel("Reporting manager")).toHaveValue("Esha Demo")
 })
 
 test("the buttons at the top right", async ({ page }) => {

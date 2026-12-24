@@ -18,6 +18,7 @@ export type SamplePerson = {
   location: string
   email: string
   joined: string
+  manager: string | null
   status: (typeof employmentStatuses)[number]
 }
 
@@ -65,17 +66,10 @@ export const samplePeople: SamplePerson[] = rows.map(
     location: "Head office",
     email: `person${index + 1}@example.com`,
     joined: `${index + 1} January 2026`,
+    manager: index === 0 ? null : rows[0][0],
     status,
   })
 )
-
-export function initials(name: string) {
-  return name
-    .split(" ")
-    .slice(0, 2)
-    .map((word) => word.charAt(0))
-    .join("")
-}
 
 export type Filters = {
   search: string

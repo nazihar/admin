@@ -1,8 +1,8 @@
 import { BellIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { PersonAvatar } from "@/components/person"
 import { useTheme } from "@/components/theme-provider"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -23,7 +23,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { initials, samplePeople } from "@/lib/sample-people"
+import { samplePeople } from "@/lib/sample-people"
 
 // Until sign-in works, the first made-up person stands in for the user.
 const user = samplePeople[0]
@@ -85,17 +85,18 @@ function UserMenu() {
           />
         }
       >
-        <Avatar className="size-7">
-          <AvatarFallback>{initials(user.name)}</AvatarFallback>
-        </Avatar>
+        <PersonAvatar name={user.name} className="size-7" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>
-            <span className="block truncate text-sm text-foreground">
-              {user.name}
+          <DropdownMenuLabel className="flex items-center gap-2">
+            <PersonAvatar name={user.name} />
+            <span className="min-w-0">
+              <span className="block truncate text-sm text-foreground">
+                {user.name}
+              </span>
+              <span className="block truncate font-normal">{user.email}</span>
             </span>
-            <span className="block truncate font-normal">{user.email}</span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
