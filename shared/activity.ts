@@ -15,6 +15,7 @@ export const activityActions = {
   "official_id.revealed": "looked",
   "request.viewed": "looked",
   "employees.exported": "looked",
+  "attendance.reported": "looked",
   "employee.added": "records",
   "employee.edited": "records",
   "job.changed": "records",

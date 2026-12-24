@@ -23,6 +23,7 @@ const actionWords: Record<ActivityAction, string> = {
   "employee.viewed": "Opened private details",
   "official_id.revealed": "Showed an ID number",
   "employees.exported": "Exported employees to Excel",
+  "attendance.reported": "Opened the attendance report",
   "request.viewed": "Opened a request",
   "employee.added": "Added the employee",
   "employee.edited": "Changed the record",

@@ -5,7 +5,11 @@ import { addSampleData, sampleSignIn } from "../db/sample-data"
 import { holidays, leaveTypes, officeSettings } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { findActor } from "./actor"
-import { getAttendanceMonth, getAttendanceTeam } from "./attendance"
+import {
+  getAttendanceMonth,
+  getAttendanceReport,
+  getAttendanceTeam,
+} from "./attendance"
 import { addShift, saveAttendanceSetup } from "./attendance-settings"
 import { decideLeave, requestLeave } from "./leave-requests"
 import { addPunches } from "./punches"
@@ -163,4 +167,27 @@ it("shows managers their own team, and HR everyone", async () => {
   expect(await team(hr)).toHaveLength(8)
   expect(await team(2)).toEqual([])
   expect(await team(hr, "2026-03-11")).toEqual([])
+})
+
+it("reports the month of everyone, for HR only", async () => {
+  const report = async (person: number, after: number | null = null) =>
+    getAttendanceReport(db, await actor(person), today, {
+      month: "2026-03",
+      after,
+    })
+  const { people, next } = await report(hr)
+  expect(next).toBeNull()
+  expect(people).toHaveLength(8)
+  const own = await month(3, "NZ-0003")
+  expect(people[2]).toEqual({
+    employee: own.employee,
+    days: own.days,
+    totals: own.totals,
+  })
+  expect(
+    (await report(hr, 6)).people.map(({ employee }) => employee.code)
+  ).toEqual(["NZ-0007", "NZ-0008"])
+  for (const person of [2, lead, 6]) {
+    await expect(report(person)).rejects.toThrow(Refusal)
+  }
 })
