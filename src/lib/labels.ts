@@ -1,3 +1,4 @@
+import type { RecordDetail } from "../../shared/home"
 import type { OfficialIdField } from "../../shared/official-ids"
 import type { EmploymentType } from "../../shared/employment"
 
@@ -12,4 +13,12 @@ export const officialIdLabels: Record<OfficialIdField, string> = {
   nid: "NID number",
   passport: "Passport number",
   tin: "TIN",
+}
+
+export const recordDetailLabels: Record<RecordDetail, string> = {
+  emergencyContact: "Emergency contact",
+  dateOfBirth: "Date of birth",
+  presentAddress: "Present address",
+  nid: "NID number",
+  consent: "Consent",
 }

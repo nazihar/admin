@@ -23,6 +23,7 @@ async function expectNoSidewaysScroll(page: Page) {
 
 for (const path of [
   "/",
+  "/employees",
   "/employees/new",
   "/employees/NZ-0008",
   "/employees/NZ-0008/edit/work",
@@ -45,7 +46,7 @@ for (const path of [
 }
 
 test("finding an employee", async ({ page }) => {
-  await page.goto("/")
+  await page.goto("/employees")
   await page.getByLabel("Search employees").fill("champa")
 
   await expect(page.getByRole("status")).toHaveText("1 person")
@@ -72,7 +73,7 @@ test("finding an employee", async ({ page }) => {
 test("opening a person from anywhere on their row", async ({
   page,
 }, testInfo) => {
-  await page.goto("/")
+  await page.goto("/employees")
   const row =
     testInfo.project.name === "phone"
       ? page.getByRole("listitem").filter({ hasText: "NZ-0003" })
@@ -323,7 +324,7 @@ test("a colleague sees the directory without private details", async ({
   await page
     .context()
     .addCookies([{ name: "sample-person", value: "sample-2", url: baseURL }])
-  await page.goto("/")
+  await page.goto("/employees")
   await expect(page.getByRole("heading", { name: "Directory" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Status" })).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Add employee" })).toHaveCount(0)
@@ -360,6 +361,21 @@ test("the buttons at the top right", async ({ page }) => {
   await page.getByRole("button", { name: "Your account" }).click()
   await page.getByRole("menuitem", { name: "Sign out" }).click()
   await expect(page).toHaveURL("/sign-in")
+})
+
+test("the home page leads to a record that needs details", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/")
+  const card = page.getByRole("group", { name: "Records with missing details" })
+  await card.getByRole("link", { name: /Champa Testwala/ }).click()
+  await expect(page).toHaveURL("/employees/NZ-0003")
+
+  if (testInfo.project.name === "phone") {
+    await page.getByRole("button", { name: "Toggle Sidebar" }).click()
+  }
+  await page.getByRole("link", { name: "Employees" }).first().click()
+  await expect(page.getByLabel("Search employees")).toBeVisible()
 })
 
 test("moving around with the menu", async ({ page }, testInfo) => {

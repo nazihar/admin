@@ -29,6 +29,7 @@ import {
   getNewEmployeeOptions,
   listEmployees,
 } from "./employees"
+import { getHome } from "./home"
 import { parseInput } from "./input"
 import { addListEntry, changeListEntry, getLists } from "./lists"
 import { revealOfficialId, saveOfficialIds } from "./official-ids"
@@ -112,6 +113,10 @@ export function createApp({ identify, openDatabase }: Services) {
   })
 
   app.get("/me", async (c) => c.json(await getMe(c.var.db, c.var.actor)))
+
+  app.get("/home", async (c) =>
+    c.json(await getHome(c.var.db, c.var.actor, c.var.today))
+  )
 
   app.get("/employees", async (c) =>
     c.json(await listEmployees(c.var.db, c.var.actor, c.var.today))

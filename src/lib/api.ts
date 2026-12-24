@@ -20,6 +20,7 @@ import type {
   NewEmployee,
   NewEmployeeOptions,
 } from "../../shared/employees"
+import type { Home } from "../../shared/home"
 import type { ListName, Lists } from "../../shared/lists"
 import type {
   OfficialIdChanges,
@@ -83,6 +84,11 @@ export function useIsHr() {
   return useQuery(meQuery).data?.roles.includes("hr") ?? false
 }
 
+export const homeQuery = queryOptions({
+  queryKey: ["home"],
+  queryFn: () => request<Home>("/home"),
+})
+
 export const employeesQuery = queryOptions({
   queryKey: ["employees"],
   queryFn: () => request<EmployeeSummary[]>("/employees"),
@@ -108,8 +114,7 @@ export function useAddEmployee() {
   return useMutation({
     mutationFn: (employee: NewEmployee) =>
       request<{ code: string }>("/employees", "POST", employee),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: employeesQuery.queryKey }),
+    onSuccess: () => queryClient.invalidateQueries(),
   })
 }
 
