@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
 import { AppLayout } from "@/components/app-layout"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { EmployeePage } from "@/pages/employee"
 import { EmployeesPage } from "@/pages/employees"
 import { NewEmployeePage } from "@/pages/new-employee"
 import { SignInPage } from "@/pages/sign-in"
@@ -15,6 +16,7 @@ export function App() {
           <Route element={<AppLayout />}>
             <Route index element={<EmployeesPage />} />
             <Route path="/employees/new" element={<NewEmployeePage />} />
+            <Route path="/employees/:id" element={<EmployeePage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

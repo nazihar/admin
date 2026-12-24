@@ -30,6 +30,7 @@ async function addPerson(...roles: Role[]) {
   const [employee] = await db
     .insert(employees)
     .values({
+      number: count,
       fullName: `Sample Person ${count}`,
       companyEmail: email,
       joiningDate: "2026-01-01",

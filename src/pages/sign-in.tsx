@@ -34,13 +34,20 @@ export function SignInPage() {
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="email">Company email</FieldLabel>
-                <Input id="email" type="email" autoComplete="off" required />
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="name@company.com"
+                  autoComplete="off"
+                  required
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor="password">Password</FieldLabel>
                 <Input
                   id="password"
                   type="password"
+                  placeholder="Your password"
                   autoComplete="off"
                   required
                 />

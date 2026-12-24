@@ -1,9 +1,10 @@
 import { useState } from "react"
-import { SearchIcon, UserPlusIcon } from "lucide-react"
+import { SearchIcon, UserPlusIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
-import { Badge } from "@/components/ui/badge"
-import { buttonVariants } from "@/components/ui/button"
+import { FacetedFilter } from "@/components/faceted-filter"
+import { StatusBadge } from "@/components/status-badge"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Empty,
   EmptyDescription,
@@ -24,13 +25,6 @@ import {
   ItemTitle,
 } from "@/components/ui/item"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   Table,
   TableBody,
   TableCell,
@@ -40,32 +34,32 @@ import {
 } from "@/components/ui/table"
 import {
   departments,
+  employmentStatuses,
   findPeople,
   samplePeople,
-  type SamplePerson,
+  type Filters,
 } from "@/lib/sample-people"
+import { statuses } from "@/lib/status"
 
-const departmentItems = [
-  { label: "All departments", value: null },
-  ...departments.map((name) => ({ label: name, value: name })),
-]
-
-function StatusBadge({ status }: { status: SamplePerson["status"] }) {
-  return (
-    <Badge variant={status === "Active" ? "secondary" : "outline"}>
-      {status}
-    </Badge>
-  )
-}
+const noFilters: Filters = { search: "", departments: [], statuses: [] }
 
 export function EmployeesPage() {
-  const [search, setSearch] = useState("")
-  const [department, setDepartment] = useState<string | null>(null)
-  const people = findPeople(samplePeople, search, department)
+  const [filters, setFilters] = useState(noFilters)
+  const people = findPeople(samplePeople, filters)
+
+  const change = (changes: Partial<Filters>) =>
+    setFilters((current) => ({ ...current, ...changes }))
+
+  // Each count ignores its own filter, so it shows what choosing it would add.
+  const inAnyDepartment = findPeople(samplePeople, {
+    ...filters,
+    departments: [],
+  })
+  const withAnyStatus = findPeople(samplePeople, { ...filters, statuses: [] })
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
           <InputGroupAddon>
             <SearchIcon />
@@ -74,32 +68,47 @@ export function EmployeesPage() {
             type="search"
             aria-label="Search employees"
             placeholder="Name, ID or designation"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            value={filters.search}
+            onChange={(event) => change({ search: event.target.value })}
           />
         </InputGroup>
-        <Select
-          items={departmentItems}
-          value={department}
-          onValueChange={setDepartment}
-        >
-          <SelectTrigger
-            aria-label="Department"
-            className="flex-1 sm:w-44 sm:flex-none"
+        <FacetedFilter
+          title="Department"
+          options={departments.map((name) => ({
+            value: name,
+            label: name,
+            count: inAnyDepartment.filter(
+              (person) => person.department === name
+            ).length,
+          }))}
+          selected={filters.departments}
+          onChange={(departments) => change({ departments })}
+        />
+        <FacetedFilter
+          title="Status"
+          options={employmentStatuses.map((status) => ({
+            value: status,
+            label: statuses[status].label,
+            count: withAnyStatus.filter((person) => person.status === status)
+              .length,
+          }))}
+          selected={filters.statuses}
+          onChange={(statuses) => change({ statuses })}
+        />
+        {filters.departments.length + filters.statuses.length > 0 && (
+          <Button
+            variant="ghost"
+            onClick={() => change({ departments: [], statuses: [] })}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {departmentItems.map(({ label, value }) => (
-              <SelectItem key={label} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            Reset
+            <XIcon />
+          </Button>
+        )}
         <Link
           to="/employees/new"
-          className={buttonVariants({ className: "sm:ml-auto" })}
+          className={buttonVariants({
+            className: "basis-full sm:ml-auto sm:basis-auto",
+          })}
         >
           <UserPlusIcon />
           Add employee
@@ -115,7 +124,7 @@ export function EmployeesPage() {
           <EmptyHeader>
             <EmptyTitle>No one matches</EmptyTitle>
             <EmptyDescription>
-              Try fewer words or another department.
+              Try fewer words or reset the filters.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -123,20 +132,26 @@ export function EmployeesPage() {
         <>
           <ItemGroup className="gap-2 md:hidden">
             {people.map((person) => (
-              <Item key={person.id} role="listitem" variant="outline" size="sm">
-                <ItemContent className="min-w-0">
-                  <ItemTitle>{person.name}</ItemTitle>
-                  <ItemDescription>
-                    {person.designation}, {person.department}
-                  </ItemDescription>
-                  <span className="text-xs text-muted-foreground">
-                    {person.id}
-                  </span>
-                </ItemContent>
-                <ItemActions>
-                  <StatusBadge status={person.status} />
-                </ItemActions>
-              </Item>
+              <div key={person.id} role="listitem">
+                <Item
+                  variant="outline"
+                  size="sm"
+                  render={<Link to={`/employees/${person.id}`} />}
+                >
+                  <ItemContent className="min-w-0">
+                    <ItemTitle>{person.name}</ItemTitle>
+                    <ItemDescription>
+                      {person.designation}, {person.department}
+                    </ItemDescription>
+                    <span className="text-xs text-muted-foreground">
+                      {person.id}
+                    </span>
+                  </ItemContent>
+                  <ItemActions>
+                    <StatusBadge status={person.status} />
+                  </ItemActions>
+                </Item>
+              </div>
             ))}
           </ItemGroup>
 
@@ -154,9 +169,17 @@ export function EmployeesPage() {
               </TableHeader>
               <TableBody>
                 {people.map((person) => (
-                  <TableRow key={person.id}>
+                  <TableRow key={person.id} className="relative">
                     <TableCell className="tabular-nums">{person.id}</TableCell>
-                    <TableCell className="font-medium">{person.name}</TableCell>
+                    <TableCell className="font-medium">
+                      {/* The link is stretched over the whole row. */}
+                      <Link
+                        to={`/employees/${person.id}`}
+                        className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                      >
+                        {person.name}
+                      </Link>
+                    </TableCell>
                     <TableCell>{person.designation}</TableCell>
                     <TableCell>{person.department}</TableCell>
                     <TableCell>{person.email}</TableCell>

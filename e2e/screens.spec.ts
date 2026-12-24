@@ -21,7 +21,7 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
-for (const path of ["/", "/employees/new", "/sign-in"]) {
+for (const path of ["/", "/employees/new", "/employees/NZ-0008", "/sign-in"]) {
   test(`${path} fits the screen`, async ({ page }) => {
     await page.goto(path)
     await expect(page.getByRole("button").first()).toBeVisible()
@@ -39,9 +39,65 @@ test("finding an employee", async ({ page }) => {
   ).toHaveCount(1)
 
   await page.getByLabel("Search employees").fill("")
-  await page.getByLabel("Department").click()
+  await page.getByRole("button", { name: "Department" }).click()
   await page.getByRole("option", { name: "Accounts" }).click()
-  await expect(page.getByRole("status")).toHaveText("2 people")
+  await page.getByRole("option", { name: "Sales" }).click()
+  await expect(page.getByRole("status")).toHaveText("4 people")
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Reset" }).click()
+  await expect(page.getByRole("status")).toHaveText("8 people")
+})
+
+test("opening a person from anywhere on their row", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/")
+  const row =
+    testInfo.project.name === "phone"
+      ? page.getByRole("listitem").filter({ hasText: "NZ-0003" })
+      : page.getByRole("row").filter({ hasText: "NZ-0003" })
+  const box = (await row.boundingBox())!
+  await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2)
+
+  await expect(page).toHaveURL("/employees/NZ-0003")
+  await page.getByRole("button", { name: "Approve" }).click()
+  await expect(page.getByText("Approved")).toBeVisible()
+})
+
+test("choosing an employee number", async ({ page }) => {
+  await page.goto("/employees/new")
+  const number = page.getByLabel("Employee ID")
+
+  await expect(number).toHaveValue("0009")
+  await number.fill("3")
+  await expect(page.getByText("NZ-0003 is already used.")).toBeVisible()
+  await number.fill("250")
+  await expect(page.getByText("is already used")).toHaveCount(0)
+})
+
+test("searching a long list in a form", async ({ page }) => {
+  await page.goto("/employees/new")
+  await page.getByLabel("Designation").fill("support")
+  await page.getByRole("option", { name: "Support Engineer" }).click()
+
+  await expect(page.getByLabel("Designation")).toHaveValue("Support Engineer")
+})
+
+test("the buttons at the top right", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Theme" }).click()
+  await page.getByRole("menuitemradio", { name: "Dark" }).click()
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Notifications" }).click()
+  await expect(page.getByText("Nothing new.")).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Your account" }).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(page).toHaveURL("/sign-in")
 })
 
 test("moving around with the menu", async ({ page }, testInfo) => {

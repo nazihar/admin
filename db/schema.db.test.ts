@@ -1,6 +1,7 @@
-import { eq, sql } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 import { afterAll, describe, expect, it } from "vitest"
 
+import { formatEmployeeCode } from "../shared/employee-code"
 import {
   activityLog,
   departments,
@@ -25,11 +26,12 @@ const refusal = async (query: PromiseLike<unknown>) => {
 }
 
 let count = 0
-async function addEmployee() {
+async function addEmployee(number?: number) {
   count += 1
   const [employee] = await db
     .insert(employees)
     .values({
+      number: number ?? 1000 + count,
       fullName: `Sample Person ${count}`,
       companyEmail: `person${count}@example.com`,
       joiningDate: "2026-01-01",
@@ -39,23 +41,19 @@ async function addEmployee() {
 }
 
 describe("employee IDs", () => {
-  it("are given in order and look like NZ-0001", async () => {
-    expect((await addEmployee()).code).toBe("NZ-0001")
-    expect((await addEmployee()).code).toBe("NZ-0002")
+  it("use the number HR chose, in the same format as the screens", async () => {
+    for (const number of [1, 42, 9999, 12345]) {
+      expect((await addEmployee(number)).code).toBe(formatEmployeeCode(number))
+    }
   })
 
-  it("are not reused, even after a row is removed", async () => {
-    const removed = await addEmployee()
-    await db.delete(employees).where(eq(employees.id, removed.id))
-
-    expect((await addEmployee()).number).toBeGreaterThan(removed.number)
+  it("can't be given to two people", async () => {
+    await addEmployee(77)
+    expect(await refusal(addEmployee(77))).toContain("employees_number_unique")
   })
 
-  it("keep every digit after 9999", async () => {
-    await db.execute(
-      sql`alter table employees alter column number restart with 12345`
-    )
-    expect((await addEmployee()).code).toBe("NZ-12345")
+  it("start at 1", async () => {
+    expect(await refusal(addEmployee(0))).toContain("employees_number_range")
   })
 })
 
@@ -64,6 +62,7 @@ describe("employees", () => {
     const { companyEmail } = await addEmployee()
     const message = await refusal(
       db.insert(employees).values({
+        number: 78,
         fullName: "Another Person",
         companyEmail: companyEmail.toUpperCase(),
         joiningDate: "2026-01-01",
