@@ -17,6 +17,7 @@ const refusalsByConstraint: Record<string, () => Refusal> = {
     new Refusal("email_taken", ["companyEmail"]),
   users_employee_id_unique: () => new Refusal("already_decided"),
   users_email_key: () => new Refusal("email_taken"),
+  custom_fields_name_key: () => new Refusal("name_taken", ["name"]),
   departments_name_key: () => new Refusal("name_taken", ["name"]),
   designations_name_key: () => new Refusal("name_taken", ["name"]),
   locations_name_key: () => new Refusal("name_taken", ["name"]),

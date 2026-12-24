@@ -295,6 +295,51 @@ export const hrNotes = pgTable(
   (table) => [index("hr_notes_employee_idx").on(table.employeeId)]
 )
 
+// Details that HR adds without a developer. A field is switched off, never
+// deleted, and its kind stays the same, so saved answers keep their meaning.
+
+export const customFieldKindEnum = pgEnum("custom_field_kind", [
+  "text",
+  "date",
+  "choice",
+])
+
+export const customFields = pgTable(
+  "custom_fields",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    kind: customFieldKindEnum().notNull(),
+    /** For a list to choose from. Empty for the other kinds. */
+    choices: jsonb().$type<string[]>().notNull().default([]),
+    /** Otherwise only HR sees it. */
+    employeeCanSee: boolean("employee_can_see").notNull().default(false),
+    active: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("custom_fields_name_key").on(sql`lower(${table.name})`),
+    check(
+      "custom_fields_choices",
+      sql`(${table.kind} = 'choice') = (jsonb_array_length(${table.choices}) > 0)`
+    ),
+  ]
+)
+
+export const customValues = pgTable(
+  "custom_values",
+  {
+    employeeId: employeeId(),
+    fieldId: uuid("field_id")
+      .notNull()
+      .references(() => customFields.id),
+    /** Dates are saved like 2026-01-31. */
+    value: text().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [primaryKey({ columns: [table.employeeId, table.fieldId] })]
+)
+
 // Logins. Having an account with the sign-in service is not enough: a person
 // can use the tool only when they also have a row here that is not disabled.
 

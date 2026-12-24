@@ -34,6 +34,8 @@ export const activityActions = {
   "user.roles_changed": "logins",
   "list.added": "settings",
   "list.changed": "settings",
+  "custom_field.added": "settings",
+  "custom_field.changed": "settings",
 } as const satisfies Record<string, ActivityKind>
 export type ActivityAction = keyof typeof activityActions
 

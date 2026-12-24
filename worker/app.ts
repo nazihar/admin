@@ -15,6 +15,12 @@ import {
   saveBackground,
   withdrawConsent,
 } from "./background"
+import {
+  addCustomField,
+  changeCustomField,
+  listCustomFields,
+  saveCustomAnswers,
+} from "./custom-fields"
 import type { Database, OpenDatabase } from "./database"
 import {
   cancelPlannedChange,
@@ -208,6 +214,11 @@ export function createApp({ identify, openDatabase }: Services) {
     c.json(await revealOfficialId(withKey(c), c.req.param("field")))
   )
 
+  app.patch("/employees/:code/customFields", async (c) => {
+    await saveCustomAnswers(editing(c), await input(c))
+    return c.body(null, 204)
+  })
+
   app.patch("/employees/:code/:part", async (c) =>
     c.json(await editPart(editing(c), c.req.param("part"), await input(c)))
   )
@@ -229,6 +240,21 @@ export function createApp({ identify, openDatabase }: Services) {
   app.patch("/lists/:list/:id", async (c) => {
     const { list, id } = c.req.param()
     await changeListEntry(c.var.db, c.var.actor, list, id, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/custom-fields", async (c) =>
+    c.json(await listCustomFields(c.var.db, c.var.actor))
+  )
+
+  app.post("/custom-fields", async (c) => {
+    await addCustomField(c.var.db, c.var.actor, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.patch("/custom-fields/:id", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await changeCustomField(c.var.db, c.var.actor, id, await input(c))
     return c.body(null, 204)
   })
 

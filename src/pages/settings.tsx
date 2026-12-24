@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { EllipsisIcon } from "lucide-react"
 
+import { CustomFieldsCard } from "@/components/custom-fields-card"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
 import { Badge } from "@/components/ui/badge"
@@ -75,6 +76,7 @@ export function SettingsPage() {
       {listNames.map((list) => (
         <ListCard key={list} list={list} entries={lists[list]} />
       ))}
+      <CustomFieldsCard />
     </div>
   )
 }

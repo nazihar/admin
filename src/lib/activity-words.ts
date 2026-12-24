@@ -38,6 +38,8 @@ const actionWords: Record<ActivityAction, string> = {
   "user.roles_changed": "Changed the roles",
   "list.added": "Added to a list",
   "list.changed": "Changed a list",
+  "custom_field.added": "Added a custom field",
+  "custom_field.changed": "Changed a custom field",
 }
 
 const names: Record<string, string> = {

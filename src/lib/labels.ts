@@ -1,3 +1,4 @@
+import type { CustomFieldKind } from "../../shared/custom-fields"
 import type { Role } from "../../shared/access"
 import type { RecordDetail } from "../../shared/home"
 import type { OfficialIdField } from "../../shared/official-ids"
@@ -25,3 +26,9 @@ export const recordDetailLabels: Record<RecordDetail, string> = {
 }
 
 export const roleLabels: Record<Role, string> = { hr: "HR", admin: "Admin" }
+
+export const customFieldKindLabels: Record<CustomFieldKind, string> = {
+  text: "Text",
+  date: "Date",
+  choice: "List to choose from",
+}

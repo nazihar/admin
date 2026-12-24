@@ -130,6 +130,7 @@ describe("a record", () => {
       "officialIds",
       "background",
       "consents",
+      "customFields",
     ].sort()
     expect(await sectionsFor(hr, "NZ-0003")).toEqual([...all, "hrNotes"].sort())
     expect(await sectionsFor(teamMember, "NZ-0003")).toEqual(all)
