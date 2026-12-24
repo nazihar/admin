@@ -1,8 +1,5 @@
 import { eq, sql } from "drizzle-orm"
-import { drizzle } from "drizzle-orm/node-postgres"
-import { migrate } from "drizzle-orm/node-postgres/migrator"
-import { Pool } from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 
 import {
   activityLog,
@@ -12,15 +9,10 @@ import {
   jobHistory,
   statusHistory,
 } from "./schema"
+import { freshDatabase } from "./test-database"
 
-// These tests empty the database they use, so they refuse any but a local one.
-const url = process.env.TEST_DATABASE_URL ?? ""
-if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
-  throw new Error("TEST_DATABASE_URL must point to a local database")
-}
-
-const pool = new Pool({ connectionString: url })
-const db = drizzle({ client: pool })
+const { db, close } = await freshDatabase()
+afterAll(close)
 
 const refusal = async (query: PromiseLike<unknown>) => {
   try {
@@ -45,15 +37,6 @@ async function addEmployee() {
     .returning()
   return employee
 }
-
-beforeAll(async () => {
-  await db.execute(sql`drop schema if exists drizzle cascade`)
-  await db.execute(sql`drop schema public cascade`)
-  await db.execute(sql`create schema public`)
-  await migrate(db, { migrationsFolder: "db/migrations" })
-})
-
-afterAll(() => pool.end())
 
 describe("employee IDs", () => {
   it("are given in order and look like NZ-0001", async () => {
