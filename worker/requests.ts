@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm"
+import { z } from "zod"
 
 import {
   activityLog,
@@ -12,6 +13,7 @@ import { canSuggest } from "../shared/access"
 import { suggestedChanges, type SuggestSection } from "../shared/profile"
 import type { Actor } from "./actor"
 import type { Database } from "./database"
+import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 
 type Values = Record<string, unknown>
@@ -21,12 +23,14 @@ const tables = {
   personal: personalDetails,
 } satisfies Record<SuggestSection, unknown>
 
-function isSuggestSection(section: string | null): section is SuggestSection {
+export function isSuggestSection(
+  section: string | null
+): section is SuggestSection {
   return section !== null && Object.hasOwn(tables, section)
 }
 
 /** Locks the row so that two decisions can't overwrite each other. */
-async function currentValues(
+export async function currentValues(
   db: Database,
   section: SuggestSection,
   employeeId: string,
@@ -58,11 +62,9 @@ export async function suggestChange(
     throw new Refusal("not_allowed")
   }
 
-  const parsed = suggestedChanges[section].safeParse(input)
-  if (!parsed.success) throw new Refusal("invalid")
+  const values = parseInput<Values>(suggestedChanges[section], input)
 
   return db.transaction(async (tx) => {
-    const values: Values = parsed.data
     const existing = await currentValues(
       tx,
       section,
@@ -147,6 +149,17 @@ export async function canDecideProfileChange(
     .where(and(eq(users.employeeId, employeeId), eq(userRoles.role, "hr")))
   return hr !== undefined
 }
+
+const decisionInput = z.discriminatedUnion("approve", [
+  z.strictObject({
+    approve: z.literal(true),
+    evenIfRecordChanged: z.boolean().optional(),
+  }),
+  z.strictObject({ approve: z.literal(false), reason: z.string().max(1000) }),
+])
+
+export const parseDecision = (input: unknown): Decision =>
+  parseInput(decisionInput, input)
 
 export type Decision =
   | {

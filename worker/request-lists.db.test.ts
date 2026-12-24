@@ -1,0 +1,193 @@
+import { and, desc, eq } from "drizzle-orm"
+import { afterAll, beforeAll, expect, it } from "vitest"
+
+import { addSampleData, sampleSignIn } from "../db/sample-data"
+import { activityLog, userRoles, users } from "../db/schema"
+import { freshDatabase } from "../db/test-database"
+import type { RequestDetails, RequestLists } from "../shared/requests"
+import { createApp } from "./app"
+
+const { db, close } = await freshDatabase()
+afterAll(close)
+beforeAll(async () => {
+  await addSampleData(db)
+  // A second person in HR, so that HR's own requests have someone to go to.
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.authUserId, sampleSignIn(8)))
+  await db.insert(userRoles).values({ userId: user.id, role: "hr" })
+})
+
+const app = createApp({
+  identify: (request) => Promise.resolve(request.headers.get("Test-Sign-In")),
+  openDatabase: () => Promise.resolve({ db, close: () => Promise.resolve() }),
+})
+
+// People in the sample data, by their employee number.
+const hr = 1
+const colleague = 2
+const employee = 3
+const manager = 5
+const admin = 6
+const secondHr = 8
+
+async function send(
+  person: number,
+  method: string,
+  path: string,
+  body?: unknown
+) {
+  const response = await app.request(
+    `/api/requests${path}`,
+    {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        "Test-Sign-In": sampleSignIn(person),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    { APP_ENV: "test" }
+  )
+  const text = await response.text()
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : null) as unknown,
+  }
+}
+
+const lists = async (person: number) =>
+  (await send(person, "GET", "")).body as RequestLists
+const details = async (person: number, id: string) =>
+  (await send(person, "GET", `/${id}`)).body as RequestDetails
+const suggest = async (person: number, section: string, changes: object) =>
+  ((await send(person, "POST", `/${section}`, changes)).body as { id: string })
+    .id
+
+it("shows a request to its sender and HR, and to nobody else", async () => {
+  const id = await suggest(employee, "personalContact", {
+    secondMobile: "01000 000333",
+  })
+
+  expect((await lists(employee)).mine.map((r) => r.id)).toEqual([id])
+  expect((await lists(employee)).toDecide).toEqual([])
+  expect((await lists(hr)).toDecide).toMatchObject([
+    { id, employee: { code: "NZ-0003" }, section: "personalContact" },
+  ])
+  for (const person of [colleague, manager, admin]) {
+    expect(await lists(person)).toEqual({ toDecide: [], mine: [], decided: [] })
+    expect((await send(person, "GET", `/${id}`)).status).toBe(404)
+  }
+})
+
+it("shows the values, and logs HR looking at them", async () => {
+  const [{ id }] = (await lists(employee)).mine
+  expect(await details(employee, id)).toMatchObject({
+    isMine: true,
+    canDecide: false,
+  })
+  expect(await details(hr, id)).toMatchObject({
+    isMine: false,
+    canDecide: true,
+    changes: [{ field: "secondMobile", before: null, after: "01000 000333" }],
+  })
+
+  const views = await db
+    .select()
+    .from(activityLog)
+    .where(eq(activityLog.action, "request.viewed"))
+  expect(views).toHaveLength(1)
+  expect(JSON.stringify(views)).not.toContain("000333")
+})
+
+it("tells HR when the record changed after the request was sent", async () => {
+  const [{ id }] = (await lists(employee)).mine
+  await app.request(
+    "/api/employees/NZ-0003/personalContact",
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Test-Sign-In": sampleSignIn(hr),
+      },
+      body: JSON.stringify({ secondMobile: "01000 000444" }),
+    },
+    { APP_ENV: "test" }
+  )
+
+  expect((await details(hr, id)).changes[0].now).toBe("01000 000444")
+  expect(await send(hr, "POST", `/${id}/decision`, { approve: true })).toEqual({
+    status: 409,
+    body: { error: "record_changed" },
+  })
+  expect(
+    (
+      await send(hr, "POST", `/${id}/decision`, {
+        approve: true,
+        evenIfRecordChanged: true,
+      })
+    ).status
+  ).toBe(204)
+  expect(await details(employee, id)).toMatchObject({
+    status: "approved",
+    decidedBy: "Ayesha Sample",
+  })
+  expect((await lists(hr)).decided.map((r) => r.id)).toEqual([id])
+})
+
+it("sends HR's own request to another HR person or an admin", async () => {
+  const id = await suggest(hr, "personal", { bloodGroup: "B+" })
+
+  expect((await lists(hr)).toDecide).toEqual([])
+  expect((await details(hr, id)).canDecide).toBe(false)
+  for (const person of [secondHr, admin]) {
+    expect((await lists(person)).toDecide.map((r) => r.id)).toEqual([id])
+  }
+
+  expect(
+    (
+      await send(admin, "POST", `/${id}/decision`, {
+        approve: false,
+        reason: "",
+      })
+    ).body
+  ).toEqual({ error: "reason_needed" })
+  await send(admin, "POST", `/${id}/decision`, {
+    approve: false,
+    reason: "Please check it",
+  })
+  expect(await details(hr, id)).toMatchObject({
+    status: "refused",
+    reason: "Please check it",
+    decidedBy: "Farid Specimen",
+  })
+})
+
+it("names a wrong field, and refuses a second request for a section", async () => {
+  expect(
+    await send(employee, "POST", "/personalContact", { primaryMobile: "abc" })
+  ).toEqual({
+    status: 422,
+    body: { error: "invalid", fields: ["primaryMobile"] },
+  })
+
+  const id = await suggest(employee, "personal", { gender: "Other" })
+  expect(
+    (await send(employee, "POST", "/personal", { gender: "Male" })).body
+  ).toEqual({ error: "already_pending" })
+  expect((await send(hr, "POST", `/${id}/withdraw`)).status).toBe(404)
+  expect((await send(employee, "POST", `/${id}/withdraw`)).status).toBe(204)
+  expect((await lists(hr)).toDecide).toEqual([])
+  expect((await details(employee, id)).status).toBe("withdrawn")
+})
+
+it("keeps private values out of the activity log", async () => {
+  const entries = await db
+    .select()
+    .from(activityLog)
+    .where(and(eq(activityLog.action, "request.sent")))
+    .orderBy(desc(activityLog.id))
+  expect(entries.length).toBeGreaterThan(0)
+  expect(JSON.stringify(entries)).not.toContain("B+")
+})

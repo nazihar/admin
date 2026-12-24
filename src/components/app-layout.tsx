@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { SettingsIcon, UserPlusIcon, UsersIcon } from "lucide-react"
+import { InboxIcon, SettingsIcon, UserPlusIcon, UsersIcon } from "lucide-react"
 import { Link, Navigate, Outlet, useLocation } from "react-router"
 
 import { LoadProblem } from "@/components/load-problem"
@@ -21,14 +21,17 @@ import {
 import { meQuery, Refused } from "@/lib/api"
 import type { Me } from "../../shared/employees"
 
+const requests = { to: "/requests", label: "Requests", icon: InboxIcon }
+
 function linksFor(me: Me) {
   return me.roles.includes("hr")
     ? [
         { to: "/", label: "Employees", icon: UsersIcon },
         { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
+        requests,
         { to: "/settings", label: "Settings", icon: SettingsIcon },
       ]
-    : [{ to: "/", label: "Directory", icon: UsersIcon }]
+    : [{ to: "/", label: "Directory", icon: UsersIcon }, requests]
 }
 
 function AppMenu({ links }: { links: ReturnType<typeof linksFor> }) {
@@ -77,7 +80,8 @@ export function AppLayout() {
 
   const links = linksFor(me)
   const title =
-    links.find((link) => link.to === pathname)?.label ?? "Employee details"
+    links.find((link) => link.to === pathname)?.label ??
+    (pathname.startsWith("/requests/") ? "Request" : "Employee details")
 
   return (
     <SidebarProvider>

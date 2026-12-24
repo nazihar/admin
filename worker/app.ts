@@ -26,6 +26,13 @@ import {
 import { parseInput } from "./input"
 import { addListEntry, changeListEntry, getLists } from "./lists"
 import { Refusal } from "./refusal"
+import { getRequest, listRequests } from "./request-lists"
+import {
+  decideProfileChange,
+  parseDecision,
+  suggestChange,
+  withdrawRequest,
+} from "./requests"
 import { officeToday } from "../shared/today"
 
 export type Bindings = {
@@ -158,6 +165,34 @@ export function createApp({ identify, openDatabase }: Services) {
   app.patch("/lists/:list/:id", async (c) => {
     const { list, id } = c.req.param()
     await changeListEntry(c.var.db, c.var.actor, list, id, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/requests", async (c) =>
+    c.json(await listRequests(c.var.db, c.var.actor))
+  )
+
+  app.post("/requests/:section{personalContact|personal}", async (c) => {
+    const { db, actor } = c.var
+    const section = c.req.param("section")
+    const id = await suggestChange(db, actor, section, await input(c))
+    return c.json({ id }, 201)
+  })
+
+  app.get("/requests/:id", async (c) =>
+    c.json(await getRequest(c.var.db, c.var.actor, c.req.param("id")))
+  )
+
+  app.post("/requests/:id/decision", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    const decision = parseDecision(await input(c))
+    await decideProfileChange(c.var.db, c.var.actor, id, decision)
+    return c.body(null, 204)
+  })
+
+  app.post("/requests/:id/withdraw", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await withdrawRequest(c.var.db, c.var.actor, id)
     return c.body(null, 204)
   })
 

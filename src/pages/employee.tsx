@@ -146,6 +146,10 @@ function Record({ record }: { record: EmployeeRecord }) {
     to: `/employees/${identity.code}/edit/${form}`,
     label,
   })
+  const suggestOrEdit = (section: "personalContact" | "personal") =>
+    isHr
+      ? link(section)
+      : record.relation === "self" && link(section, "Suggest a change")
   const cancel = (kind: "job" | "status") =>
     isHr
       ? (effectiveFrom: string) =>
@@ -181,7 +185,7 @@ function Record({ record }: { record: EmployeeRecord }) {
       {contact && (
         <Section
           title="Personal contact"
-          edit={isHr && link("personalContact")}
+          edit={suggestOrEdit("personalContact")}
         >
           <Details
             rows={[
@@ -216,7 +220,7 @@ function Record({ record }: { record: EmployeeRecord }) {
       )}
 
       {personal && (
-        <Section title="Personal details" edit={isHr && link("personal")}>
+        <Section title="Personal details" edit={suggestOrEdit("personal")}>
           <Details
             rows={[
               ["Date of birth", date(personal.dateOfBirth)],

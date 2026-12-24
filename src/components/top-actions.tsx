@@ -1,8 +1,12 @@
+import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { BellIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { PersonAvatar } from "@/components/person"
+import { RequestItem } from "@/components/request-item"
 import { useTheme } from "@/components/theme-provider"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -15,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { ItemGroup } from "@/components/ui/item"
 import {
   Popover,
   PopoverContent,
@@ -23,6 +28,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { requestsQuery } from "@/lib/api"
 import type { Me } from "../../shared/employees"
 
 function ThemeSwitcher() {
@@ -47,23 +53,62 @@ function ThemeSwitcher() {
   )
 }
 
+const daysShown = 7
+
+function isRecent(moment: string | null) {
+  const age = Date.now() - Date.parse(moment ?? "")
+  return age < daysShown * 24 * 60 * 60 * 1000
+}
+
+/** What waits for this person, and recent answers to their own requests. */
 function Notifications() {
+  const [open, setOpen] = useState(false)
+  const { data: lists } = useQuery(requestsQuery)
+  const waiting = lists?.toDecide ?? []
+  const answered = (lists?.mine ?? []).filter(({ decidedAt }) =>
+    isRecent(decidedAt)
+  )
+
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
-          <Button variant="ghost" size="icon" aria-label="Notifications" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative"
+            aria-label={
+              waiting.length > 0
+                ? `Notifications, ${waiting.length} waiting for you`
+                : "Notifications"
+            }
+          />
         }
       >
         <BellIcon />
+        {waiting.length > 0 && (
+          <Badge className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 text-[0.625rem]">
+            {waiting.length}
+          </Badge>
+        )}
       </PopoverTrigger>
-      <PopoverContent align="end">
+      <PopoverContent align="end" className="w-80">
         <PopoverHeader>
           <PopoverTitle>Notifications</PopoverTitle>
-          <PopoverDescription>
-            Nothing new. Requests and decisions will appear here.
-          </PopoverDescription>
+          {waiting.length + answered.length === 0 && (
+            <PopoverDescription>Nothing new.</PopoverDescription>
+          )}
         </PopoverHeader>
+        {waiting.length + answered.length > 0 && (
+          <ItemGroup
+            className="max-h-80 gap-2 overflow-y-auto"
+            onClick={() => setOpen(false)}
+          >
+            {[...waiting, ...answered].map((request) => (
+              <RequestItem key={request.id} request={request} />
+            ))}
+          </ItemGroup>
+        )}
       </PopoverContent>
     </Popover>
   )

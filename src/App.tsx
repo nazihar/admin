@@ -6,6 +6,8 @@ import { EditRecordPage } from "@/pages/edit-record"
 import { EmployeePage } from "@/pages/employee"
 import { EmployeesPage } from "@/pages/employees"
 import { NewEmployeePage } from "@/pages/new-employee"
+import { RequestPage } from "@/pages/request"
+import { RequestsPage } from "@/pages/requests"
 import { SettingsPage } from "@/pages/settings"
 import { SignInPage } from "@/pages/sign-in"
 
@@ -17,6 +19,8 @@ export function App() {
           <Route path="/sign-in" element={<SignInPage />} />
           <Route element={<AppLayout />}>
             <Route index element={<EmployeesPage />} />
+            <Route path="/requests" element={<RequestsPage />} />
+            <Route path="/requests/:id" element={<RequestPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/employees/new" element={<NewEmployeePage />} />
             <Route path="/employees/:code" element={<EmployeePage />} />
