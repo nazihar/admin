@@ -40,6 +40,7 @@ import { exportEmployees } from "./export"
 import { getHome } from "./home"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
+import { correctBalance, getEmployeeLeave } from "./leave"
 import {
   addHoliday,
   addLeaveType,
@@ -263,6 +264,15 @@ export function createApp({ identify, openDatabase }: Services) {
   app.patch("/custom-fields/:id", async (c) => {
     const id = parseInput(z.uuid(), c.req.param("id"))
     await changeCustomField(c.var.db, c.var.actor, id, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/employees/:code/leave", async (c) =>
+    c.json(await getEmployeeLeave(editing(c)))
+  )
+
+  app.post("/employees/:code/leave", async (c) => {
+    await correctBalance(editing(c), await input(c))
     return c.body(null, 204)
   })
 

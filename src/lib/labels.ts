@@ -1,4 +1,5 @@
 import type { CustomFieldKind } from "../../shared/custom-fields"
+import type { LeaveEntryKind } from "../../shared/leave"
 import type { LeaveGrant } from "../../shared/leave-settings"
 import type { SuggestSection } from "../../shared/suggestions"
 import type { Role } from "../../shared/access"
@@ -50,4 +51,11 @@ export const leaveGrantLabels: Record<LeaveGrant, string> = {
   yearly: "A fixed number each year",
   earned: "Earned by days worked",
   none: "No balance, HR decides each time",
+}
+
+export const leaveEntryLabels: Record<LeaveEntryKind, string> = {
+  granted: "Days added",
+  corrected: "Corrected by HR",
+  used: "Leave taken",
+  returned: "Leave cancelled",
 }

@@ -24,6 +24,7 @@ export const activityActions = {
   "consent.added": "records",
   "consent.withdrawn": "records",
   "hr_note.added": "records",
+  "leave.corrected": "records",
   "request.sent": "requests",
   "request.withdrawn": "requests",
   "request.approved": "requests",

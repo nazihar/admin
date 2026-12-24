@@ -501,3 +501,52 @@ export const activityLog = pgTable(
     index("activity_log_actor_idx").on(table.actorId, table.at),
   ]
 )
+
+// Leave balances. Every day added or used is its own row, and the balance is
+// their total. Rows are never changed, so any balance can be explained.
+
+export const leaveEntryKindEnum = pgEnum("leave_entry_kind", [
+  "granted",
+  "corrected",
+  "used",
+  "returned",
+])
+
+export const leaveEntries = pgTable(
+  "leave_entries",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => leaveTypes.id),
+    kind: leaveEntryKindEnum().notNull(),
+    /** The calendar year of the balance. */
+    year: integer().notNull(),
+    /** Below zero when days were used or taken away. */
+    days: leaveDays("days").notNull(),
+    note: text(),
+    requestId: uuid("request_id").references(() => requests.id),
+    /** Empty for days that the tool gave by itself. */
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("leave_entries_balance_idx").on(
+      table.employeeId,
+      table.typeId,
+      table.year
+    ),
+    uniqueIndex("leave_entries_one_grant_key")
+      .on(table.employeeId, table.typeId, table.year)
+      .where(sql`${table.kind} = 'granted'`),
+    check(
+      "leave_entries_request",
+      sql`(${table.kind} in ('used', 'returned')) = (${table.requestId} is not null)`
+    ),
+    check(
+      "leave_entries_correction",
+      sql`${table.kind} <> 'corrected' or (${table.createdBy} is not null and length(trim(coalesce(${table.note}, ''))) > 0)`
+    ),
+  ]
+)

@@ -1,0 +1,143 @@
+import { and, eq } from "drizzle-orm"
+import { afterAll, beforeAll, expect, it } from "vitest"
+
+import { addSampleData, sampleSignIn } from "../db/sample-data"
+import {
+  employees,
+  leaveEntries,
+  leaveTypes,
+  officeSettings,
+} from "../db/schema"
+import { freshDatabase } from "../db/test-database"
+import { findActor } from "./actor"
+import { correctBalance, getEmployeeLeave } from "./leave"
+import { changeLeaveType } from "./leave-settings"
+import { Refusal } from "./refusal"
+
+const { db, close } = await freshDatabase()
+afterAll(close)
+
+const hr = 1
+const teamMember = 3
+const manager = 5
+const thisYear = new Date().getFullYear()
+
+const open = async (person: number, today: string, code = "NZ-0003") => {
+  const actor = await findActor(db, sampleSignIn(person), today)
+  return { db, actor: actor!, code, today }
+}
+const leaveOn = async (today: string, person = hr) =>
+  getEmployeeLeave(await open(person, today))
+const leftOn = async (today: string) =>
+  Object.fromEntries(
+    (await leaveOn(today)).balances.map(({ type, left }) => [type.name, left])
+  )
+const typeId = async (name: string) =>
+  (await db.select().from(leaveTypes).where(eq(leaveTypes.name, name)))[0].id
+const correct = async (
+  name: string,
+  left: number,
+  person = hr,
+  code = "NZ-0003"
+) =>
+  correctBalance(await open(person, "2028-03-01", code), {
+    typeId: await typeId(name),
+    left,
+    note: "Sample reason",
+  }).then(
+    () => "saved",
+    (error: unknown) => {
+      if (error instanceof Refusal) return error.code
+      throw error
+    }
+  )
+
+beforeAll(async () => {
+  await addSampleData(db)
+  // The sample people joined on 4 January 2026.
+  await db.update(officeSettings).set({ leaveStartsOn: "2026-06-01" })
+})
+
+it("gives yearly days at once, and earned days after one year", async () => {
+  expect(await leftOn("2026-07-01")).toEqual({
+    "Casual leave": 10,
+    "Sick leave": 14,
+    "Annual leave": 0,
+    "Maternity leave": null,
+  })
+  // 261 days without Fridays and Saturdays, divided by 18.
+  expect(await leftOn("2027-01-04")).toMatchObject({
+    "Casual leave": 10,
+    "Annual leave": 14.5,
+  })
+})
+
+it("gives the days once, however often someone looks", async () => {
+  await Promise.all([leaveOn("2027-02-01"), leaveOn("2027-02-01")])
+  expect((await leftOn("2027-02-01"))["Annual leave"]).toBe(14.5)
+})
+
+it("keeps earned days, but not yearly ones, up to the limit", async () => {
+  expect(await leftOn("2028-02-01")).toMatchObject({
+    "Casual leave": 10,
+    "Annual leave": 29,
+  })
+  expect((await leftOn("2031-02-01"))["Annual leave"]).toBe(60)
+})
+
+it("does not give days from before the start date", async () => {
+  const [person] = await db
+    .update(employees)
+    .set({ joiningDate: "2015-08-01" })
+    .where(eq(employees.code, "NZ-0004"))
+    .returning()
+  await getEmployeeLeave(await open(hr, "2026-09-01", "NZ-0004"))
+  const grants = await db
+    .select({ days: leaveEntries.days })
+    .from(leaveEntries)
+    .where(
+      and(
+        eq(leaveEntries.employeeId, person.id),
+        eq(leaveEntries.typeId, await typeId("Annual leave"))
+      )
+    )
+  expect(grants).toHaveLength(1)
+})
+
+it("lets the person and their manager look, and nobody else", async () => {
+  for (const person of [teamMember, manager]) {
+    expect((await leaveOn("2028-03-01", person)).canCorrect).toBe(false)
+  }
+  for (const person of [2, 6]) {
+    await expect(leaveOn("2028-03-01", person)).rejects.toThrow(Refusal)
+  }
+})
+
+it("lets only HR correct a balance, and never their own", async () => {
+  expect(await correct("Casual leave", 6.5)).toBe("saved")
+  const [casual] = (await leaveOn("2028-03-01")).balances
+  expect(casual.left).toBe(6.5)
+  expect(casual.entries[0]).toMatchObject({
+    kind: "corrected",
+    days: -3.5,
+    note: "Sample reason",
+  })
+
+  expect(await correct("Casual leave", 6.5)).toBe("nothing_changed")
+  expect(await correct("Maternity leave", 5)).toBe("invalid")
+  for (const person of [teamMember, manager, 6]) {
+    expect(await correct("Casual leave", 50, person)).toBe("not_allowed")
+  }
+  expect(await correct("Casual leave", 50, hr, "NZ-0001")).toBe("not_allowed")
+})
+
+it("gives everyone the difference when a yearly type changes", async () => {
+  const { actor } = await open(hr, `${thisYear}-12-31`)
+  const before = await leftOn(`${thisYear}-12-31`)
+  await changeLeaveType(db, actor, await typeId("Sick leave"), {
+    daysPerYear: 16,
+  })
+  expect((await leftOn(`${thisYear}-12-31`))["Sick leave"]).toBe(
+    before["Sick leave"]! + 2
+  )
+})

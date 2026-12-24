@@ -33,6 +33,7 @@ const actionWords: Record<ActivityAction, string> = {
   "consent.added": "Added a consent",
   "consent.withdrawn": "Withdrew a consent",
   "hr_note.added": "Added an HR note",
+  "leave.corrected": "Corrected a leave balance",
   "request.sent": "Sent a request",
   "request.withdrawn": "Withdrew a request",
   "request.approved": "Approved a request",

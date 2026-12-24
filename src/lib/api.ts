@@ -26,6 +26,7 @@ import type { CustomField } from "../../shared/custom-fields"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
 import type { ImportResult } from "../../shared/import-result"
+import type { EmployeeLeave } from "../../shared/leave"
 import type { LeaveSettings, LeaveType } from "../../shared/leave-settings"
 import type { ListName, Lists } from "../../shared/lists"
 import type {
@@ -231,6 +232,29 @@ export function useSaveCustomField(id: string | undefined) {
   })
 }
 
+export const employeeLeaveQuery = (code: string) =>
+  queryOptions({
+    queryKey: ["leave", code],
+    queryFn: () =>
+      request<EmployeeLeave>(`/employees/${encodeURIComponent(code)}/leave`),
+  })
+
+export function useCorrectLeave(code: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (balance: { typeId: string; left: number; note: string }) =>
+      request<void>(
+        `/employees/${encodeURIComponent(code)}/leave`,
+        "POST",
+        balance
+      ),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: employeeLeaveQuery(code).queryKey,
+      }),
+  })
+}
+
 export const leaveSettingsQuery = queryOptions({
   queryKey: ["leave-settings"],
   queryFn: () => request<LeaveSettings>("/leave-settings"),
@@ -270,8 +294,14 @@ export function useChangeLeaveSettings() {
           return request<void>("/working-week", "PATCH", change.values)
       }
     },
+    // Balances depend on these settings.
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: leaveSettingsQuery.queryKey }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: leaveSettingsQuery.queryKey,
+        }),
+        queryClient.invalidateQueries({ queryKey: ["leave"] }),
+      ]),
   })
 }
 

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 import { AppLayout } from "@/components/app-layout"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ActivityPage } from "@/pages/activity"
+import { CorrectLeavePage } from "@/pages/correct-leave"
 import { CustomFieldPage } from "@/pages/custom-field"
 import { EditRecordPage } from "@/pages/edit-record"
 import { EmployeePage } from "@/pages/employee"
@@ -15,6 +16,7 @@ import {
   LeaveTypePage,
   WorkingWeekPage,
 } from "@/pages/leave-setting-forms"
+import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
 import { LeaveSettingsPage } from "@/pages/leave-settings"
 import { NewEmployeePage } from "@/pages/new-employee"
 import { RequestPage } from "@/pages/request"
@@ -33,6 +35,7 @@ export function App() {
           <Route element={<AppLayout />}>
             <Route index element={<HomePage />} />
             <Route path="/employees" element={<EmployeesPage />} />
+            <Route path="/leave" element={<LeavePage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/requests/:id" element={<RequestPage />} />
             <Route path="/users" element={<UsersPage />} />
@@ -59,6 +62,14 @@ export function App() {
             <Route path="/employees/export" element={<ExportEmployeesPage />} />
             <Route path="/employees/import" element={<ImportEmployeesPage />} />
             <Route path="/employees/:code" element={<EmployeePage />} />
+            <Route
+              path="/employees/:code/leave"
+              element={<EmployeeLeavePage />}
+            />
+            <Route
+              path="/employees/:code/leave/correct"
+              element={<CorrectLeavePage />}
+            />
             <Route
               path="/employees/:code/edit/:form"
               element={<EditRecordPage />}

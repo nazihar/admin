@@ -353,6 +353,17 @@ function Record({ record }: { record: EmployeeRecord }) {
         </Section>
       )}
 
+      {record.relation !== "other" && (
+        <Section
+          title="Leave"
+          edit={{ to: `/employees/${identity.code}/leave`, label: "Open" }}
+        >
+          <p className="text-sm text-muted-foreground">
+            Days left of each leave type, and how they were used.
+          </p>
+        </Section>
+      )}
+
       {record.consents && (
         <Section
           title="Consent"

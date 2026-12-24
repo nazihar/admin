@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import {
+  CalendarDaysIcon,
   HistoryIcon,
   HouseIcon,
   InboxIcon,
@@ -29,7 +30,7 @@ import {
 import { meQuery, Refused } from "@/lib/api"
 import type { Me } from "../../shared/employees"
 
-function linksFor({ roles }: Me) {
+function linksFor({ roles, employee }: Me) {
   const isHr = roles.includes("hr")
   const links = [
     { to: "/", label: "Home", icon: HouseIcon },
@@ -39,6 +40,7 @@ function linksFor({ roles }: Me) {
       icon: UsersIcon,
     },
     isHr && { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
+    employee && { to: "/leave", label: "Leave", icon: CalendarDaysIcon },
     { to: "/requests", label: "Requests", icon: InboxIcon },
     roles.includes("admin") && {
       to: "/users",
@@ -52,7 +54,7 @@ function linksFor({ roles }: Me) {
     },
     isHr && { to: "/settings", label: "Settings", icon: SettingsIcon },
   ]
-  return links.filter((link) => link !== false)
+  return links.filter((link) => link !== false && link !== null)
 }
 
 /** For pages that are not in the menu, by how their address starts. */

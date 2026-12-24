@@ -40,6 +40,9 @@ for (const path of [
   "/employees/NZ-0008/edit/background",
   "/employees/NZ-0008/edit/consent",
   "/employees/NZ-0008/edit/note",
+  "/employees/NZ-0008/leave",
+  "/employees/NZ-0008/leave/correct",
+  "/leave",
   "/requests",
   "/settings",
   "/settings/fields/new",
@@ -375,7 +378,7 @@ test("setting up leave", async ({ page }, testInfo) => {
   const isPhone = testInfo.project.name === "phone"
   const name = isPhone ? "Study leave" : "Travel leave"
   await page.goto("/settings")
-  await page.getByRole("link", { name: /^Leave/ }).click()
+  await page.getByRole("link", { name: /weekend and holidays/ }).click()
   await expect(page.getByText("14 days each calendar year")).toBeVisible()
 
   await page.getByRole("link", { name: "Add type" }).click()
@@ -404,6 +407,30 @@ test("setting up leave", async ({ page }, testInfo) => {
     .click()
   await expect(page.getByText(`1 March ${year}`)).toHaveCount(0)
   await expectNoSidewaysScroll(page)
+})
+
+test("correcting a leave balance", async ({ page, baseURL }, testInfo) => {
+  const number = testInfo.project.name === "phone" ? 2 : 4
+  await page.goto(`/employees/NZ-000${number}`)
+  await page.getByRole("link", { name: "Open: Leave" }).click()
+  await page.getByRole("link", { name: "Correct a balance" }).click()
+  await page.getByLabel("Leave type").click()
+  await page.getByRole("option", { name: "Annual leave" }).click()
+  await page.getByLabel("Days left should be").fill("7.5")
+  await page.getByLabel("Reason").fill("Balance from before this tool")
+  await page.getByRole("button", { name: "Save balance" }).click()
+  await expect(page.getByText("7.5 days left")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await page
+    .context()
+    .addCookies([
+      { name: "sample-person", value: `sample-${number}`, url: baseURL },
+    ])
+  await page.goto("/leave")
+  await expect(page.getByText("7.5 days left")).toBeVisible()
+  await expect(page.getByText(/Balance from before this tool/)).toBeVisible()
+  await expect(page.getByRole("link", { name: /Correct/ })).toHaveCount(0)
 })
 
 test("employees can change only what is theirs to change", async ({
