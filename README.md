@@ -8,10 +8,10 @@ An internal admin and HR tool: employee records first, then leave, attendance, a
 
 1. A change is made on a branch and opened as a pull request.
 2. GitHub checks types, code style, tests, and the screens at phone and computer widths.
-3. Merged changes will go to the test site, which holds only made-up people.
+3. Merged changes go to the test site, which holds only made-up people. This starts once Cloudflare is connected.
 4. Going live always needs the owner's approval.
 
-Steps 3 and 4 start working once the accounts are connected: see [docs/setup.md](docs/setup.md). Decisions are recorded in [docs/decisions.md](docs/decisions.md).
+To connect the accounts, see [docs/setup.md](docs/setup.md). Decisions are recorded in [docs/decisions.md](docs/decisions.md).
 
 ## Commands
 
