@@ -73,6 +73,7 @@ const otherForms: Record<
     Form: EmergencyContactsForm,
   },
   "official-ids": { title: "Official IDs", Form: OfficialIdsForm },
+  more: { title: "More details", Form: CustomFieldsForm },
   background: { title: "Background", Form: BackgroundForm },
   consent: { title: "Consent", Form: ConsentForm },
   "withdraw-consent": { title: "Withdraw consent", Form: WithdrawConsentForm },
@@ -349,6 +350,60 @@ function EmergencyContactsForm({ record }: FormProps) {
           )
         }
       )}
+      <FormFooter label="Save changes" {...footerProps} />
+    </form>
+  )
+}
+
+const customProblems = {
+  text: "Enter at most 500 letters.",
+  date: "Enter a date.",
+  choice: "Choose one from the list.",
+}
+
+/** The fields that HR added in settings. */
+function CustomFieldsForm({ record }: FormProps) {
+  const { error, save, goBack, formProps, footerProps } = useRecordForm(record)
+  const [customFields] = useState(() => record.customFields ?? [])
+  const fields = customFields.map(
+    ({ id, name, kind, choices }): RecordField => ({
+      name: id,
+      label: name,
+      kind,
+      choices,
+      placeholder: kind === "choice" ? "Choose one" : "Type an answer",
+      problem: customProblems[kind],
+    })
+  )
+  const before = Object.fromEntries(
+    customFields.map(({ id, value }) => [id, value ?? ""])
+  )
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const after = Object.fromEntries(
+      fields.map(({ name }) => [name, readText(form, name)])
+    )
+    const answers = changedValues(fields, before, after)
+    if (Object.keys(answers).length === 0) goBack()
+    else save({ type: "customFields", answers })
+  }
+
+  return (
+    <form {...formProps} onSubmit={handleSubmit}>
+      <FormSection title="More details">
+        {fields.map((field) => (
+          <FormField
+            key={field.name}
+            id={field.name}
+            label={field.label}
+            problem={fieldProblem(error, field.name, field.problem)}
+          >
+            <FieldInput field={field} value={before[field.name]} />
+          </FormField>
+        ))}
+      </FormSection>
       <FormFooter label="Save changes" {...footerProps} />
     </form>
   )

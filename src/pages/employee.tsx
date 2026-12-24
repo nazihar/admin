@@ -371,6 +371,17 @@ function Record({ record }: { record: EmployeeRecord }) {
         </Section>
       )}
 
+      {record.customFields && record.customFields.length > 0 && (
+        <Section title="More details" edit={isHr && link("more")}>
+          <Details
+            rows={record.customFields.map(({ name, kind, value }) => [
+              name,
+              kind === "date" ? date(value) : value,
+            ])}
+          />
+        </Section>
+      )}
+
       {record.consents && (
         <Section
           title="Consent"

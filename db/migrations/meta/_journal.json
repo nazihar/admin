@@ -36,6 +36,13 @@
       "when": 1798141587487,
       "tag": "0004_list_names_ignore_capitals",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798143632856,
+      "tag": "0005_custom_fields",
+      "breakpoints": true
     }
   ]
 }

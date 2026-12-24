@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 import { AppLayout } from "@/components/app-layout"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ActivityPage } from "@/pages/activity"
+import { CustomFieldPage } from "@/pages/custom-field"
 import { EditRecordPage } from "@/pages/edit-record"
 import { EmployeePage } from "@/pages/employee"
 import { EmployeesPage } from "@/pages/employees"
@@ -32,6 +33,8 @@ export function App() {
             <Route path="/users/:id" element={<UserPage />} />
             <Route path="/activity" element={<ActivityPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings/fields/new" element={<CustomFieldPage />} />
+            <Route path="/settings/fields/:id" element={<CustomFieldPage />} />
             <Route path="/employees/new" element={<NewEmployeePage />} />
             <Route path="/employees/export" element={<ExportEmployeesPage />} />
             <Route path="/employees/import" element={<ImportEmployeesPage />} />

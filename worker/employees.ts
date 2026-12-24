@@ -33,6 +33,7 @@ import {
 import { requireHr, type Actor } from "./actor"
 import { getBackground, getConsents, getHrNotes } from "./background"
 import { currentJobs, currentStatuses } from "./current"
+import { getCustomAnswers } from "./custom-fields"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
 import { getLists } from "./lists"
@@ -272,6 +273,9 @@ export async function getEmployee(
   }
   if (may("consent")) record.consents = await getConsents(db, employee.id)
   if (may("hrOnly")) record.hrNotes = await getHrNotes(db, employee.id)
+
+  const custom = await getCustomAnswers(db, employee.id, relation)
+  if (custom) record.customFields = custom
 
   const opened = loggedSections.filter((section) => record[section])
   if (relation !== "self" && opened.length > 0) {

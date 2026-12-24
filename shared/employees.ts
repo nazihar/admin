@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import type { Relation, Role } from "./access"
 import type { Background, Consent, HrNote } from "./background"
+import type { CustomAnswer } from "./custom-fields"
 import {
   employmentTypes,
   type EmploymentStatus,
@@ -110,6 +111,8 @@ export type EmployeeRecord = {
   /** Newest first, like the notes. */
   consents?: Consent[]
   hrNotes?: HrNote[]
+  /** HR's own fields. The employee gets only the ones opened to them. */
+  customFields?: CustomAnswer[]
 }
 
 export type NewEmployeeOptions = Lists & { nextNumber: number }

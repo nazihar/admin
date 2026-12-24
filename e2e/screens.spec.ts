@@ -42,6 +42,7 @@ for (const path of [
   "/employees/NZ-0008/edit/note",
   "/requests",
   "/settings",
+  "/settings/fields/new",
   "/sign-in",
 ]) {
   test(`${path} fits the screen`, async ({ page }) => {
@@ -305,6 +306,33 @@ test("managing the department list", async ({ page }, testInfo) => {
   await page.goto("/employees/new")
   await page.getByLabel("Department").fill(name)
   await expect(page.getByText("No results found.")).toBeVisible()
+})
+
+test("a custom field appears on the record", async ({ page }, testInfo) => {
+  const isPhone = testInfo.project.name === "phone"
+  const name = isPhone ? "Shirt size" : "Locker size"
+  const record = `/employees/${isPhone ? "NZ-0002" : "NZ-0004"}`
+  await page.goto("/settings")
+  await page.getByRole("link", { name: "Add custom field" }).click()
+  await page.getByLabel("Name", { exact: true }).fill(name)
+  await page.getByLabel("Kind of answer").click()
+  await page.getByRole("option", { name: "List to choose from" }).click()
+  await page.getByLabel("Choices").fill("Small\nLarge")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Add custom field" }).click()
+  await expect(page).toHaveURL("/settings")
+  await expect(page.getByRole("link", { name })).toContainText("HR only")
+
+  await page.goto(record)
+  await page.getByRole("link", { name: "Edit: More details" }).click()
+  await page.getByLabel(name).click()
+  await page.getByRole("option", { name: "Large" }).click()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  // The address changes just before the form, which also says "Large", closes.
+  await expect(
+    page.getByRole("link", { name: "Edit: More details" })
+  ).toBeVisible()
+  await expect(page.getByText("Large", { exact: true })).toBeVisible()
 })
 
 test("employees can change only what is theirs to change", async ({

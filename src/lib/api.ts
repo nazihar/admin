@@ -22,6 +22,7 @@ import type {
   NewEmployeeOptions,
 } from "../../shared/employees"
 import type { ActivityPage } from "../../shared/activity"
+import type { CustomField } from "../../shared/custom-fields"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
 import type { ImportResult } from "../../shared/import-result"
@@ -211,6 +212,24 @@ export function useChangeUser(id: string) {
   })
 }
 
+export const customFieldsQuery = queryOptions({
+  queryKey: ["custom-fields"],
+  queryFn: () => request<CustomField[]>("/custom-fields"),
+})
+
+/** Without an ID, it adds a new field. */
+export function useSaveCustomField(id: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (field: Partial<CustomField>) =>
+      id
+        ? request<void>(`/custom-fields/${id}`, "PATCH", field)
+        : request<void>("/custom-fields", "POST", field),
+    // The field also shows on every record.
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
 export const listsQuery = queryOptions({
   queryKey: ["lists"],
   queryFn: () => request<Lists>("/lists"),
@@ -252,6 +271,7 @@ type RecordChange =
   | { type: "part"; part: EditablePart; changes: Record<string, unknown> }
   | { type: "officialIds"; changes: OfficialIdChanges }
   | { type: "emergencyContacts"; contacts: EmergencyContact[] }
+  | { type: "customFields"; answers: Record<string, unknown> }
   | { type: "background"; background: Background }
   | { type: "consent"; consent: NewConsent }
   | { type: "withdrawConsent"; id: string; withdrawnOn: string }
@@ -275,6 +295,9 @@ export function useChangeRecord(code: string) {
           break
         case "emergencyContacts":
           await request(`${path}/emergency-contacts`, "PUT", change.contacts)
+          break
+        case "customFields":
+          await request(`${path}/customFields`, "PATCH", change.answers)
           break
         case "background":
           await request(`${path}/background`, "PUT", change.background)
