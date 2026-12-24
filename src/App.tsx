@@ -45,9 +45,13 @@ import {
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
 import { ImportPunchesPage } from "@/pages/import-punches"
+import { LetterPage } from "@/pages/letter"
+import { LetterTemplatePage } from "@/pages/letter-template"
+import { LetterTemplatesPage } from "@/pages/letter-templates"
 import { MatchNumberPage } from "@/pages/match-number"
 import { ImportBalancesPage } from "@/pages/import-balances"
 import { LeaveSettingsPage } from "@/pages/leave-settings"
+import { NewLetterPage } from "@/pages/new-letter"
 import { NewEmployeePage } from "@/pages/new-employee"
 import { RequestCorrectionPage } from "@/pages/request-correction"
 import { RequestLeavePage } from "@/pages/request-leave"
@@ -170,6 +174,20 @@ export function App() {
             <Route
               path="/settings/checklists/:id"
               element={<UsualTaskPage />}
+            />
+            <Route path="/settings/letters" element={<LetterTemplatesPage />} />
+            <Route
+              path="/settings/letters/new"
+              element={<LetterTemplatePage />}
+            />
+            <Route
+              path="/settings/letters/:id"
+              element={<LetterTemplatePage />}
+            />
+            <Route path="/letters/:id" element={<LetterPage />} />
+            <Route
+              path="/employees/:code/letters/new"
+              element={<NewLetterPage />}
             />
             <Route path="/settings/fields/new" element={<CustomFieldPage />} />
             <Route path="/settings/fields/:id" element={<CustomFieldPage />} />

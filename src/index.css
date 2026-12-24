@@ -117,6 +117,16 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Only the page itself goes on paper, without the menu. */
+@page {
+  margin: 20mm;
+}
+@media print {
+  [data-slot="sidebar"] {
+    display: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -58,6 +58,11 @@ const parts = [
     title: "Joining and leaving",
     about: "The usual tasks for each",
   },
+  {
+    to: "/settings/letters",
+    title: "Letters",
+    about: "Templates, such as for an appointment letter",
+  },
 ]
 
 const words: Record<ListName, { title: string; one: string; example: string }> =

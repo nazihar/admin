@@ -23,6 +23,7 @@ const refusalsByConstraint: Record<string, () => Refusal> = {
   device_numbers_device_number_unique: () =>
     new Refusal("number_taken", ["deviceNumber"]),
   shifts_name_key: () => new Refusal("name_taken", ["name"]),
+  letter_templates_name_key: () => new Refusal("name_taken", ["name"]),
   leave_types_name_key: () => new Refusal("name_taken", ["name"]),
   equipment_types_name_key: () => new Refusal("name_taken", ["name"]),
   equipment_tag_key: () => new Refusal("number_taken", ["tag"]),

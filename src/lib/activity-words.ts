@@ -45,6 +45,9 @@ const actionWords: Record<ActivityAction, string> = {
   "task.removed": "Removed a task from a checklist",
   "task.done": "Finished a task on a checklist",
   "task.reopened": "Opened a finished task again",
+  "letter.viewed": "Opened a letter",
+  "letter.added": "Wrote a letter",
+  "letter.removed": "Removed a letter",
   "equipment.added": "Added equipment",
   "equipment.changed": "Changed equipment",
   "equipment.given": "Gave equipment to someone",
@@ -70,6 +73,8 @@ const actionWords: Record<ActivityAction, string> = {
   "shift.added": "Added a shift",
   "shift.changed": "Changed a shift",
   "attendance_settings.changed": "Changed the attendance settings",
+  "letter_template.added": "Added a letter template",
+  "letter_template.changed": "Changed a letter template",
   "usual_task.added": "Added a usual task for joining or leaving",
   "usual_task.changed": "Changed a usual task for joining or leaving",
 }

@@ -13,6 +13,7 @@ const parents = {
   leave: "Leave",
   attendance: "Attendance",
   checklists: "Joining and leaving",
+  letters: "Letters",
 }
 
 /** The way back to the settings, through the part it belongs to. */

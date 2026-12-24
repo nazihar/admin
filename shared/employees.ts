@@ -10,6 +10,7 @@ import {
   type EmploymentType,
 } from "./employment"
 import type { HeldEquipment } from "./equipment"
+import type { LetterSummary } from "./letters"
 import type { Lists } from "./lists"
 import type { OfficialIdField } from "./official-ids"
 import { optionalText, phone } from "./profile"
@@ -113,6 +114,8 @@ export type EmployeeRecord = {
   /** Newest first, like the notes. */
   consents?: Consent[]
   hrNotes?: HrNote[]
+  /** Only HR gets these, newest first. */
+  letters?: LetterSummary[]
   /** Only HR gets this, like the notes. */
   attendanceSetup?: AttendanceSetup
   /** What this person has from the company now. */
