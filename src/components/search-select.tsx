@@ -14,6 +14,8 @@ import { InputGroupAddon } from "@/components/ui/input-group"
 type Option = {
   value: string
   label: string
+  /** Shown in gray after the label. */
+  detail?: string
 }
 
 /** For lists that are long or can grow. Short fixed lists use Select. */
@@ -54,9 +56,9 @@ export function SearchSelect({
           {(option: Option) => (
             <ComboboxItem key={option.value} value={option}>
               {people ? <PersonName name={option.label} /> : option.label}
-              {people && (
+              {option.detail && (
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  {option.value}
+                  {option.detail}
                 </span>
               )}
             </ComboboxItem>

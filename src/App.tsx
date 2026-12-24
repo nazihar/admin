@@ -16,7 +16,7 @@ export function App() {
           <Route element={<AppLayout />}>
             <Route index element={<EmployeesPage />} />
             <Route path="/employees/new" element={<NewEmployeePage />} />
-            <Route path="/employees/:id" element={<EmployeePage />} />
+            <Route path="/employees/:code" element={<EmployeePage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

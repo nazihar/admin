@@ -23,10 +23,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { samplePeople } from "@/lib/sample-people"
-
-// Until sign-in works, the first made-up person stands in for the user.
-const user = samplePeople[0]
+import type { Me } from "../../shared/employees"
 
 function ThemeSwitcher() {
   const { theme, setTheme } = useTheme()
@@ -72,7 +69,9 @@ function Notifications() {
   )
 }
 
-function UserMenu() {
+function UserMenu({ me }: { me: Me }) {
+  const name = me.employee?.fullName ?? me.email
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -85,26 +84,30 @@ function UserMenu() {
           />
         }
       >
-        <PersonAvatar name={user.name} className="size-7" />
+        <PersonAvatar name={name} className="size-7" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex items-center gap-2">
-            <PersonAvatar name={user.name} />
+            <PersonAvatar name={name} />
             <span className="min-w-0">
               <span className="block truncate text-sm text-foreground">
-                {user.name}
+                {name}
               </span>
-              <span className="block truncate font-normal">{user.email}</span>
+              <span className="block truncate font-normal">{me.email}</span>
             </span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link to={`/employees/${user.id}`} />}>
-            <UserIcon />
-            My profile
-          </DropdownMenuItem>
+          {me.employee && (
+            <DropdownMenuItem
+              render={<Link to={`/employees/${me.employee.code}`} />}
+            >
+              <UserIcon />
+              My profile
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem render={<Link to="/sign-in" />}>
             <LogOutIcon />
             Sign out
@@ -115,12 +118,12 @@ function UserMenu() {
   )
 }
 
-export function TopActions() {
+export function TopActions({ me }: { me: Me }) {
   return (
     <div className="ml-auto flex items-center gap-1">
       <ThemeSwitcher />
       <Notifications />
-      <UserMenu />
+      <UserMenu me={me} />
     </div>
   )
 }

@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // For this machine and the browser tests only. It has no real sign-in, so it
+  // must never be published. The published settings are in wrangler.jsonc.
+  "name": "admin-local",
+  "main": "./worker/local.ts",
+  "compatibility_date": "2026-12-24",
+  "workers_dev": false,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "vars": { "APP_ENV": "local" },
+}
