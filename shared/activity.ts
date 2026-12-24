@@ -49,6 +49,8 @@ export const activityActions = {
   "shift.added": "settings",
   "shift.changed": "settings",
   "attendance_settings.changed": "settings",
+  "usual_task.added": "settings",
+  "usual_task.changed": "settings",
 } as const satisfies Record<string, ActivityKind>
 export type ActivityAction = keyof typeof activityActions
 

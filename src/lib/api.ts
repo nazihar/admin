@@ -57,6 +57,7 @@ import {
 } from "../../shared/punches"
 import type { RequestDetails, RequestLists } from "../../shared/requests"
 import type { SuggestSection } from "../../shared/suggestions"
+import type { UsualTask, UsualTaskValues } from "../../shared/checklists"
 import type { UserEntry } from "../../shared/users"
 import type { Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
@@ -360,6 +361,24 @@ export function useChangeLeaveSettings() {
         }),
         queryClient.invalidateQueries({ queryKey: ["leave"] }),
       ]),
+  })
+}
+
+export const usualTasksQuery = queryOptions({
+  queryKey: ["usual-tasks"],
+  queryFn: () => request<UsualTask[]>("/usual-tasks"),
+})
+
+/** Without an ID, it adds a new task. */
+export function useSaveUsualTask(id: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (task: Partial<UsualTaskValues>) =>
+      id
+        ? request<void>(`/usual-tasks/${id}`, "PATCH", task)
+        : request<void>("/usual-tasks", "POST", task),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: usualTasksQuery.queryKey }),
   })
 }
 

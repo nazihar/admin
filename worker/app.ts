@@ -80,6 +80,7 @@ import {
   withdrawRequest,
 } from "./requests"
 import { changeUser, giveLogin, listUsers } from "./users"
+import { addUsualTask, changeUsualTask, listUsualTasks } from "./usual-tasks"
 import { officeToday } from "../shared/today"
 
 export type Bindings = {
@@ -387,6 +388,23 @@ export function createApp({ identify, openDatabase }: Services) {
     const date = parseInput(z.iso.date(), c.req.param("date"))
     const { db, actor, today } = c.var
     await cancelShiftTimes(db, actor, today, id, date)
+    return c.body(null, 204)
+  })
+
+  app.get("/usual-tasks", async (c) =>
+    c.json(await listUsualTasks(c.var.db, c.var.actor))
+  )
+
+  app.post("/usual-tasks", async (c) => {
+    const { db, actor, today } = c.var
+    await addUsualTask(db, actor, today, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.patch("/usual-tasks/:id", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    const { db, actor, today } = c.var
+    await changeUsualTask(db, actor, today, id, await input(c))
     return c.body(null, 204)
   })
 

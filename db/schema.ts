@@ -699,3 +699,42 @@ export const leaveEntries = pgTable(
     ),
   ]
 )
+
+// Joining and leaving. HR keeps a list of usual tasks for each, and starting a
+// checklist for someone makes a copy of it.
+
+export const checklistKindEnum = pgEnum("checklist_kind", [
+  "joining",
+  "leaving",
+])
+
+/** "self" is the person who joins or leaves, and "manager" is their manager. */
+export const taskDoerEnum = pgEnum("task_doer", [
+  "hr",
+  "manager",
+  "self",
+  "someone",
+])
+
+export const usualTasks = pgTable(
+  "usual_tasks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    kind: checklistKindEnum().notNull(),
+    title: text().notNull(),
+    details: text(),
+    /** Days after the joining date or last day. Below zero is before it. */
+    days: smallint().notNull(),
+    doer: taskDoerEnum().notNull(),
+    /** For "someone" only. */
+    personId: uuid("person_id").references(() => employees.id),
+    active: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check(
+      "usual_tasks_person",
+      sql`(${table.doer} = 'someone') = (${table.personId} is not null)`
+    ),
+  ]
+)

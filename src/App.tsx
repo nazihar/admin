@@ -42,6 +42,8 @@ import { SettingsPage } from "@/pages/settings"
 import { SignInPage } from "@/pages/sign-in"
 import { UserPage } from "@/pages/user"
 import { UsersPage } from "@/pages/users"
+import { UsualTaskPage } from "@/pages/usual-task"
+import { UsualTasksPage } from "@/pages/usual-tasks"
 
 export function App() {
   return (
@@ -124,6 +126,15 @@ export function App() {
             <Route
               path="/settings/attendance/numbers/:number"
               element={<MatchNumberPage />}
+            />
+            <Route path="/settings/checklists" element={<UsualTasksPage />} />
+            <Route
+              path="/settings/checklists/new/:kind"
+              element={<UsualTaskPage />}
+            />
+            <Route
+              path="/settings/checklists/:id"
+              element={<UsualTaskPage />}
             />
             <Route path="/settings/fields/new" element={<CustomFieldPage />} />
             <Route path="/settings/fields/:id" element={<CustomFieldPage />} />
