@@ -6,6 +6,7 @@ import {
   HouseIcon,
   InboxIcon,
   KeyRoundIcon,
+  ListChecksIcon,
   SettingsIcon,
   UserPlusIcon,
   UsersIcon,
@@ -44,6 +45,7 @@ function linksFor({ roles, employee }: Me) {
     employee && { to: "/leave", label: "Leave", icon: CalendarDaysIcon },
     employee && { to: "/attendance", label: "Attendance", icon: ClockIcon },
     { to: "/requests", label: "Requests", icon: InboxIcon },
+    isHr && { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
     roles.includes("admin") && {
       to: "/users",
       label: "Users",
@@ -62,6 +64,8 @@ function linksFor({ roles, employee }: Me) {
 /** For pages that are not in the menu, by how their address starts. */
 const otherTitles = [
   ["/requests/", "Request"],
+  ["/checklists/", "Checklist"],
+  ["/tasks/", "Task"],
   ["/leave/new", "Request leave"],
   ["/leave/calendar", "Leave calendar"],
   ["/attendance/change", "Ask for a change"],

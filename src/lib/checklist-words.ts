@@ -1,9 +1,11 @@
 import type {
   ChecklistKind,
+  ChecklistSummary,
   TaskDoer,
   UsualTask,
 } from "../../shared/checklists"
 import { formatDays } from "./format"
+import type { Status } from "./status"
 
 export const checklistKindLabels: Record<ChecklistKind, string> = {
   joining: "Joining",
@@ -28,4 +30,24 @@ export function describeDays({ days, kind }: Pick<UsualTask, "days" | "kind">) {
   const day = `the ${checklistDayLabels[kind]}`
   if (days === 0) return `On ${day}`
   return `${formatDays(Math.abs(days))} ${days < 0 ? "before" : "after"} ${day}`
+}
+
+/** The color and word for a task: done, overdue or still to do. */
+export function taskStatus(
+  { dueOn, doneAt }: { dueOn: string; doneAt?: string | null },
+  today: string
+): Status {
+  if (doneAt) return "done"
+  return dueOn < today ? "overdue" : "todo"
+}
+
+export function checklistStatus({
+  done,
+  total,
+  overdue,
+  isCancelled,
+}: ChecklistSummary): Status {
+  if (isCancelled) return "cancelled"
+  if (done === total) return "done"
+  return overdue > 0 ? "overdue" : "todo"
 }

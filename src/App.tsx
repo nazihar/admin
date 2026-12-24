@@ -14,6 +14,14 @@ import { AttendancePage, EmployeeAttendancePage } from "@/pages/attendance"
 import { AttendanceTeamPage } from "@/pages/attendance-team"
 import { AttendanceReportPage } from "@/pages/attendance-report"
 import { ActivityPage } from "@/pages/activity"
+import {
+  EditTaskPage,
+  MoveChecklistPage,
+  NewChecklistPage,
+  NewTaskPage,
+} from "@/pages/checklist-forms"
+import { ChecklistPage } from "@/pages/checklist"
+import { ChecklistsPage } from "@/pages/checklists"
 import { CorrectLeavePage } from "@/pages/correct-leave"
 import { CustomFieldPage } from "@/pages/custom-field"
 import { EditRecordPage } from "@/pages/edit-record"
@@ -40,6 +48,7 @@ import { RequestPage } from "@/pages/request"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsPage } from "@/pages/settings"
 import { SignInPage } from "@/pages/sign-in"
+import { TaskPage } from "@/pages/task"
 import { UserPage } from "@/pages/user"
 import { UsersPage } from "@/pages/users"
 import { UsualTaskPage } from "@/pages/usual-task"
@@ -71,6 +80,16 @@ export function App() {
               path="/employees/:code/attendance"
               element={<EmployeeAttendancePage />}
             />
+            <Route path="/checklists" element={<ChecklistsPage />} />
+            <Route path="/checklists/new" element={<NewChecklistPage />} />
+            <Route path="/checklists/:id" element={<ChecklistPage />} />
+            <Route
+              path="/checklists/:id/date"
+              element={<MoveChecklistPage />}
+            />
+            <Route path="/checklists/:id/tasks/new" element={<NewTaskPage />} />
+            <Route path="/tasks/:id" element={<TaskPage />} />
+            <Route path="/tasks/:id/edit" element={<EditTaskPage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/requests/:id" element={<RequestPage />} />
             <Route path="/users" element={<UsersPage />} />

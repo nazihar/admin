@@ -14,7 +14,7 @@ import type { Database } from "./database"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 
-const shared = {
+export const taskText = {
   title: z.string().trim().min(1).max(150),
   details: z
     .string()
@@ -22,6 +22,9 @@ const shared = {
     .max(1000)
     .nullable()
     .transform((text) => text || null),
+}
+const shared = {
+  ...taskText,
   days: z.int().min(-mostDaysApart).max(mostDaysApart),
   doer: z.enum(taskDoers),
   person: z.string().nullable(),

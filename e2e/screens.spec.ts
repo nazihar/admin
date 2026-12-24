@@ -55,6 +55,8 @@ for (const path of [
   "/employees/NZ-0008/edit/note",
   "/employees/NZ-0008/leave",
   "/employees/NZ-0008/leave/correct",
+  "/checklists",
+  "/checklists/new",
   "/settings/checklists",
   "/settings/checklists/new/leaving",
   "/leave",
@@ -976,4 +978,69 @@ test("changing the usual tasks for joining and leaving", async ({
   await page.getByRole("checkbox", { name: "In use" }).click()
   await page.getByRole("button", { name: "Save changes" }).click()
   await expect(task).toContainText("Off")
+})
+
+test("a checklist for someone who leaves", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  // Each width takes another person, because both share the database.
+  const name = testInfo.project.name === "phone" ? "Champa" : "Farid"
+  const lastDay = addDays(officeToday(), 20)
+
+  await page.goto("/checklists")
+  await page.getByRole("link", { name: "Start checklist" }).click()
+  await page.getByLabel("Person", { exact: true }).fill(name)
+  await page.getByRole("option", { name: new RegExp(name) }).click()
+  await page.getByRole("combobox", { name: "Joining or leaving" }).click()
+  await page.getByRole("option", { name: "Leaving" }).click()
+  await page.getByLabel("Last day").fill(lastDay)
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Start checklist" }).click()
+  await expect(page.getByText(/^0 of \d+ tasks done$/)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  const checklist = page.url()
+
+  await page.getByRole("link", { name: "Add task" }).click()
+  await page
+    .getByRole("textbox", { name: "Task" })
+    .fill("Return the parking card")
+  await page.getByLabel("Do it by").fill(lastDay)
+  await page.getByRole("button", { name: "Add task" }).click()
+  await page.getByRole("link", { name: /Return the parking card/ }).click()
+  await page.getByRole("button", { name: "Remove" }).click()
+  await page.getByRole("button", { name: "Remove task" }).click()
+  await expect(page).toHaveURL(checklist)
+  await expect(page.getByText("Return the parking card")).toHaveCount(0)
+
+  // Their manager sees only what is theirs to do.
+  await signInAs(5)
+  await page.goto("/")
+  await page
+    .getByRole("group", { name: "Your tasks" })
+    .getByRole("link", { name: new RegExp(`${name}.*Agree who takes over`) })
+    .click()
+  await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Mark as done" }).click()
+  await expect(page.getByText("Done", { exact: true })).toBeVisible()
+
+  await signInAs(1)
+  await page.goto(checklist)
+  await expect(page.getByText(/^1 of \d+ tasks done$/)).toBeVisible()
+  await page.getByRole("link", { name: "Change date" }).click()
+  await page.getByLabel("Last day").fill(addDays(lastDay, 1))
+  await page.getByRole("button", { name: "Save date" }).click()
+  await page.getByRole("button", { name: "Cancel checklist" }).click()
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel checklist" })
+    .click()
+  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible()
 })

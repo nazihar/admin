@@ -57,7 +57,16 @@ import {
 } from "../../shared/punches"
 import type { RequestDetails, RequestLists } from "../../shared/requests"
 import type { SuggestSection } from "../../shared/suggestions"
-import type { UsualTask, UsualTaskValues } from "../../shared/checklists"
+import type {
+  Checklist,
+  ChecklistKind,
+  Checklists,
+  TaskDetails,
+  TaskValues,
+  UsualTask,
+  UsualTaskValues,
+  WaitingTask,
+} from "../../shared/checklists"
 import type { UserEntry } from "../../shared/users"
 import type { Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
@@ -379,6 +388,95 @@ export function useSaveUsualTask(id: string | undefined) {
         : request<void>("/usual-tasks", "POST", task),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: usualTasksQuery.queryKey }),
+  })
+}
+
+export const checklistsQuery = queryOptions({
+  queryKey: ["checklists"],
+  queryFn: () => request<Checklists>("/checklists"),
+})
+
+export const checklistQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["checklists", id],
+    queryFn: () => request<Checklist>(`/checklists/${encodeURIComponent(id)}`),
+  })
+
+/** The tasks that wait for the person who is signed in. */
+export const waitingTasksQuery = queryOptions({
+  queryKey: ["tasks"],
+  queryFn: () => request<WaitingTask[]>("/tasks"),
+})
+
+export const taskQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["tasks", id],
+    queryFn: () => request<TaskDetails>(`/tasks/${encodeURIComponent(id)}`),
+  })
+
+function useChecklistMutation<T, R>(save: (change: T) => Promise<R>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: save,
+    // Also after a refusal, which often means someone else was first.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: checklistsQuery.queryKey }),
+        queryClient.invalidateQueries({ queryKey: waitingTasksQuery.queryKey }),
+      ]),
+  })
+}
+
+type NewChecklist = { person: string; kind: ChecklistKind; date: string }
+
+export const useStartChecklist = () =>
+  useChecklistMutation((checklist: NewChecklist) =>
+    request<{ id: string }>("/checklists", "POST", checklist)
+  )
+
+type ChecklistChange =
+  | { type: "move"; date: string }
+  | { type: "cancel" }
+  | { type: "addTask"; values: TaskValues }
+
+export const useChangeChecklist = (id: string) =>
+  useChecklistMutation((change: ChecklistChange) => {
+    switch (change.type) {
+      case "move":
+        return request<void>(`/checklists/${id}`, "PATCH", {
+          date: change.date,
+        })
+      case "cancel":
+        return request<void>(`/checklists/${id}/cancel`, "POST")
+      case "addTask":
+        return request<void>(`/checklists/${id}/tasks`, "POST", change.values)
+    }
+  })
+
+type TaskChange =
+  | { type: "done" | "reopen" | "remove" }
+  | { type: "change"; values: TaskValues }
+
+export const useChangeTask = (id: string) =>
+  useChecklistMutation((change: TaskChange) =>
+    change.type === "change"
+      ? request<void>(`/tasks/${id}`, "PATCH", change.values)
+      : request<void>(`/tasks/${id}/${change.type}`, "POST")
+  )
+
+export function useRemoveTask(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<void>(`/tasks/${id}`, "DELETE"),
+    // The removed task itself isn't asked for again.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: checklistsQuery.queryKey }),
+        queryClient.invalidateQueries({
+          queryKey: waitingTasksQuery.queryKey,
+          exact: true,
+        }),
+      ]),
   })
 }
 

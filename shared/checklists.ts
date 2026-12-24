@@ -29,3 +29,59 @@ export type UsualTask = {
 export type UsualTaskValues = Omit<UsualTask, "id" | "person"> & {
   person: string | null
 }
+
+export type ChecklistSummary = {
+  id: string
+  employee: PersonLink
+  kind: ChecklistKind
+  /** The joining date, or the last day at work. */
+  date: string
+  done: number
+  total: number
+  /** Tasks that should have been done before today. */
+  overdue: number
+  isCancelled: boolean
+}
+
+export type ChecklistTask = {
+  id: string
+  title: string
+  details: string | null
+  dueOn: string
+  /** Empty when anyone in HR can do it. */
+  assignee: PersonLink | null
+  doneAt: string | null
+  /** The name of whoever marked it as done. */
+  doneBy: string | null
+}
+
+export type Checklist = ChecklistSummary & { tasks: ChecklistTask[] }
+
+export type Checklists = {
+  open: ChecklistSummary[]
+  /** Finished or cancelled, newest first. */
+  closed: ChecklistSummary[]
+  /** People who join or leave soon and have no checklist for it yet. */
+  notStarted: { employee: PersonLink; kind: ChecklistKind; date: string }[]
+}
+
+/** What someone who has to do a task may know. */
+export type TaskDetails = ChecklistTask & {
+  employee: PersonLink
+  kind: ChecklistKind
+  date: string
+  isCancelled: boolean
+  /** For HR only, who can also change the task. */
+  checklistId?: string
+}
+
+/** A task that waits for the person who asks. */
+export type WaitingTask = Pick<
+  TaskDetails,
+  "id" | "title" | "dueOn" | "employee" | "kind"
+>
+
+/** What HR fills in. "person" is an employee ID, or empty for HR. */
+export type TaskValues = Pick<ChecklistTask, "title" | "details" | "dueOn"> & {
+  person: string | null
+}

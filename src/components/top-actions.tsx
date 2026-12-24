@@ -6,6 +6,7 @@ import { Link } from "react-router"
 import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { RequestItem } from "@/components/request-item"
+import { WaitingTaskItem } from "@/components/task-item"
 import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -29,9 +30,10 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { homeQuery, requestsQuery } from "@/lib/api"
+import { homeQuery, requestsQuery, waitingTasksQuery } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import type { Me } from "../../shared/employees"
+import { officeToday } from "../../shared/today"
 
 function ThemeSwitcher() {
   const { theme, setTheme } = useTheme()
@@ -63,7 +65,7 @@ function isRecent(moment: string | null) {
 }
 
 /**
- * What waits for this person, and recent answers to their own requests.
+ * What waits for this person, tasks that are due, and recent answers to their own requests.
  * HR also hears about changed emergency contacts, and admins about exports
  * and people who showed many ID numbers.
  */
@@ -71,6 +73,7 @@ function Notifications() {
   const [open, setOpen] = useState(false)
   const { data: lists } = useQuery(requestsQuery)
   const { data: home } = useQuery(homeQuery)
+  const { data: tasks } = useQuery(waitingTasksQuery)
   const exports = home?.exports ?? []
   const manyReveals = home?.manyReveals ?? []
   const contactChanges = home?.contactChanges ?? []
@@ -78,8 +81,11 @@ function Notifications() {
   const answered = (lists?.mine ?? []).filter(({ decidedAt }) =>
     isRecent(decidedAt)
   )
+  const today = officeToday()
+  const dueTasks = (tasks ?? []).filter(({ dueOn }) => dueOn <= today)
+  const needed = waiting.length + dueTasks.length
   const count =
-    waiting.length +
+    needed +
     answered.length +
     manyReveals.length +
     contactChanges.length +
@@ -94,17 +100,17 @@ function Notifications() {
             size="icon"
             className="relative"
             aria-label={
-              waiting.length > 0
-                ? `Notifications, ${waiting.length} waiting for you`
+              needed > 0
+                ? `Notifications, ${needed} waiting for you`
                 : "Notifications"
             }
           />
         }
       >
         <BellIcon />
-        {waiting.length > 0 && (
+        {needed > 0 && (
           <Badge className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 text-[0.625rem]">
-            {waiting.length}
+            {needed}
           </Badge>
         )}
       </PopoverTrigger>
@@ -129,6 +135,9 @@ function Notifications() {
             ))}
             {[...waiting, ...answered].map((request) => (
               <RequestItem key={request.id} request={request} />
+            ))}
+            {dueTasks.map((task) => (
+              <WaitingTaskItem key={task.id} task={task} />
             ))}
             {exports.map(({ id, name, exportedAt }) => (
               <PersonItem

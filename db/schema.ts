@@ -738,3 +738,48 @@ export const usualTasks = pgTable(
     ),
   ]
 )
+
+/** The tasks for one person who joins or leaves. */
+export const checklists = pgTable(
+  "checklists",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    kind: checklistKindEnum().notNull(),
+    /** The joining date, or the last day at work. */
+    date: date().notNull(),
+    startedBy: uuid("started_by")
+      .notNull()
+      .references(() => users.id),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [index("checklists_employee_idx").on(table.employeeId)]
+)
+
+export const checklistTasks = pgTable(
+  "checklist_tasks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    checklistId: uuid("checklist_id")
+      .notNull()
+      .references(() => checklists.id),
+    title: text().notNull(),
+    details: text(),
+    dueOn: date("due_on").notNull(),
+    /** Empty when anyone in HR can do it. */
+    assigneeId: uuid("assignee_id").references(() => employees.id),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    doneBy: uuid("done_by").references(() => users.id),
+  },
+  (table) => [
+    index("checklist_tasks_checklist_idx").on(table.checklistId),
+    index("checklist_tasks_open_idx")
+      .on(table.assigneeId)
+      .where(sql`${table.doneAt} is null`),
+    check(
+      "checklist_tasks_done",
+      sql`(${table.doneAt} is null) = (${table.doneBy} is null)`
+    ),
+  ]
+)
