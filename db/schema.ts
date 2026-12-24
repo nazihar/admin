@@ -8,6 +8,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -338,6 +339,71 @@ export const customValues = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [primaryKey({ columns: [table.employeeId, table.fieldId] })]
+)
+
+// Leave settings. A type is switched off, never deleted, and the way it gives
+// days stays the same, so saved balances keep their meaning.
+
+export const leaveGrantEnum = pgEnum("leave_grant", [
+  "yearly",
+  "earned",
+  "none",
+])
+
+const leaveDays = (name: string) =>
+  numeric(name, { precision: 5, scale: 1, mode: "number" })
+
+export const leaveTypes = pgTable(
+  "leave_types",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    grant: leaveGrantEnum().notNull(),
+    daysPerYear: leaveDays("days_per_year"),
+    workDaysPerDay: integer("work_days_per_day"),
+    mostDays: leaveDays("most_days"),
+    /** Weekends and holidays inside the leave also use up days. */
+    countsDaysOff: boolean("counts_days_off").notNull().default(false),
+    /** Shown to the person asking, such as which paper HR needs. */
+    instructions: text(),
+    active: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("leave_types_name_key").on(sql`lower(${table.name})`),
+    check(
+      "leave_types_yearly",
+      sql`(${table.grant} = 'yearly') = (${table.daysPerYear} is not null)`
+    ),
+    check(
+      "leave_types_earned",
+      sql`(${table.grant} = 'earned') = (${table.workDaysPerDay} is not null and ${table.mostDays} is not null)`
+    ),
+    check(
+      "leave_types_positive",
+      sql`${table.daysPerYear} > 0 and ${table.workDaysPerDay} > 0 and ${table.mostDays} > 0`
+    ),
+  ]
+)
+
+export const holidays = pgTable("holidays", {
+  date: date().primaryKey(),
+  name: text().notNull(),
+})
+
+/** One row for the whole office. */
+export const officeSettings = pgTable(
+  "office_settings",
+  {
+    id: boolean().primaryKey().default(true),
+    /** Days of the week, where 0 is Sunday. */
+    weekend: jsonb().$type<number[]>().notNull().default([5, 6]),
+    /** Leave is earned from this day on. Older days are opening balances. */
+    leaveStartsOn: date("leave_starts_on")
+      .notNull()
+      .default(sql`(now() at time zone 'Asia/Dhaka')::date`),
+  },
+  (table) => [check("office_settings_one_row", sql`${table.id}`)]
 )
 
 // Logins. Having an account with the sign-in service is not enough: a person

@@ -1,4 +1,5 @@
 import type { CustomFieldKind } from "../../shared/custom-fields"
+import type { LeaveGrant } from "../../shared/leave-settings"
 import type { SuggestSection } from "../../shared/suggestions"
 import type { Role } from "../../shared/access"
 import type { RecordDetail } from "../../shared/home"
@@ -43,4 +44,10 @@ export const suggestSectionLabels: Record<SuggestSection, string> = {
 export const backgroundLabels = {
   education: "Education",
   employers: "Past employers",
+}
+
+export const leaveGrantLabels: Record<LeaveGrant, string> = {
+  yearly: "A fixed number each year",
+  earned: "Earned by days worked",
+  none: "No balance, HR decides each time",
 }

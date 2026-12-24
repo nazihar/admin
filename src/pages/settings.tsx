@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { EllipsisIcon } from "lucide-react"
+import { ChevronRightIcon, EllipsisIcon } from "lucide-react"
+import { Link } from "react-router"
 
 import { CustomFieldsCard } from "@/components/custom-fields-card"
 import { FormField } from "@/components/form-field"
@@ -30,6 +31,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
 import { fieldProblem, listsQuery, Refused, useChangeList } from "@/lib/api"
 import { listNames, type ListEntry, type ListName } from "../../shared/lists"
@@ -73,6 +81,15 @@ export function SettingsPage() {
   }
   return (
     <div className="flex max-w-3xl flex-col gap-4">
+      <Item variant="outline" render={<Link to="/settings/leave" />}>
+        <ItemContent>
+          <ItemTitle>Leave</ItemTitle>
+          <ItemDescription>Leave types, weekend and holidays</ItemDescription>
+        </ItemContent>
+        <ItemActions>
+          <ChevronRightIcon className="size-4" />
+        </ItemActions>
+      </Item>
       {listNames.map((list) => (
         <ListCard key={list} list={list} entries={lists[list]} />
       ))}

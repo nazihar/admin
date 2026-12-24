@@ -1,0 +1,177 @@
+import { useQuery } from "@tanstack/react-query"
+import { Trash2Icon } from "lucide-react"
+import { Link } from "react-router"
+
+import { ListCard } from "@/components/list-card"
+import { LoadProblem } from "@/components/load-problem"
+import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { Badge } from "@/components/ui/badge"
+import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from "@/components/ui/item"
+import { Skeleton } from "@/components/ui/skeleton"
+import { leaveSettingsQuery, useChangeLeaveSettings } from "@/lib/api"
+import { formatDate, weekdays } from "@/lib/format"
+import { cn } from "@/lib/utils"
+import type {
+  Holiday,
+  LeaveSettings,
+  LeaveType,
+} from "../../shared/leave-settings"
+import { officeToday } from "../../shared/today"
+
+export function LeaveSettingsPage() {
+  const { data, error, refetch } = useQuery(leaveSettingsQuery)
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <SettingsBreadcrumb page="Leave" />
+      {error ? (
+        <LoadProblem error={error} retry={refetch} />
+      ) : data ? (
+        <>
+          <LeaveTypes types={data.types} />
+          <WorkingWeek {...data} />
+          <Holidays holidays={data.holidays} />
+        </>
+      ) : (
+        <Skeleton className="h-64" aria-label="Loading" />
+      )}
+    </div>
+  )
+}
+
+function CardLink({ to, children }: { to: string; children: string }) {
+  return (
+    <Link
+      to={to}
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+    >
+      {children}
+    </Link>
+  )
+}
+
+function daysOf({ grant, daysPerYear, workDaysPerDay, mostDays }: LeaveType) {
+  if (grant === "yearly") return `${daysPerYear} days each calendar year`
+  if (grant === "earned") {
+    return `1 day for every ${workDaysPerDay} days worked, up to ${mostDays} saved`
+  }
+  return "No fixed number of days"
+}
+
+function LeaveTypes({ types }: { types: LeaveType[] }) {
+  return (
+    <ListCard
+      title="Leave types"
+      empty="Nothing here yet."
+      action={<CardLink to="/settings/leave/types/new">Add type</CardLink>}
+    >
+      {types.map((type) => (
+        <div role="listitem" key={type.id}>
+          <Item
+            variant="outline"
+            size="sm"
+            render={<Link to={`/settings/leave/types/${type.id}`} />}
+          >
+            <ItemContent className="min-w-0">
+              <ItemTitle>{type.name}</ItemTitle>
+              <ItemDescription>{daysOf(type)}</ItemDescription>
+            </ItemContent>
+            {!type.active && (
+              <ItemActions>
+                <Badge variant="secondary">Off</Badge>
+              </ItemActions>
+            )}
+          </Item>
+        </div>
+      ))}
+    </ListCard>
+  )
+}
+
+function WorkingWeek({ weekend, startsOn }: LeaveSettings) {
+  const rows = [
+    ["Weekend", weekend.map((day) => weekdays[day]).join(", ") || "None"],
+    ["Leave is counted from", formatDate(startsOn)],
+  ]
+  return (
+    <Card role="group" aria-label="Working week">
+      <CardHeader className="border-b">
+        <CardTitle>Working week</CardTitle>
+        <CardAction>
+          <CardLink to="/settings/leave/week">Change</CardLink>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
+  )
+}
+
+function Holidays({ holidays }: { holidays: Holiday[] }) {
+  const { mutate, error, isPending } = useChangeLeaveSettings()
+  const thisYear = officeToday().slice(0, 4)
+  const shown = holidays.filter(({ date }) => date >= thisYear)
+
+  return (
+    <>
+      <ListCard
+        title="Holidays"
+        empty="No holidays from this year on."
+        action={
+          <CardLink to="/settings/leave/holidays/new">Add holiday</CardLink>
+        }
+      >
+        {shown.map(({ date, name }) => (
+          <div role="listitem" key={date}>
+            <Item variant="outline" size="sm">
+              <ItemContent className="min-w-0">
+                <ItemTitle>{name}</ItemTitle>
+                <ItemDescription>
+                  {weekdays[new Date(date).getUTCDay()]}, {formatDate(date)}
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove ${name}, ${formatDate(date)}`}
+                  disabled={isPending}
+                  onClick={() => mutate({ type: "removeHoliday", date })}
+                >
+                  <Trash2Icon />
+                </Button>
+              </ItemActions>
+            </Item>
+          </div>
+        ))}
+      </ListCard>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          Not removed. Reload the page, then try again.
+        </p>
+      )}
+    </>
+  )
+}
