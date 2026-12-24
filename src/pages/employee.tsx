@@ -4,31 +4,54 @@ import { Link, useParams } from "react-router"
 
 import { LoadProblem } from "@/components/load-problem"
 import { PersonAvatar, PersonName } from "@/components/person"
+import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import { StatusBadge } from "@/components/status-badge"
+import { Badge } from "@/components/ui/badge"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { employeeQuery, useIsHr } from "@/lib/api"
+import { employeeQuery, useChangeRecord } from "@/lib/api"
+import { cn } from "@/lib/utils"
 import { formatDate } from "@/lib/format"
 import { employmentTypeLabels } from "@/lib/labels"
 import type { EmployeeRecord, JobEntry } from "../../shared/employees"
+import { officeToday } from "../../shared/today"
 
 type Row = [label: string, value: ReactNode]
 
 const date = (value: string | null) => value && formatDate(value)
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  edit,
+  children,
+}: {
+  title: string
+  /** Where the button leads, for someone who may change this section. */
+  edit?: { to: string; label: string } | false
+  children: ReactNode
+}) {
   return (
     <Card>
       <CardHeader className="border-b">
         <CardTitle>{title}</CardTitle>
+        {edit && (
+          <CardAction>
+            <Link
+              to={edit.to}
+              aria-label={`${edit.label}: ${title}`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              {edit.label}
+            </Link>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -72,17 +95,40 @@ function jobRows(job: JobEntry): Row[] {
 
 function History({
   entries,
+  onCancel,
 }: {
   entries: { effectiveFrom: string; content: ReactNode }[]
+  /** Given to HR only, who can cancel a change before it starts. */
+  onCancel?: (effectiveFrom: string) => void
 }) {
+  const today = officeToday()
+
   return (
     <ol className="flex flex-col gap-3 text-sm">
-      {entries.map(({ effectiveFrom, content }) => (
-        <li key={effectiveFrom} className="min-w-0">
-          <div className="text-xs text-muted-foreground">
-            From {formatDate(effectiveFrom)}
+      {entries.map(({ effectiveFrom, content }, index) => (
+        <li key={effectiveFrom} className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs text-muted-foreground">
+              From {formatDate(effectiveFrom)}
+            </div>
+            {content}
           </div>
-          {content}
+          {/* The last entry is from the joining date, so it always stays. */}
+          {effectiveFrom > today && index < entries.length - 1 && (
+            <>
+              <Badge variant="outline">Planned</Badge>
+              {onCancel && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Cancel the change planned for ${formatDate(effectiveFrom)}`}
+                  onClick={() => onCancel(effectiveFrom)}
+                >
+                  Cancel
+                </Button>
+              )}
+            </>
+          )}
         </li>
       ))}
     </ol>
@@ -93,6 +139,18 @@ function Record({ record }: { record: EmployeeRecord }) {
   const { identity, workContact, job, employmentDates, personal } = record
   const contact = record.personalContact
   const status = employmentDates?.current
+  const isHr = record.relation === "hr"
+  const { mutate, error } = useChangeRecord(identity.code)
+
+  const link = (form: string, label = "Edit") => ({
+    to: `/employees/${identity.code}/edit/${form}`,
+    label,
+  })
+  const cancel = (kind: "job" | "status") =>
+    isHr
+      ? (effectiveFrom: string) =>
+          mutate({ type: "cancel", kind, effectiveFrom })
+      : undefined
 
   return (
     <>
@@ -107,7 +165,7 @@ function Record({ record }: { record: EmployeeRecord }) {
         {status && <StatusBadge status={status.status} />}
       </div>
 
-      <Section title="Work">
+      <Section title="Work" edit={isHr && link("work")}>
         <Details
           rows={[
             ["Employee ID", identity.code],
@@ -121,7 +179,10 @@ function Record({ record }: { record: EmployeeRecord }) {
       </Section>
 
       {contact && (
-        <Section title="Personal contact">
+        <Section
+          title="Personal contact"
+          edit={isHr && link("personalContact")}
+        >
           <Details
             rows={[
               ["Primary mobile", contact.primaryMobile],
@@ -135,7 +196,12 @@ function Record({ record }: { record: EmployeeRecord }) {
       )}
 
       {record.emergencyContacts && (
-        <Section title="Emergency contacts">
+        <Section
+          title="Emergency contacts"
+          edit={
+            (isHr || record.relation === "self") && link("emergency-contacts")
+          }
+        >
           {record.emergencyContacts.length === 0 ? (
             <p className="text-sm text-muted-foreground">Not added</p>
           ) : (
@@ -150,7 +216,7 @@ function Record({ record }: { record: EmployeeRecord }) {
       )}
 
       {personal && (
-        <Section title="Personal details">
+        <Section title="Personal details" edit={isHr && link("personal")}>
           <Details
             rows={[
               ["Date of birth", date(personal.dateOfBirth)],
@@ -167,7 +233,10 @@ function Record({ record }: { record: EmployeeRecord }) {
       )}
 
       {employmentDates && (
-        <Section title="Employment dates">
+        <Section
+          title="Employment dates"
+          edit={isHr && link("employmentDates")}
+        >
           <Details
             rows={[
               ["Probation ends", date(employmentDates.probationEnd)],
@@ -184,9 +253,16 @@ function Record({ record }: { record: EmployeeRecord }) {
         </Section>
       )}
 
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          The change wasn't cancelled. Reload the page, then try again.
+        </p>
+      )}
+
       {job.history && (
-        <Section title="Job history">
+        <Section title="Job history" edit={isHr && link("job", "Change")}>
           <History
+            onCancel={cancel("job")}
             entries={job.history.map((entry) => ({
               effectiveFrom: entry.effectiveFrom,
               content: `${entry.designation}, ${entry.department}`,
@@ -196,8 +272,9 @@ function Record({ record }: { record: EmployeeRecord }) {
       )}
 
       {employmentDates && (
-        <Section title="Status history">
+        <Section title="Status history" edit={isHr && link("status", "Change")}>
           <History
+            onCancel={cancel("status")}
             entries={employmentDates.history.map((entry) => ({
               effectiveFrom: entry.effectiveFrom,
               content: (
@@ -216,24 +293,11 @@ function Record({ record }: { record: EmployeeRecord }) {
 
 export function EmployeePage() {
   const { code = "" } = useParams()
-  const isHr = useIsHr()
   const { data: record, error, refetch } = useQuery(employeeQuery(code))
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/" />}>
-              {isHr ? "Employees" : "Directory"}
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{code}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+      <RecordBreadcrumb code={code} />
 
       {error ? (
         <LoadProblem error={error} retry={refetch} />

@@ -25,7 +25,7 @@ import {
 } from "./employees"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
-import { officeToday } from "./today"
+import { officeToday } from "../shared/today"
 
 export type Bindings = {
   APP_ENV: string

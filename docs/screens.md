@@ -13,3 +13,4 @@ Set by the owner on 24 and 25 December 2026.
 - **Placeholders:** every input has one. Date inputs show the browser's own.
 - **Choices:** a list that is long or can grow uses `SearchSelect`. A short, fixed list uses shadcn/ui's Select.
 - **Employee IDs:** `NZ-` is fixed. HR types the number, the next one is suggested, and a used number is refused.
+- **Editing:** a record is shown in cards, and each card's button opens its own form on a separate page. Only changed fields are saved.

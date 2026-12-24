@@ -21,7 +21,15 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
-for (const path of ["/", "/employees/new", "/employees/NZ-0008", "/sign-in"]) {
+for (const path of [
+  "/",
+  "/employees/new",
+  "/employees/NZ-0008",
+  "/employees/NZ-0008/edit/work",
+  "/employees/NZ-0008/edit/emergency-contacts",
+  "/employees/NZ-0008/edit/job",
+  "/sign-in",
+]) {
   test(`${path} fits the screen`, async ({ page }) => {
     await page.goto(path)
     await expect(page.getByRole("button").first()).toBeVisible()
@@ -111,6 +119,61 @@ test("adding an employee", async ({ page }, testInfo) => {
   await expect(page.getByText("Esha Demo")).toBeVisible()
   await expect(page.getByText("Contract", { exact: true })).toBeVisible()
   await expectNoSidewaysScroll(page)
+})
+
+test("editing a record", async ({ page }, testInfo) => {
+  // Each screen size changes a different person.
+  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  await page.goto(`/employees/${code}`)
+
+  await page.getByRole("link", { name: "Edit: Personal details" }).click()
+  await page.getByLabel("Mother's name").fill("Sample Mother")
+  await page.getByLabel("Blood group").click()
+  await page.getByRole("option", { name: "AB+" }).click()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page).toHaveURL(`/employees/${code}`)
+  await expect(page.getByText("Sample Mother")).toBeVisible()
+  await expect(page.getByText("AB+")).toBeVisible()
+
+  await page.getByRole("link", { name: "Edit: Emergency contacts" }).click()
+  await page.getByLabel("Name").first().fill("Sample Relative")
+  await page.getByLabel("Relationship").first().fill("Sister")
+  await page.getByLabel("Phone").first().fill("01000 000099")
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByText("Sample Relative, Sister")).toBeVisible()
+})
+
+test("planning a job change and cancelling it", async ({ page }, testInfo) => {
+  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  await page.goto(`/employees/${code}`)
+  await page.getByRole("link", { name: "Change: Job history" }).click()
+  await page.getByLabel("Starts on").fill("2999-01-01")
+  await expect(page.getByLabel("Reporting manager")).not.toHaveValue("")
+  await page.getByLabel("Department").fill("oper")
+  await page.getByRole("option", { name: "Operations" }).click()
+  await page.getByRole("button", { name: "Save job change" }).click()
+
+  await expect(page.getByText("Planned")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: /^Cancel the change/ }).click()
+  await expect(page.getByText("Planned")).toHaveCount(0)
+})
+
+test("employees can edit only their emergency contacts", async ({
+  page,
+  baseURL,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-3", url: baseURL }])
+  await page.goto("/employees/NZ-0003")
+  await expect(page.getByText("Personal details")).toBeVisible()
+  await expect(page.getByRole("link", { name: /^(Edit|Change):/ })).toHaveCount(
+    1
+  )
+
+  await page.goto("/employees/NZ-0003/edit/work")
+  await expect(page.getByText("Not available to you")).toBeVisible()
 })
 
 test("a colleague sees the directory without private details", async ({

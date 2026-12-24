@@ -25,6 +25,7 @@ export function SearchSelect({
   placeholder,
   required,
   people = false,
+  defaultValue,
 }: {
   id: string
   options: Option[]
@@ -32,8 +33,12 @@ export function SearchSelect({
   required?: boolean
   /** The options are people, so show their avatars. */
   people?: boolean
+  /** The value of the option that is chosen at the start. */
+  defaultValue?: string | null
 }) {
-  const [selected, setSelected] = useState<Option | null>(null)
+  const [selected, setSelected] = useState<Option | null>(
+    () => options.find(({ value }) => value === defaultValue) ?? null
+  )
 
   return (
     <Combobox
