@@ -11,6 +11,8 @@ import { RequestPage } from "@/pages/request"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsPage } from "@/pages/settings"
 import { SignInPage } from "@/pages/sign-in"
+import { UserPage } from "@/pages/user"
+import { UsersPage } from "@/pages/users"
 
 export function App() {
   return (
@@ -23,6 +25,8 @@ export function App() {
             <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/requests/:id" element={<RequestPage />} />
+            <Route path="/users" element={<UsersPage />} />
+            <Route path="/users/:id" element={<UserPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/employees/new" element={<NewEmployeePage />} />
             <Route path="/employees/:code" element={<EmployeePage />} />

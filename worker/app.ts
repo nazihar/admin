@@ -41,6 +41,7 @@ import {
   suggestChange,
   withdrawRequest,
 } from "./requests"
+import { changeUser, giveLogin, listUsers } from "./users"
 import { officeToday } from "../shared/today"
 
 export type Bindings = {
@@ -243,6 +244,19 @@ export function createApp({ identify, openDatabase }: Services) {
   app.post("/requests/:id/withdraw", async (c) => {
     const id = parseInput(z.uuid(), c.req.param("id"))
     await withdrawRequest(c.var.db, c.var.actor, id)
+    return c.body(null, 204)
+  })
+
+  app.get("/users", async (c) => c.json(await listUsers(c.var)))
+
+  app.post("/users/:id", async (c) => {
+    await giveLogin(c.var, parseInput(z.uuid(), c.req.param("id")))
+    return c.body(null, 204)
+  })
+
+  app.patch("/users/:id", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await changeUser(c.var, id, await input(c))
     return c.body(null, 204)
   })
 

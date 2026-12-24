@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import {
   HouseIcon,
   InboxIcon,
+  KeyRoundIcon,
   SettingsIcon,
   UserPlusIcon,
   UsersIcon,
@@ -27,24 +28,33 @@ import {
 import { meQuery, Refused } from "@/lib/api"
 import type { Me } from "../../shared/employees"
 
-const home = { to: "/", label: "Home", icon: HouseIcon }
-const requests = { to: "/requests", label: "Requests", icon: InboxIcon }
-
-function linksFor(me: Me) {
-  return me.roles.includes("hr")
-    ? [
-        home,
-        { to: "/employees", label: "Employees", icon: UsersIcon },
-        { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
-        requests,
-        { to: "/settings", label: "Settings", icon: SettingsIcon },
-      ]
-    : [
-        home,
-        { to: "/employees", label: "Directory", icon: UsersIcon },
-        requests,
-      ]
+function linksFor({ roles }: Me) {
+  const isHr = roles.includes("hr")
+  const links = [
+    { to: "/", label: "Home", icon: HouseIcon },
+    {
+      to: "/employees",
+      label: isHr ? "Employees" : "Directory",
+      icon: UsersIcon,
+    },
+    isHr && { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
+    { to: "/requests", label: "Requests", icon: InboxIcon },
+    roles.includes("admin") && {
+      to: "/users",
+      label: "Users",
+      icon: KeyRoundIcon,
+    },
+    isHr && { to: "/settings", label: "Settings", icon: SettingsIcon },
+  ]
+  return links.filter((link) => link !== false)
 }
+
+/** For pages that are not in the menu, by how their address starts. */
+const otherTitles = [
+  ["/requests/", "Request"],
+  ["/users/", "User"],
+  ["/employees/", "Employee details"],
+]
 
 function AppMenu({ links }: { links: ReturnType<typeof linksFor> }) {
   const { pathname } = useLocation()
@@ -93,7 +103,7 @@ export function AppLayout() {
   const links = linksFor(me)
   const title =
     links.find((link) => link.to === pathname)?.label ??
-    (pathname.startsWith("/requests/") ? "Request" : "Employee details")
+    otherTitles.find(([start]) => pathname.startsWith(start))?.[1]
 
   return (
     <SidebarProvider>

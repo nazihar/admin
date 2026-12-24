@@ -27,6 +27,10 @@ export const statuses = {
   pending: { label: "Waiting", tone: "amber" },
   approved: { label: "Approved", tone: "green" },
   refused: { label: "Refused", tone: "red" },
+  active: { label: "Active", tone: "green" },
+  invited: { label: "Invited", tone: "amber" },
+  disabled: { label: "Switched off", tone: "red" },
+  none: { label: "No login", tone: "gray" },
   withdrawn: { label: "Withdrawn", tone: "gray" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 

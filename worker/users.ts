@@ -1,0 +1,165 @@
+import { asc, eq, ne, or, isNull } from "drizzle-orm"
+import { z } from "zod"
+
+import { activityLog, employees, userRoles, users } from "../db/schema"
+import type { LoginState, UserEntry } from "../shared/users"
+import { roles } from "../shared/users"
+import type { Actor } from "./actor"
+import { currentStatuses } from "./current"
+import type { Database } from "./database"
+import { explainRefusals, parseInput } from "./input"
+import { Refusal } from "./refusal"
+
+type Context = { db: Database; actor: Actor; today: string }
+
+function requireAdmin(actor: Actor): void {
+  if (!actor.roles.includes("admin")) throw new Refusal("not_allowed")
+}
+
+function loginState(
+  user: Pick<typeof users.$inferSelect, "authUserId" | "disabledAt"> | null
+): LoginState {
+  if (!user) return "none"
+  if (user.disabledAt) return "disabled"
+  return user.authUserId ? "active" : "invited"
+}
+
+/** Everyone who works here, and admins who are not employees. */
+export async function listUsers({
+  db,
+  actor,
+  today,
+}: Context): Promise<UserEntry[]> {
+  requireAdmin(actor)
+
+  const statuses = currentStatuses(db, today)
+  const rows = await db
+    .select({
+      employee: {
+        id: employees.id,
+        code: employees.code,
+        fullName: employees.fullName,
+        companyEmail: employees.companyEmail,
+      },
+      user: {
+        id: users.id,
+        email: users.email,
+        authUserId: users.authUserId,
+        disabledAt: users.disabledAt,
+      },
+    })
+    .from(employees)
+    .fullJoin(users, eq(users.employeeId, employees.id))
+    .leftJoin(statuses, eq(statuses.employeeId, employees.id))
+    .where(or(isNull(statuses.status), ne(statuses.status, "left")))
+    .orderBy(asc(employees.number), asc(users.email))
+  const roleRows = await db.select().from(userRoles).orderBy(userRoles.role)
+
+  return rows.flatMap(({ employee, user }) => {
+    const id = employee?.id ?? user?.id
+    const email = user?.email ?? employee?.companyEmail
+    if (!id || !email) return []
+    return {
+      id,
+      name: employee?.fullName ?? email,
+      email,
+      code: employee?.code ?? null,
+      login: loginState(user),
+      roles: roleRows
+        .filter(({ userId }) => userId === user?.id)
+        .map(({ role }) => role),
+      isMe: user?.id === actor.userId,
+    }
+  })
+}
+
+/** Lets an employee sign in with their company email. */
+export async function giveLogin(
+  { db, actor, today }: Context,
+  employeeId: string
+): Promise<void> {
+  requireAdmin(actor)
+
+  await explainRefusals(
+    db.transaction(async (tx) => {
+      const statuses = currentStatuses(tx, today)
+      const [employee] = await tx
+        .select({ email: employees.companyEmail, status: statuses.status })
+        .from(employees)
+        .innerJoin(statuses, eq(statuses.employeeId, employees.id))
+        .where(eq(employees.id, employeeId))
+      if (!employee || employee.status === "left") {
+        throw new Refusal("not_found")
+      }
+
+      await tx.insert(users).values({ email: employee.email, employeeId })
+      await tx.insert(activityLog).values({
+        actorId: actor.userId,
+        action: "user.invited",
+        employeeId,
+      })
+    })
+  )
+}
+
+const userChange = z
+  .strictObject({ disabled: z.boolean(), roles: z.array(z.enum(roles)).max(2) })
+  .partial()
+
+/** The ID is the one from listUsers. */
+export async function changeUser(
+  { db, actor }: Context,
+  id: string,
+  input: unknown
+): Promise<void> {
+  requireAdmin(actor)
+  const change = parseInput(userChange, input)
+
+  await db.transaction(async (tx) => {
+    const [user] = await tx
+      .select()
+      .from(users)
+      .where(or(eq(users.employeeId, id), eq(users.id, id)))
+      .for("update")
+    if (!user) throw new Refusal("not_found")
+    // So an admin can't give themselves HR's access, or lock everyone out.
+    if (user.id === actor.userId) throw new Refusal("not_allowed")
+
+    const log = (action: string, details: Record<string, unknown> = {}) =>
+      tx.insert(activityLog).values({
+        actorId: actor.userId,
+        action,
+        employeeId: user.employeeId,
+        details: { userId: user.id, ...details },
+      })
+
+    if (
+      change.disabled !== undefined &&
+      change.disabled !== (user.disabledAt !== null)
+    ) {
+      await tx
+        .update(users)
+        .set({ disabledAt: change.disabled ? new Date() : null })
+        .where(eq(users.id, user.id))
+      await log(change.disabled ? "user.disabled" : "user.enabled")
+    }
+
+    if (change.roles) {
+      const wanted = [...new Set(change.roles)].sort()
+      const existing = (
+        await tx.select().from(userRoles).where(eq(userRoles.userId, user.id))
+      )
+        .map(({ role }) => role)
+        .sort()
+      if (wanted.join() === existing.join()) return
+
+      await tx.delete(userRoles).where(eq(userRoles.userId, user.id))
+      if (wanted.length > 0) {
+        await tx
+          .insert(userRoles)
+          .values(wanted.map((role) => ({ userId: user.id, role })))
+      }
+      await log("user.roles_changed", { from: existing, to: wanted })
+    }
+  })
+}
