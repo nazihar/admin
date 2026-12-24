@@ -31,6 +31,7 @@ for (const path of [
   "/employees",
   "/employees/new",
   "/employees/import",
+  "/employees/export",
   "/employees/NZ-0008",
   "/employees/NZ-0008/edit/work",
   "/employees/NZ-0008/edit/emergency-contacts",
@@ -445,6 +446,21 @@ test("importing people from Excel", async ({ page }, testInfo) => {
   await expect(page).toHaveURL("/employees")
   await page.getByLabel("Search employees").fill(`Imported Sample ${first + 1}`)
   await expect(page.getByRole("status")).toHaveText("1 person")
+})
+
+test("exporting people to Excel", async ({ page }) => {
+  await page.goto("/employees")
+  await page.getByRole("link", { name: "Export" }).click()
+  await page.getByRole("checkbox", { name: "Personal contact" }).click()
+  const downloading = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Export to Excel" }).click()
+
+  const file = await downloading
+  expect(file.suggestedFilename()).toMatch(/^employees-\d{4}-\d\d-\d\d\.xlsx$/)
+  const [headers, first] = await readSheet(await readFile(await file.path()))
+  expect(headers).toContain("Primary mobile")
+  expect(headers).not.toContain("Religion")
+  expect(first.slice(0, 2)).toEqual(["NZ-0001", "Ayesha Sample"])
 })
 
 test("an admin switches a login off and on, and gives a role", async ({

@@ -30,6 +30,7 @@ import {
   getNewEmployeeOptions,
   listEmployees,
 } from "./employees"
+import { exportEmployees } from "./export"
 import { getHome } from "./home"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
@@ -132,6 +133,12 @@ export function createApp({ identify, openDatabase }: Services) {
   app.post("/employees/import", async (c) =>
     c.json(await importEmployees(c.var.db, c.var.actor, await input(c)))
   )
+
+  // Not a GET, because every export is written to the activity log.
+  app.post("/employees/export", async (c) => {
+    const { db, actor, today } = c.var
+    return c.json(await exportEmployees(db, actor, today, await input(c)))
+  })
 
   app.get("/employees/new", async (c) =>
     c.json(await getNewEmployeeOptions(c.var.db, c.var.actor))

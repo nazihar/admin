@@ -19,7 +19,9 @@ import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 
 const daysAhead = 30
-const daysOfChanges = 7
+const daysOfNews = 7
+
+const recently = () => new Date(Date.now() - daysOfNews * 24 * 60 * 60 * 1000)
 
 /** The day that is a number of days after a date such as 2026-01-31. */
 function addDays(date: string, days: number): string {
@@ -38,9 +40,8 @@ export async function getHome(
   today: string
 ): Promise<Home> {
   const isHr = actor.roles.includes("hr")
-  if (!isHr && actor.employeeId === null) return { upcoming: [], myMissing: [] }
-
-  const people = await findPeople(db, actor, today)
+  const people =
+    isHr || actor.employeeId !== null ? await findPeople(db, actor, today) : []
   const until = addDays(today, daysAhead)
   const upcoming: UpcomingDate[] = people.flatMap(
     ({ employee, status, probationEnd, contractEnd }) => [
@@ -69,7 +70,36 @@ export async function getHome(
       .map(({ employee, missing }) => ({ employee, missing }))
     home.contactChanges = await contactChanges(db, actor)
   }
+  if (actor.roles.includes("admin"))
+    home.exports = await recentExports(db, actor)
   return home
+}
+
+/** Exports by other people, newest first. */
+async function recentExports(db: Database, actor: Actor) {
+  const rows = await db
+    .select({
+      id: activityLog.id,
+      name: employees.fullName,
+      email: users.email,
+      at: activityLog.at,
+    })
+    .from(activityLog)
+    .innerJoin(users, eq(users.id, activityLog.actorId))
+    .leftJoin(employees, eq(employees.id, users.employeeId))
+    .where(
+      and(
+        ne(activityLog.actorId, actor.userId),
+        eq(activityLog.action, "employees.exported"),
+        gte(activityLog.at, recently())
+      )
+    )
+    .orderBy(desc(activityLog.id))
+  return rows.map(({ id, name, email, at }) => ({
+    id,
+    name: name ?? email,
+    exportedAt: at.toISOString(),
+  }))
 }
 
 async function findPeople(db: Database, actor: Actor, today: string) {
@@ -184,7 +214,6 @@ async function plannedChanges(
 
 /** The latest change of each person, if they made it themselves. */
 async function contactChanges(db: Database, actor: Actor) {
-  const since = new Date(Date.now() - daysOfChanges * 24 * 60 * 60 * 1000)
   const rows = await db
     .select({
       code: employees.code,
@@ -205,7 +234,7 @@ async function contactChanges(db: Database, actor: Actor) {
         ne(activityLog.actorId, actor.userId),
         eq(activityLog.action, "employee.edited"),
         sql`${activityLog.details}->>'part' = 'emergencyContacts'`,
-        gte(activityLog.at, since)
+        gte(activityLog.at, recently())
       )
     )
     .orderBy(desc(activityLog.at))

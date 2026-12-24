@@ -27,4 +27,6 @@ export type Home = {
   incomplete?: { employee: PersonLink; missing: RecordDetail[] }[]
   /** HR only: people who changed their own emergency contacts lately. */
   contactChanges?: { employee: PersonLink; changedAt: string }[]
+  /** Admins only: exports to Excel by other people lately. */
+  exports?: { id: number; name: string; exportedAt: string }[]
 }

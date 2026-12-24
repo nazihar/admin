@@ -22,6 +22,7 @@ import type {
   NewEmployeeOptions,
 } from "../../shared/employees"
 import type { ActivityPage } from "../../shared/activity"
+import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
 import type { ImportResult } from "../../shared/import-result"
 import type { ListName, Lists } from "../../shared/lists"
@@ -122,6 +123,9 @@ export function useAddEmployee() {
     onSuccess: () => queryClient.invalidateQueries(),
   })
 }
+
+export const exportEmployees = (include: ExportExtra[]) =>
+  request<ExportedPerson[]>("/employees/export", "POST", { include })
 
 /** Checks the people from a file, and with "save" also adds them. */
 export const importEmployees = (list: { people: unknown[]; save: boolean }) =>

@@ -59,6 +59,7 @@ function linksFor({ roles }: Me) {
 const otherTitles = [
   ["/requests/", "Request"],
   ["/users/", "User"],
+  ["/employees/export", "Export employees"],
   ["/employees/import", "Import employees"],
   ["/employees/", "Employee details"],
 ]

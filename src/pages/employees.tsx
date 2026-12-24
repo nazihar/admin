@@ -1,6 +1,12 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { SearchIcon, UploadIcon, UserPlusIcon, XIcon } from "lucide-react"
+import {
+  DownloadIcon,
+  SearchIcon,
+  UploadIcon,
+  UserPlusIcon,
+  XIcon,
+} from "lucide-react"
 import { Link } from "react-router"
 
 import { FacetedFilter } from "@/components/faceted-filter"
@@ -133,6 +139,13 @@ function EmployeeList({ everyone }: { everyone: EmployeeSummary[] }) {
             >
               <UploadIcon />
               Import
+            </Link>
+            <Link
+              to="/employees/export"
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              <DownloadIcon />
+              Export
             </Link>
             <Link to="/employees/new" className={buttonVariants()}>
               <UserPlusIcon />

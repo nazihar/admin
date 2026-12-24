@@ -84,7 +84,8 @@ it("lists incomplete records for HR only", async () => {
 
   for (const person of [teamMember, manager, admin]) {
     const home = await homeOf(person)
-    expect(Object.keys(home).sort()).toEqual(["myMissing", "upcoming"])
+    expect(home).not.toHaveProperty("incomplete")
+    expect(home).not.toHaveProperty("contactChanges")
     expect(home.myMissing).toEqual(["emergencyContact", "dateOfBirth"])
   }
 })
