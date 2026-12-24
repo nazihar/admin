@@ -44,6 +44,10 @@ export const weekdays = [
   "Saturday",
 ]
 
+/** Such as "1 punch" or "1,204 punches". */
+export const formatCount = (count: number, one: string, many: string) =>
+  `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`
+
 export const formatDays = (days: number) =>
   `${days} ${days === 1 ? "day" : "days"}`
 

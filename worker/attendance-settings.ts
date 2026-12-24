@@ -14,10 +14,12 @@ import {
   type AttendanceSettings,
   type AttendanceSetup,
 } from "../shared/attendance-settings"
+import { plainDeviceNumber } from "../shared/punches"
 import { requireHr, type Actor } from "./actor"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
 import { explainRefusals, parseInput } from "./input"
+import { claimPunches, releasePunches } from "./punches"
 import { Refusal } from "./refusal"
 
 export async function getAttendanceSettings(
@@ -271,10 +273,6 @@ export async function getAttendanceSetup(
   }
 }
 
-/** Devices and their files don't agree on zeros in front of a number. */
-export const plainDeviceNumber = (text: string) =>
-  text.trim().replace(/^0+(?=.)/, "")
-
 const setupChange = z.strictObject({
   deviceNumber: z
     .string()
@@ -282,6 +280,8 @@ const setupChange = z.strictObject({
     .regex(/^[0-9A-Za-z]{0,24}$/)
     .nullable()
     .transform((text) => (text ? plainDeviceNumber(text) : null)),
+  /** False when the old number was a mistake, so its punches are not theirs. */
+  keepPunches: z.boolean().default(true),
   /** Left out when the shift stays the same. */
   shift: z
     .strictObject({ id: z.uuid(), effectiveFrom: z.iso.date() })
@@ -295,7 +295,10 @@ export async function saveAttendanceSetup(
   await explainRefusals(
     context.db.transaction(async (tx) => {
       const employee = await openRecord(tx, context, ["hrOnly"])
-      const { deviceNumber, shift } = parseInput(setupChange, input)
+      const { deviceNumber, keepPunches, shift } = parseInput(
+        setupChange,
+        input
+      )
       const employeeId = employee.id
       const current = await getAttendanceSetup(tx, employeeId)
       const fields: string[] = []
@@ -307,6 +310,12 @@ export async function saveAttendanceSetup(
           .where(eq(deviceNumbers.employeeId, employeeId))
         if (deviceNumber !== null) {
           await tx.insert(deviceNumbers).values({ employeeId, deviceNumber })
+        }
+        if (current.deviceNumber !== null && !keepPunches) {
+          await releasePunches(tx, employeeId, current.deviceNumber)
+        }
+        if (deviceNumber !== null) {
+          await claimPunches(tx, employee, deviceNumber)
         }
       }
       if (shift) {

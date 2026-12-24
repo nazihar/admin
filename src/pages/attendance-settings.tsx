@@ -41,6 +41,7 @@ export function AttendanceSettingsPage() {
       ) : data ? (
         <>
           <Shifts shifts={data.shifts} />
+          <Punches />
           <Office
             usualShift={
               data.shifts.find(({ id }) => id === data.usualShiftId)?.name
@@ -91,6 +92,25 @@ function Shifts({ shifts }: { shifts: Shift[] }) {
         )
       })}
     </ListCard>
+  )
+}
+
+function Punches() {
+  return (
+    <Card role="group" aria-label="Punches">
+      <CardHeader className="border-b">
+        <CardTitle>Punches</CardTitle>
+        <CardAction>
+          <Link to="/settings/attendance/punches" className={cardButton}>
+            Import
+          </Link>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="text-sm text-muted-foreground">
+        Bring in the file from the attendance device, and match its numbers to
+        people.
+      </CardContent>
+    </Card>
   )
 }
 

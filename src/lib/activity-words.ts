@@ -35,6 +35,7 @@ const actionWords: Record<ActivityAction, string> = {
   "hr_note.added": "Added an HR note",
   "leave.corrected": "Corrected a leave balance",
   "attendance.setup_changed": "Changed the shift or device number",
+  "punches.imported": "Imported punches from the attendance device",
   "request.sent": "Sent a request",
   "request.withdrawn": "Withdrew a request",
   "leave.cancelled": "Cancelled approved leave",
