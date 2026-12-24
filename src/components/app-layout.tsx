@@ -78,6 +78,8 @@ const otherTitles = [
   ["/settings/fields/", "Custom field"],
   ["/settings/leave", "Leave settings"],
   ["/settings/attendance", "Attendance settings"],
+  ["/settings/letters", "Letters"],
+  ["/letters/", "Letter"],
   ["/settings/checklists", "Joining and leaving"],
   ["/employees/export", "Export employees"],
   ["/employees/import", "Import employees"],
@@ -137,7 +139,7 @@ export function AppLayout() {
     <SidebarProvider>
       <AppMenu links={links} />
       <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3">
+        <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3 print:hidden">
           <SidebarTrigger />
           <h1 className="truncate text-sm font-medium">{title}</h1>
           <TopActions me={me} />

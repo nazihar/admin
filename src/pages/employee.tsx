@@ -18,6 +18,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
 import { employeeQuery, useChangeRecord } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -393,6 +400,39 @@ function Record({ record }: { record: EmployeeRecord }) {
                 )}
               />
             </div>
+          )}
+        </Section>
+      )}
+
+      {record.letters && (
+        <Section
+          title="Letters"
+          edit={{
+            to: `/employees/${identity.code}/letters/new`,
+            label: "Write",
+          }}
+        >
+          {record.letters.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No letters written yet.
+            </p>
+          ) : (
+            <ItemGroup className="gap-2">
+              {record.letters.map(({ id, title, writtenAt }) => (
+                <div role="listitem" key={id}>
+                  <Item
+                    variant="outline"
+                    size="sm"
+                    render={<Link to={`/letters/${id}`} />}
+                  >
+                    <ItemContent className="min-w-0">
+                      <ItemTitle>{title}</ItemTitle>
+                      <ItemDescription>{formatDay(writtenAt)}</ItemDescription>
+                    </ItemContent>
+                  </Item>
+                </div>
+              ))}
+            </ItemGroup>
           )}
         </Section>
       )}

@@ -89,6 +89,15 @@ import {
   getLeaveSettings,
   removeHoliday,
 } from "./leave-settings"
+import {
+  addLetter,
+  addLetterTemplate,
+  changeLetterTemplate,
+  draftLetter,
+  getLetter,
+  listLetterTemplates,
+  removeLetter,
+} from "./letters"
 import { addListEntry, changeListEntry, getLists } from "./lists"
 import { revealOfficialId, saveOfficialIds } from "./official-ids"
 import { addPunches, getUnknownNumbers } from "./punches"
@@ -479,6 +488,36 @@ export function createApp({ identify, openDatabase }: Services) {
 
   app.post("/equipment/:id/return", async (c) => {
     await takeEquipmentBack(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/letter-templates", async (c) =>
+    c.json(await listLetterTemplates(c.var.db, c.var.actor))
+  )
+
+  app.post("/letter-templates", async (c) => {
+    await addLetterTemplate(c.var.db, c.var.actor, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.patch("/letter-templates/:id", async (c) => {
+    await changeLetterTemplate(c.var.db, c.var.actor, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  // Not a GET, because it uses private details, which is logged.
+  app.post("/employees/:code/letters/draft", async (c) =>
+    c.json(await draftLetter(editing(c), await input(c)))
+  )
+
+  app.post("/employees/:code/letters", async (c) =>
+    c.json({ id: await addLetter(editing(c), await input(c)) }, 201)
+  )
+
+  app.get("/letters/:id", async (c) => c.json(await getLetter(c.var, idOf(c))))
+
+  app.delete("/letters/:id", async (c) => {
+    await removeLetter(c.var, idOf(c))
     return c.body(null, 204)
   })
 

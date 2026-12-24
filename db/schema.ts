@@ -844,3 +844,36 @@ export const equipmentHolders = pgTable(
     ),
   ]
 )
+
+// Letters. HR writes one from a template, and the letter keeps its own text.
+
+export const letterTemplates = pgTable(
+  "letter_templates",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    /** Parts such as [Full name] are filled in for each person. */
+    body: text().notNull(),
+    active: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("letter_templates_name_key").on(sql`lower(${table.name})`),
+  ]
+)
+
+/** Only HR sees these, because a letter can name a salary. */
+export const letters = pgTable(
+  "letters",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    title: text().notNull(),
+    body: text().notNull(),
+    writtenBy: uuid("written_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (table) => [index("letters_employee_idx").on(table.employeeId)]
+)

@@ -49,6 +49,11 @@ import type {
   EquipmentSummary,
   EquipmentValues,
 } from "../../shared/equipment"
+import type {
+  LetterDetails,
+  LetterText,
+  LetterTemplate,
+} from "../../shared/letters"
 import type { ListName, Lists } from "../../shared/lists"
 import type {
   OfficialIdChanges,
@@ -521,6 +526,61 @@ export function useMoveEquipment(id: string) {
       request<void>(`/equipment/${id}/${type}`, "POST", values),
     // It also shows on records and checklists.
     onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
+export const letterTemplatesQuery = queryOptions({
+  queryKey: ["letter-templates"],
+  queryFn: () => request<LetterTemplate[]>("/letter-templates"),
+})
+
+/** Without an ID, it adds a new template. */
+export function useSaveLetterTemplate(id: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (template: Partial<LetterTemplate>) =>
+      id
+        ? request<void>(`/letter-templates/${id}`, "PATCH", template)
+        : request<void>("/letter-templates", "POST", template),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: letterTemplatesQuery.queryKey,
+      }),
+  })
+}
+
+export const letterQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["letters", id],
+    queryFn: () => request<LetterDetails>(`/letters/${encodeURIComponent(id)}`),
+  })
+
+const lettersPath = (code: string) =>
+  `/employees/${encodeURIComponent(code)}/letters`
+
+/** Fills in a template for one person. Nothing is saved yet. */
+export const useDraftLetter = (code: string) =>
+  useMutation({
+    mutationFn: (templateId: string) =>
+      request<LetterText>(`${lettersPath(code)}/draft`, "POST", { templateId }),
+  })
+
+export function useSaveLetter(code: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (letter: LetterText) =>
+      request<{ id: string }>(lettersPath(code), "POST", letter),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: employeeQuery(code).queryKey }),
+  })
+}
+
+export function useRemoveLetter(id: string, code: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<void>(`/letters/${id}`, "DELETE"),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: employeeQuery(code).queryKey }),
   })
 }
 

@@ -38,6 +38,7 @@ import { getCustomAnswers } from "./custom-fields"
 import type { Database } from "./database"
 import { getHeldEquipment } from "./equipment"
 import { explainRefusals, parseInput } from "./input"
+import { getLetters } from "./letters"
 import { getLists } from "./lists"
 import { savedOfficialIds } from "./official-ids"
 import { Refusal } from "./refusal"
@@ -279,6 +280,7 @@ export async function getEmployee(
   }
   if (may("hrOnly")) {
     record.hrNotes = await getHrNotes(db, employee.id)
+    record.letters = await getLetters(db, employee.id)
     record.attendanceSetup = await getAttendanceSetup(db, employee.id)
   }
 

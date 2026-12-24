@@ -55,6 +55,9 @@ for (const path of [
   "/employees/NZ-0008/edit/note",
   "/employees/NZ-0008/leave",
   "/employees/NZ-0008/leave/correct",
+  "/settings/letters",
+  "/settings/letters/new",
+  "/employees/NZ-0008/letters/new",
   "/equipment",
   "/equipment/new",
   "/checklists",
@@ -1089,4 +1092,39 @@ test("giving equipment to someone and taking it back", async ({
   await page.getByLabel("Search equipment").fill(`IT-${width}`)
   await expect(page.getByText("1 item", { exact: true })).toBeVisible()
   await expectNoSidewaysScroll(page)
+})
+
+test("writing a letter from a template", async ({ page }, testInfo) => {
+  // Each width takes another person, because both share the database.
+  const code = testInfo.project.name === "phone" ? "NZ-0008" : "NZ-0004"
+  await page.goto(`/employees/${code}`)
+  await page.getByRole("link", { name: "Write: Letters" }).click()
+  await page.getByLabel("Kind of letter").fill("Confirm")
+  await page.getByRole("option", { name: "Confirmation letter" }).click()
+  await page.getByRole("button", { name: "Continue" }).click()
+
+  const text = page.getByLabel("Text", { exact: true })
+  await expect(text).toHaveValue(/^Dear .+,$/m)
+  await expect(
+    page.getByText(/Before saving, replace \[Confirmed/)
+  ).toBeVisible()
+  const save = page.getByRole("button", { name: "Save letter" })
+  await expect(save).toBeDisabled()
+  await expectNoSidewaysScroll(page)
+  await text.fill((await text.inputValue()).replaceAll(/\[[^\]]+\]/g, "Sample"))
+  await save.click()
+  await expect(page.getByText(/You have completed/).first()).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  // On paper there is only the letter.
+  await page.emulateMedia({ media: "print" })
+  await expect(page.getByRole("banner")).toBeHidden()
+  await expect(page.getByRole("button", { name: /Print/ })).toBeHidden()
+  await expect(page.getByText(/You have completed/).last()).toBeVisible()
+  await page.emulateMedia({ media: "screen" })
+
+  await page.getByRole("button", { name: "Remove" }).click()
+  await page.getByRole("button", { name: "Remove letter" }).click()
+  await expect(page).toHaveURL(new RegExp(`${code}$`))
+  await expect(page.getByText("No letters written yet.")).toBeVisible()
 })
