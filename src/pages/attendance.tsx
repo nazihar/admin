@@ -30,7 +30,11 @@ import { describeDay, statusOf } from "@/lib/attendance-words"
 import { formatCount, formatDate, formatDays, weekdays } from "@/lib/format"
 import { describeTimes } from "@/lib/shifts"
 import { cn } from "@/lib/utils"
-import type { AttendanceMonth } from "../../shared/attendance"
+import {
+  daysToCorrect,
+  type AttendanceDay,
+  type AttendanceMonth,
+} from "../../shared/attendance"
 import { addDays } from "../../shared/leave-days"
 import { officeToday } from "../../shared/today"
 
@@ -85,13 +89,20 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
           onBack={move(-1)}
           onForward={month < thisMonth ? move(31) : undefined}
         />
-        {isOwn && data?.hasTeam && (
-          <Link
-            to="/attendance/team"
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Team
-          </Link>
+        {isOwn && (
+          <div className="flex flex-wrap gap-2">
+            {data?.hasTeam && (
+              <Link
+                to="/attendance/team"
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                Team
+              </Link>
+            )}
+            <Link to="/attendance/change" className={cn(buttonVariants())}>
+              Ask for a change
+            </Link>
+          </div>
         )}
         {!isOwn && data && <PersonName name={data.employee.fullName} />}
       </div>
@@ -100,7 +111,7 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
       ) : data ? (
         <>
           <Totals {...data} />
-          <Days days={data.days} />
+          <Days {...data} isOwn={isOwn} />
         </>
       ) : (
         <Skeleton className="h-64" aria-label="Loading" />
@@ -141,25 +152,50 @@ function Totals({ totals, shift }: AttendanceMonth) {
   )
 }
 
-function Days({ days }: Pick<AttendanceMonth, "days">) {
+function Days({
+  days,
+  waiting,
+  isOwn,
+}: Pick<AttendanceMonth, "days" | "waiting"> & { isOwn: boolean }) {
+  const firstToChange = addDays(officeToday(), -daysToCorrect)
+
+  /** Opens the request about the day, or the form to send one. */
+  function linkOf({ date, correctedBy }: AttendanceDay) {
+    const requestId = waiting[date] ?? correctedBy
+    if (requestId) return `/requests/${requestId}`
+    return isOwn && date >= firstToChange
+      ? `/attendance/change?date=${date}`
+      : null
+  }
+
   return (
     <ListCard title="Days" empty="No days are counted in this month.">
-      {days.map((day) => (
-        <div role="listitem" key={day.date}>
-          <Item variant="outline" size="sm">
-            <ItemContent className="min-w-0">
-              <ItemTitle>
-                {weekdays[new Date(day.date).getUTCDay()]},{" "}
-                {formatDate(day.date).replace(/ \d+$/, "")}
-              </ItemTitle>
-              <ItemDescription>{describeDay(day)}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <StatusBadge status={statusOf(day)} />
-            </ItemActions>
-          </Item>
-        </div>
-      ))}
+      {days.map((day) => {
+        const to = linkOf(day)
+        return (
+          <div role="listitem" key={day.date}>
+            <Item
+              variant="outline"
+              size="sm"
+              render={to ? <Link to={to} /> : undefined}
+            >
+              <ItemContent className="min-w-0">
+                <ItemTitle>
+                  {weekdays[new Date(day.date).getUTCDay()]},{" "}
+                  {formatDate(day.date).replace(/ \d+$/, "")}
+                </ItemTitle>
+                <ItemDescription>
+                  {describeDay(day)}
+                  {waiting[day.date] && ". A change is waiting for an answer"}
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <StatusBadge status={statusOf(day)} />
+              </ItemActions>
+            </Item>
+          </div>
+        )
+      })}
     </ListCard>
   )
 }

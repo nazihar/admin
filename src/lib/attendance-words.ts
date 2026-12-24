@@ -18,6 +18,7 @@ export function formatMinutes(minutes: number): string {
 /** Such as "9:05 am to 5:35 pm, 8 h 30 min". */
 export function describeDay(day: AttendanceDay): string {
   const { firstAt, lastAt, minutes, lateMinutes, leave, holiday } = day
+  const isCorrected = day.correctedBy !== null && day.result !== "home"
   const times =
     firstAt &&
     (lastAt && minutes !== null
@@ -28,6 +29,7 @@ export function describeDay(day: AttendanceDay): string {
     leave && [leave.typeName, leave.halfDay].filter(Boolean).join(", "),
     times,
     lateMinutes !== null && `${formatMinutes(lateMinutes)} late`,
+    isCorrected && "Corrected",
   ].filter(Boolean)
-  return parts.join(". ") || "No punches"
+  return parts.join(". ") || (day.result === "home" ? "Approved" : "No punches")
 }

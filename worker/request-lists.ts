@@ -31,6 +31,7 @@ import type { Actor } from "./actor"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { parseInput } from "./input"
+import { findCorrections, getCorrectionDetails } from "./corrections"
 import { findLeaveRequests, getLeaveDetails } from "./leave-requests"
 import { Refusal } from "./refusal"
 import {
@@ -128,10 +129,13 @@ export async function listRequests(
       .$dynamic()
     return (await (limit ? query.limit(limit) : query)).map(toSummary)
   }
-  const findLeave = async (where: SQL | undefined, limit?: number) =>
-    (await findLeaveRequests(db, today, where, limit)).map(
-      ({ summary }) => summary
-    )
+  /** Leave and corrections, which the person's own manager answers. */
+  const findForManagers = async (where: SQL | undefined, limit?: number) => [
+    ...(await findLeaveRequests(db, today, where, limit)),
+    ...(await findCorrections(db, today, where, limit)),
+  ]
+  const findTeamHistory = async (where: SQL | undefined) =>
+    (await findForManagers(where, shownHistory)).map(({ summary }) => summary)
 
   const isPending = eq(requests.status, "pending")
   const isDecided = sql`${requests.status} in ('approved', 'refused', 'cancelled')`
@@ -144,10 +148,10 @@ export async function listRequests(
   const waitingChanges = others
     ? await findChanges(and(others, isPending), asc(requests.createdAt))
     : []
-  const waitingLeave = reachable
-    ? await findLeaveRequests(db, today, and(reachable, isPending))
+  const waitingForTeam = reachable
+    ? await findForManagers(and(reachable, isPending))
     : []
-  const isForMe = ({ managerId, needsHr }: (typeof waitingLeave)[number]) =>
+  const isForMe = ({ managerId, needsHr }: (typeof waitingForTeam)[number]) =>
     needsHr || managerId === actor.employeeId
 
   const mine = actor.employeeId
@@ -157,16 +161,16 @@ export async function listRequests(
     decides: reachable !== undefined,
     toDecide: [
       ...waitingChanges,
-      ...waitingLeave.filter(isForMe).map(({ summary }) => summary),
+      ...waitingForTeam.filter(isForMe).map(({ summary }) => summary),
     ].sort((one, other) => one.sentAt.localeCompare(other.sentAt)),
-    waitingForManager: waitingLeave
-      .filter((leave) => !isForMe(leave))
+    waitingForManager: waitingForTeam
+      .filter((request) => !isForMe(request))
       .map(({ summary }) => summary),
     mine: mine
       ? newestFirst(
           ({ sentAt }) => sentAt,
           await findChanges(mine, desc(requests.createdAt), shownHistory),
-          await findLeave(mine, shownHistory)
+          await findTeamHistory(mine)
         )
       : [],
     decided: newestFirst(
@@ -178,7 +182,7 @@ export async function listRequests(
             shownHistory
           )
         : [],
-      reachable ? await findLeave(and(reachable, isDecided), shownHistory) : []
+      reachable ? await findTeamHistory(and(reachable, isDecided)) : []
     ),
   }
 }
@@ -205,8 +209,10 @@ export async function getRequest(
   today: string
 ): Promise<RequestDetails> {
   const requestId = parseInput(z.uuid(), id)
-  if ((await kindOfRequest(db, requestId)) === "leave") {
-    const { decidedByUser, ...details } = await getLeaveDetails(
+  const kind = await kindOfRequest(db, requestId)
+  if (kind === "leave" || kind === "attendance_correction") {
+    const getDetails = kind === "leave" ? getLeaveDetails : getCorrectionDetails
+    const { decidedByUser, ...details } = await getDetails(
       db,
       actor,
       requestId,

@@ -33,6 +33,7 @@ import { MatchNumberPage } from "@/pages/match-number"
 import { ImportBalancesPage } from "@/pages/import-balances"
 import { LeaveSettingsPage } from "@/pages/leave-settings"
 import { NewEmployeePage } from "@/pages/new-employee"
+import { RequestCorrectionPage } from "@/pages/request-correction"
 import { RequestLeavePage } from "@/pages/request-leave"
 import { RequestPage } from "@/pages/request"
 import { RequestsPage } from "@/pages/requests"
@@ -54,6 +55,10 @@ export function App() {
             <Route path="/leave/calendar" element={<LeaveCalendarPage />} />
             <Route path="/leave/new" element={<RequestLeavePage />} />
             <Route path="/attendance" element={<AttendancePage />} />
+            <Route
+              path="/attendance/change"
+              element={<RequestCorrectionPage />}
+            />
             <Route path="/attendance/team" element={<AttendanceTeamPage />} />
             <Route
               path="/employees/:code/attendance"

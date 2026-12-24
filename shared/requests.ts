@@ -1,3 +1,4 @@
+import type { AttendanceDay } from "./attendance"
 import type { PersonLink } from "./employees"
 import type { HalfDay } from "./leave-days"
 import type { SuggestedValue, SuggestSection } from "./suggestions"
@@ -33,14 +34,22 @@ export type LeaveSummary = AnyRequest & {
   /** The last day to answer, by law. */
   dueOn: string
 }
-export type RequestSummary = ProfileChangeSummary | LeaveSummary
+/** "times" says when someone worked, and "home" that they worked from home. */
+export type CorrectionKind = "times" | "home"
+export type CorrectionSummary = AnyRequest & {
+  kind: "attendance_correction"
+  correction: CorrectionKind
+  date: string
+}
+export type RequestSummary =
+  ProfileChangeSummary | LeaveSummary | CorrectionSummary
 
 export type RequestLists = {
   /** Whether anyone's requests can come to this person. */
   decides: boolean
   /** Waiting for this person's decision, oldest first. */
   toDecide: RequestSummary[]
-  /** Leave that waits for the person's own manager, so HR only looks on. */
+  /** Requests that wait for the person's own manager, so HR only looks on. */
   waitingForManager: RequestSummary[]
   /** Sent by this person, newest first. */
   mine: RequestSummary[]
@@ -75,4 +84,14 @@ export type LeaveDetails = LeaveSummary &
     /** Only for whoever decides: others in the team who are away then. */
     alsoAway?: PersonLink[]
   }
-export type RequestDetails = ProfileChangeDetails | LeaveDetails
+export type CorrectionDetails = CorrectionSummary &
+  Decision & {
+    /** Such as "09:00". Only for "times". */
+    startedAt: string | null
+    endedAt: string | null
+    note: string
+    /** What the day is now. Empty for a day that hasn't come. */
+    day: AttendanceDay | null
+  }
+export type RequestDetails =
+  ProfileChangeDetails | LeaveDetails | CorrectionDetails

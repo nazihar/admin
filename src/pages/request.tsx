@@ -37,11 +37,24 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { Refused, requestQuery, useAnswerRequest } from "@/lib/api"
-import { formatDate, formatDay, formatDays, formatLeave } from "@/lib/format"
-import { backgroundLabels, suggestSectionLabels } from "@/lib/labels"
+import { describeDay, statusOf } from "@/lib/attendance-words"
+import {
+  formatDate,
+  formatDay,
+  formatDays,
+  formatLeave,
+  weekdays,
+} from "@/lib/format"
+import {
+  backgroundLabels,
+  correctionLabels,
+  suggestSectionLabels,
+} from "@/lib/labels"
 import { recordForms } from "@/lib/record-fields"
+import { formatClock } from "@/lib/shifts"
 import { buttonTones, statuses } from "@/lib/status"
 import type {
+  CorrectionDetails,
   LeaveDetails,
   ProfileChangeDetails,
   RequestDetails,
@@ -80,10 +93,16 @@ export function RequestPage() {
   )
 }
 
-const titleOf = (request: RequestDetails) =>
-  request.kind === "leave"
-    ? request.typeName
-    : suggestSectionLabels[request.section]
+function titleOf(request: RequestDetails): string {
+  switch (request.kind) {
+    case "leave":
+      return request.typeName
+    case "attendance_correction":
+      return correctionLabels[request.correction]
+    case "profile_change":
+      return suggestSectionLabels[request.section]
+  }
+}
 
 function problemWith(error: Error | null): string | null {
   if (!error) return null
@@ -191,6 +210,45 @@ function LeaveInfo({
   )
 }
 
+function CorrectionInfo({
+  date,
+  startedAt,
+  endedAt,
+  note,
+  day,
+  status,
+}: CorrectionDetails) {
+  const rows = [
+    ["Day", `${weekdays[new Date(date).getUTCDay()]}, ${formatDate(date)}`],
+    [
+      "Worked",
+      startedAt &&
+        endedAt &&
+        `${formatClock(startedAt)} to ${formatClock(endedAt)}`,
+    ],
+    [
+      "This day now",
+      status === "pending" &&
+        day &&
+        `${statuses[statusOf(day)].label}. ${describeDay(day)}`,
+    ],
+    ["Reason given", note],
+  ]
+  return (
+    <dl className="grid gap-4 text-sm sm:grid-cols-2">
+      {rows.map(
+        ([label, value]) =>
+          value && (
+            <div key={String(label)} className="min-w-0 break-words">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          )
+      )}
+    </dl>
+  )
+}
+
 function RequestCard({ request }: { request: RequestDetails }) {
   const { employee, status, decidedAt } = request
   const { mutate, error, isPending } = useAnswerRequest(request.id)
@@ -219,6 +277,8 @@ function RequestCard({ request }: { request: RequestDetails }) {
       <CardContent className="flex flex-col gap-4">
         {request.kind === "leave" ? (
           <LeaveInfo {...request} />
+        ) : request.kind === "attendance_correction" ? (
+          <CorrectionInfo {...request} />
         ) : (
           <ChangeList {...request} />
         )}

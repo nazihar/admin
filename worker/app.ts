@@ -51,6 +51,7 @@ import {
   saveAttendanceSetup,
   setShiftTimes,
 } from "./attendance-settings"
+import { decideCorrection, requestCorrection } from "./corrections"
 import { getLeaveMonth } from "./leave-calendar"
 import { cancelLeave, decideLeave, requestLeave } from "./leave-requests"
 import { correctBalance, getEmployeeLeave } from "./leave"
@@ -400,8 +401,11 @@ export function createApp({ identify, openDatabase }: Services) {
     const id = parseInput(z.uuid(), c.req.param("id"))
     const decision = parseDecision(await input(c))
     const { db, actor, today } = c.var
-    if ((await kindOfRequest(db, id)) === "leave") {
+    const kind = await kindOfRequest(db, id)
+    if (kind === "leave") {
       await decideLeave(db, actor, id, decision, today)
+    } else if (kind === "attendance_correction") {
+      await decideCorrection(db, actor, id, decision, today)
     } else {
       await decideProfileChange(db, actor, id, decision)
     }
@@ -425,6 +429,12 @@ export function createApp({ identify, openDatabase }: Services) {
   app.post("/leave-requests", async (c) => {
     const { db, actor, today } = c.var
     const id = await requestLeave(db, actor, today, await input(c))
+    return c.json({ id }, 201)
+  })
+
+  app.post("/attendance-corrections", async (c) => {
+    const { db, actor, today } = c.var
+    const id = await requestCorrection(db, actor, today, await input(c))
     return c.json({ id }, 201)
   })
 

@@ -12,6 +12,7 @@ const day: AttendanceDay = {
   minutes: 510,
   leave: null,
   holiday: null,
+  correctedBy: null,
 }
 
 it("describes a day in words", () => {

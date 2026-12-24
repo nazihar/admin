@@ -14,6 +14,7 @@ import { z } from "zod"
 
 import {
   employees,
+  attendanceCorrections,
   employeeShifts,
   holidays,
   leaveRequests,
@@ -39,6 +40,7 @@ import { addDays } from "../shared/leave-days"
 import { officeTimeZone } from "../shared/today"
 import type { Actor } from "./actor"
 import { getAttendanceSettings } from "./attendance-settings"
+import { waitingCorrections } from "./corrections"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { openRecord, type Context } from "./editing"
@@ -153,6 +155,31 @@ export async function findDays(
         )
       )
   )
+  const corrections = byPerson(
+    await db
+      .select({
+        employeeId: requests.employeeId,
+        requestId: requests.id,
+        kind: attendanceCorrections.kind,
+        date: attendanceCorrections.date,
+        startedAt: attendanceCorrections.startedAt,
+        endedAt: attendanceCorrections.endedAt,
+      })
+      .from(requests)
+      .innerJoin(
+        attendanceCorrections,
+        eq(attendanceCorrections.requestId, requests.id)
+      )
+      .where(
+        and(
+          inArray(requests.employeeId, ids),
+          eq(requests.status, "approved"),
+          between(attendanceCorrections.date, first, last)
+        )
+      )
+      // The last answer counts.
+      .orderBy(asc(requests.decidedAt))
+  )
   const daysOff = new Map(
     (
       await db
@@ -171,6 +198,9 @@ export async function findDays(
   return new Map(
     people.map(({ id, joiningDate }) => {
       const own = new Map(punched.get(id)?.map((day) => [day.date, day]))
+      const corrected = new Map(
+        corrections.get(id)?.map((correction) => [correction.date, correction])
+      )
       const days = dates
         .filter(
           (date) =>
@@ -187,8 +217,7 @@ export async function findDays(
           )
           return judgeDay({
             date,
-            firstAt: own.get(date)?.firstAt ?? null,
-            lastAt: own.get(date)?.lastAt ?? null,
+            ...hoursOf(own.get(date), corrected.get(date)),
             times: timesOn(shifts.get(shiftId)!, date),
             leave: leave
               ? {
@@ -198,12 +227,25 @@ export async function findDays(
               : null,
             holiday: daysOff.get(date) ?? null,
             isWeekend: weekend.includes(new Date(date).getUTCDay()),
-            isOpen: date >= openFrom,
+            isOpen: date >= openFrom && !corrected.has(date),
+            isHome: corrected.get(date)?.kind === "home",
+            correctedBy: corrected.get(date)?.requestId ?? null,
           })
         })
       return [id, days]
     })
   )
+}
+
+/** Approved times take the place of the punches. */
+function hoursOf(
+  punched: { firstAt: string; lastAt: string } | undefined,
+  corrected: { startedAt: string | null; endedAt: string | null } | undefined
+) {
+  return {
+    firstAt: corrected?.startedAt?.slice(0, 5) ?? punched?.firstAt ?? null,
+    lastAt: corrected?.endedAt?.slice(0, 5) ?? punched?.lastAt ?? null,
+  }
 }
 
 const monthQuery = z.object({
@@ -243,6 +285,7 @@ export async function getAttendanceMonth(
       employee: { code: person.code, fullName: person.fullName },
       month,
       shift: { name: shift.name, ...timesOn(shift, shiftOn) },
+      waiting: await waitingCorrections(tx, person.id, from, to),
       days,
       totals: addUp(days),
       hasTeam: await hasTeam(tx, context.actor, context.today),

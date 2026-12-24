@@ -1,15 +1,4 @@
-import {
-  and,
-  desc,
-  eq,
-  gte,
-  inArray,
-  lte,
-  ne,
-  sql,
-  type SQL,
-} from "drizzle-orm"
-import { alias } from "drizzle-orm/pg-core"
+import { and, desc, eq, gte, inArray, lte, ne, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -19,7 +8,6 @@ import {
   leaveRequests,
   leaveTypes,
   requests,
-  users,
 } from "../db/schema"
 import {
   addDays,
@@ -34,7 +22,8 @@ import type { LeaveSettings, LeaveType } from "../shared/leave-settings"
 import type { LeaveSummary } from "../shared/requests"
 import { officeToday } from "../shared/today"
 import type { Actor } from "./actor"
-import { currentJobs, currentStatuses } from "./current"
+import { approversOf, canDecideForTeam } from "./approvers"
+import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { log } from "./editing"
 import { parseInput } from "./input"
@@ -215,25 +204,6 @@ async function lockLeave(db: Database, requestId: string) {
   return { request, leave }
 }
 
-/** The person's own manager decides, and HR steps in when needed. */
-export async function canDecideLeave(
-  db: Database,
-  actor: Actor,
-  employeeId: string,
-  today: string
-): Promise<boolean> {
-  if (actor.employeeId === employeeId) return false
-  if (actor.employeeId) {
-    const jobs = currentJobs(db, today)
-    const [job] = await db
-      .select({ managerId: jobs.managerId })
-      .from(jobs)
-      .where(eq(jobs.employeeId, employeeId))
-    if (job?.managerId === actor.employeeId) return true
-  }
-  return canDecideAsHr(db, actor, employeeId)
-}
-
 export async function decideLeave(
   db: Database,
   actor: Actor,
@@ -244,7 +214,7 @@ export async function decideLeave(
   await db.transaction(async (tx) => {
     const { request, leave } = await lockLeave(tx, requestId)
     const { employeeId } = request
-    if (!(await canDecideLeave(tx, actor, employeeId, today))) {
+    if (!(await canDecideForTeam(tx, actor, employeeId, today))) {
       throw new Refusal("not_allowed")
     }
     if (request.status !== "pending") throw new Refusal("already_decided")
@@ -332,7 +302,12 @@ export async function cancelLeave(
   await db.transaction(async (tx) => {
     const { request, leave } = await lockLeave(tx, requestId)
     const isMine = request.employeeId === actor.employeeId
-    const mayDecide = await canDecideLeave(tx, actor, request.employeeId, today)
+    const mayDecide = await canDecideForTeam(
+      tx,
+      actor,
+      request.employeeId,
+      today
+    )
     if (!isMine && !mayDecide) throw new Refusal("not_found")
     if (request.status !== "approved") throw new Refusal("already_decided")
     if (!(await canCancel(tx, actor, request, leave.startsOn, today))) {
@@ -356,17 +331,7 @@ export async function findLeaveRequests(
   where: SQL | undefined,
   limit?: number
 ) {
-  const jobs = currentJobs(db, today)
-  const statuses = currentStatuses(db, today)
-  const managerUsers = alias(users, "manager_users")
-  const isManagerAway = sql<boolean>`exists (
-    select 1 from requests as away
-    join leave_requests as away_dates on away_dates.request_id = away.id
-    where away.employee_id = ${jobs.managerId}
-      and away.status = 'approved'
-      and ${today}::date between away_dates.starts_on and away_dates.ends_on
-  )`
-
+  const approvers = approversOf(db, today)
   const query = db
     .select({
       id: requests.id,
@@ -381,20 +346,14 @@ export async function findLeaveRequests(
       endsOn: leaveRequests.endsOn,
       halfDay: leaveRequests.halfDay,
       daysByYear: leaveRequests.daysByYear,
-      managerId: jobs.managerId,
-      canManagerAnswer: sql<boolean>`coalesce(
-        ${managerUsers.id} is not null
-        and ${managerUsers.disabledAt} is null
-        and ${statuses.status} <> 'left'
-        and not ${isManagerAway}, false)`,
+      managerId: approvers.managerId,
+      canManagerAnswer: approvers.canManagerAnswer,
     })
     .from(requests)
     .innerJoin(leaveRequests, eq(leaveRequests.requestId, requests.id))
     .innerJoin(leaveTypes, eq(leaveTypes.id, leaveRequests.typeId))
     .innerJoin(employees, eq(employees.id, requests.employeeId))
-    .leftJoin(jobs, eq(jobs.employeeId, requests.employeeId))
-    .leftJoin(managerUsers, eq(managerUsers.employeeId, jobs.managerId))
-    .leftJoin(statuses, eq(statuses.employeeId, jobs.managerId))
+    .leftJoin(approvers, eq(approvers.employeeId, requests.employeeId))
     .where(where)
     .orderBy(desc(requests.createdAt))
     .$dynamic()
@@ -468,7 +427,12 @@ export async function getLeaveDetails(
   return db.transaction(async (tx) => {
     const { request, leave } = await lockLeave(tx, requestId)
     const isMine = request.employeeId === actor.employeeId
-    const mayDecide = await canDecideLeave(tx, actor, request.employeeId, today)
+    const mayDecide = await canDecideForTeam(
+      tx,
+      actor,
+      request.employeeId,
+      today
+    )
     // Say "not found" so that nobody learns about other people's requests.
     if (!isMine && !mayDecide) throw new Refusal("not_found")
 
