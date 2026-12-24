@@ -3,7 +3,7 @@ import { z } from "zod"
 // What an employee may suggest changing, and what counts as a valid value.
 // An empty answer clears the field, except where a value is required.
 
-const optionalText = (max: number) =>
+export const optionalText = (max: number) =>
   z
     .string()
     .trim()
@@ -11,7 +11,7 @@ const optionalText = (max: number) =>
     .nullable()
     .transform((value) => value || null)
 
-const phone = z
+export const phone = z
   .string()
   .trim()
   .regex(/^\+?[0-9][0-9 -]{5,19}$/, "Enter a phone number")

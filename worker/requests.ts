@@ -1,5 +1,4 @@
 import { and, eq } from "drizzle-orm"
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core"
 
 import {
   activityLog,
@@ -9,33 +8,13 @@ import {
   userRoles,
   users,
 } from "../db/schema"
-import { canSuggest, type Viewer } from "../shared/access"
+import { canSuggest } from "../shared/access"
 import { suggestedChanges, type SuggestSection } from "../shared/profile"
+import type { Actor } from "./actor"
+import type { Database } from "./database"
+import { Refusal } from "./refusal"
 
-export type Database = PgDatabase<PgQueryResultHKT>
 type Values = Record<string, unknown>
-
-/** The signed-in person. userId is their row in our users table. */
-export type Actor = Viewer & { userId: string }
-
-/** A refusal the person can be told about. Anything else is a server error. */
-export class RequestError extends Error {
-  readonly code:
-    | "not_found"
-    | "not_allowed"
-    | "invalid"
-    | "nothing_changed"
-    | "already_pending"
-    | "already_decided"
-    | "reason_needed"
-    | "record_changed"
-
-  constructor(code: RequestError["code"]) {
-    super(code)
-    this.name = "RequestError"
-    this.code = code
-  }
-}
 
 const tables = {
   personalContact: personalContacts,
@@ -76,11 +55,11 @@ export async function suggestChange(
     !isSuggestSection(section) ||
     !canSuggest("self", section)
   ) {
-    throw new RequestError("not_allowed")
+    throw new Refusal("not_allowed")
   }
 
   const parsed = suggestedChanges[section].safeParse(input)
-  if (!parsed.success) throw new RequestError("invalid")
+  if (!parsed.success) throw new Refusal("invalid")
 
   return db.transaction(async (tx) => {
     const values: Values = parsed.data
@@ -94,7 +73,7 @@ export async function suggestChange(
       (field) =>
         values[field] !== undefined && values[field] !== existing[field]
     )
-    if (changed.length === 0) throw new RequestError("nothing_changed")
+    if (changed.length === 0) throw new Refusal("nothing_changed")
 
     const pick = (from: Values) =>
       Object.fromEntries(changed.map((field) => [field, from[field]]))
@@ -110,7 +89,7 @@ export async function suggestChange(
       })
       .onConflictDoNothing()
       .returning({ id: requests.id })
-    if (!request) throw new RequestError("already_pending")
+    if (!request) throw new Refusal("already_pending")
 
     await tx.insert(activityLog).values({
       actorId: actor.userId,
@@ -131,9 +110,9 @@ export async function withdrawRequest(
     const request = await lockRequest(tx, requestId)
     // Say "not found" so that nobody learns about other people's requests.
     if (request.employeeId !== actor.employeeId) {
-      throw new RequestError("not_found")
+      throw new Refusal("not_found")
     }
-    if (request.status !== "pending") throw new RequestError("already_decided")
+    if (request.status !== "pending") throw new Refusal("already_decided")
 
     await tx
       .update(requests)
@@ -186,14 +165,14 @@ export async function decideProfileChange(
   await db.transaction(async (tx) => {
     const request = await lockRequest(tx, requestId)
     const { section, employeeId } = request
-    if (!isSuggestSection(section)) throw new RequestError("not_found")
+    if (!isSuggestSection(section)) throw new Refusal("not_found")
     if (!(await canDecideProfileChange(tx, actor, employeeId))) {
-      throw new RequestError("not_allowed")
+      throw new Refusal("not_allowed")
     }
-    if (request.status !== "pending") throw new RequestError("already_decided")
+    if (request.status !== "pending") throw new Refusal("already_decided")
 
     const reason = decision.approve ? null : decision.reason.trim()
-    if (reason === "") throw new RequestError("reason_needed")
+    if (reason === "") throw new Refusal("reason_needed")
 
     if (decision.approve) {
       const fields = Object.keys(request.after)
@@ -202,7 +181,7 @@ export async function decideProfileChange(
         (field) => existing[field] !== request.before[field]
       )
       if (changedMeanwhile && !decision.evenIfRecordChanged) {
-        throw new RequestError("record_changed")
+        throw new Refusal("record_changed")
       }
       await saveValues(tx, section, employeeId, request.after)
     }
@@ -231,7 +210,7 @@ async function lockRequest(db: Database, requestId: string) {
     .from(requests)
     .where(eq(requests.id, requestId))
     .for("update")
-  if (!request) throw new RequestError("not_found")
+  if (!request) throw new Refusal("not_found")
   return request
 }
 
