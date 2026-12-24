@@ -19,6 +19,17 @@ test.afterEach(() => {
   expect(problems).toEqual([])
 })
 
+const monthName = (day: Date) =>
+  day.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  })
+const dayName = (day: Date) =>
+  new RegExp(
+    `${day.toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })} ${day.getUTCDate()}\\D`
+  )
+
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth
@@ -44,6 +55,7 @@ for (const path of [
   "/employees/NZ-0008/leave/correct",
   "/leave",
   "/leave/new",
+  "/leave/calendar",
   "/requests",
   "/settings",
   "/settings/fields/new",
@@ -478,6 +490,16 @@ test("requesting leave, and the manager deciding", async ({
   await expect(page.getByText("Approved", { exact: true })).toBeVisible()
 
   await signInAs(isPhone ? 3 : 6)
+  await page.goto(address)
+  await page.goto("/leave/calendar")
+  const grid = page.getByRole("grid", { name: monthName(day) })
+  if (!(await grid.isVisible())) {
+    await page.getByRole("button", { name: /Next Month/ }).click()
+  }
+  await grid.getByRole("button", { name: dayName(day) }).click()
+  await expect(page.getByText("Casual leave, morning")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
   await page.goto(address)
   await page.getByRole("button", { name: "Cancel this leave" }).click()
   await page.getByRole("button", { name: "Cancel leave", exact: true }).click()

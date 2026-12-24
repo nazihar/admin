@@ -1,4 +1,5 @@
 import type { PersonLink } from "./employees"
+import type { Away } from "./leave-calendar"
 import type { EmploymentStatus } from "./employment"
 
 export type UpcomingDate = {
@@ -21,6 +22,8 @@ export type RecordDetail = (typeof recordDetails)[number]
 export type Home = {
   /** Soonest first. An end date that has passed stays until HR acts on it. */
   upcoming: UpcomingDate[]
+  /** People in the team who are on leave today. For HR, everyone. */
+  awayToday: Away[]
   /** What is missing from this person's own record, if they can add it. */
   myMissing: RecordDetail[]
   /** HR only: records with something missing. */

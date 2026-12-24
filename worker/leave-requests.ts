@@ -1,4 +1,14 @@
-import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm"
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
@@ -417,6 +427,38 @@ export async function findLeaveRequests(
   )
 }
 
+/** Those with the same manager who have approved leave on the same days. */
+async function findTeammatesAway(
+  db: Database,
+  employeeId: string,
+  { startsOn, endsOn }: { startsOn: string; endsOn: string },
+  today: string
+) {
+  const jobs = currentJobs(db, today)
+  const [own] = await db
+    .select({ managerId: jobs.managerId })
+    .from(jobs)
+    .where(eq(jobs.employeeId, employeeId))
+  if (!own?.managerId) return []
+
+  return db
+    .selectDistinct({ code: employees.code, fullName: employees.fullName })
+    .from(requests)
+    .innerJoin(leaveRequests, eq(leaveRequests.requestId, requests.id))
+    .innerJoin(employees, eq(employees.id, requests.employeeId))
+    .innerJoin(jobs, eq(jobs.employeeId, employees.id))
+    .where(
+      and(
+        eq(requests.status, "approved"),
+        eq(jobs.managerId, own.managerId),
+        ne(employees.id, employeeId),
+        lte(leaveRequests.startsOn, endsOn),
+        gte(leaveRequests.endsOn, startsOn)
+      )
+    )
+    .orderBy(employees.fullName)
+}
+
 export async function getLeaveDetails(
   db: Database,
   actor: Actor,
@@ -455,8 +497,13 @@ export async function getLeaveDetails(
       })
     }
 
+    const team = mayDecide
+      ? await findTeammatesAway(tx, request.employeeId, leave, today)
+      : undefined
+
     return {
       ...summary,
+      ...(team && { alsoAway: team }),
       note: leave.note,
       left: type.grant === "none" ? null : balanceOf(entries, type, year),
       reason: request.reason,

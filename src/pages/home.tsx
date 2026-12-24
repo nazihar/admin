@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
+import { AwayItem } from "@/components/away-item"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
@@ -49,7 +50,7 @@ export function HomePage() {
   }
 
   const { decides, toDecide, mine } = requests.data
-  const { upcoming, myMissing, incomplete } = home.data
+  const { upcoming, awayToday, myMissing, incomplete } = home.data
   const waiting = mine.filter(({ status }) => status === "pending")
 
   return (
@@ -85,6 +86,22 @@ export function HomePage() {
           }
         />
       )}
+      <ListCard
+        title="Away today"
+        empty="Nobody is on leave today."
+        action={
+          <Link
+            to="/leave/calendar"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            Calendar
+          </Link>
+        }
+      >
+        {awayToday.map((away) => (
+          <AwayItem key={away.requestId} away={away} />
+        ))}
+      </ListCard>
       <ListCard title="Upcoming dates" empty="Nothing in the next 30 days.">
         {upcoming.map((entry) => (
           <UpcomingItem

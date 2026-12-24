@@ -27,6 +27,7 @@ import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
 import type { ImportResult } from "../../shared/import-result"
 import type { EmployeeLeave } from "../../shared/leave"
+import type { LeaveMonth } from "../../shared/leave-calendar"
 import type { LeaveDates } from "../../shared/leave-days"
 import type { LeaveSettings, LeaveType } from "../../shared/leave-settings"
 import type { ListName, Lists } from "../../shared/lists"
@@ -264,6 +265,12 @@ export function useCorrectLeave(code: string) {
       }),
   })
 }
+
+export const leaveMonthQuery = (month: string) =>
+  queryOptions({
+    queryKey: ["leave", "month", month],
+    queryFn: () => request<LeaveMonth>(`/leave-calendar?month=${month}`),
+  })
 
 export const leaveSettingsQuery = queryOptions({
   queryKey: ["leave-settings"],

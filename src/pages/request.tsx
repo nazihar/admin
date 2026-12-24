@@ -154,6 +154,7 @@ function LeaveInfo({
   note,
   status,
   dueOn,
+  alsoAway,
   ...dates
 }: LeaveDetails) {
   const rows = [
@@ -173,6 +174,18 @@ function LeaveInfo({
               <dd>{value}</dd>
             </div>
           )
+      )}
+      {alsoAway && alsoAway.length > 0 && (
+        <div className="min-w-0 sm:col-span-2">
+          <dt className="text-xs text-muted-foreground">
+            Also away on these days
+          </dt>
+          <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-2">
+            {alsoAway.map(({ code, fullName }) => (
+              <PersonName key={code} name={fullName} />
+            ))}
+          </dd>
+        </div>
       )}
     </dl>
   )

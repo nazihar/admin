@@ -16,6 +16,7 @@ import {
   LeaveTypePage,
   WorkingWeekPage,
 } from "@/pages/leave-setting-forms"
+import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
 import { LeaveSettingsPage } from "@/pages/leave-settings"
 import { NewEmployeePage } from "@/pages/new-employee"
@@ -37,6 +38,7 @@ export function App() {
             <Route index element={<HomePage />} />
             <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/leave" element={<LeavePage />} />
+            <Route path="/leave/calendar" element={<LeaveCalendarPage />} />
             <Route path="/leave/new" element={<RequestLeavePage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/requests/:id" element={<RequestPage />} />
