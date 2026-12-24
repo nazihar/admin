@@ -24,9 +24,14 @@ type Option = {
   label: string
   /** How many rows the option would show. */
   count: number
+  /** Colors for the badge, when the option has its own. */
+  badgeClassName?: string
 }
 
-/** The filter from shadcn/ui's Tasks table example. */
+/**
+ * The filter from shadcn/ui's Tasks table example. One or two choices show as
+ * badges, on phones too. From the third on, it says how many are selected.
+ */
 export function FacetedFilter({
   title,
   options,
@@ -57,33 +62,25 @@ export function FacetedFilter({
         {title}
         {chosen.length > 0 && (
           <>
-            <Separator orientation="vertical" className="mx-1 h-4" />
-            <Badge
-              variant="secondary"
-              className="rounded-sm px-1 font-normal lg:hidden"
-            >
-              {chosen.length}
-            </Badge>
-            <span className="hidden gap-1 lg:flex">
-              {chosen.length > 2 ? (
+            <Separator orientation="vertical" className="mx-1 my-auto h-4" />
+            {chosen.length > 2 ? (
+              <Badge variant="outline" className="bg-background">
+                {chosen.length} selected
+              </Badge>
+            ) : (
+              chosen.map((option) => (
                 <Badge
-                  variant="secondary"
-                  className="rounded-sm px-1 font-normal"
+                  key={option.value}
+                  variant="outline"
+                  className={cn(
+                    "max-w-24 bg-background sm:max-w-40",
+                    option.badgeClassName
+                  )}
                 >
-                  {chosen.length} selected
+                  <span className="truncate">{option.label}</span>
                 </Badge>
-              ) : (
-                chosen.map((option) => (
-                  <Badge
-                    key={option.value}
-                    variant="secondary"
-                    className="rounded-sm px-1 font-normal"
-                  >
-                    {option.label}
-                  </Badge>
-                ))
-              )}
-            </span>
+              ))
+            )}
           </>
         )}
       </PopoverTrigger>

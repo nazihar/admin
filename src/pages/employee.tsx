@@ -1,9 +1,9 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { CheckIcon, XIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
+import { PersonAvatar, PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -28,10 +28,10 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { initials, samplePeople } from "@/lib/sample-people"
+import { samplePeople } from "@/lib/sample-people"
 import { buttonTones, statuses } from "@/lib/status"
 
-function Details({ rows }: { rows: [label: string, value: string][] }) {
+function Details({ rows }: { rows: [label: string, value: ReactNode][] }) {
   return (
     <dl className="grid gap-3 text-sm sm:grid-cols-2">
       {rows.map(([label, value]) => (
@@ -44,7 +44,7 @@ function Details({ rows }: { rows: [label: string, value: string][] }) {
   )
 }
 
-function SampleRequest() {
+function SampleRequest({ name }: { name: string }) {
   const [status, setStatus] = useState<"pending" | "approved" | "refused">(
     "pending"
   )
@@ -53,7 +53,7 @@ function SampleRequest() {
     <Card>
       <CardHeader>
         <CardTitle>Sample request</CardTitle>
-        <CardDescription>New primary mobile number</CardDescription>
+        <CardDescription>Shows how requests will look</CardDescription>
         <CardAction>
           <StatusBadge status={status} />
         </CardAction>
@@ -61,27 +61,29 @@ function SampleRequest() {
       <CardContent>
         <Details
           rows={[
+            ["Asked by", <PersonName name={name} />],
+            ["Change", "Primary mobile number"],
             ["Now", "01000 000000"],
             ["Asked for", "01000 000001"],
           ]}
         />
       </CardContent>
-      <CardFooter className="gap-2">
+      <CardFooter className="justify-end gap-2">
         {status === "pending" ? (
           <>
-            <Button
-              className={buttonTones[statuses.approved.tone]}
-              onClick={() => setStatus("approved")}
-            >
-              <CheckIcon />
-              Approve
-            </Button>
             <Button
               className={buttonTones[statuses.refused.tone]}
               onClick={() => setStatus("refused")}
             >
               <XIcon />
               Refuse
+            </Button>
+            <Button
+              className={buttonTones[statuses.approved.tone]}
+              onClick={() => setStatus("approved")}
+            >
+              <CheckIcon />
+              Approve
             </Button>
           </>
         ) : (
@@ -115,9 +117,7 @@ export function EmployeePage() {
       {person ? (
         <>
           <div className="flex items-center gap-3">
-            <Avatar size="lg">
-              <AvatarFallback>{initials(person.name)}</AvatarFallback>
-            </Avatar>
+            <PersonAvatar name={person.name} size="lg" />
             <div className="min-w-0 flex-1">
               <h2 className="font-medium">{person.name}</h2>
               <p className="text-sm text-muted-foreground">
@@ -138,11 +138,19 @@ export function EmployeePage() {
                   ["Department", person.department],
                   ["Work location", person.location],
                   ["Joining date", person.joined],
+                  [
+                    "Reporting manager",
+                    person.manager ? (
+                      <PersonName name={person.manager} />
+                    ) : (
+                      "None"
+                    ),
+                  ],
                 ]}
               />
             </CardContent>
           </Card>
-          <SampleRequest key={person.id} />
+          <SampleRequest key={person.id} name={person.name} />
         </>
       ) : (
         <Empty>

@@ -3,6 +3,7 @@ import { SearchIcon, UserPlusIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { FacetedFilter } from "@/components/faceted-filter"
+import { PersonAvatar, PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -22,6 +23,7 @@ import {
   ItemContent,
   ItemDescription,
   ItemGroup,
+  ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
 import {
@@ -39,7 +41,7 @@ import {
   samplePeople,
   type Filters,
 } from "@/lib/sample-people"
-import { statuses } from "@/lib/status"
+import { badgeTones, statuses } from "@/lib/status"
 
 const noFilters: Filters = { search: "", departments: [], statuses: [] }
 
@@ -59,57 +61,55 @@ export function EmployeesPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Search employees"
-            placeholder="Name, ID or designation"
-            value={filters.search}
-            onChange={(event) => change({ search: event.target.value })}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              type="search"
+              aria-label="Search employees"
+              placeholder="Name, ID or designation"
+              value={filters.search}
+              onChange={(event) => change({ search: event.target.value })}
+            />
+          </InputGroup>
+          <FacetedFilter
+            title="Department"
+            options={departments.map((name) => ({
+              value: name,
+              label: name,
+              count: inAnyDepartment.filter(
+                (person) => person.department === name
+              ).length,
+            }))}
+            selected={filters.departments}
+            onChange={(departments) => change({ departments })}
           />
-        </InputGroup>
-        <FacetedFilter
-          title="Department"
-          options={departments.map((name) => ({
-            value: name,
-            label: name,
-            count: inAnyDepartment.filter(
-              (person) => person.department === name
-            ).length,
-          }))}
-          selected={filters.departments}
-          onChange={(departments) => change({ departments })}
-        />
-        <FacetedFilter
-          title="Status"
-          options={employmentStatuses.map((status) => ({
-            value: status,
-            label: statuses[status].label,
-            count: withAnyStatus.filter((person) => person.status === status)
-              .length,
-          }))}
-          selected={filters.statuses}
-          onChange={(statuses) => change({ statuses })}
-        />
-        {filters.departments.length + filters.statuses.length > 0 && (
-          <Button
-            variant="ghost"
-            onClick={() => change({ departments: [], statuses: [] })}
-          >
-            Reset
-            <XIcon />
-          </Button>
-        )}
-        <Link
-          to="/employees/new"
-          className={buttonVariants({
-            className: "basis-full sm:ml-auto sm:basis-auto",
-          })}
-        >
+          <FacetedFilter
+            title="Status"
+            options={employmentStatuses.map((status) => ({
+              value: status,
+              label: statuses[status].label,
+              badgeClassName: badgeTones[statuses[status].tone],
+              count: withAnyStatus.filter((person) => person.status === status)
+                .length,
+            }))}
+            selected={filters.statuses}
+            onChange={(statuses) => change({ statuses })}
+          />
+          {filters.departments.length + filters.statuses.length > 0 && (
+            <Button
+              variant="ghost"
+              onClick={() => change({ departments: [], statuses: [] })}
+            >
+              Reset
+              <XIcon />
+            </Button>
+          )}
+        </div>
+        <Link to="/employees/new" className={buttonVariants()}>
           <UserPlusIcon />
           Add employee
         </Link>
@@ -138,6 +138,9 @@ export function EmployeesPage() {
                   size="sm"
                   render={<Link to={`/employees/${person.id}`} />}
                 >
+                  <ItemMedia>
+                    <PersonAvatar name={person.name} />
+                  </ItemMedia>
                   <ItemContent className="min-w-0">
                     <ItemTitle>{person.name}</ItemTitle>
                     <ItemDescription>
@@ -177,7 +180,7 @@ export function EmployeesPage() {
                         to={`/employees/${person.id}`}
                         className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                       >
-                        {person.name}
+                        <PersonName name={person.name} />
                       </Link>
                     </TableCell>
                     <TableCell>{person.designation}</TableCell>
