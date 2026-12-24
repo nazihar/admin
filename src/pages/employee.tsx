@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
 import { LoadProblem } from "@/components/load-problem"
+import { OfficialId } from "@/components/official-ids"
 import { PersonAvatar, PersonName } from "@/components/person"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import { StatusBadge } from "@/components/status-badge"
@@ -19,8 +20,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { employeeQuery, useChangeRecord } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/lib/format"
-import { employmentTypeLabels } from "@/lib/labels"
+import { employmentTypeLabels, officialIdLabels } from "@/lib/labels"
 import type { EmployeeRecord, JobEntry } from "../../shared/employees"
+import { officialIdFields } from "../../shared/official-ids"
 import { officeToday } from "../../shared/today"
 
 type Row = [label: string, value: ReactNode]
@@ -233,6 +235,22 @@ function Record({ record }: { record: EmployeeRecord }) {
               ["Religion", personal.religion],
             ]}
           />
+        </Section>
+      )}
+
+      {record.officialIds && (
+        <Section title="Official IDs" edit={isHr && link("official-ids")}>
+          <Details
+            rows={officialIdFields.map((field) => [
+              officialIdLabels[field],
+              record.officialIds?.[field] ? (
+                <OfficialId code={identity.code} field={field} />
+              ) : null,
+            ])}
+          />
+          <p className="mt-3 text-xs text-muted-foreground">
+            Each time someone shows a number, it is recorded.
+          </p>
         </Section>
       )}
 

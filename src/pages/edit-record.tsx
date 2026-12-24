@@ -8,6 +8,7 @@ import { FormSection } from "@/components/form-section"
 import { JobFields, readJobFields } from "@/components/job-fields"
 import { LoadProblem } from "@/components/load-problem"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import {
   InputGroup,
@@ -15,6 +16,7 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@/components/ui/input-group"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -38,9 +40,15 @@ import {
   startingValues,
   type RecordField,
 } from "@/lib/record-fields"
+import { officialIdLabels } from "@/lib/labels"
 import { buttonTones, statuses } from "@/lib/status"
 import type { EditablePart } from "../../shared/editing"
 import type { SuggestSection } from "../../shared/profile"
+import {
+  officialIdFields,
+  type OfficialIdChanges,
+  type OfficialIdField,
+} from "../../shared/official-ids"
 import { employeeCodePrefix } from "../../shared/employee-code"
 import type { EmployeeRecord } from "../../shared/employees"
 import {
@@ -58,6 +66,7 @@ const otherForms: Record<
     title: "Emergency contacts",
     Form: EmergencyContactsForm,
   },
+  "official-ids": { title: "Official IDs", Form: OfficialIdsForm },
   job: { title: "Job change", Form: JobForm },
   status: { title: "Status change", Form: StatusForm },
 }
@@ -356,6 +365,84 @@ function EmergencyContactsForm({ record }: FormProps) {
           )
         }
       )}
+      <FormFooter label="Save changes" {...footerProps} />
+    </form>
+  )
+}
+
+const officialIdHints: Record<
+  OfficialIdField,
+  { placeholder: string; problem: string }
+> = {
+  nid: {
+    placeholder: "10, 13 or 17 digits",
+    problem: "An NID number has 10, 13 or 17 digits.",
+  },
+  passport: {
+    placeholder: "Such as A00000000",
+    problem: "A passport number has 6 to 12 letters and digits.",
+  },
+  tin: { placeholder: "12 digits", problem: "A TIN has 12 digits." },
+}
+
+/** Saved numbers are not shown here, so nobody sees one without asking. */
+function OfficialIdsForm({ record }: FormProps) {
+  const { error, save, goBack, formProps, footerProps } = useRecordForm(record)
+  const [removed, setRemoved] = useState<OfficialIdField[]>([])
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const changes: OfficialIdChanges = {}
+    for (const field of officialIdFields) {
+      const text = readText(form, field).trim()
+      if (removed.includes(field)) changes[field] = null
+      else if (text !== "") changes[field] = text
+    }
+    if (Object.keys(changes).length === 0) goBack()
+    else save({ type: "officialIds", changes })
+  }
+
+  return (
+    <form {...formProps} onSubmit={handleSubmit}>
+      <FormSection title="Official IDs">
+        {officialIdFields.map((field) => {
+          const isSaved = record.officialIds?.[field]
+          const { placeholder, problem } = officialIdHints[field]
+          return (
+            <FormField
+              key={field}
+              id={field}
+              label={officialIdLabels[field]}
+              problem={fieldProblem(error, field, problem)}
+            >
+              <Input
+                id={field}
+                name={field}
+                placeholder={isSaved ? "Saved. Type to replace." : placeholder}
+                maxLength={40}
+                autoComplete="off"
+                disabled={removed.includes(field)}
+              />
+              {isSaved && (
+                <Label className="font-normal">
+                  <Checkbox
+                    checked={removed.includes(field)}
+                    onCheckedChange={(checked) =>
+                      setRemoved((fields) =>
+                        checked
+                          ? [...fields, field]
+                          : fields.filter((other) => other !== field)
+                      )
+                    }
+                  />
+                  Remove the saved number
+                </Label>
+              )}
+            </FormField>
+          )
+        })}
+      </FormSection>
       <FormFooter label="Save changes" {...footerProps} />
     </form>
   )

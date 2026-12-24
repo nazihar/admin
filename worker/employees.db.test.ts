@@ -127,6 +127,7 @@ describe("a record", () => {
       "personalContact",
       "emergencyContacts",
       "personal",
+      "officialIds",
     ].sort()
     expect(await sectionsFor(hr, "NZ-0003")).toEqual(all)
     expect(await sectionsFor(teamMember, "NZ-0003")).toEqual(all)

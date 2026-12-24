@@ -20,6 +20,10 @@ import type {
   NewEmployeeOptions,
 } from "../../shared/employees"
 import type { ListName, Lists } from "../../shared/lists"
+import type {
+  OfficialIdChanges,
+  OfficialIdField,
+} from "../../shared/official-ids"
 import type { RequestDetails, RequestLists } from "../../shared/requests"
 import type { SuggestSection } from "../../shared/profile"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
@@ -175,8 +179,21 @@ export function useChangeList(list: ListName) {
   })
 }
 
+/** The number stays only in the component that asked, never in the cache. */
+export function useRevealOfficialId(code: string) {
+  return useMutation({
+    gcTime: 0,
+    mutationFn: (field: OfficialIdField) =>
+      request<{ value: string }>(
+        `/employees/${encodeURIComponent(code)}/officialIds/${field}/reveal`,
+        "POST"
+      ),
+  })
+}
+
 type RecordChange =
   | { type: "part"; part: EditablePart; changes: Record<string, unknown> }
+  | { type: "officialIds"; changes: OfficialIdChanges }
   | { type: "emergencyContacts"; contacts: EmergencyContact[] }
   | { type: "job"; change: JobChange }
   | { type: "status"; change: StatusChange }
@@ -192,6 +209,9 @@ export function useChangeRecord(code: string) {
       switch (change.type) {
         case "part":
           return request(`${path}/${change.part}`, "PATCH", change.changes)
+        case "officialIds":
+          await request(`${path}/officialIds`, "PATCH", change.changes)
+          break
         case "emergencyContacts":
           await request(`${path}/emergency-contacts`, "PUT", change.contacts)
           break
