@@ -1,0 +1,318 @@
+import { sql } from "drizzle-orm"
+import {
+  bigint,
+  boolean,
+  check,
+  customType,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core"
+
+// One table per section of the employee record, so a query for a public section
+// can never return a private one by accident.
+
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" })
+
+const createdAt = () =>
+  timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+const updatedAt = () =>
+  timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+
+export const roleEnum = pgEnum("role", ["hr", "admin"])
+export const employmentTypeEnum = pgEnum("employment_type", [
+  "permanent",
+  "contract",
+  "part_time",
+  "intern",
+])
+export const employmentStatusEnum = pgEnum("employment_status", [
+  "probation",
+  "confirmed",
+  "notice",
+  "left",
+])
+
+// Lists HR can change in settings. Entries are switched off, never deleted.
+
+export const departments = pgTable("departments", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull().unique(),
+  active: boolean().notNull().default(true),
+})
+
+export const designations = pgTable("designations", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull().unique(),
+  active: boolean().notNull().default(true),
+})
+
+export const locations = pgTable("locations", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull().unique(),
+  active: boolean().notNull().default(true),
+})
+
+// Identity and work contact
+
+export const employees = pgTable(
+  "employees",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Given by the database and never reused. */
+    number: integer().notNull().unique().generatedAlwaysAsIdentity(),
+    /** NZ-0001. Numbers after 9999 simply get longer. */
+    code: text()
+      .notNull()
+      .unique()
+      .generatedAlwaysAs(
+        sql`'NZ-' || lpad(number::text, greatest(4, length(number::text)), '0')`
+      ),
+    fullName: text("full_name").notNull(),
+    nameBangla: text("name_bangla"),
+    photoKey: text("photo_key"),
+    companyEmail: text("company_email").notNull(),
+    workPhone: text("work_phone"),
+    joiningDate: date("joining_date").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("employees_company_email_key").on(
+      sql`lower(${table.companyEmail})`
+    ),
+  ]
+)
+
+const employeeId = () =>
+  uuid("employee_id")
+    .notNull()
+    .references(() => employees.id)
+
+export const personalContacts = pgTable("personal_contacts", {
+  employeeId: employeeId().primaryKey(),
+  primaryMobile: text("primary_mobile").notNull(),
+  secondMobile: text("second_mobile"),
+  personalEmail: text("personal_email"),
+  presentAddress: text("present_address"),
+  permanentAddress: text("permanent_address"),
+  updatedAt: updatedAt(),
+})
+
+export const emergencyContacts = pgTable(
+  "emergency_contacts",
+  {
+    employeeId: employeeId(),
+    position: smallint().notNull(),
+    name: text().notNull(),
+    relationship: text().notNull(),
+    phone: text().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.employeeId, table.position] }),
+    check("emergency_contacts_position", sql`${table.position} in (1, 2)`),
+  ]
+)
+
+// Dated history: a change adds a row and leaves the old one in place.
+
+export const jobHistory = pgTable(
+  "job_history",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    effectiveFrom: date("effective_from").notNull(),
+    departmentId: uuid("department_id")
+      .notNull()
+      .references(() => departments.id),
+    designationId: uuid("designation_id")
+      .notNull()
+      .references(() => designations.id),
+    employmentType: employmentTypeEnum("employment_type").notNull(),
+    managerId: uuid("manager_id").references(() => employees.id),
+    locationId: uuid("location_id").references(() => locations.id),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("job_history_employee_date_key").on(
+      table.employeeId,
+      table.effectiveFrom
+    ),
+    index("job_history_manager_idx").on(table.managerId),
+    check(
+      "job_history_not_own_manager",
+      sql`${table.managerId} <> ${table.employeeId}`
+    ),
+  ]
+)
+
+export const statusHistory = pgTable(
+  "status_history",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    effectiveFrom: date("effective_from").notNull(),
+    status: employmentStatusEnum().notNull(),
+    /** Only HR may read this. */
+    leavingReason: text("leaving_reason"),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("status_history_employee_date_key").on(
+      table.employeeId,
+      table.effectiveFrom
+    ),
+    check(
+      "status_history_reason_when_left",
+      sql`${table.leavingReason} is null or ${table.status} = 'left'`
+    ),
+  ]
+)
+
+export const employmentTerms = pgTable("employment_terms", {
+  employeeId: employeeId().primaryKey(),
+  probationEnd: date("probation_end"),
+  confirmationDate: date("confirmation_date"),
+  contractEnd: date("contract_end"),
+  noticePeriodDays: smallint("notice_period_days"),
+  updatedAt: updatedAt(),
+})
+
+// Private sections
+
+export const personalDetails = pgTable("personal_details", {
+  employeeId: employeeId().primaryKey(),
+  dateOfBirth: date("date_of_birth"),
+  gender: text(),
+  maritalStatus: text("marital_status"),
+  spouseName: text("spouse_name"),
+  fatherName: text("father_name"),
+  motherName: text("mother_name"),
+  bloodGroup: text("blood_group"),
+  religion: text(),
+  updatedAt: updatedAt(),
+})
+
+/** The server encrypts these before they reach the database. */
+export const officialIds = pgTable("official_ids", {
+  employeeId: employeeId().primaryKey(),
+  nidEncrypted: bytea("nid_encrypted"),
+  passportEncrypted: bytea("passport_encrypted"),
+  tinEncrypted: bytea("tin_encrypted"),
+  updatedAt: updatedAt(),
+})
+
+export const educationRecords = pgTable(
+  "education_records",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    qualification: text().notNull(),
+    institution: text().notNull(),
+    year: smallint(),
+  },
+  (table) => [index("education_records_employee_idx").on(table.employeeId)]
+)
+
+export const previousEmployers = pgTable(
+  "previous_employers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    company: text().notNull(),
+    designation: text(),
+    startedOn: date("started_on"),
+    endedOn: date("ended_on"),
+  },
+  (table) => [index("previous_employers_employee_idx").on(table.employeeId)]
+)
+
+export const consents = pgTable(
+  "consents",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    givenOn: date("given_on").notNull(),
+    wording: text().notNull(),
+    withdrawnOn: date("withdrawn_on"),
+    createdAt: createdAt(),
+  },
+  (table) => [index("consents_employee_idx").on(table.employeeId)]
+)
+
+export const hrNotes = pgTable(
+  "hr_notes",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references((): AnyPgColumn => users.id),
+    note: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("hr_notes_employee_idx").on(table.employeeId)]
+)
+
+// Logins. Having an account with the sign-in service is not enough: a person
+// can use the tool only when they also have a row here that is not disabled.
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** The sign-in service's ID, saved when the invitation is accepted. */
+    authUserId: text("auth_user_id").unique(),
+    email: text().notNull(),
+    /** Empty for an admin who is not an employee. */
+    employeeId: uuid("employee_id")
+      .unique()
+      .references(() => employees.id),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [uniqueIndex("users_email_key").on(sql`lower(${table.email})`)]
+)
+
+export const userRoles = pgTable(
+  "user_roles",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    role: roleEnum().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.role] })]
+)
+
+/**
+ * Who viewed or changed what. The database refuses edits and deletions.
+ * "details" names the fields involved, never their sensitive values.
+ */
+export const activityLog = pgTable(
+  "activity_log",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Empty for work the system does by itself. */
+    actorId: uuid("actor_id").references(() => users.id),
+    action: text().notNull(),
+    employeeId: uuid("employee_id").references(() => employees.id),
+    details: jsonb().notNull().default({}),
+  },
+  (table) => [
+    index("activity_log_employee_idx").on(table.employeeId, table.at),
+    index("activity_log_actor_idx").on(table.actorId, table.at),
+  ]
+)

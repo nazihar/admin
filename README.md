@@ -15,19 +15,23 @@ To connect the accounts, see [docs/setup.md](docs/setup.md). Decisions are recor
 
 ## Commands
 
-| Command            | What it does                                        |
-| ------------------ | --------------------------------------------------- |
-| `npm ci`           | Install packages                                    |
-| `npm run dev`      | Run the app and its server                          |
-| `npm run check`    | Types, lint, formatting and tests                   |
-| `npm run build`    | Build for the test site                             |
-| `npm run test:e2e` | Open the built screens at phone and computer widths |
+| Command               | What it does                                                          |
+| --------------------- | --------------------------------------------------------------------- |
+| `npm ci`              | Install packages                                                      |
+| `npm run dev`         | Run the app and its server                                            |
+| `npm run check`       | Types, lint, formatting and tests                                     |
+| `npm run test:db`     | Database tests. Needs `TEST_DATABASE_URL` for an empty local database |
+| `npm run db:generate` | Write a versioned change after editing `db/schema.ts`                 |
+| `npm run build`       | Build for the test site                                               |
+| `npm run test:e2e`    | Open the built screens at phone and computer widths                   |
 
 ## Layout
 
-| Folder   | Contents                                 |
-| -------- | ---------------------------------------- |
-| `src`    | Screens (React, shadcn/ui in Nova style) |
-| `worker` | Server (Hono on Cloudflare Workers)      |
-| `e2e`    | Browser tests                            |
-| `docs`   | Decisions and setup steps                |
+| Folder   | Contents                                         |
+| -------- | ------------------------------------------------ |
+| `src`    | Screens (React, shadcn/ui in Nova style)         |
+| `shared` | Access rules, used by the server and the screens |
+| `db`     | Database tables and versioned changes            |
+| `worker` | Server (Hono on Cloudflare Workers)              |
+| `e2e`    | Browser tests                                    |
+| `docs`   | Decisions and setup steps                        |
