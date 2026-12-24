@@ -1,0 +1,441 @@
+import { useState, type FormEvent, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { useNavigate, useParams } from "react-router"
+
+import { FormField } from "@/components/form-field"
+import { FormFooter } from "@/components/form-footer"
+import { FormSection } from "@/components/form-section"
+import { JobFields, readJobFields } from "@/components/job-fields"
+import { LoadProblem } from "@/components/load-problem"
+import { RecordBreadcrumb } from "@/components/record-breadcrumb"
+import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@/components/ui/input-group"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  employeeQuery,
+  employeesQuery,
+  fieldProblem,
+  newEmployeeOptionsQuery,
+  Refused,
+  useChangeRecord,
+} from "@/lib/api"
+import {
+  changedValues,
+  recordForms,
+  startingValues,
+  type RecordField,
+} from "@/lib/record-fields"
+import { buttonTones, statuses } from "@/lib/status"
+import type { EditablePart } from "../../shared/editing"
+import { employeeCodePrefix } from "../../shared/employee-code"
+import type { EmployeeRecord } from "../../shared/employees"
+import {
+  employmentStatuses,
+  type EmploymentStatus,
+} from "../../shared/employment"
+
+type FormProps = { record: EmployeeRecord }
+
+const otherForms: Record<
+  string,
+  { title: string; Form: (props: FormProps) => ReactNode }
+> = {
+  "emergency-contacts": {
+    title: "Emergency contacts",
+    Form: EmergencyContactsForm,
+  },
+  job: { title: "Job change", Form: JobForm },
+  status: { title: "Status change", Form: StatusForm },
+}
+
+const isPart = (form: string): form is EditablePart =>
+  Object.hasOwn(recordForms, form)
+
+export function EditRecordPage() {
+  const { code = "", form = "" } = useParams()
+  const { data: record, error, refetch } = useQuery(employeeQuery(code))
+  const other = Object.hasOwn(otherForms, form) ? otherForms[form] : null
+  const title = isPart(form) ? recordForms[form].title : other?.title
+
+  function content() {
+    if (error) return <LoadProblem error={error} retry={refetch} />
+    if (!title) return problem("not_found")
+    if (!record) return <Skeleton className="h-64" aria-label="Loading" />
+
+    const mayEdit =
+      record.relation === "hr" ||
+      (record.relation === "self" && form === "emergency-contacts")
+    if (!mayEdit) return problem("not_allowed")
+    if (isPart(form)) return <PartForm record={record} part={form} />
+    return other && <other.Form record={record} />
+  }
+  const problem = (error: "not_found" | "not_allowed") => (
+    <LoadProblem error={new Refused({ error })} retry={refetch} />
+  )
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <RecordBreadcrumb code={code} form={title ?? "Not found"} />
+      {content()}
+    </div>
+  )
+}
+
+/** The saving, error and way back that all the forms here share. */
+function useRecordForm(record: EmployeeRecord) {
+  const navigate = useNavigate()
+  const { code } = record.identity
+  const { mutate, error, isPending, reset } = useChangeRecord(code)
+  const recordPath = `/employees/${code}`
+
+  return {
+    error,
+    save: (change: Parameters<typeof mutate>[0]) =>
+      mutate(change, {
+        onSuccess: ({ code }) => void navigate(`/employees/${code}`),
+      }),
+    goBack: () => void navigate(recordPath),
+    formProps: {
+      className: "flex flex-col gap-4",
+      onChange: () => error && reset(),
+    },
+    footerProps: { error, isPending, cancelTo: recordPath },
+  }
+}
+
+const readText = (form: FormData, name: string) => String(form.get(name) ?? "")
+
+function PartForm({ record, part }: FormProps & { part: EditablePart }) {
+  const { title, fields } = recordForms[part]
+  const { error, save, goBack, formProps, footerProps } = useRecordForm(record)
+  const [before] = useState(() => startingValues(record, part))
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const after = Object.fromEntries(
+      fields.map(({ name }) => [name, readText(form, name)])
+    )
+    const changes = changedValues(fields, before, after)
+    if (Object.keys(changes).length === 0) goBack()
+    else save({ type: "part", part, changes })
+  }
+
+  return (
+    <form {...formProps} onSubmit={handleSubmit}>
+      <FormSection title={title}>
+        {fields.map((field) => (
+          <FormField
+            key={field.name}
+            id={field.name}
+            label={field.label}
+            problem={fieldProblem(error, field.name, field.problem)}
+          >
+            <FieldInput field={field} value={before[field.name]} />
+          </FormField>
+        ))}
+      </FormSection>
+      <FormFooter label="Save changes" {...footerProps} />
+    </form>
+  )
+}
+
+function FieldInput({ field, value }: { field: RecordField; value: string }) {
+  const { name, kind, placeholder, required } = field
+  const common = {
+    id: name,
+    name,
+    placeholder,
+    required,
+    defaultValue: value,
+    autoComplete: "off",
+  }
+
+  if (kind === "code") {
+    return (
+      <InputGroup>
+        <InputGroupAddon>
+          <InputGroupText>{employeeCodePrefix}</InputGroupText>
+        </InputGroupAddon>
+        <InputGroupInput {...common} inputMode="numeric" />
+      </InputGroup>
+    )
+  }
+  if (kind === "choice") {
+    // Keep an older answer that is not in the list, and allow clearing it.
+    const choices = [...new Set([...(field.choices ?? []), value])].filter(
+      Boolean
+    )
+    return (
+      <Select name={name} defaultValue={value || null}>
+        <SelectTrigger id={name} className="w-full">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={null}>Not added</SelectItem>
+          {choices.map((choice) => (
+            <SelectItem key={choice} value={choice}>
+              {choice}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )
+  }
+  if (kind === "days") {
+    return <Input {...common} type="number" min={0} max={365} step={1} />
+  }
+  return <Input {...common} type={kind} />
+}
+
+function EmergencyContactsForm({ record }: FormProps) {
+  const { save, formProps, footerProps } = useRecordForm(record)
+  const [people] = useState(() => record.emergencyContacts ?? [])
+  // The second person is optional, but half of one can't be saved.
+  const [hasSecond, setHasSecond] = useState(people.length > 1)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const contacts = [0, 1]
+      .map((index) => ({
+        name: readText(form, `name-${index}`).trim(),
+        relationship: readText(form, `relationship-${index}`).trim(),
+        phone: readText(form, `phone-${index}`).trim(),
+      }))
+      .filter(({ name }) => name !== "")
+    save({ type: "emergencyContacts", contacts })
+  }
+
+  return (
+    <form
+      {...formProps}
+      onSubmit={handleSubmit}
+      onInput={(event) => {
+        const form = new FormData(event.currentTarget)
+        setHasSecond(
+          ["name", "relationship", "phone"].some(
+            (field) => readText(form, `${field}-1`).trim() !== ""
+          )
+        )
+      }}
+    >
+      {["First person to call", "Second person (optional)"].map(
+        (title, index) => {
+          const required = index === 0 || hasSecond
+          const person = people.at(index)
+          return (
+            <FormSection key={title} title={title}>
+              <FormField id={`name-${index}`} label="Name">
+                <Input
+                  id={`name-${index}`}
+                  name={`name-${index}`}
+                  placeholder="Full name"
+                  defaultValue={person?.name}
+                  maxLength={200}
+                  autoComplete="off"
+                  required={required}
+                />
+              </FormField>
+              <FormField id={`relationship-${index}`} label="Relationship">
+                <Input
+                  id={`relationship-${index}`}
+                  name={`relationship-${index}`}
+                  placeholder="Such as sister or husband"
+                  defaultValue={person?.relationship}
+                  maxLength={100}
+                  autoComplete="off"
+                  required={required}
+                />
+              </FormField>
+              <FormField id={`phone-${index}`} label="Phone">
+                <Input
+                  id={`phone-${index}`}
+                  name={`phone-${index}`}
+                  type="tel"
+                  placeholder="01XXX XXXXXX"
+                  defaultValue={person?.phone}
+                  pattern="\+?[0-9][0-9 \-]{5,19}"
+                  title="A phone number, such as 01000 000000"
+                  autoComplete="off"
+                  required={required}
+                />
+              </FormField>
+            </FormSection>
+          )
+        }
+      )}
+      <FormFooter label="Save changes" {...footerProps} />
+    </form>
+  )
+}
+
+function StartDateField({
+  record,
+  error,
+}: FormProps & { error: Error | null }) {
+  return (
+    <FormField
+      id="effectiveFrom"
+      label="Starts on"
+      help="Can be in the future. The current entry stays in the history."
+      problem={fieldProblem(
+        error,
+        "effectiveFrom",
+        "Choose a date after they joined."
+      )}
+    >
+      <Input
+        id="effectiveFrom"
+        name="effectiveFrom"
+        type="date"
+        min={record.job.joiningDate}
+        required
+      />
+    </FormField>
+  )
+}
+
+function JobForm({ record }: FormProps) {
+  const { error, save, formProps, footerProps } = useRecordForm(record)
+  const options = useQuery(newEmployeeOptionsQuery)
+  const everyone = useQuery(employeesQuery)
+
+  const loadError = options.error ?? everyone.error
+  if (loadError) {
+    return (
+      <LoadProblem
+        error={loadError}
+        retry={() => Promise.all([options.refetch(), everyone.refetch()])}
+      />
+    )
+  }
+  if (!options.data || !everyone.data) {
+    return <Skeleton className="h-64" aria-label="Loading" />
+  }
+
+  // Names are unique in each list, so they lead back to the right entry.
+  const job = record.job.current
+  const idOf = (list: { id: string; name: string }[], name?: string | null) =>
+    list.find((choice) => choice.name === name)?.id
+  const current = {
+    departmentId: idOf(options.data.departments, job?.department),
+    designationId: idOf(options.data.designations, job?.designation),
+    locationId: idOf(options.data.locations, job?.location),
+    managerId: everyone.data.find(({ code }) => code === job?.manager?.code)
+      ?.id,
+    employmentType: job?.employmentType,
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    save({
+      type: "job",
+      change: {
+        effectiveFrom: readText(form, "effectiveFrom"),
+        ...readJobFields(form),
+      },
+    })
+  }
+
+  return (
+    <form {...formProps} onSubmit={handleSubmit}>
+      <FormSection title="Job change">
+        <StartDateField record={record} error={error} />
+        <JobFields
+          options={options.data}
+          everyone={everyone.data}
+          error={error}
+          employeeId={record.id}
+          current={current}
+        />
+      </FormSection>
+      <FormFooter label="Save job change" {...footerProps} />
+    </form>
+  )
+}
+
+const statusItems = employmentStatuses.map((value) => ({
+  value,
+  label: statuses[value].label,
+}))
+
+function StatusForm({ record }: FormProps) {
+  const { error, save, formProps, footerProps } = useRecordForm(record)
+  const [status, setStatus] = useState<EmploymentStatus | null>(null)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!status) return
+    const form = new FormData(event.currentTarget)
+    save({
+      type: "status",
+      change: {
+        effectiveFrom: readText(form, "effectiveFrom"),
+        status,
+        leavingReason: readText(form, "leavingReason") || null,
+      },
+    })
+  }
+
+  return (
+    <form {...formProps} onSubmit={handleSubmit}>
+      <FormSection title="Status change">
+        <FormField id="status" label="New status">
+          <Select
+            name="status"
+            items={statusItems}
+            value={status}
+            onValueChange={setStatus}
+            required
+          >
+            <SelectTrigger id="status" className="w-full">
+              <SelectValue placeholder="Choose a status" />
+            </SelectTrigger>
+            <SelectContent>
+              {statusItems.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+        <StartDateField record={record} error={error} />
+        {status === "left" && (
+          <FormField
+            id="leavingReason"
+            label="Reason for leaving"
+            help="Only HR can see this. Their login stops on the start date."
+          >
+            <Input
+              id="leavingReason"
+              name="leavingReason"
+              placeholder="Such as resigned"
+              maxLength={500}
+              autoComplete="off"
+            />
+          </FormField>
+        )}
+      </FormSection>
+      <FormFooter
+        label="Save status"
+        className={status ? buttonTones[statuses[status].tone] : undefined}
+        {...footerProps}
+      />
+    </form>
+  )
+}

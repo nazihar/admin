@@ -7,6 +7,12 @@ import {
 } from "@tanstack/react-query"
 
 import type {
+  EditablePart,
+  EmergencyContact,
+  JobChange,
+  StatusChange,
+} from "../../shared/editing"
+import type {
   EmployeeRecord,
   EmployeeSummary,
   Me,
@@ -28,17 +34,17 @@ export class Refused extends Error {
   }
 }
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(
-    `/api${path}`,
-    body === undefined
-      ? {}
-      : {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-  )
+async function request<T>(
+  path: string,
+  method = "GET",
+  body?: unknown
+): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (response.status === 204) return undefined as T
   if (response.ok) return (await response.json()) as T
   if (response.status >= 500) throw new Error("The server had a problem")
   throw new Refused((await response.json()) as RefusalBody)
@@ -93,8 +99,61 @@ export function useAddEmployee() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (employee: NewEmployee) =>
-      request<{ code: string }>("/employees", employee),
+      request<{ code: string }>("/employees", "POST", employee),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: employeesQuery.queryKey }),
   })
+}
+
+type RecordChange =
+  | { type: "part"; part: EditablePart; changes: Record<string, unknown> }
+  | { type: "emergencyContacts"; contacts: EmergencyContact[] }
+  | { type: "job"; change: JobChange }
+  | { type: "status"; change: StatusChange }
+  | { type: "cancel"; kind: "job" | "status"; effectiveFrom: string }
+
+/** Every way to change a record. Answers with its code, which HR can change. */
+export function useChangeRecord(code: string) {
+  const queryClient = useQueryClient()
+  const path = `/employees/${encodeURIComponent(code)}`
+
+  return useMutation({
+    mutationFn: async (change: RecordChange): Promise<{ code: string }> => {
+      switch (change.type) {
+        case "part":
+          return request(`${path}/${change.part}`, "PATCH", change.changes)
+        case "emergencyContacts":
+          await request(`${path}/emergency-contacts`, "PUT", change.contacts)
+          break
+        case "job":
+          await request(`${path}/job`, "POST", change.change)
+          break
+        case "status":
+          await request(`${path}/status`, "POST", change.change)
+          break
+        case "cancel":
+          await request(
+            `${path}/${change.kind}/${change.effectiveFrom}`,
+            "DELETE"
+          )
+      }
+      return { code }
+    },
+    // A name or manager also shows on other records, so all of them reload.
+    // After a new number, there is nothing left to load under the old code.
+    onSuccess: (saved) =>
+      queryClient.invalidateQueries({
+        predicate: ({ queryKey: [kind, id] }) =>
+          saved.code === code || kind !== "employee" || id !== code,
+      }),
+  })
+}
+
+/** The words to show under a field, if the server refused that field. */
+export function fieldProblem(
+  error: Error | null,
+  field: string,
+  words: string
+): string | null {
+  return error instanceof Refused && error.fields.includes(field) ? words : null
 }

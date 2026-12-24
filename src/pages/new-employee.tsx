@@ -3,10 +3,10 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 
 import { FormField } from "@/components/form-field"
+import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
+import { JobFields, readJobFields } from "@/components/job-fields"
 import { LoadProblem } from "@/components/load-problem"
-import { SearchSelect } from "@/components/search-select"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   InputGroup,
@@ -25,10 +25,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 import {
   employeesQuery,
   newEmployeeOptionsQuery,
+  fieldProblem,
   Refused,
   useAddEmployee,
 } from "@/lib/api"
-import { employmentTypeLabels } from "@/lib/labels"
 import { statuses } from "@/lib/status"
 import {
   employeeCodePrefix,
@@ -36,23 +36,15 @@ import {
   parseEmployeeNumber,
 } from "../../shared/employee-code"
 import type {
-  Choice,
   EmployeeSummary,
   NewEmployee,
   NewEmployeeOptions,
 } from "../../shared/employees"
-import { employmentTypes } from "../../shared/employment"
 
-const typeItems = employmentTypes.map((value) => ({
-  value,
-  label: employmentTypeLabels[value],
-}))
 const statusItems = (["probation", "confirmed"] as const).map((value) => ({
   value,
   label: statuses[value].label,
 }))
-
-const asOption = ({ id, name }: Choice) => ({ value: id, label: name })
 
 export function NewEmployeePage() {
   const options = useQuery(newEmployeeOptionsQuery)
@@ -88,7 +80,7 @@ function NewEmployeeForm({
   const [number, setNumber] = useState(suggestedNumber)
 
   const refused = (field: keyof NewEmployee, problem: string) =>
-    error instanceof Refused && error.fields.includes(field) ? problem : null
+    fieldProblem(error, field, problem)
 
   function problemWithNumber() {
     const parsed = parseEmployeeNumber(number)
@@ -115,11 +107,7 @@ function NewEmployeeForm({
         companyEmail: text("companyEmail"),
         primaryMobile: text("primaryMobile"),
         joiningDate: text("joiningDate"),
-        departmentId: text("departmentId"),
-        designationId: text("designationId"),
-        managerId: text("managerId") || null,
-        locationId: text("locationId") || null,
-        employmentType: text("employmentType") as NewEmployee["employmentType"],
+        ...readJobFields(form),
         status: text("status") as NewEmployee["status"],
       },
       { onSuccess: ({ code }) => void navigate(`/employees/${code}`) }
@@ -208,73 +196,7 @@ function NewEmployeeForm({
       </FormSection>
 
       <FormSection title="Job">
-        <FormField
-          id="departmentId"
-          label="Department"
-          problem={refused("departmentId", "Choose a department.")}
-        >
-          <SearchSelect
-            id="departmentId"
-            options={options.departments.map(asOption)}
-            placeholder="Search departments"
-            required
-          />
-        </FormField>
-        <FormField
-          id="designationId"
-          label="Designation"
-          problem={refused("designationId", "Choose a designation.")}
-        >
-          <SearchSelect
-            id="designationId"
-            options={options.designations.map(asOption)}
-            placeholder="Search designations"
-            required
-          />
-        </FormField>
-        <FormField
-          id="managerId"
-          label="Reporting manager"
-          problem={refused("managerId", "Choose someone from the list.")}
-        >
-          <SearchSelect
-            id="managerId"
-            options={everyone
-              .filter((person) => person.status !== "left")
-              .map((person) => ({
-                value: person.id,
-                label: person.fullName,
-                detail: person.code,
-              }))}
-            people
-            placeholder="Search people"
-          />
-        </FormField>
-        <FormField
-          id="locationId"
-          label="Work location"
-          problem={refused("locationId", "Choose a location from the list.")}
-        >
-          <SearchSelect
-            id="locationId"
-            options={options.locations.map(asOption)}
-            placeholder="Search locations"
-          />
-        </FormField>
-        <FormField id="employmentType" label="Employment type">
-          <Select name="employmentType" items={typeItems} required>
-            <SelectTrigger id="employmentType" className="w-full">
-              <SelectValue placeholder="Choose a type" />
-            </SelectTrigger>
-            <SelectContent>
-              {typeItems.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormField>
+        <JobFields options={options} everyone={everyone} error={error} />
         <FormField id="status" label="Status">
           <Select name="status" items={statusItems} required>
             <SelectTrigger id="status" className="w-full">
@@ -298,17 +220,7 @@ function NewEmployeeForm({
         </FormField>
       </FormSection>
 
-      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-        <p role="alert" className="text-sm text-destructive">
-          {error &&
-            (error instanceof Refused
-              ? "Not saved. Check the marked fields."
-              : "Not saved. Check your connection, then try again.")}
-        </p>
-        <Button type="submit" disabled={isPending}>
-          Add employee
-        </Button>
-      </div>
+      <FormFooter label="Add employee" error={error} isPending={isPending} />
     </form>
   )
 }
