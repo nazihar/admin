@@ -328,7 +328,10 @@ test("a custom field appears on the record", async ({ page }, testInfo) => {
   await page.getByLabel(name).click()
   await page.getByRole("option", { name: "Large" }).click()
   await page.getByRole("button", { name: "Save changes" }).click()
-  await expect(page).toHaveURL(record)
+  // The address changes just before the form, which also says "Large", closes.
+  await expect(
+    page.getByRole("link", { name: "Edit: More details" })
+  ).toBeVisible()
   await expect(page.getByText("Large", { exact: true })).toBeVisible()
 })
 
