@@ -41,6 +41,7 @@ import { getHome } from "./home"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
 import { getBalanceSheet, importBalances } from "./leave-import"
+import { getAttendanceMonth, getAttendanceTeam } from "./attendance"
 import {
   addShift,
   cancelShiftTimes,
@@ -293,6 +294,15 @@ export function createApp({ identify, openDatabase }: Services) {
   app.post("/employees/:code/leave", async (c) => {
     await correctBalance(editing(c), await input(c))
     return c.body(null, 204)
+  })
+
+  app.get("/employees/:code/attendance", async (c) =>
+    c.json(await getAttendanceMonth(editing(c), c.req.query()))
+  )
+
+  app.get("/attendance", async (c) => {
+    const { db, actor, today } = c.var
+    return c.json(await getAttendanceTeam(db, actor, today, c.req.query()))
   })
 
   app.get("/leave-settings", async (c) => {

@@ -25,6 +25,7 @@ import type { ActivityPage } from "../../shared/activity"
 import type { CustomField } from "../../shared/custom-fields"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
+import type { AttendanceMonth, AttendanceTeam } from "../../shared/attendance"
 import type {
   AttendanceSettings,
   Shift,
@@ -343,6 +344,21 @@ export function useChangeLeaveSettings() {
       ]),
   })
 }
+
+export const attendanceMonthQuery = (code: string, month: string) =>
+  queryOptions({
+    queryKey: ["attendance", code, month],
+    queryFn: () =>
+      request<AttendanceMonth>(
+        `/employees/${encodeURIComponent(code)}/attendance?month=${month}`
+      ),
+  })
+
+export const attendanceTeamQuery = (date: string) =>
+  queryOptions({
+    queryKey: ["attendance", "team", date],
+    queryFn: () => request<AttendanceTeam>(`/attendance?date=${date}`),
+  })
 
 export const attendanceSettingsQuery = queryOptions({
   queryKey: ["attendance-settings"],

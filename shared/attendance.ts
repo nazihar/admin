@@ -1,0 +1,134 @@
+import type { ShiftTimes } from "./attendance-settings"
+import type { PersonLink } from "./employees"
+import type { HalfDay } from "./leave-days"
+
+/**
+ * What a day came to. "missing" has only one punch, so the hours are unknown.
+ * "open" can't be judged yet, because its punches may still come.
+ */
+export const dayResults = [
+  "present",
+  "half",
+  "absent",
+  "missing",
+  "leave",
+  "holiday",
+  "weekend",
+  "open",
+] as const
+export type DayResult = (typeof dayResults)[number]
+
+export type AttendanceDay = {
+  date: string
+  result: DayResult
+  /** Such as "08:59". The last one is empty when there was only one punch. */
+  firstAt: string | null
+  lastAt: string | null
+  /** Minutes after the start of the shift, if that is late. */
+  lateMinutes: number | null
+  /** Minutes from the first punch to the last. */
+  minutes: number | null
+  /** Approved leave on this day. */
+  leave: { typeName: string; halfDay: HalfDay | null } | null
+  holiday: string | null
+}
+
+/** Days of each kind. Halves are possible. */
+export type AttendanceTotals = {
+  present: number
+  absent: number
+  leave: number
+  missing: number
+  late: number
+}
+
+export type AttendanceMonth = {
+  employee: PersonLink
+  month: string
+  /** The working hours on the last of these days. */
+  shift: { name: string } & ShiftTimes
+  /** Newest first, without days in the future or outside the employment. */
+  days: AttendanceDay[]
+  totals: AttendanceTotals
+  /** Whether the person looking can also see other people's days. */
+  hasTeam: boolean
+}
+
+export type AttendanceTeam = {
+  date: string
+  people: { employee: PersonLink; day: AttendanceDay }[]
+}
+
+/** Punches this close together are one visit to the device. */
+const samePunchMinutes = 5
+
+export const minutesOf = (clock: string) =>
+  Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
+
+export function judgeDay({
+  date,
+  firstAt,
+  lastAt,
+  times,
+  leave,
+  holiday,
+  isWeekend,
+  isOpen,
+}: Pick<AttendanceDay, "date" | "firstAt" | "leave" | "holiday"> & {
+  lastAt: string | null
+  times: ShiftTimes
+  isWeekend: boolean
+  /** More punches may still come for this day. */
+  isOpen: boolean
+}): AttendanceDay {
+  const spent = firstAt && lastAt ? minutesOf(lastAt) - minutesOf(firstAt) : 0
+  const minutes = spent >= samePunchMinutes ? spent : null
+  const isWorkday = !isWeekend && holiday === null
+  const isFullLeave = leave !== null && leave.halfDay === null
+
+  // Someone with the morning off comes later, so that is not late.
+  const late =
+    firstAt && isWorkday && !isFullLeave && leave?.halfDay !== "morning"
+      ? minutesOf(firstAt) - minutesOf(times.startsAt)
+      : 0
+
+  function result(): DayResult {
+    if (isFullLeave) return "leave"
+    if (holiday !== null) return "holiday"
+    if (isWeekend) return "weekend"
+    if (isOpen) return "open"
+    if (firstAt === null) return "absent"
+    if (minutes === null) return "missing"
+    // With half a day of leave, only the other half was left to work.
+    return leave || minutes >= times.fullDayHours * 60 ? "present" : "half"
+  }
+
+  return {
+    date,
+    result: result(),
+    firstAt,
+    lastAt: minutes === null ? null : lastAt,
+    lateMinutes: late > times.graceMinutes ? late : null,
+    minutes,
+    leave,
+    holiday,
+  }
+}
+
+export function addUp(days: AttendanceDay[]): AttendanceTotals {
+  const totals = { present: 0, absent: 0, leave: 0, missing: 0, late: 0 }
+  for (const { result, leave, lateMinutes } of days) {
+    if (result === "leave") totals.leave += 1
+    if (result === "half") {
+      totals.present += 0.5
+      totals.absent += 0.5
+    }
+    if (result === "present" || result === "absent" || result === "missing") {
+      // The other half of the day is leave.
+      totals[result] += leave ? 0.5 : 1
+      if (leave) totals.leave += 0.5
+    }
+    if (lateMinutes !== null) totals.late += 1
+  }
+  return totals
+}
