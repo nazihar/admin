@@ -43,6 +43,18 @@ export const employmentStatusEnum = pgEnum("employment_status", [
   "left",
 ])
 
+export const requestKindEnum = pgEnum("request_kind", [
+  "profile_change",
+  "leave",
+  "attendance_correction",
+])
+export const requestStatusEnum = pgEnum("request_status", [
+  "pending",
+  "approved",
+  "refused",
+  "withdrawn",
+])
+
 // Lists HR can change in settings. Entries are switched off, never deleted.
 
 export const departments = pgTable("departments", {
@@ -294,6 +306,50 @@ export const userRoles = pgTable(
     role: roleEnum().notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.role] })]
+)
+
+/**
+ * One flow for everything that needs approval. "before" and "after" can hold
+ * private details, so only the requester and the people who may decide see them.
+ */
+export const requests = pgTable(
+  "requests",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    kind: requestKindEnum().notNull(),
+    status: requestStatusEnum().notNull().default("pending"),
+    /** The employee the request is about, who is also the one who sent it. */
+    employeeId: employeeId(),
+    /** For a profile change: the section of the record. */
+    section: text(),
+    before: jsonb().$type<Record<string, unknown>>().notNull(),
+    after: jsonb().$type<Record<string, unknown>>().notNull(),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    reason: text(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("requests_status_idx").on(table.status, table.createdAt),
+    index("requests_employee_idx").on(table.employeeId, table.createdAt),
+    uniqueIndex("requests_one_pending_change_key")
+      .on(table.employeeId, table.section)
+      .where(
+        sql`${table.kind} = 'profile_change' and ${table.status} = 'pending'`
+      ),
+    check(
+      "requests_profile_change_section",
+      sql`(${table.kind} = 'profile_change') = (${table.section} is not null)`
+    ),
+    check(
+      "requests_decision_recorded",
+      sql`(${table.status} in ('approved', 'refused')) = (${table.decidedBy} is not null and ${table.decidedAt} is not null)`
+    ),
+    check(
+      "requests_refusal_has_reason",
+      sql`${table.status} <> 'refused' or length(trim(coalesce(${table.reason}, ''))) > 0`
+    ),
+  ]
 )
 
 /**
