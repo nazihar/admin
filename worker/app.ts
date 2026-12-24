@@ -50,6 +50,14 @@ import {
   getNewEmployeeOptions,
   listEmployees,
 } from "./employees"
+import {
+  addEquipment,
+  changeEquipment,
+  getEquipment,
+  giveEquipment,
+  listEquipment,
+  takeEquipmentBack,
+} from "./equipment"
 import { exportEmployees } from "./export"
 import { getHome } from "./home"
 import { importEmployees } from "./import"
@@ -446,6 +454,31 @@ export function createApp({ identify, openDatabase }: Services) {
 
   app.post("/checklists/:id/tasks", async (c) => {
     await addTask(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/equipment", async (c) => c.json(await listEquipment(c.var)))
+
+  app.post("/equipment", async (c) =>
+    c.json({ id: await addEquipment(c.var, await input(c)) }, 201)
+  )
+
+  app.get("/equipment/:id", async (c) =>
+    c.json(await getEquipment(c.var, idOf(c)))
+  )
+
+  app.patch("/equipment/:id", async (c) => {
+    await changeEquipment(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/equipment/:id/give", async (c) => {
+    await giveEquipment(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/equipment/:id/return", async (c) => {
+    await takeEquipmentBack(c.var, idOf(c), await input(c))
     return c.body(null, 204)
   })
 

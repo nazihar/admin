@@ -77,6 +77,11 @@ const words: Record<ListName, { title: string; one: string; example: string }> =
       one: "location",
       example: "Such as Chattogram office",
     },
+    equipmentTypes: {
+      title: "Equipment types",
+      one: "equipment type",
+      example: "Such as Headphones",
+    },
   }
 
 function problemWith(error: Error | null): string | null {

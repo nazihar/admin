@@ -27,6 +27,13 @@ import { CustomFieldPage } from "@/pages/custom-field"
 import { EditRecordPage } from "@/pages/edit-record"
 import { EmployeePage } from "@/pages/employee"
 import { EmployeesPage } from "@/pages/employees"
+import { EquipmentPage } from "@/pages/equipment"
+import {
+  EquipmentFormPage,
+  GiveEquipmentPage,
+  ReturnEquipmentPage,
+} from "@/pages/equipment-forms"
+import { EquipmentListPage } from "@/pages/equipment-list"
 import { ExportEmployeesPage } from "@/pages/export-employees"
 import { HomePage } from "@/pages/home"
 import { ImportEmployeesPage } from "@/pages/import-employees"
@@ -88,6 +95,15 @@ export function App() {
               element={<MoveChecklistPage />}
             />
             <Route path="/checklists/:id/tasks/new" element={<NewTaskPage />} />
+            <Route path="/equipment" element={<EquipmentListPage />} />
+            <Route path="/equipment/new" element={<EquipmentFormPage />} />
+            <Route path="/equipment/:id" element={<EquipmentPage />} />
+            <Route path="/equipment/:id/edit" element={<EquipmentFormPage />} />
+            <Route path="/equipment/:id/give" element={<GiveEquipmentPage />} />
+            <Route
+              path="/equipment/:id/return"
+              element={<ReturnEquipmentPage />}
+            />
             <Route path="/tasks/:id" element={<TaskPage />} />
             <Route path="/tasks/:id/edit" element={<EditTaskPage />} />
             <Route path="/requests" element={<RequestsPage />} />

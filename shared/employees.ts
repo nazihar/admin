@@ -9,6 +9,7 @@ import {
   type EmploymentStatus,
   type EmploymentType,
 } from "./employment"
+import type { HeldEquipment } from "./equipment"
 import type { Lists } from "./lists"
 import type { OfficialIdField } from "./official-ids"
 import { optionalText, phone } from "./profile"
@@ -114,6 +115,8 @@ export type EmployeeRecord = {
   hrNotes?: HrNote[]
   /** Only HR gets this, like the notes. */
   attendanceSetup?: AttendanceSetup
+  /** What this person has from the company now. */
+  equipment?: HeldEquipment[]
   /** HR's own fields. The employee gets only the ones opened to them. */
   customFields?: CustomAnswer[]
 }

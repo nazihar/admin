@@ -1,4 +1,4 @@
-import type { ListName } from "./lists"
+import type { JobListName } from "./lists"
 
 /** Enough for this office, and small enough for one request on a free plan. */
 export const mostImported = 300
@@ -14,7 +14,7 @@ export type ImportProblem = {
 export type ImportResult = {
   problems: ImportProblem[]
   /** Names that are not in HR's lists yet. Importing adds them. */
-  newNames: Record<ListName, string[]>
+  newNames: Record<JobListName, string[]>
   /** Whether the people were added, or only checked. */
   added: boolean
 }

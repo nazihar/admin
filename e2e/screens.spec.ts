@@ -55,6 +55,8 @@ for (const path of [
   "/employees/NZ-0008/edit/note",
   "/employees/NZ-0008/leave",
   "/employees/NZ-0008/leave/correct",
+  "/equipment",
+  "/equipment/new",
   "/checklists",
   "/checklists/new",
   "/settings/checklists",
@@ -1043,4 +1045,48 @@ test("a checklist for someone who leaves", async ({
     .getByRole("button", { name: "Cancel checklist" })
     .click()
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible()
+})
+
+test("giving equipment to someone and taking it back", async ({
+  page,
+}, testInfo) => {
+  const { name: width } = testInfo.project
+  const name = `Sample laptop from the ${width}`
+  await page.goto("/equipment")
+  await page.getByRole("link", { name: "Add equipment" }).click()
+  await page.getByLabel("Name", { exact: true }).fill(name)
+  await page.getByLabel("Type", { exact: true }).fill("Lap")
+  await page.getByRole("option", { name: "Laptop" }).click()
+  await page.getByLabel("Sticker number").fill(`IT-${width}`)
+  await page.getByRole("button", { name: "Add equipment" }).click()
+  await expect(page.getByText("Available", { exact: true })).toBeVisible()
+
+  await page.getByRole("link", { name: "Give to someone" }).click()
+  await page.getByLabel("Person", { exact: true }).fill("Hasan")
+  await page.getByRole("option", { name: /Hasan/ }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Give", exact: true }).click()
+  await expect(page.getByText("Given out", { exact: true })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await page.getByRole("link", { name: /Hasan/ }).click()
+  await page.getByRole("link", { name: new RegExp(name) }).click()
+  await page.getByRole("link", { name: "Take back" }).click()
+  await page.getByLabel("Note").fill("In good order")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Take back" }).click()
+  await expect(page.getByText("In good order")).toBeVisible()
+
+  await page.getByRole("link", { name: "Edit" }).click()
+  await page.getByRole("checkbox", { name: "In use" }).click()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByText("Not in use", { exact: true })).toBeVisible()
+
+  await page
+    .getByRole("navigation", { name: "breadcrumb" })
+    .getByRole("link", { name: "Equipment" })
+    .click()
+  await page.getByLabel("Search equipment").fill(`IT-${width}`)
+  await expect(page.getByText("1 item", { exact: true })).toBeVisible()
+  await expectNoSidewaysScroll(page)
 })

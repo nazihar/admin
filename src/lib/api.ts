@@ -44,6 +44,11 @@ import type {
   LeaveImportResult,
 } from "../../shared/leave-import"
 import type { LeaveSettings, LeaveType } from "../../shared/leave-settings"
+import type {
+  EquipmentDetails,
+  EquipmentSummary,
+  EquipmentValues,
+} from "../../shared/equipment"
 import type { ListName, Lists } from "../../shared/lists"
 import type {
   OfficialIdChanges,
@@ -477,6 +482,45 @@ export function useRemoveTask(id: string) {
           exact: true,
         }),
       ]),
+  })
+}
+
+export const equipmentListQuery = queryOptions({
+  queryKey: ["equipment"],
+  queryFn: () => request<EquipmentSummary[]>("/equipment"),
+})
+
+export const equipmentQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["equipment", id],
+    queryFn: () =>
+      request<EquipmentDetails>(`/equipment/${encodeURIComponent(id)}`),
+  })
+
+/** Without an ID, it adds new equipment. */
+export function useSaveEquipment(id: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (values: EquipmentValues) => {
+      if (!id) return request<{ id: string }>("/equipment", "POST", values)
+      await request<void>(`/equipment/${id}`, "PATCH", values)
+      return { id }
+    },
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
+type EquipmentMove =
+  | { type: "give"; values: { person: string; date: string } }
+  | { type: "return"; values: { date: string; note: string | null } }
+
+export function useMoveEquipment(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ type, values }: EquipmentMove) =>
+      request<void>(`/equipment/${id}/${type}`, "POST", values),
+    // It also shows on records and checklists.
+    onSuccess: () => queryClient.invalidateQueries(),
   })
 }
 
