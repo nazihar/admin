@@ -55,6 +55,8 @@ for (const path of [
   "/employees/NZ-0008/edit/note",
   "/employees/NZ-0008/leave",
   "/employees/NZ-0008/leave/correct",
+  "/settings/checklists",
+  "/settings/checklists/new/leaving",
   "/leave",
   "/leave/new",
   "/leave/calendar",
@@ -901,7 +903,7 @@ test("asking to correct a day, and the manager deciding", async ({
   await signInAs(6)
   await page.goto("/attendance")
   await page.getByRole("link", { name: "Ask for a change" }).click()
-  await page.getByLabel("Day").fill(date)
+  await page.getByLabel("Day", { exact: true }).fill(date)
   await page.getByLabel("Started at").fill("09:00")
   await page.getByLabel("Finished at").fill("17:30")
   await page.getByLabel("Reason").fill("The device was off")
@@ -942,4 +944,36 @@ test("the monthly attendance report", async ({ page }) => {
   )
   expect(headers.slice(0, 3)).toEqual(["Employee ID", "Full name", "Present"])
   expect(first[0]).toBe("NZ-0001")
+})
+
+test("changing the usual tasks for joining and leaving", async ({
+  page,
+}, testInfo) => {
+  const title = `Return the ${testInfo.project.name} key`
+  await page.goto("/settings")
+  await page.getByRole("link", { name: /Joining and leaving/ }).click()
+  await page
+    .getByRole("group", { name: "When someone leaves" })
+    .getByRole("link", { name: "Add task" })
+    .click()
+  await page.getByLabel("Task", { exact: true }).fill(title)
+  await page.getByLabel("Who does it").click()
+  await page.getByRole("option", { name: "A certain person" }).click()
+  await page.getByLabel("Person", { exact: true }).fill("Farid")
+  await page.getByRole("option", { name: /Farid Specimen/ }).click()
+  await page.getByRole("combobox", { name: "When" }).click()
+  await page.getByRole("option", { name: "Before the last day" }).click()
+  await page.getByLabel("Days before").fill("2")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Add task" }).click()
+
+  const task = page.getByRole("link", { name: new RegExp(title) })
+  await expect(task).toContainText("2 days before the last day")
+  await expect(task).toContainText("Farid Specimen")
+  await expectNoSidewaysScroll(page)
+
+  await task.click()
+  await page.getByRole("checkbox", { name: "In use" }).click()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(task).toContainText("Off")
 })

@@ -42,6 +42,24 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { fieldProblem, listsQuery, Refused, useChangeList } from "@/lib/api"
 import { listNames, type ListEntry, type ListName } from "../../shared/lists"
 
+const parts = [
+  {
+    to: "/settings/leave",
+    title: "Leave",
+    about: "Leave types, weekend and holidays",
+  },
+  {
+    to: "/settings/attendance",
+    title: "Attendance",
+    about: "Shifts and working hours",
+  },
+  {
+    to: "/settings/checklists",
+    title: "Joining and leaving",
+    about: "The usual tasks for each",
+  },
+]
+
 const words: Record<ListName, { title: string; one: string; example: string }> =
   {
     departments: {
@@ -81,24 +99,17 @@ export function SettingsPage() {
   }
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Item variant="outline" render={<Link to="/settings/leave" />}>
-        <ItemContent>
-          <ItemTitle>Leave</ItemTitle>
-          <ItemDescription>Leave types, weekend and holidays</ItemDescription>
-        </ItemContent>
-        <ItemActions>
-          <ChevronRightIcon className="size-4" />
-        </ItemActions>
-      </Item>
-      <Item variant="outline" render={<Link to="/settings/attendance" />}>
-        <ItemContent>
-          <ItemTitle>Attendance</ItemTitle>
-          <ItemDescription>Shifts and working hours</ItemDescription>
-        </ItemContent>
-        <ItemActions>
-          <ChevronRightIcon className="size-4" />
-        </ItemActions>
-      </Item>
+      {parts.map(({ to, title, about }) => (
+        <Item key={to} variant="outline" render={<Link to={to} />}>
+          <ItemContent>
+            <ItemTitle>{title}</ItemTitle>
+            <ItemDescription>{about}</ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <ChevronRightIcon className="size-4" />
+          </ItemActions>
+        </Item>
+      ))}
       {listNames.map((list) => (
         <ListCard key={list} list={list} entries={lists[list]} />
       ))}

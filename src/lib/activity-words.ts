@@ -58,6 +58,8 @@ const actionWords: Record<ActivityAction, string> = {
   "shift.added": "Added a shift",
   "shift.changed": "Changed a shift",
   "attendance_settings.changed": "Changed the attendance settings",
+  "usual_task.added": "Added a usual task for joining or leaving",
+  "usual_task.changed": "Changed a usual task for joining or leaving",
 }
 
 const names: Record<string, string> = {

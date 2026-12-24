@@ -9,7 +9,11 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-const parents = { leave: "Leave", attendance: "Attendance" }
+const parents = {
+  leave: "Leave",
+  attendance: "Attendance",
+  checklists: "Joining and leaving",
+}
 
 /** The way back to the settings, through the part it belongs to. */
 export function SettingsBreadcrumb({
