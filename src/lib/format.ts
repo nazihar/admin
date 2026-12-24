@@ -1,4 +1,4 @@
-import { officeToday } from "../../shared/today"
+import { officeTimeZone, officeToday } from "../../shared/today"
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -15,4 +15,19 @@ export function formatDate(date: string): string {
 /** The day of a moment in time, as it was at the office. */
 export function formatDay(moment: string): string {
   return formatDate(officeToday(new Date(moment)))
+}
+
+const momentFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: officeTimeZone,
+})
+
+/** A moment with its time, as it was at the office. */
+export function formatMoment(moment: string): string {
+  return momentFormat.format(new Date(moment))
 }

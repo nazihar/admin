@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import {
+  HistoryIcon,
   HouseIcon,
   InboxIcon,
   KeyRoundIcon,
@@ -43,6 +44,11 @@ function linksFor({ roles }: Me) {
       to: "/users",
       label: "Users",
       icon: KeyRoundIcon,
+    },
+    roles.includes("admin") && {
+      to: "/activity",
+      label: "Activity",
+      icon: HistoryIcon,
     },
     isHr && { to: "/settings", label: "Settings", icon: SettingsIcon },
   ]

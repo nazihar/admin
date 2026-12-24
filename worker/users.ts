@@ -4,17 +4,13 @@ import { z } from "zod"
 import { activityLog, employees, userRoles, users } from "../db/schema"
 import type { LoginState, UserEntry } from "../shared/users"
 import { roles } from "../shared/users"
-import type { Actor } from "./actor"
+import { requireAdmin, type Actor } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 
 type Context = { db: Database; actor: Actor; today: string }
-
-function requireAdmin(actor: Actor): void {
-  if (!actor.roles.includes("admin")) throw new Refusal("not_allowed")
-}
 
 function loginState(
   user: Pick<typeof users.$inferSelect, "authUserId" | "disabledAt"> | null

@@ -1,0 +1,69 @@
+import {
+  type ActivityAction,
+  type ActivityEntry,
+  type ActivityKind,
+} from "../../shared/activity"
+import { officialIdLabels, roleLabels } from "./labels"
+import { recordForms } from "./record-fields"
+
+export const activityKindLabels: Record<ActivityKind, string> = {
+  looked: "Looked at details",
+  records: "Records",
+  requests: "Requests",
+  logins: "Logins and roles",
+  settings: "Settings",
+}
+
+const actionWords: Record<ActivityAction, string> = {
+  "employee.viewed": "Opened private details",
+  "official_id.revealed": "Showed an ID number",
+  "request.viewed": "Opened a request",
+  "employee.added": "Added the employee",
+  "employee.edited": "Changed the record",
+  "job.changed": "Saved a job change",
+  "job.change_cancelled": "Cancelled a planned job change",
+  "status.changed": "Saved a status change",
+  "status.change_cancelled": "Cancelled a planned status change",
+  "consent.added": "Added a consent",
+  "consent.withdrawn": "Withdrew a consent",
+  "hr_note.added": "Added an HR note",
+  "request.sent": "Sent a request",
+  "request.withdrawn": "Withdrew a request",
+  "request.approved": "Approved a request",
+  "request.refused": "Refused a request",
+  "user.invited": "Gave a login",
+  "user.disabled": "Switched off the login",
+  "user.enabled": "Switched on the login",
+  "user.roles_changed": "Changed the roles",
+  "list.added": "Added to a list",
+  "list.changed": "Changed a list",
+}
+
+const names: Record<string, string> = {
+  ...Object.fromEntries(
+    Object.values(recordForms).flatMap(({ fields }) =>
+      fields.map(({ name, label }) => [name, label])
+    )
+  ),
+  ...officialIdLabels,
+  ...roleLabels,
+  personalContact: "Personal contact",
+  personal: "Personal details",
+  background: "Background",
+  emergencyContacts: "Emergency contacts",
+  departments: "Departments",
+  designations: "Designations",
+  locations: "Locations",
+}
+
+/** Such as "Changed the record: Full name, Work phone". */
+export function describeActivity({
+  action,
+  about,
+}: Pick<ActivityEntry, "action" | "about">): string {
+  const words = actionWords[action]
+  if (about.length > 0) {
+    return `${words}: ${about.map((name) => names[name] ?? name).join(", ")}`
+  }
+  return action === "user.roles_changed" ? `${words}: None` : words
+}

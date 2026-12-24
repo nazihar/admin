@@ -1,0 +1,55 @@
+import type { PersonLink } from "./employees"
+
+/** The groups that the activity log can be filtered by. */
+export const activityKinds = [
+  "looked",
+  "records",
+  "requests",
+  "logins",
+  "settings",
+] as const
+export type ActivityKind = (typeof activityKinds)[number]
+
+export const activityActions = {
+  "employee.viewed": "looked",
+  "official_id.revealed": "looked",
+  "request.viewed": "looked",
+  "employee.added": "records",
+  "employee.edited": "records",
+  "job.changed": "records",
+  "job.change_cancelled": "records",
+  "status.changed": "records",
+  "status.change_cancelled": "records",
+  "consent.added": "records",
+  "consent.withdrawn": "records",
+  "hr_note.added": "records",
+  "request.sent": "requests",
+  "request.withdrawn": "requests",
+  "request.approved": "requests",
+  "request.refused": "requests",
+  "user.invited": "logins",
+  "user.disabled": "logins",
+  "user.enabled": "logins",
+  "user.roles_changed": "logins",
+  "list.added": "settings",
+  "list.changed": "settings",
+} as const satisfies Record<string, ActivityKind>
+export type ActivityAction = keyof typeof activityActions
+
+export type ActivityEntry = {
+  id: number
+  at: string
+  /** Empty for work the system did by itself. */
+  actor: string | null
+  action: ActivityAction
+  /** Whose record or login it was. */
+  employee: PersonLink | null
+  /** Names of the fields, sections or roles involved, never their values. */
+  about: string[]
+}
+
+export type ActivityPage = {
+  entries: ActivityEntry[]
+  /** Ask for entries before this one to go further back. */
+  before: number | null
+}

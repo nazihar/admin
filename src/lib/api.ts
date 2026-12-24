@@ -1,4 +1,5 @@
 import {
+  infiniteQueryOptions,
   QueryClient,
   queryOptions,
   useMutation,
@@ -20,6 +21,7 @@ import type {
   NewEmployee,
   NewEmployeeOptions,
 } from "../../shared/employees"
+import type { ActivityPage } from "../../shared/activity"
 import type { Home } from "../../shared/home"
 import type { ListName, Lists } from "../../shared/lists"
 import type {
@@ -166,6 +168,20 @@ export const usersQuery = queryOptions({
   queryKey: ["users"],
   queryFn: () => request<UserEntry[]>("/users"),
 })
+
+export const activityQuery = (kinds: string[]) =>
+  infiniteQueryOptions({
+    queryKey: ["activity", kinds],
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams(kinds.map((kind) => ["kind", kind]))
+      if (pageParam) query.set("before", String(pageParam))
+      return request<ActivityPage>(`/activity?${query}`)
+    },
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) => page.before,
+    // A log should show what just happened.
+    staleTime: 0,
+  })
 
 type UserChange =
   { type: "giveLogin" } | { type: "change"; disabled?: boolean; roles?: Role[] }
