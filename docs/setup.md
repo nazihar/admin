@@ -1,0 +1,34 @@
+# Connecting the accounts
+
+Do these steps once. They connect the **test site** only. Production is connected later, before the first release.
+
+Never paste a key or a connection string into a chat, an issue or a pull request. They go only into [GitHub's secrets](https://github.com/nazihar/admin/settings/secrets/actions).
+
+## 1. Cloudflare
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open **Workers & Pages**. If it asks you to choose a `workers.dev` name, choose one. It becomes part of the test site's address.
+2. Copy the **Account ID** shown there.
+3. Open **Account settings**, **Access management**, **Account API tokens**, then **Create token**.
+4. Name it `github-admin`. Start from scratch with an **Account policy**, and allow only:
+   - **Workers Scripts**: read and write
+   - **Workers KV Storage**: read and write
+5. Create the token and copy it. It is shown once.
+
+## 2. Neon
+
+1. In the [Neon console](https://console.neon.tech), create a project named `admin-test` in **AWS Asia Pacific (Singapore)**.
+2. In that project, open **Auth** (it may be called **Better Auth**) and enable it. Copy the **Base URL**. If Neon says sign-in isn't available in Singapore, stop and say so before choosing another region.
+3. Open **Connect** and copy the connection string.
+
+## 3. GitHub
+
+Add these four [repository secrets](https://github.com/nazihar/admin/settings/secrets/actions) with **New repository secret**:
+
+| Name                    | Value                              |
+| ----------------------- | ---------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account ID          |
+| `CLOUDFLARE_API_TOKEN`  | The Cloudflare token               |
+| `TEST_DATABASE_URL`     | The `admin-test` connection string |
+| `TEST_NEON_AUTH_URL`    | The `admin-test` Auth base URL     |
+
+If a key is ever exposed, delete it in Cloudflare or reset it in Neon, then save the new one here.
