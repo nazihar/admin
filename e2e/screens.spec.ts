@@ -403,6 +403,13 @@ test("an admin switches a login off and on, and gives a role", async ({
   await expectNoSidewaysScroll(page)
   await page.reload()
   await expect(page.getByRole("checkbox", { name: "Admin" })).toBeChecked()
+
+  await page.goto("/activity")
+  await expect(page.getByText("Changed the roles: Admin").first()).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Kind" }).click()
+  await page.getByRole("option", { name: "Settings" }).click()
+  await expect(page.getByText("Changed the roles: Admin")).toHaveCount(0)
 })
 
 test("moving around with the menu", async ({ page }, testInfo) => {

@@ -22,8 +22,8 @@ import { cn } from "@/lib/utils"
 type Option = {
   value: string
   label: string
-  /** How many rows the option would show. */
-  count: number
+  /** How many rows the option would show, when that is known. */
+  count?: number
   /** Colors for the badge, when the option has its own. */
   badgeClassName?: string
 }

@@ -43,3 +43,7 @@ export async function findActor(
 export function requireHr(actor: Actor): void {
   if (!actor.roles.includes("hr")) throw new Refusal("not_allowed")
 }
+
+export function requireAdmin(actor: Actor): void {
+  if (!actor.roles.includes("admin")) throw new Refusal("not_allowed")
+}
