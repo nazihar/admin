@@ -1,0 +1,239 @@
+import type { SheetData } from "read-excel-file/universal-single-thread"
+
+import {
+  employeeCodePrefix,
+  parseEmployeeNumber,
+} from "../../shared/employee-code"
+import { employmentTypes } from "../../shared/employment"
+import type { ImportProblem } from "../../shared/import-result"
+import { employmentTypeLabels } from "./labels"
+import { recordForms } from "./record-fields"
+import { statuses } from "./status"
+
+type Column = {
+  field: string
+  header: string
+  required?: boolean
+  kind: "text" | "tel" | "date" | "code" | "choice"
+  /** For the second sheet of the template. */
+  help: string
+  /** The value to send for each answer, in small letters. */
+  choices?: Record<string, string>
+}
+
+const choicesFrom = (entries: [value: string, label: string][]) =>
+  Object.fromEntries(
+    entries.map(([value, label]) => [label.toLowerCase(), value])
+  )
+const listed = (labels: string[]) => `One of: ${labels.join(", ")}`
+
+const importedStatuses = ["probation", "confirmed", "notice"] as const
+const dateHelp = "A date, such as 31/12/2025 (day first)"
+
+const mainColumns: Column[] = [
+  {
+    field: "number",
+    header: "Employee ID",
+    required: true,
+    kind: "code",
+    help: "Such as NZ-0001, or only the number",
+  },
+  {
+    field: "fullName",
+    header: "Full name",
+    required: true,
+    kind: "text",
+    help: "As written on the NID",
+  },
+  {
+    field: "nameBangla",
+    header: "Name in Bangla",
+    kind: "text",
+    help: "The name in Bangla letters",
+  },
+  {
+    field: "companyEmail",
+    header: "Company email",
+    required: true,
+    kind: "text",
+    help: "Different for each person, because they sign in with it",
+  },
+  {
+    field: "primaryMobile",
+    header: "Primary mobile",
+    required: true,
+    kind: "tel",
+    help: "Such as 01000 000000",
+  },
+  {
+    field: "joiningDate",
+    header: "Joining date",
+    required: true,
+    kind: "date",
+    help: dateHelp,
+  },
+  {
+    field: "department",
+    header: "Department",
+    required: true,
+    kind: "text",
+    help: "A new name is added to your list",
+  },
+  {
+    field: "designation",
+    header: "Designation",
+    required: true,
+    kind: "text",
+    help: "A new name is added to your list",
+  },
+  {
+    field: "location",
+    header: "Work location",
+    kind: "text",
+    help: "A new name is added to your list",
+  },
+  {
+    field: "employmentType",
+    header: "Employment type",
+    required: true,
+    kind: "choice",
+    help: listed(employmentTypes.map((type) => employmentTypeLabels[type])),
+    choices: choicesFrom(
+      employmentTypes.map((type) => [type, employmentTypeLabels[type]])
+    ),
+  },
+  {
+    field: "status",
+    header: "Status",
+    required: true,
+    kind: "choice",
+    help: listed(importedStatuses.map((status) => statuses[status].label)),
+    choices: choicesFrom(
+      importedStatuses.map((status) => [status, statuses[status].label])
+    ),
+  },
+  {
+    field: "managerNumber",
+    header: "Reporting manager ID",
+    kind: "code",
+    help: "The manager's employee ID. They can be in this file too",
+  },
+]
+
+/** The optional columns have the same names as on the record. */
+const recordColumns: Column[] = [
+  ...recordForms.personalContact.fields,
+  ...recordForms.personal.fields,
+]
+  .filter(({ name }) => name !== "primaryMobile")
+  .map(({ name, label, kind, placeholder, choices }) => ({
+    field: name,
+    header: label,
+    kind: kind === "tel" || kind === "date" ? kind : "text",
+    help:
+      kind === "date"
+        ? dateHelp
+        : choices
+          ? listed(choices)
+          : (placeholder ?? ""),
+  }))
+
+export const importColumns = [...mainColumns, ...recordColumns]
+
+const plain = (value: unknown) =>
+  String(value ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase()
+
+type ImportFile = {
+  people: Record<string, unknown>[]
+  /** The row in Excel that each person came from. */
+  rows: number[]
+  missingHeaders: string[]
+  /** Columns that are not in the template, so they are left out. */
+  ignoredHeaders: string[]
+}
+
+/** Turns the first sheet into what the server expects. */
+export function readPeople(sheet: SheetData): ImportFile {
+  const [headers = [], ...lines] = sheet
+  const columns = headers.map((header) =>
+    importColumns.find((column) => plain(column.header) === plain(header))
+  )
+  const people: ImportFile["people"] = []
+  const rows: number[] = []
+
+  lines.forEach((cells, index) => {
+    if (cells.every((cell) => plain(cell) === "")) return
+    const person: Record<string, unknown> = {}
+    columns.forEach((column, position) => {
+      const cell = cells[position]
+      if (!column || cell == null || plain(cell) === "") return
+      person[column.field] = readCell(column, cell)
+    })
+    people.push(person)
+    rows.push(index + 2)
+  })
+
+  return {
+    people,
+    rows,
+    missingHeaders: importColumns
+      .filter((column) => column.required && !columns.includes(column))
+      .map(({ header }) => header),
+    ignoredHeaders: headers
+      .filter((header, index) => plain(header) !== "" && !columns[index])
+      .map(String),
+  }
+}
+
+/** What can't be read is sent as it is, and the server names the problem. */
+function readCell({ kind, choices }: Column, cell: unknown): unknown {
+  const text = String(cell).trim()
+  switch (kind) {
+    case "code": {
+      const digits = text.toUpperCase().startsWith(employeeCodePrefix)
+        ? text.slice(employeeCodePrefix.length)
+        : text
+      return parseEmployeeNumber(digits) ?? text
+    }
+    case "tel":
+      // Excel drops the first 0 when it takes a mobile for a number.
+      return typeof cell === "number" && /^1\d{9}$/.test(text)
+        ? `0${text}`
+        : text
+    case "date":
+      return cell instanceof Date
+        ? cell.toISOString().slice(0, 10)
+        : readDate(text)
+    case "choice":
+      return choices?.[plain(text)] ?? text
+    case "text":
+      return text
+  }
+}
+
+/** Dates are written with the day first in Bangladesh. */
+function readDate(text: string): string {
+  const parts = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text)
+  if (!parts) return text
+  const [, day, month, year] = parts
+  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`
+}
+
+const problemWords: Record<ImportProblem["code"], string> = {
+  invalid: "is missing or not valid",
+  taken: "is already used by someone else",
+  repeated: "is in the file twice",
+  unknown: "is not in the file or the employee list",
+}
+
+/** Such as "Row 5: Joining date is missing or not valid. A date, such as …" */
+export function describeProblem(problem: ImportProblem, rows: number[]) {
+  const column = importColumns.find(({ field }) => field === problem.field)
+  const words = `Row ${rows[problem.row]}: ${column?.header ?? "This row"} ${problemWords[problem.code]}.`
+  return problem.code === "invalid" && column?.help
+    ? `${words} ${column.help}.`
+    : words
+}

@@ -1,0 +1,20 @@
+import type { ListName } from "./lists"
+
+/** Enough for this office, and small enough for one request on a free plan. */
+export const mostImported = 300
+
+export type ImportProblem = {
+  /** Position in the list that was sent, from 0. */
+  row: number
+  field: string
+  /** "taken" is in use already, and "repeated" is twice in the file. */
+  code: "invalid" | "taken" | "repeated" | "unknown"
+}
+
+export type ImportResult = {
+  problems: ImportProblem[]
+  /** Names that are not in HR's lists yet. Importing adds them. */
+  newNames: Record<ListName, string[]>
+  /** Whether the people were added, or only checked. */
+  added: boolean
+}

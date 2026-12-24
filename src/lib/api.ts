@@ -23,6 +23,7 @@ import type {
 } from "../../shared/employees"
 import type { ActivityPage } from "../../shared/activity"
 import type { Home } from "../../shared/home"
+import type { ImportResult } from "../../shared/import-result"
 import type { ListName, Lists } from "../../shared/lists"
 import type {
   OfficialIdChanges,
@@ -121,6 +122,10 @@ export function useAddEmployee() {
     onSuccess: () => queryClient.invalidateQueries(),
   })
 }
+
+/** Checks the people from a file, and with "save" also adds them. */
+export const importEmployees = (list: { people: unknown[]; save: boolean }) =>
+  request<ImportResult>("/employees/import", "POST", list)
 
 export const requestsQuery = queryOptions({
   queryKey: ["requests"],
