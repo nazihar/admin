@@ -14,6 +14,7 @@ import { freshDatabase } from "../db/test-database"
 import { addDays } from "../shared/leave-days"
 import type { LeaveDetails, RequestLists } from "../shared/requests"
 import { findActor } from "./actor"
+import { getLeaveMonth } from "./leave-calendar"
 import { correctBalance, getEmployeeLeave } from "./leave"
 import {
   cancelLeave,
@@ -238,4 +239,34 @@ it("gives the days back when leave is cancelled", async () => {
   expect(await codeOf(cancel(hr, id, start))).toBe("already_decided")
   // The dates are free again.
   expect(await codeOf(ask(admin, start))).toBe("accepted")
+})
+
+it("shows who is away to the team, and the type only to some", async () => {
+  const month = async (person: number) =>
+    (
+      await getLeaveMonth(db, await actor(person), today, { month: "2027-10" })
+    ).away.map(({ employee, typeName, isWaiting }) => [
+      employee.code,
+      typeName,
+      isWaiting,
+    ])
+  await decide(manager, await ask(teamMember, "2027-10-03", "2027-10-04"))
+  const second = await ask(admin, "2027-10-04")
+
+  const all = [
+    ["NZ-0003", "Casual leave", false],
+    ["NZ-0006", "Casual leave", true],
+  ]
+  expect(await month(hr)).toEqual(all)
+  expect(await month(manager)).toEqual(all)
+  expect(await month(teamMember)).toEqual([all[0]])
+  expect(await month(admin)).toEqual([["NZ-0003", null, false], all[1]])
+  expect(await month(colleague)).toEqual([])
+
+  const details = async (person: number) =>
+    getLeaveDetails(db, await actor(person), second, today)
+  expect((await details(manager)).alsoAway).toEqual([
+    { code: "NZ-0003", fullName: "Champa Testwala" },
+  ])
+  expect(await details(admin)).not.toHaveProperty("alsoAway")
 })

@@ -72,5 +72,7 @@ export type LeaveDetails = LeaveSummary &
     /** What is left now. Empty for a type without a balance. */
     left: number | null
     canCancel: boolean
+    /** Only for whoever decides: others in the team who are away then. */
+    alsoAway?: PersonLink[]
   }
 export type RequestDetails = ProfileChangeDetails | LeaveDetails

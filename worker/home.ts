@@ -17,6 +17,7 @@ import { recordDetails, type Home, type UpcomingDate } from "../shared/home"
 import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
+import { findAway } from "./leave-calendar"
 import { busiestHour, manyReveals } from "./reveals"
 
 const daysAhead = 30
@@ -60,6 +61,9 @@ export async function getHome(
   const mine = people.find(({ id }) => id === actor.employeeId)
   const home: Home = {
     upcoming,
+    awayToday: (await findAway(db, actor, today, today, today)).filter(
+      ({ isWaiting }) => !isWaiting
+    ),
     // HR adds the other details, so asking the employee would not help.
     myMissing: (mine?.missing ?? []).filter(
       (detail) => detail !== "nid" && detail !== "consent"

@@ -61,6 +61,7 @@ function linksFor({ roles, employee }: Me) {
 const otherTitles = [
   ["/requests/", "Request"],
   ["/leave/new", "Request leave"],
+  ["/leave/calendar", "Leave calendar"],
   ["/users/", "User"],
   ["/settings/fields/", "Custom field"],
   ["/settings/leave", "Leave settings"],

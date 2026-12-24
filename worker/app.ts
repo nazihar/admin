@@ -40,6 +40,7 @@ import { exportEmployees } from "./export"
 import { getHome } from "./home"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
+import { getLeaveMonth } from "./leave-calendar"
 import { cancelLeave, decideLeave, requestLeave } from "./leave-requests"
 import { correctBalance, getEmployeeLeave } from "./leave"
 import {
@@ -336,6 +337,11 @@ export function createApp({ identify, openDatabase }: Services) {
       await decideProfileChange(db, actor, id, decision)
     }
     return c.body(null, 204)
+  })
+
+  app.get("/leave-calendar", async (c) => {
+    const { db, actor, today } = c.var
+    return c.json(await getLeaveMonth(db, actor, today, c.req.query()))
   })
 
   app.post("/leave-requests", async (c) => {

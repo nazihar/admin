@@ -47,10 +47,16 @@ export const weekdays = [
 export const formatDays = (days: number) =>
   `${days} ${days === 1 ? "day" : "days"}`
 
-/** Such as "4 January 2026, morning" or "4 January 2026 to 6 January 2026". */
+/** Such as "4 January 2026, morning" or "4 to 6 January 2026". */
 export function formatLeave({ startsOn, endsOn, halfDay }: LeaveDates): string {
-  if (startsOn !== endsOn) {
-    return `${formatDate(startsOn)} to ${formatDate(endsOn)}`
-  }
-  return halfDay ? `${formatDate(startsOn)}, ${halfDay}` : formatDate(startsOn)
+  const last = formatDate(endsOn)
+  if (startsOn === endsOn) return halfDay ? `${last}, ${halfDay}` : last
+
+  // Leave out of the first day what the last day already says.
+  const [day, month, year] = formatDate(startsOn).split(" ")
+  const [, lastMonth, lastYear] = last.split(" ")
+  if (year !== lastYear) return `${day} ${month} ${year} to ${last}`
+  return month === lastMonth
+    ? `${day} to ${last}`
+    : `${day} ${month} to ${last}`
 }

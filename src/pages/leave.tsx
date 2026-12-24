@@ -20,9 +20,17 @@ export function LeavePage() {
         <Skeleton className="h-64" aria-label="Loading" />
       ) : me.employee ? (
         <>
-          <Link to="/leave/new" className={cn(buttonVariants(), "self-end")}>
-            Request leave
-          </Link>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Link
+              to="/leave/calendar"
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              Who is away
+            </Link>
+            <Link to="/leave/new" className={cn(buttonVariants())}>
+              Request leave
+            </Link>
+          </div>
           <LeaveBalances code={me.employee.code} />
         </>
       ) : (
