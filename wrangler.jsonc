@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The test site is the default, so a forgotten setting can never reach production.
+  "name": "admin-test",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-12-24",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "vars": { "APP_ENV": "test" },
+  "env": {
+    "production": {
+      "name": "admin-production",
+      "vars": { "APP_ENV": "production" },
+    },
+  },
+}
