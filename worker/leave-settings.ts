@@ -6,6 +6,7 @@ import { leaveGrants, type LeaveSettings } from "../shared/leave-settings"
 import { requireHr, type Actor } from "./actor"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
+import { adjustYearlyGrants } from "./leave-entries"
 import { Refusal } from "./refusal"
 
 const longestHoliday = 14
@@ -124,6 +125,16 @@ export async function changeLeaveType(
       requireNumbers({ ...type, ...changes })
 
       await tx.update(leaveTypes).set(changes).where(eq(leaveTypes.id, id))
+      const { daysPerYear } = changes
+      if (daysPerYear && type.daysPerYear && daysPerYear !== type.daysPerYear) {
+        await adjustYearlyGrants(
+          tx,
+          id,
+          type.daysPerYear,
+          daysPerYear,
+          actor.userId
+        )
+      }
       await tx.insert(activityLog).values({
         actorId: actor.userId,
         action: "leave_type.changed",

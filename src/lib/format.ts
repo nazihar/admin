@@ -42,3 +42,6 @@ export const weekdays = [
   "Friday",
   "Saturday",
 ]
+
+export const formatDays = (days: number) =>
+  `${days} ${days === 1 ? "day" : "days"}`
