@@ -8,6 +8,12 @@ import { z } from "zod"
 
 import { refusalStatus, type RefusalBody } from "../shared/refusals"
 import { findActor, type Actor } from "./actor"
+import {
+  addConsent,
+  addHrNote,
+  saveBackground,
+  withdrawConsent,
+} from "./background"
 import type { Database, OpenDatabase } from "./database"
 import {
   cancelPlannedChange,
@@ -127,6 +133,27 @@ export function createApp({ identify, openDatabase }: Services) {
 
   app.put("/employees/:code/emergency-contacts", async (c) => {
     await saveEmergencyContacts(editing(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.put("/employees/:code/background", async (c) => {
+    await saveBackground(editing(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/employees/:code/consents", async (c) => {
+    await addConsent(editing(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/employees/:code/consents/:id/withdraw", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await withdrawConsent(editing(c), id, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/employees/:code/notes", async (c) => {
+    await addHrNote(editing(c), await input(c))
     return c.body(null, 204)
   })
 

@@ -128,8 +128,10 @@ describe("a record", () => {
       "emergencyContacts",
       "personal",
       "officialIds",
+      "background",
+      "consents",
     ].sort()
-    expect(await sectionsFor(hr, "NZ-0003")).toEqual(all)
+    expect(await sectionsFor(hr, "NZ-0003")).toEqual([...all, "hrNotes"].sort())
     expect(await sectionsFor(teamMember, "NZ-0003")).toEqual(all)
     expect(await sectionsFor(manager, "NZ-0003")).toEqual(
       [...publicSections, "employmentDates", "emergencyContacts"].sort()
@@ -180,7 +182,7 @@ describe("a record", () => {
     expect(await views()).toMatchObject([
       {
         action: "employee.viewed",
-        details: { sections: ["personalContact", "personal"] },
+        details: { sections: ["personalContact", "personal", "background"] },
       },
     ])
   })

@@ -19,8 +19,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { employeeQuery, useChangeRecord } from "@/lib/api"
 import { cn } from "@/lib/utils"
-import { formatDate } from "@/lib/format"
+import { formatDate, formatDay } from "@/lib/format"
 import { employmentTypeLabels, officialIdLabels } from "@/lib/labels"
+import type { Background } from "../../shared/background"
 import type { EmployeeRecord, JobEntry } from "../../shared/employees"
 import { officialIdFields } from "../../shared/official-ids"
 import { officeToday } from "../../shared/today"
@@ -74,6 +75,60 @@ function Details({ rows }: { rows: Row[] }) {
     </dl>
   )
 }
+
+/** From one date to another, when only one of them may be known. */
+function period(from: string | null, to: string | null): string | null {
+  if (from && to) return `${formatDate(from)} to ${formatDate(to)}`
+  if (from) return `From ${formatDate(from)}`
+  return to && `Until ${formatDate(to)}`
+}
+
+function BackgroundDetails({ education, employers }: Background) {
+  if (education.length + employers.length === 0) return <NotAdded />
+
+  const lists = [
+    {
+      title: "Education",
+      entries: education.map((entry) => [
+        entry.qualification,
+        entry.institution,
+        entry.year,
+      ]),
+    },
+    {
+      title: "Past employers",
+      entries: employers.map((entry) => [
+        entry.company,
+        entry.designation,
+        period(entry.startedOn, entry.endedOn),
+      ]),
+    },
+  ]
+  return (
+    <div className="grid gap-4 text-sm sm:grid-cols-2">
+      {lists.map(({ title, entries }) => (
+        <div key={title} className="min-w-0">
+          <h3 className="text-xs text-muted-foreground">{title}</h3>
+          {entries.length === 0 && <NotAdded />}
+          <ul className="flex flex-col gap-2">
+            {entries.map(([name, ...rest], index) => (
+              <li key={index} className="break-words">
+                {name}
+                <div className="text-xs text-muted-foreground">
+                  {rest.filter(Boolean).join(", ")}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const NotAdded = () => (
+  <p className="text-sm text-muted-foreground">Not added</p>
+)
 
 function jobRows(job: JobEntry): Row[] {
   const rows: Row[] = [
@@ -209,7 +264,7 @@ function Record({ record }: { record: EmployeeRecord }) {
           }
         >
           {record.emergencyContacts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Not added</p>
+            <NotAdded />
           ) : (
             <Details
               rows={record.emergencyContacts.map((person) => [
@@ -307,6 +362,56 @@ function Record({ record }: { record: EmployeeRecord }) {
               ),
             }))}
           />
+        </Section>
+      )}
+
+      {record.background && (
+        <Section title="Background" edit={isHr && link("background")}>
+          <BackgroundDetails {...record.background} />
+        </Section>
+      )}
+
+      {record.consents && (
+        <Section
+          title="Consent"
+          edit={
+            isHr &&
+            (record.consents.some(({ withdrawnOn }) => !withdrawnOn)
+              ? link("withdraw-consent", "Withdraw")
+              : link("consent", "Add"))
+          }
+        >
+          {record.consents.length === 0 && <NotAdded />}
+          <ul className="flex flex-col gap-3 text-sm">
+            {record.consents.map(({ id, givenOn, withdrawnOn, wording }) => (
+              <li key={id} className="break-words whitespace-pre-line">
+                <div className="text-xs text-muted-foreground">
+                  Given on {formatDate(givenOn)}
+                  {withdrawnOn && `, withdrawn on ${formatDate(withdrawnOn)}`}
+                </div>
+                {wording}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {record.hrNotes && (
+        <Section title="HR notes" edit={link("note", "Add")}>
+          {record.hrNotes.length === 0 && <NotAdded />}
+          <ul className="flex flex-col gap-3 text-sm">
+            {record.hrNotes.map(({ id, note, author, writtenAt }) => (
+              <li key={id} className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <PersonName name={author} />
+                  <span className="text-xs text-muted-foreground">
+                    {formatDay(writtenAt)}
+                  </span>
+                </div>
+                <p className="break-words whitespace-pre-line">{note}</p>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
     </>
