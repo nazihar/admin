@@ -71,6 +71,13 @@
       "when": 1798146430779,
       "tag": "0009_attendance_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798146941978,
+      "tag": "0010_punches",
+      "breakpoints": true
     }
   ]
 }

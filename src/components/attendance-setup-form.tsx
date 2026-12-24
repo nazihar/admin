@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 
+import { CheckField } from "@/components/check-field"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -20,6 +21,9 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
   const { error, save, formProps, footerProps } = useRecordForm(record)
   const settings = useQuery(attendanceSettingsQuery)
   const setup = record.attendanceSetup
+  const savedNumber = setup?.deviceNumber ?? ""
+  const [number, setNumber] = useState(savedNumber)
+  const [keepPunches, setKeepPunches] = useState(true)
   const [needsDate, setNeedsDate] = useState(false)
 
   if (settings.error) {
@@ -46,7 +50,8 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
     save({
       type: "attendance",
       setup: {
-        deviceNumber: readText(form, "deviceNumber").trim() || null,
+        deviceNumber: number.trim() || null,
+        keepPunches,
         ...(effectiveFrom && { shift: { id, effectiveFrom } }),
       },
     })
@@ -76,11 +81,21 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
             id="deviceNumber"
             name="deviceNumber"
             placeholder="Such as 12"
-            defaultValue={setup.deviceNumber ?? undefined}
+            value={number}
+            onChange={(event) => setNumber(event.target.value)}
             maxLength={24}
             autoComplete="off"
           />
         </FormField>
+        {savedNumber !== "" && number.trim() !== savedNumber && (
+          <CheckField
+            id="keepPunches"
+            label={`Punches with number ${savedNumber} stay with this person`}
+            help="Clear this if the number was a mistake."
+            checked={keepPunches}
+            onChange={setKeepPunches}
+          />
+        )}
       </FormSection>
       <FormSection title="Shift">
         <FormField

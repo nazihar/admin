@@ -453,6 +453,27 @@ export const deviceNumbers = pgTable("device_numbers", {
   deviceNumber: text("device_number").notNull().unique(),
 })
 
+/**
+ * Every time someone used the attendance device, as the device wrote it. Days
+ * are worked out from these. Only the person can change, when HR finds that a
+ * number belongs to someone else.
+ */
+export const punches = pgTable(
+  "punches",
+  {
+    deviceNumber: text("device_number").notNull(),
+    punchedAt: timestamp("punched_at", { withTimezone: true }).notNull(),
+    /** Empty while nobody has this number. */
+    employeeId: uuid("employee_id").references(() => employees.id),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    // The same file can be imported twice without doubling anything.
+    primaryKey({ columns: [table.deviceNumber, table.punchedAt] }),
+    index("punches_employee_idx").on(table.employeeId, table.punchedAt),
+  ]
+)
+
 /** One row for the whole office. */
 export const officeSettings = pgTable(
   "office_settings",

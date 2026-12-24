@@ -802,3 +802,49 @@ test("setting up shifts", async ({ page }, testInfo) => {
   await expect(page.getByText(name)).toBeVisible()
   await expectNoSidewaysScroll(page)
 })
+
+test("importing punches and matching a number", async ({ page }, testInfo) => {
+  const isPhone = testInfo.project.name === "phone"
+  const number = isPhone ? "901" : "902"
+  const name = isPhone ? "Champa Testwala" : "Esha Demo"
+  await page.goto("/settings/attendance")
+  await page
+    .getByRole("group", { name: "Punches" })
+    .getByRole("link", { name: "Import" })
+    .click()
+  await page.getByLabel("Leave out punches before").fill("2026-02-01")
+  await page.getByLabel("File from the attendance device").setInputFiles({
+    name: "attlog.dat",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      [
+        `\t${number}\t2026-01-31 09:00:00\t1\t0`,
+        `\t${number}\t2026-02-01 08:58:00\t1\t0`,
+        `\t${number}\t2026-02-01 18:02:00\t1\t1`,
+        "nonsense",
+      ].join("\r\n")
+    ),
+  })
+  await expect(page.getByText("1 line left out")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Import 2 punches" }).click()
+  await expect(page.getByText("2 punches are new")).toBeVisible()
+
+  await page.getByRole("link", { name: `Number ${number}` }).click()
+  await page.getByLabel("Whose number is this?").click()
+  await page.getByLabel("Whose number is this?").fill(name)
+  await page.getByRole("option", { name }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Save number" }).click()
+  await expect(page).toHaveURL("/settings/attendance/punches")
+  await expect(
+    page.getByRole("link", { name: `Number ${number}` })
+  ).toBeHidden()
+
+  const code = isPhone ? "NZ-0003" : "NZ-0005"
+  await page.goto(`/employees/${code}/edit/attendance`)
+  await expect(page.getByLabel("Device number")).toHaveValue(number)
+  await page.getByLabel("Device number").fill("")
+  await expect(page.getByText("stay with this person")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+})

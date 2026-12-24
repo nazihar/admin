@@ -26,6 +26,7 @@ export const activityActions = {
   "hr_note.added": "records",
   "leave.corrected": "records",
   "attendance.setup_changed": "records",
+  "punches.imported": "records",
   "request.sent": "requests",
   "request.withdrawn": "requests",
   "leave.cancelled": "requests",

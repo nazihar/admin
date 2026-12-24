@@ -44,6 +44,12 @@ import type {
   OfficialIdChanges,
   OfficialIdField,
 } from "../../shared/official-ids"
+import {
+  mostPunches,
+  type Punch,
+  type PunchesAdded,
+  type UnknownNumbers,
+} from "../../shared/punches"
 import type { RequestDetails, RequestLists } from "../../shared/requests"
 import type { SuggestSection } from "../../shared/suggestions"
 import type { UserEntry } from "../../shared/users"
@@ -385,6 +391,41 @@ export function useChangeAttendanceSettings() {
   })
 }
 
+export const unknownNumbersQuery = queryOptions({
+  queryKey: ["punches", "unknown"],
+  queryFn: () => request<UnknownNumbers>("/punches/unknown"),
+})
+
+/** Sends a long list in parts, one after the other. Answers how many are new. */
+export async function importPunches(
+  punches: Punch[],
+  onProgress: (sent: number) => void
+): Promise<number> {
+  let added = 0
+  for (let start = 0; start < punches.length; start += mostPunches) {
+    const part = punches.slice(start, start + mostPunches)
+    const answer = await request<PunchesAdded>("/punches", "POST", {
+      punches: part,
+    })
+    added += answer.added
+    onProgress(start + part.length)
+  }
+  return added
+}
+
+export function useMatchNumber() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (match: { code: string; deviceNumber: string }) =>
+      request<void>(
+        `/employees/${encodeURIComponent(match.code)}/attendance-setup`,
+        "PUT",
+        { deviceNumber: match.deviceNumber }
+      ),
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
 export const listsQuery = queryOptions({
   queryKey: ["lists"],
   queryFn: () => request<Lists>("/lists"),
@@ -424,6 +465,7 @@ export function useRevealOfficialId(code: string) {
 
 type AttendanceSetupChange = {
   deviceNumber: string | null
+  keepPunches?: boolean
   shift?: { id: string; effectiveFrom: string }
 }
 

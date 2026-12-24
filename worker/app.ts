@@ -63,6 +63,7 @@ import {
 } from "./leave-settings"
 import { addListEntry, changeListEntry, getLists } from "./lists"
 import { revealOfficialId, saveOfficialIds } from "./official-ids"
+import { addPunches, getUnknownNumbers } from "./punches"
 import { Refusal } from "./refusal"
 import { getRequest, listRequests } from "./request-lists"
 import {
@@ -334,6 +335,14 @@ export function createApp({ identify, openDatabase }: Services) {
     await changeAttendanceSettings(c.var.db, c.var.actor, await input(c))
     return c.body(null, 204)
   })
+
+  app.post("/punches", async (c) =>
+    c.json(await addPunches(c.var.db, c.var.actor, await input(c)))
+  )
+
+  app.get("/punches/unknown", async (c) =>
+    c.json(await getUnknownNumbers(c.var.db, c.var.actor, c.var.today))
+  )
 
   app.post("/shifts", async (c) => {
     const { db, actor, today } = c.var

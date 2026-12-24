@@ -26,6 +26,8 @@ import {
 } from "@/pages/leave-setting-forms"
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
+import { ImportPunchesPage } from "@/pages/import-punches"
+import { MatchNumberPage } from "@/pages/match-number"
 import { ImportBalancesPage } from "@/pages/import-balances"
 import { LeaveSettingsPage } from "@/pages/leave-settings"
 import { NewEmployeePage } from "@/pages/new-employee"
@@ -96,6 +98,14 @@ export function App() {
             <Route
               path="/settings/attendance/shifts/:id/times"
               element={<ShiftTimesPage />}
+            />
+            <Route
+              path="/settings/attendance/punches"
+              element={<ImportPunchesPage />}
+            />
+            <Route
+              path="/settings/attendance/numbers/:number"
+              element={<MatchNumberPage />}
             />
             <Route path="/settings/fields/new" element={<CustomFieldPage />} />
             <Route path="/settings/fields/:id" element={<CustomFieldPage />} />
