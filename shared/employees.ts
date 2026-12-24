@@ -1,3 +1,4 @@
+import type { AttendanceSetup } from "./attendance-settings"
 import { z } from "zod"
 
 import type { Relation, Role } from "./access"
@@ -111,6 +112,8 @@ export type EmployeeRecord = {
   /** Newest first, like the notes. */
   consents?: Consent[]
   hrNotes?: HrNote[]
+  /** Only HR gets this, like the notes. */
+  attendanceSetup?: AttendanceSetup
   /** HR's own fields. The employee gets only the ones opened to them. */
   customFields?: CustomAnswer[]
 }

@@ -41,6 +41,15 @@ import { getHome } from "./home"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
 import { getBalanceSheet, importBalances } from "./leave-import"
+import {
+  addShift,
+  cancelShiftTimes,
+  changeAttendanceSettings,
+  changeShift,
+  getAttendanceSettings,
+  saveAttendanceSetup,
+  setShiftTimes,
+} from "./attendance-settings"
 import { getLeaveMonth } from "./leave-calendar"
 import { cancelLeave, decideLeave, requestLeave } from "./leave-requests"
 import { correctBalance, getEmployeeLeave } from "./leave"
@@ -227,6 +236,11 @@ export function createApp({ identify, openDatabase }: Services) {
     c.json(await revealOfficialId(withKey(c), c.req.param("field")))
   )
 
+  app.put("/employees/:code/attendance-setup", async (c) => {
+    await saveAttendanceSetup(editing(c), await input(c))
+    return c.body(null, 204)
+  })
+
   app.patch("/employees/:code/customFields", async (c) => {
     await saveCustomAnswers(editing(c), await input(c))
     return c.body(null, 204)
@@ -308,6 +322,41 @@ export function createApp({ identify, openDatabase }: Services) {
 
   app.patch("/working-week", async (c) => {
     await changeWorkingWeek(c.var.db, c.var.actor, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/attendance-settings", async (c) => {
+    requireHr(c.var.actor)
+    return c.json(await getAttendanceSettings(c.var.db))
+  })
+
+  app.patch("/attendance-settings", async (c) => {
+    await changeAttendanceSettings(c.var.db, c.var.actor, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/shifts", async (c) => {
+    const { db, actor, today } = c.var
+    return c.json(await addShift(db, actor, today, await input(c)), 201)
+  })
+
+  app.patch("/shifts/:id", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await changeShift(c.var.db, c.var.actor, id, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.put("/shifts/:id/times", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await setShiftTimes(c.var.db, c.var.actor, id, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/shifts/:id/times/:date", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    const date = parseInput(z.iso.date(), c.req.param("date"))
+    const { db, actor, today } = c.var
+    await cancelShiftTimes(db, actor, today, id, date)
     return c.body(null, 204)
   })
 

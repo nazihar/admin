@@ -2,6 +2,14 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
 import { AppLayout } from "@/components/app-layout"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import {
+  AttendanceOfficePage,
+  EditShiftPage,
+  NewShiftPage,
+  ShiftTimesPage,
+} from "@/pages/attendance-setting-forms"
+import { AttendanceSettingsPage } from "@/pages/attendance-settings"
+import { ShiftPage } from "@/pages/shift"
 import { ActivityPage } from "@/pages/activity"
 import { CorrectLeavePage } from "@/pages/correct-leave"
 import { CustomFieldPage } from "@/pages/custom-field"
@@ -65,6 +73,30 @@ export function App() {
               element={<ImportBalancesPage />}
             />
             <Route path="/settings/leave/week" element={<WorkingWeekPage />} />
+            <Route
+              path="/settings/attendance"
+              element={<AttendanceSettingsPage />}
+            />
+            <Route
+              path="/settings/attendance/office"
+              element={<AttendanceOfficePage />}
+            />
+            <Route
+              path="/settings/attendance/shifts/new"
+              element={<NewShiftPage />}
+            />
+            <Route
+              path="/settings/attendance/shifts/:id"
+              element={<ShiftPage />}
+            />
+            <Route
+              path="/settings/attendance/shifts/:id/edit"
+              element={<EditShiftPage />}
+            />
+            <Route
+              path="/settings/attendance/shifts/:id/times"
+              element={<ShiftTimesPage />}
+            />
             <Route path="/settings/fields/new" element={<CustomFieldPage />} />
             <Route path="/settings/fields/:id" element={<CustomFieldPage />} />
             <Route path="/employees/new" element={<NewEmployeePage />} />

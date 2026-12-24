@@ -34,6 +34,7 @@ const actionWords: Record<ActivityAction, string> = {
   "consent.withdrawn": "Withdrew a consent",
   "hr_note.added": "Added an HR note",
   "leave.corrected": "Corrected a leave balance",
+  "attendance.setup_changed": "Changed the shift or device number",
   "request.sent": "Sent a request",
   "request.withdrawn": "Withdrew a request",
   "leave.cancelled": "Cancelled approved leave",
@@ -52,6 +53,9 @@ const actionWords: Record<ActivityAction, string> = {
   "holiday.added": "Added a holiday",
   "holiday.removed": "Removed a holiday",
   "working_week.changed": "Changed the working week",
+  "shift.added": "Added a shift",
+  "shift.changed": "Changed a shift",
+  "attendance_settings.changed": "Changed the attendance settings",
 }
 
 const names: Record<string, string> = {
@@ -68,6 +72,8 @@ const names: Record<string, string> = {
   ...backgroundLabels,
   customFields: "More details",
   leave: "Leave",
+  deviceNumber: "Device number",
+  shift: "Shift",
   emergencyContacts: "Emergency contacts",
   departments: "Departments",
   designations: "Designations",

@@ -90,6 +90,15 @@ export function SettingsPage() {
           <ChevronRightIcon className="size-4" />
         </ItemActions>
       </Item>
+      <Item variant="outline" render={<Link to="/settings/attendance" />}>
+        <ItemContent>
+          <ItemTitle>Attendance</ItemTitle>
+          <ItemDescription>Shifts and working hours</ItemDescription>
+        </ItemContent>
+        <ItemActions>
+          <ChevronRightIcon className="size-4" />
+        </ItemActions>
+      </Item>
       {listNames.map((list) => (
         <ListCard key={list} list={list} entries={lists[list]} />
       ))}

@@ -25,6 +25,11 @@ import type { ActivityPage } from "../../shared/activity"
 import type { CustomField } from "../../shared/custom-fields"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
+import type {
+  AttendanceSettings,
+  Shift,
+  ShiftTimes,
+} from "../../shared/attendance-settings"
 import type { ImportResult } from "../../shared/import-result"
 import type { EmployeeLeave } from "../../shared/leave"
 import type { LeaveMonth } from "../../shared/leave-calendar"
@@ -333,6 +338,53 @@ export function useChangeLeaveSettings() {
   })
 }
 
+export const attendanceSettingsQuery = queryOptions({
+  queryKey: ["attendance-settings"],
+  queryFn: () => request<AttendanceSettings>("/attendance-settings"),
+})
+
+type AttendanceSettingsChange =
+  | {
+      type: "addShift"
+      values: Omit<ShiftTimes, "effectiveFrom"> & { name: string }
+    }
+  | { type: "changeShift"; id: string; values: Pick<Shift, "name" | "active"> }
+  | { type: "setTimes"; id: string; values: ShiftTimes }
+  | { type: "cancelTimes"; id: string; effectiveFrom: string }
+  | {
+      type: "changeOffice"
+      values: Pick<AttendanceSettings, "usualShiftId" | "startsOn">
+    }
+
+export function useChangeAttendanceSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (change: AttendanceSettingsChange) => {
+      switch (change.type) {
+        case "addShift":
+          await request("/shifts", "POST", change.values)
+          break
+        case "changeShift":
+          await request(`/shifts/${change.id}`, "PATCH", change.values)
+          break
+        case "setTimes":
+          await request(`/shifts/${change.id}/times`, "PUT", change.values)
+          break
+        case "cancelTimes":
+          await request(
+            `/shifts/${change.id}/times/${change.effectiveFrom}`,
+            "DELETE"
+          )
+          break
+        case "changeOffice":
+          await request("/attendance-settings", "PATCH", change.values)
+      }
+    },
+    // Records show the shifts too.
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
 export const listsQuery = queryOptions({
   queryKey: ["lists"],
   queryFn: () => request<Lists>("/lists"),
@@ -370,6 +422,11 @@ export function useRevealOfficialId(code: string) {
   })
 }
 
+type AttendanceSetupChange = {
+  deviceNumber: string | null
+  shift?: { id: string; effectiveFrom: string }
+}
+
 type RecordChange =
   | { type: "part"; part: EditablePart; changes: Record<string, unknown> }
   | { type: "officialIds"; changes: OfficialIdChanges }
@@ -378,6 +435,7 @@ type RecordChange =
   | { type: "background"; background: Background }
   | { type: "consent"; consent: NewConsent }
   | { type: "withdrawConsent"; id: string; withdrawnOn: string }
+  | { type: "attendance"; setup: AttendanceSetupChange }
   | { type: "note"; note: string }
   | { type: "job"; change: JobChange }
   | { type: "status"; change: StatusChange }
@@ -412,6 +470,9 @@ export function useChangeRecord(code: string) {
           await request(`${path}/consents/${change.id}/withdraw`, "POST", {
             withdrawnOn: change.withdrawnOn,
           })
+          break
+        case "attendance":
+          await request(`${path}/attendance-setup`, "PUT", change.setup)
           break
         case "note":
           await request(`${path}/notes`, "POST", { note: change.note })

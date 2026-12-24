@@ -14,6 +14,7 @@ import {
   primaryKey,
   smallint,
   text,
+  time,
   timestamp,
   uniqueIndex,
   uuid,
@@ -392,6 +393,66 @@ export const holidays = pgTable("holidays", {
   name: text().notNull(),
 })
 
+// Shifts. Their times are dated, so that shorter hours in Ramadan, for example,
+// don't change how earlier days were judged.
+
+export const shifts = pgTable(
+  "shifts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    active: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (table) => [uniqueIndex("shifts_name_key").on(sql`lower(${table.name})`)]
+)
+
+export const shiftTimes = pgTable(
+  "shift_times",
+  {
+    shiftId: uuid("shift_id")
+      .notNull()
+      .references(() => shifts.id),
+    effectiveFrom: date("effective_from").notNull(),
+    startsAt: time("starts_at", { precision: 0 }).notNull(),
+    endsAt: time("ends_at", { precision: 0 }).notNull(),
+    graceMinutes: smallint("grace_minutes").notNull(),
+    fullDayHours: numeric("full_day_hours", {
+      precision: 3,
+      scale: 1,
+      mode: "number",
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.shiftId, table.effectiveFrom] }),
+    check(
+      "shift_times_same_day",
+      sql`${table.startsAt} < ${table.endsAt} and ${table.graceMinutes} >= 0 and ${table.fullDayHours} >= 0`
+    ),
+  ]
+)
+
+/** Only for people whose shift is not the usual one, or was not. */
+export const employeeShifts = pgTable(
+  "employee_shifts",
+  {
+    employeeId: employeeId(),
+    effectiveFrom: date("effective_from").notNull(),
+    shiftId: uuid("shift_id")
+      .notNull()
+      .references(() => shifts.id),
+  },
+  (table) => [primaryKey({ columns: [table.employeeId, table.effectiveFrom] })]
+)
+
+/** The number each person has on the attendance device. */
+export const deviceNumbers = pgTable("device_numbers", {
+  employeeId: uuid("employee_id")
+    .primaryKey()
+    .references(() => employees.id),
+  deviceNumber: text("device_number").notNull().unique(),
+})
+
 /** One row for the whole office. */
 export const officeSettings = pgTable(
   "office_settings",
@@ -401,6 +462,14 @@ export const officeSettings = pgTable(
     weekend: jsonb().$type<number[]>().notNull().default([5, 6]),
     /** Leave is earned from this day on. Older days are opening balances. */
     leaveStartsOn: date("leave_starts_on")
+      .notNull()
+      .default(sql`(now() at time zone 'Asia/Dhaka')::date`),
+    /** For everyone who has no shift of their own. */
+    usualShiftId: uuid("usual_shift_id")
+      .notNull()
+      .references(() => shifts.id),
+    /** Attendance is judged from this day on. */
+    attendanceStartsOn: date("attendance_starts_on")
       .notNull()
       .default(sql`(now() at time zone 'Asia/Dhaka')::date`),
   },

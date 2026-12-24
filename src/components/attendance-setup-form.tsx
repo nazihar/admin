@@ -1,0 +1,124 @@
+import { useState, type FormEvent } from "react"
+import { useQuery } from "@tanstack/react-query"
+
+import { FormField } from "@/components/form-field"
+import { FormFooter } from "@/components/form-footer"
+import { FormSection } from "@/components/form-section"
+import { LoadProblem } from "@/components/load-problem"
+import { SearchSelect } from "@/components/search-select"
+import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
+import { attendanceSettingsQuery, fieldProblem } from "@/lib/api"
+import { shiftOptions } from "@/lib/shifts"
+import { readText, useRecordForm } from "@/lib/record-form"
+import { entryOn } from "../../shared/attendance-settings"
+import type { EmployeeRecord } from "../../shared/employees"
+import { officeToday } from "../../shared/today"
+
+/** The device number and the shift, which only HR sees and changes. */
+export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
+  const { error, save, formProps, footerProps } = useRecordForm(record)
+  const settings = useQuery(attendanceSettingsQuery)
+  const setup = record.attendanceSetup
+  const [needsDate, setNeedsDate] = useState(false)
+
+  if (settings.error) {
+    return <LoadProblem error={settings.error} retry={settings.refetch} />
+  }
+  if (!settings.data || !setup) {
+    return <Skeleton className="h-64" aria-label="Loading" />
+  }
+  const { shifts, usualShiftId } = settings.data
+  const today = officeToday()
+  const { joiningDate } = record.job
+  const firstDay = joiningDate > today ? joiningDate : today
+  const currentShift = entryOn(setup.shifts, firstDay)?.shiftId ?? usualShiftId
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const id = readText(form, "shift")
+    const effectiveFrom = readText(form, "effectiveFrom")
+    if (id !== currentShift && !effectiveFrom) {
+      setNeedsDate(true)
+      return
+    }
+    save({
+      type: "attendance",
+      setup: {
+        deviceNumber: readText(form, "deviceNumber").trim() || null,
+        ...(effectiveFrom && { shift: { id, effectiveFrom } }),
+      },
+    })
+  }
+
+  return (
+    <form
+      {...formProps}
+      onChange={() => {
+        formProps.onChange()
+        setNeedsDate(false)
+      }}
+      onSubmit={handleSubmit}
+    >
+      <FormSection title="Attendance device">
+        <FormField
+          id="deviceNumber"
+          label="Device number"
+          help="The person's user ID on the attendance device."
+          problem={fieldProblem(
+            error,
+            "deviceNumber",
+            "Enter letters and digits that nobody else has."
+          )}
+        >
+          <Input
+            id="deviceNumber"
+            name="deviceNumber"
+            placeholder="Such as 12"
+            defaultValue={setup.deviceNumber ?? undefined}
+            maxLength={24}
+            autoComplete="off"
+          />
+        </FormField>
+      </FormSection>
+      <FormSection title="Shift">
+        <FormField
+          id="shift"
+          label="Shift"
+          problem={fieldProblem(error, "shift", "Choose a shift in use.")}
+        >
+          <SearchSelect
+            id="shift"
+            placeholder="Search shifts"
+            options={shiftOptions(shifts, currentShift)}
+            defaultValue={currentShift}
+            required
+          />
+        </FormField>
+        <FormField
+          id="effectiveFrom"
+          label="Has this shift from"
+          help="Leave empty to keep the shift as it is."
+          problem={
+            needsDate
+              ? "Choose the day the new shift starts."
+              : fieldProblem(
+                  error,
+                  "effectiveFrom",
+                  "Choose a date after they joined."
+                )
+          }
+        >
+          <Input
+            id="effectiveFrom"
+            name="effectiveFrom"
+            type="date"
+            min={joiningDate}
+          />
+        </FormField>
+      </FormSection>
+      <FormFooter label="Save changes" {...footerProps} />
+    </form>
+  )
+}

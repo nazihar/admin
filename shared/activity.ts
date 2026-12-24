@@ -25,6 +25,7 @@ export const activityActions = {
   "consent.withdrawn": "records",
   "hr_note.added": "records",
   "leave.corrected": "records",
+  "attendance.setup_changed": "records",
   "request.sent": "requests",
   "request.withdrawn": "requests",
   "leave.cancelled": "requests",
@@ -43,6 +44,9 @@ export const activityActions = {
   "holiday.added": "settings",
   "holiday.removed": "settings",
   "working_week.changed": "settings",
+  "shift.added": "settings",
+  "shift.changed": "settings",
+  "attendance_settings.changed": "settings",
 } as const satisfies Record<string, ActivityKind>
 export type ActivityAction = keyof typeof activityActions
 

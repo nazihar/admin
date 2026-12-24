@@ -31,6 +31,7 @@ import {
   type StatusEntry,
 } from "../shared/employees"
 import { requireHr, type Actor } from "./actor"
+import { getAttendanceSetup } from "./attendance-settings"
 import { getBackground, getConsents, getHrNotes } from "./background"
 import { currentJobs, currentStatuses } from "./current"
 import { getCustomAnswers } from "./custom-fields"
@@ -272,7 +273,10 @@ export async function getEmployee(
     record.background = await getBackground(db, employee.id)
   }
   if (may("consent")) record.consents = await getConsents(db, employee.id)
-  if (may("hrOnly")) record.hrNotes = await getHrNotes(db, employee.id)
+  if (may("hrOnly")) {
+    record.hrNotes = await getHrNotes(db, employee.id)
+    record.attendanceSetup = await getAttendanceSetup(db, employee.id)
+  }
 
   const custom = await getCustomAnswers(db, employee.id, relation)
   if (custom) record.customFields = custom
