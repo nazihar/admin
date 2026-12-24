@@ -378,6 +378,33 @@ test("the home page leads to a record that needs details", async ({
   await expect(page.getByLabel("Search employees")).toBeVisible()
 })
 
+test("an admin switches a login off and on, and gives a role", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const isPhone = testInfo.project.name === "phone"
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-6", url: baseURL }])
+  await page.goto("/users")
+  await expect(page.getByRole("listitem").first()).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByLabel("Search users").fill(isPhone ? "babul" : "dipu")
+  await page.getByRole("group", { name: "Users" }).getByRole("link").click()
+
+  await page.getByRole("button", { name: "Switch off login" }).click()
+  await expect(page.getByText("Switched off")).toBeVisible()
+  await page.getByRole("button", { name: "Switch on login" }).click()
+  await expect(page.getByText("Active", { exact: true })).toBeVisible()
+
+  await page.getByRole("checkbox", { name: "Admin" }).click()
+  await page.getByRole("button", { name: "Save roles" }).click()
+  await expect(page.getByRole("button", { name: "Save roles" })).toBeDisabled()
+  await expectNoSidewaysScroll(page)
+  await page.reload()
+  await expect(page.getByRole("checkbox", { name: "Admin" })).toBeChecked()
+})
+
 test("moving around with the menu", async ({ page }, testInfo) => {
   await page.goto("/")
   if (testInfo.project.name === "phone") {

@@ -28,6 +28,8 @@ import type {
 } from "../../shared/official-ids"
 import type { RequestDetails, RequestLists } from "../../shared/requests"
 import type { SuggestSection } from "../../shared/profile"
+import type { UserEntry } from "../../shared/users"
+import type { Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
 
 /** The server refused, and said why. */
@@ -157,6 +159,30 @@ export function useAnswerRequest(id: string) {
     },
     // Also after a refusal, which often means someone else answered first.
     onSettled: () => queryClient.invalidateQueries(),
+  })
+}
+
+export const usersQuery = queryOptions({
+  queryKey: ["users"],
+  queryFn: () => request<UserEntry[]>("/users"),
+})
+
+type UserChange =
+  { type: "giveLogin" } | { type: "change"; disabled?: boolean; roles?: Role[] }
+
+export function useChangeUser(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (change: UserChange) => {
+      if (change.type === "giveLogin") {
+        await request(`/users/${id}`, "POST")
+      } else {
+        const { disabled, roles } = change
+        await request(`/users/${id}`, "PATCH", { disabled, roles })
+      }
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: usersQuery.queryKey }),
   })
 }
 

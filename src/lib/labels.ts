@@ -1,3 +1,4 @@
+import type { Role } from "../../shared/access"
 import type { RecordDetail } from "../../shared/home"
 import type { OfficialIdField } from "../../shared/official-ids"
 import type { EmploymentType } from "../../shared/employment"
@@ -22,3 +23,5 @@ export const recordDetailLabels: Record<RecordDetail, string> = {
   nid: "NID number",
   consent: "Consent",
 }
+
+export const roleLabels: Record<Role, string> = { hr: "HR", admin: "Admin" }
