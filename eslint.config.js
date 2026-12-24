@@ -20,6 +20,11 @@ export default defineConfig([
     },
     rules: {
       "react-refresh/only-export-components": "off",
+      // Leaving a field out with { id: _id, ...rest } is not an unused variable.
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { ignoreRestSiblings: true },
+      ],
     },
   },
   {

@@ -12,11 +12,11 @@ describe("API", () => {
     expect(await response.json()).toEqual({ ok: true, environment: "test" })
   })
 
-  it("answers unknown addresses with a JSON 404", async () => {
-    const response = await app.request("/api/unknown", {}, env)
+  it("gives nothing to someone who is not signed in", async () => {
+    const response = await app.request("/api/employees", {}, env)
 
-    expect(response.status).toBe(404)
-    expect(await response.json()).toEqual({ error: "Not found" })
+    expect(response.status).toBe(401)
+    expect(await response.json()).toEqual({ error: "not_signed_in" })
   })
 
   it("tells browsers not to store or frame any answer", async () => {

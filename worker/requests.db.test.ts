@@ -12,13 +12,9 @@ import {
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import type { Role } from "../shared/access"
-import {
-  decideProfileChange,
-  RequestError,
-  suggestChange,
-  withdrawRequest,
-  type Actor,
-} from "./requests"
+import type { Actor } from "./actor"
+import { Refusal } from "./refusal"
+import { decideProfileChange, suggestChange, withdrawRequest } from "./requests"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
@@ -57,7 +53,7 @@ const codeOf = (work: Promise<unknown>) =>
   work.then(
     () => "accepted",
     (error: unknown) => {
-      if (error instanceof RequestError) return error.code
+      if (error instanceof Refusal) return error.code
       throw error
     }
   )

@@ -1,0 +1,21 @@
+/** Why the server refused something, in codes that screens turn into words. */
+export const refusalStatus = {
+  not_signed_in: 401,
+  not_allowed: 403,
+  not_found: 404,
+  invalid: 422,
+  reason_needed: 422,
+  nothing_changed: 409,
+  already_pending: 409,
+  already_decided: 409,
+  record_changed: 409,
+  number_taken: 409,
+  email_taken: 409,
+} as const
+export type RefusalCode = keyof typeof refusalStatus
+
+export type RefusalBody = {
+  error: RefusalCode
+  /** For "invalid": the names of the fields that need attention. */
+  fields?: string[]
+}
