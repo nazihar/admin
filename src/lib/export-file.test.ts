@@ -40,3 +40,20 @@ it("never puts religion among the other personal details", () => {
   expect(headers).toContain("Date of birth")
   expect(headers).not.toContain("Religion")
 })
+
+it("gives each of HR's own fields a column", () => {
+  const withRoute = (value: string | null): ExportedPerson => ({
+    ...person,
+    customFields: [{ name: "Bus route", value }],
+  })
+  const [headers, first, second] = exportRows(
+    [withRoute(null), withRoute("12")],
+    ["customFields"]
+  )
+  expect([headers.at(-1), first.at(-1), second.at(-1)]).toEqual([
+    "Bus route",
+    "",
+    "12",
+  ])
+  expect(exportRows([], ["customFields"])).toHaveLength(1)
+})

@@ -4,6 +4,7 @@ import {
   employeeCodePrefix,
   parseEmployeeNumber,
 } from "../../shared/employee-code"
+import type { CustomField } from "../../shared/custom-fields"
 import { employmentTypes } from "../../shared/employment"
 import type { ImportProblem } from "../../shared/import-result"
 import { employmentTypeLabels } from "./labels"
@@ -140,6 +141,27 @@ const recordColumns: Column[] = [
 
 export const importColumns = [...mainColumns, ...recordColumns]
 
+const customPrefix = "custom."
+
+/** HR's own fields come after the usual columns, under their own names. */
+export const columnsWith = (customFields: CustomField[]): Column[] => [
+  ...importColumns,
+  ...customFields
+    .filter(({ active }) => active)
+    .map(({ id, name, kind, choices }) => ({
+      field: customPrefix + id,
+      header: name,
+      kind,
+      help:
+        kind === "date"
+          ? dateHelp
+          : kind === "choice"
+            ? listed(choices)
+            : "Your own field",
+      choices: choicesFrom(choices.map((choice) => [choice, choice])),
+    })),
+]
+
 /** Words that differ only in capitals and spaces are the same. */
 export const plain = (value: unknown) =>
   String(value ?? "")
@@ -157,10 +179,13 @@ type ImportFile = {
 }
 
 /** Turns the first sheet into what the server expects. */
-export function readPeople(sheet: SheetData): ImportFile {
+export function readPeople(
+  sheet: SheetData,
+  known: Column[] = importColumns
+): ImportFile {
   const [headers = [], ...lines] = sheet
   const columns = headers.map((header) =>
-    importColumns.find((column) => plain(column.header) === plain(header))
+    known.find((column) => plain(column.header) === plain(header))
   )
   const people: ImportFile["people"] = []
   const rows: number[] = []
@@ -168,11 +193,16 @@ export function readPeople(sheet: SheetData): ImportFile {
   lines.forEach((cells, index) => {
     if (cells.every((cell) => plain(cell) === "")) return
     const person: Record<string, unknown> = {}
+    const custom: Record<string, unknown> = {}
     columns.forEach((column, position) => {
       const cell = cells[position]
       if (!column || cell == null || plain(cell) === "") return
-      person[column.field] = readCell(column, cell)
+      const value = readCell(column, cell)
+      if (column.field.startsWith(customPrefix)) {
+        custom[column.field.slice(customPrefix.length)] = value
+      } else person[column.field] = value
     })
+    if (Object.keys(custom).length > 0) person.custom = custom
     people.push(person)
     rows.push(index + 2)
   })
@@ -235,8 +265,12 @@ const problemWords: Record<ImportProblem["code"], string> = {
 }
 
 /** Such as "Row 5: Joining date is missing or not valid. A date, such as …" */
-export function describeProblem(problem: ImportProblem, rows: number[]) {
-  const column = importColumns.find(({ field }) => field === problem.field)
+export function describeProblem(
+  problem: ImportProblem,
+  rows: number[],
+  known: Column[] = importColumns
+) {
+  const column = known.find(({ field }) => field === problem.field)
   const words = `Row ${rows[problem.row]}: ${column?.header ?? "This row"} ${problemWords[problem.code]}.`
   return problem.code === "invalid" && column?.help
     ? `${words} ${column.help}.`

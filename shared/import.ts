@@ -22,5 +22,7 @@ export const importedPerson = z.strictObject({
   ...personalContact.partial().shape,
   primaryMobile: phone,
   ...personal.partial().shape,
+  /** Answers to HR's own fields, by the ID of the field. */
+  custom: z.record(z.uuid(), z.string().trim().max(500)).default({}),
 })
 export type ImportedPerson = z.output<typeof importedPerson>

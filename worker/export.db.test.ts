@@ -1,8 +1,13 @@
-import { desc } from "drizzle-orm"
+import { desc, eq } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
-import { activityLog } from "../db/schema"
+import {
+  activityLog,
+  customFields,
+  customValues,
+  employees,
+} from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import type { ExportedPerson } from "../shared/export"
 import type { Home } from "../shared/home"
@@ -95,4 +100,26 @@ it("logs each export and tells admins", async () => {
     name: "Ayesha Sample",
   })
   expect(await homeOf(hr)).not.toHaveProperty("exports")
+})
+
+it("has HR's own fields when asked, switched-off ones left out", async () => {
+  const [used] = await db
+    .insert(customFields)
+    .values([
+      { name: "Bus route", kind: "text" },
+      { name: "Old field", kind: "text", active: false },
+    ])
+    .returning()
+  const [first] = await db
+    .select()
+    .from(employees)
+    .where(eq(employees.number, 1))
+  await db
+    .insert(customValues)
+    .values({ employeeId: first.id, fieldId: used.id, value: "12" })
+
+  const everyone = await people(["customFields"])
+  expect(everyone[0].customFields).toEqual([{ name: "Bus route", value: "12" }])
+  expect(everyone[1].customFields).toEqual([{ name: "Bus route", value: null }])
+  expect((await people([]))[0]).not.toHaveProperty("customFields")
 })

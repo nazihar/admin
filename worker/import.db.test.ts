@@ -2,7 +2,7 @@ import { count } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
-import { employees } from "../db/schema"
+import { customFields, employees } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import type { EmployeeRecord } from "../shared/employees"
 import type { ImportResult } from "../shared/import-result"
@@ -127,4 +127,39 @@ it("refuses a list that is too long", async () => {
   const people = Array.from({ length: 301 }, (_, index) => person(index + 200))
   const { status } = await send(hr, "POST", "import", { people, save: false })
   expect(status).toBe(422)
+})
+
+it("checks and saves answers to HR's own fields", async () => {
+  const [size, old] = await db
+    .insert(customFields)
+    .values([
+      { name: "Shirt size", kind: "choice", choices: ["M", "XL"] },
+      { name: "Old field", kind: "text", active: false },
+    ])
+    .returning()
+  const wrong = await importPeople([
+    person(120, { custom: { [size.id]: "S" } }),
+    person(121, { custom: { [old.id]: "x" } }),
+    person(122, { custom: { [size.id]: 5 } }),
+  ])
+  expect(wrong.added).toBe(false)
+  expect(wrong.problems).toEqual(
+    [size, old, size].map(({ id }, row) => ({
+      row,
+      field: `custom.${id}`,
+      code: "invalid",
+    }))
+  )
+
+  const right = await importPeople([
+    person(120, { custom: { [size.id]: "XL" } }),
+    person(121, { custom: { [size.id]: "" } }),
+  ])
+  expect(right.added).toBe(true)
+  const answer = async (code: string) =>
+    ((await send(hr, "GET", code)).body as EmployeeRecord).customFields?.find(
+      ({ name }) => name === "Shirt size"
+    )?.value
+  expect(await answer("NZ-0120")).toBe("XL")
+  expect(await answer("NZ-0121")).toBeNull()
 })

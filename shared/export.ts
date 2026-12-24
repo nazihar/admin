@@ -7,6 +7,7 @@ export const exportExtras = [
   "emergencyContacts",
   "personal",
   "religion",
+  "customFields",
 ] as const
 export type ExportExtra = (typeof exportExtras)[number]
 
@@ -30,5 +31,7 @@ export type ExportedPerson = {
   personalContact?: Record<string, string | null> | null
   personal?: Record<string, string | null> | null
   religion?: string | null
+  /** The same fields in the same order for everyone. */
+  customFields?: { name: string; value: string | null }[]
   emergencyContacts?: { name: string; relationship: string; phone: string }[]
 }

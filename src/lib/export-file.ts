@@ -30,7 +30,7 @@ const fieldColumns = (part: "personalContact" | "personal"): Column[] =>
     .filter(({ name }) => name !== "religion")
     .map(({ name, label }) => [label, (person) => person[part]?.[name] ?? null])
 
-const extraColumns: Record<ExportExtra, Column[]> = {
+const extraColumns: Record<Exclude<ExportExtra, "customFields">, Column[]> = {
   left: [],
   personalContact: fieldColumns("personalContact"),
   emergencyContacts: [0, 1].flatMap((index): Column[] => {
@@ -50,6 +50,13 @@ const extraColumns: Record<ExportExtra, Column[]> = {
   religion: [["Religion", (person) => person.religion ?? null]],
 }
 
+/** Everyone has the same fields, so the first person names them. */
+const customColumns = ([first]: ExportedPerson[]): Column[] =>
+  (first?.customFields ?? []).map(({ name }, index) => [
+    name,
+    (person) => person.customFields?.[index].value ?? null,
+  ])
+
 /** The rows of the Excel file. The first one is the header. */
 export function exportRows(
   people: ExportedPerson[],
@@ -57,7 +64,9 @@ export function exportRows(
 ): string[][] {
   const columns = [
     ...workColumns,
-    ...include.flatMap((extra) => extraColumns[extra]),
+    ...include.flatMap((extra) =>
+      extra === "customFields" ? customColumns(people) : extraColumns[extra]
+    ),
   ]
   return [
     columns.map(([header]) => header),

@@ -1,4 +1,4 @@
-import { importColumns } from "./import-file"
+import type { columnsWith } from "./import-file"
 
 // Both libraries are loaded only when someone uses Excel. They work without
 // extra browser workers, which our security rules would block.
@@ -45,8 +45,10 @@ export function download(blob: Blob, name: string) {
   URL.revokeObjectURL(url)
 }
 
-export async function downloadTemplate() {
-  const headers = importColumns.map(({ header }) => header)
+export async function downloadTemplate(
+  columns: ReturnType<typeof columnsWith>
+) {
+  const headers = columns.map(({ header }) => header)
   const blob = await makeExcel([
     {
       sheet: "Employees",
@@ -58,7 +60,7 @@ export async function downloadTemplate() {
       widths: [24, 12, 70],
       rows: [
         ["Column", "Needed", "What to write"],
-        ...importColumns.map(({ header, required, help }) => [
+        ...columns.map(({ header, required, help }) => [
           header,
           required ? "Yes" : "Optional",
           help,

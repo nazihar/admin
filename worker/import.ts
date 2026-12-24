@@ -1,8 +1,10 @@
-import { inArray, or, sql } from "drizzle-orm"
+import { eq, inArray, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import {
   activityLog,
+  customFields,
+  customValues,
   departments,
   designations,
   employees,
@@ -20,6 +22,7 @@ import {
 } from "../shared/import-result"
 import type { JobListName } from "../shared/lists"
 import { requireHr, type Actor } from "./actor"
+import { isValidAnswer } from "./custom-fields"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
 import { getLists } from "./lists"
@@ -53,6 +56,7 @@ export async function importEmployees(
 
   const { people, problems } = readPeople(sent)
   problems.push(...(await findConflicts(db, people)))
+  problems.push(...(await checkCustomAnswers(db, people)))
   problems.sort((one, other) => one.row - other.row)
 
   const known = await getLists(db, actor)
@@ -97,7 +101,10 @@ function readPeople(sent: unknown[]) {
       people.push({ row, person: parsed.data })
       return
     }
-    const fields = parsed.error.issues.map(({ path }) => String(path[0] ?? ""))
+    // For HR's own fields, such as "custom.1b2c…", the ID is needed too.
+    const fields = parsed.error.issues.map(({ path }) =>
+      path.slice(0, path[0] === "custom" ? 2 : 1).join(".")
+    )
     for (const field of new Set(fields)) {
       problems.push({ row, field, code: "invalid" })
     }
@@ -158,6 +165,31 @@ async function findConflicts(
     seenEmails.add(email)
   }
   return problems
+}
+
+async function checkCustomAnswers(
+  db: Database,
+  people: PersonInRow[]
+): Promise<ImportProblem[]> {
+  if (people.every(({ person }) => Object.keys(person.custom).length === 0)) {
+    return []
+  }
+  const fields = await db
+    .select()
+    .from(customFields)
+    .where(eq(customFields.active, true))
+  return people.flatMap(({ row, person }) =>
+    Object.entries(person.custom)
+      .filter(([id, value]) => {
+        const field = fields.find((known) => known.id === id)
+        return !field || (value !== "" && !isValidAnswer(field, value))
+      })
+      .map(([id]) => ({
+        row,
+        field: `custom.${id}`,
+        code: "invalid" as const,
+      }))
+  )
 }
 
 async function addPeople(
@@ -256,6 +288,12 @@ async function addPeople(
       status: person.status,
     }))
   )
+  const answers = withId.flatMap(({ employeeId, custom }) =>
+    Object.entries(custom)
+      .filter(([, value]) => value !== "")
+      .map(([fieldId, value]) => ({ employeeId, fieldId, value }))
+  )
+  if (answers.length > 0) await tx.insert(customValues).values(answers)
   await tx.insert(activityLog).values(
     withId.map(({ employeeId }) => ({
       actorId: actor.userId,
