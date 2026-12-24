@@ -8,6 +8,9 @@ function words(error: Error): string {
   if (!(error instanceof Refused)) {
     return "Not saved. Check your connection, then try again."
   }
+  if (error.code === "already_pending") {
+    return "A request for this section is already waiting. Withdraw it first."
+  }
   return error.fields.length > 0
     ? "Not saved. Check the marked fields."
     : "Not saved. You may not have access to this anymore."

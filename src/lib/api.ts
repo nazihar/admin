@@ -20,6 +20,8 @@ import type {
   NewEmployeeOptions,
 } from "../../shared/employees"
 import type { ListName, Lists } from "../../shared/lists"
+import type { RequestDetails, RequestLists } from "../../shared/requests"
+import type { SuggestSection } from "../../shared/profile"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
 
 /** The server refused, and said why. */
@@ -103,6 +105,48 @@ export function useAddEmployee() {
       request<{ code: string }>("/employees", "POST", employee),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: employeesQuery.queryKey }),
+  })
+}
+
+export const requestsQuery = queryOptions({
+  queryKey: ["requests"],
+  queryFn: () => request<RequestLists>("/requests"),
+})
+
+export const requestQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["request", id],
+    queryFn: () =>
+      request<RequestDetails>(`/requests/${encodeURIComponent(id)}`),
+    // Decide on what the record says now, not a minute ago.
+    staleTime: 0,
+  })
+
+export function useSuggestChange(section: SuggestSection) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (changes: Record<string, unknown>) =>
+      request<{ id: string }>(`/requests/${section}`, "POST", changes),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: requestsQuery.queryKey }),
+  })
+}
+
+type RequestAnswer =
+  | { type: "withdraw" }
+  | { type: "decide"; approve: true; evenIfRecordChanged: boolean }
+  | { type: "decide"; approve: false; reason: string }
+
+export function useAnswerRequest(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ type, ...decision }: RequestAnswer) => {
+      const path = `/requests/${encodeURIComponent(id)}`
+      if (type === "withdraw") await request(`${path}/withdraw`, "POST")
+      else await request(`${path}/decision`, "POST", decision)
+    },
+    // Also after a refusal, which often means someone else answered first.
+    onSettled: () => queryClient.invalidateQueries(),
   })
 }
 

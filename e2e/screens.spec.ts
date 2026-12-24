@@ -28,6 +28,7 @@ for (const path of [
   "/employees/NZ-0008/edit/work",
   "/employees/NZ-0008/edit/emergency-contacts",
   "/employees/NZ-0008/edit/job",
+  "/requests",
   "/settings",
   "/sign-in",
 ]) {
@@ -160,6 +161,54 @@ test("planning a job change and cancelling it", async ({ page }, testInfo) => {
   await expect(page.getByText("Planned")).toHaveCount(0)
 })
 
+test("suggesting a change, and HR deciding", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  // Each screen size uses a different person, and gets a different answer.
+  const isPhone = testInfo.project.name === "phone"
+  const number = isPhone ? 5 : 8
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+
+  await signInAs(number)
+  await page.goto(`/employees/NZ-000${number}`)
+  await page
+    .getByRole("link", { name: "Suggest a change: Personal contact" })
+    .click()
+  await page.getByLabel("Second mobile").fill("01000 000777")
+  await page.getByRole("button", { name: "Send to HR" }).click()
+  await expect(page).toHaveURL(/\/requests\/.+/)
+  await expect(page.getByText("Waiting")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0)
+  const address = page.url()
+
+  await signInAs(1)
+  await page.goto(address)
+  await expect(page.getByText("01000 000777")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  if (isPhone) {
+    await page.getByRole("button", { name: "Approve" }).click()
+    await expect(page.getByText("Approved", { exact: true })).toBeVisible()
+    await page.goto(`/employees/NZ-000${number}`)
+    await expect(page.getByText("01000 000777")).toBeVisible()
+  } else {
+    await page.getByRole("button", { name: "Refuse" }).click()
+    await page.getByLabel("Reason").fill("Please check the number")
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Refuse" })
+      .click()
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    await expect(page.getByText("Refused", { exact: true })).toBeVisible()
+    await expect(page.getByText("Please check the number")).toBeVisible()
+  }
+})
+
 test("managing the department list", async ({ page }, testInfo) => {
   const name = `Department ${testInfo.project.name}`
   await page.goto("/settings")
@@ -184,7 +233,7 @@ test("managing the department list", async ({ page }, testInfo) => {
   await expect(page.getByText("No results found.")).toBeVisible()
 })
 
-test("employees can edit only their emergency contacts", async ({
+test("employees can change only what is theirs to change", async ({
   page,
   baseURL,
 }) => {
@@ -193,9 +242,9 @@ test("employees can edit only their emergency contacts", async ({
     .addCookies([{ name: "sample-person", value: "sample-3", url: baseURL }])
   await page.goto("/employees/NZ-0003")
   await expect(page.getByText("Personal details")).toBeVisible()
-  await expect(page.getByRole("link", { name: /^(Edit|Change):/ })).toHaveCount(
-    1
-  )
+  await expect(
+    page.getByRole("link", { name: /^(Edit|Change|Suggest a change):/ })
+  ).toHaveCount(3)
 
   await page.goto("/employees/NZ-0003/edit/work")
   await expect(page.getByText("Not available to you")).toBeVisible()
@@ -238,8 +287,8 @@ test("the buttons at the top right", async ({ page }) => {
   await expect(page.locator("html")).toHaveClass(/dark/)
   await page.keyboard.press("Escape")
 
-  await page.getByRole("button", { name: "Notifications" }).click()
-  await expect(page.getByText("Nothing new.")).toBeVisible()
+  await page.getByRole("button", { name: /^Notifications/ }).click()
+  await expect(page.getByRole("dialog")).toContainText("Notifications")
   await page.keyboard.press("Escape")
 
   await page.getByRole("button", { name: "Your account" }).click()

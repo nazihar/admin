@@ -30,6 +30,7 @@ import {
   newEmployeeOptionsQuery,
   Refused,
   useChangeRecord,
+  useSuggestChange,
 } from "@/lib/api"
 import {
   changedValues,
@@ -39,6 +40,7 @@ import {
 } from "@/lib/record-fields"
 import { buttonTones, statuses } from "@/lib/status"
 import type { EditablePart } from "../../shared/editing"
+import type { SuggestSection } from "../../shared/profile"
 import { employeeCodePrefix } from "../../shared/employee-code"
 import type { EmployeeRecord } from "../../shared/employees"
 import {
@@ -63,6 +65,9 @@ const otherForms: Record<
 const isPart = (form: string): form is EditablePart =>
   Object.hasOwn(recordForms, form)
 
+const isSuggestable = (form: string): form is SuggestSection =>
+  form === "personalContact" || form === "personal"
+
 export function EditRecordPage() {
   const { code = "", form = "" } = useParams()
   const { data: record, error, refetch } = useQuery(employeeQuery(code))
@@ -76,8 +81,12 @@ export function EditRecordPage() {
 
     const mayEdit =
       record.relation === "hr" ||
-      (record.relation === "self" && form === "emergency-contacts")
+      (record.relation === "self" &&
+        (form === "emergency-contacts" || isSuggestable(form)))
     if (!mayEdit) return problem("not_allowed")
+    if (record.relation === "self" && isSuggestable(form)) {
+      return <SuggestForm record={record} section={form} />
+    }
     if (isPart(form)) return <PartForm record={record} part={form} />
     return other && <other.Form record={record} />
   }
@@ -109,7 +118,9 @@ function useRecordForm(record: EmployeeRecord) {
     goBack: () => void navigate(recordPath),
     formProps: {
       className: "flex flex-col gap-4",
-      onChange: () => error && reset(),
+      onChange: () => {
+        if (error) reset()
+      },
     },
     footerProps: { error, isPending, cancelTo: recordPath },
   }
@@ -117,9 +128,73 @@ function useRecordForm(record: EmployeeRecord) {
 
 const readText = (form: FormData, name: string) => String(form.get(name) ?? "")
 
+/** Saves at once, for HR. */
 function PartForm({ record, part }: FormProps & { part: EditablePart }) {
+  const { save, goBack, formProps, footerProps } = useRecordForm(record)
+
+  return (
+    <FieldsForm
+      record={record}
+      part={part}
+      label="Save changes"
+      onUnchanged={goBack}
+      onSave={(changes) => save({ type: "part", part, changes })}
+      onChange={formProps.onChange}
+      footerProps={footerProps}
+    />
+  )
+}
+
+/** Sends the changes to HR, for the employee themselves. */
+function SuggestForm({
+  record,
+  section,
+}: FormProps & { section: SuggestSection }) {
+  const navigate = useNavigate()
+  const { mutate, error, isPending, reset } = useSuggestChange(section)
+  const recordPath = `/employees/${record.identity.code}`
+
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        HR checks your changes before they appear on your record.
+      </p>
+      <FieldsForm
+        record={record}
+        part={section}
+        label="Send to HR"
+        onUnchanged={() => void navigate(recordPath)}
+        onSave={(changes) =>
+          mutate(changes, {
+            onSuccess: ({ id }) => void navigate(`/requests/${id}`),
+          })
+        }
+        onChange={() => {
+          if (error) reset()
+        }}
+        footerProps={{ error, isPending, cancelTo: recordPath }}
+      />
+    </>
+  )
+}
+
+function FieldsForm({
+  record,
+  part,
+  label,
+  onUnchanged,
+  onSave,
+  onChange,
+  footerProps,
+}: FormProps & {
+  part: EditablePart
+  label: string
+  onUnchanged: () => void
+  onSave: (changes: Record<string, unknown>) => void
+  onChange: () => void
+  footerProps: { error: Error | null; isPending: boolean; cancelTo: string }
+}) {
   const { title, fields } = recordForms[part]
-  const { error, save, goBack, formProps, footerProps } = useRecordForm(record)
   const [before] = useState(() => startingValues(record, part))
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -129,25 +204,29 @@ function PartForm({ record, part }: FormProps & { part: EditablePart }) {
       fields.map(({ name }) => [name, readText(form, name)])
     )
     const changes = changedValues(fields, before, after)
-    if (Object.keys(changes).length === 0) goBack()
-    else save({ type: "part", part, changes })
+    if (Object.keys(changes).length === 0) onUnchanged()
+    else onSave(changes)
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <form
+      className="flex flex-col gap-4"
+      onChange={onChange}
+      onSubmit={handleSubmit}
+    >
       <FormSection title={title}>
         {fields.map((field) => (
           <FormField
             key={field.name}
             id={field.name}
             label={field.label}
-            problem={fieldProblem(error, field.name, field.problem)}
+            problem={fieldProblem(footerProps.error, field.name, field.problem)}
           >
             <FieldInput field={field} value={before[field.name]} />
           </FormField>
         ))}
       </FormSection>
-      <FormFooter label="Save changes" {...footerProps} />
+      <FormFooter label={label} {...footerProps} />
     </form>
   )
 }
