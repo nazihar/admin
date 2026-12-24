@@ -2,7 +2,12 @@ import { readSheet } from "read-excel-file/universal-single-thread"
 import { describe, expect, it } from "vitest"
 
 import { makeExcel } from "./excel"
-import { describeProblem, importColumns, readPeople } from "./import-file"
+import {
+  columnsWith,
+  describeProblem,
+  importColumns,
+  readPeople,
+} from "./import-file"
 
 const required = importColumns
   .filter((column) => column.required)
@@ -74,6 +79,40 @@ describe("reading a file", () => {
     const { people } = readPeople(await readSheet(blob))
     expect(people).toEqual([{ fullName: "=1+1", nameBangla: "নমুনা" }])
   })
+})
+
+it("reads HR's own fields under their own names", () => {
+  const field = { employeeCanSee: false, active: true }
+  const columns = columnsWith([
+    { ...field, id: "a", name: "Bus route", kind: "text", choices: [] },
+    { ...field, id: "b", name: "Shirt", kind: "choice", choices: ["M", "XL"] },
+    { ...field, id: "c", name: "Permit until", kind: "date", choices: [] },
+    {
+      ...field,
+      id: "d",
+      name: "Old",
+      kind: "text",
+      choices: [],
+      active: false,
+    },
+  ])
+  const { people, ignoredHeaders } = readPeople(
+    [
+      ["Full name", "bus route", "Shirt", "Permit until", "Old"],
+      ["Sample", 12, "xl", "31/12/2027", "x"],
+      ["Other", null, null, null, null],
+    ],
+    columns
+  )
+  expect(people).toEqual([
+    { fullName: "Sample", custom: { a: "12", b: "XL", c: "2027-12-31" } },
+    { fullName: "Other" },
+  ])
+  expect(ignoredHeaders).toEqual(["Old"])
+  const problem = { row: 0, field: "custom.b", code: "invalid" as const }
+  expect(describeProblem(problem, [2], columns)).toBe(
+    "Row 2: Shirt is missing or not valid. One of: M, XL."
+  )
 })
 
 it("says which row and column has a problem", () => {

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router"
 
 import { ImportProblems, ImportSteps } from "@/components/import-steps"
@@ -13,9 +13,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { importEmployees, Refused, useIsHr } from "@/lib/api"
+import { Skeleton } from "@/components/ui/skeleton"
+import { customFieldsQuery, importEmployees, Refused, useIsHr } from "@/lib/api"
 import { downloadTemplate, readExcel } from "@/lib/excel"
-import { describeProblem, readPeople } from "@/lib/import-file"
+import { columnsWith, describeProblem, readPeople } from "@/lib/import-file"
 import { cn } from "@/lib/utils"
 import { mostImported, type ImportResult } from "../../shared/import-result"
 import { jobListNames, type JobListName } from "../../shared/lists"
@@ -26,14 +27,15 @@ const newNameLabels: Record<JobListName, string> = {
   locations: "New locations",
 }
 
+type Columns = ReturnType<typeof columnsWith>
 type Checked = ReturnType<typeof readPeople> & { result: ImportResult }
 
 /** Checks the file in the browser first, so a wrong file is never sent. */
-async function check(file: File): Promise<Checked | string> {
+async function check(file: File, columns: Columns): Promise<Checked | string> {
   const sheet = await readExcel(file).catch(() => null)
   if (!sheet) return "This file can't be opened. Save it in Excel as .xlsx."
 
-  const content = readPeople(sheet)
+  const content = readPeople(sheet, columns)
   if (content.missingHeaders.length > 0) {
     return `These columns are missing: ${content.missingHeaders.join(", ")}.`
   }
@@ -51,6 +53,7 @@ export function ImportEmployeesPage() {
   const isHr = useIsHr()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const customFields = useQuery({ ...customFieldsQuery, enabled: isHr })
   const [checked, setChecked] = useState<Checked | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [isBusy, setIsBusy] = useState(false)
@@ -63,6 +66,16 @@ export function ImportEmployeesPage() {
       />
     )
   }
+
+  if (customFields.error) {
+    return (
+      <LoadProblem error={customFields.error} retry={customFields.refetch} />
+    )
+  }
+  if (!customFields.data) {
+    return <Skeleton className="h-64 max-w-3xl" aria-label="Loading" />
+  }
+  const columns = columnsWith(customFields.data)
 
   async function run(work: () => Promise<void>) {
     setIsBusy(true)
@@ -80,7 +93,7 @@ export function ImportEmployeesPage() {
     run(async () => {
       setChecked(null)
       if (!file) return
-      const answer = await check(file)
+      const answer = await check(file, columns)
       if (typeof answer === "string") setProblem(answer)
       else setChecked(answer)
     })
@@ -104,13 +117,14 @@ export function ImportEmployeesPage() {
         file="It is checked first. Nobody is added until you choose Import."
         problem={problem}
         isBusy={isBusy}
-        onDownload={() => void run(downloadTemplate)}
+        onDownload={() => void run(() => downloadTemplate(columns))}
         onChoose={(file) => void choose(file)}
       />
 
       {checked && (
         <CheckResult
           checked={checked}
+          columns={columns}
           isBusy={isBusy}
           onSave={() => void save(checked)}
         />
@@ -121,10 +135,12 @@ export function ImportEmployeesPage() {
 
 function CheckResult({
   checked,
+  columns,
   isBusy,
   onSave,
 }: {
   checked: Checked
+  columns: Columns
   isBusy: boolean
   onSave: () => void
 }) {
@@ -147,7 +163,9 @@ function CheckResult({
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         <ImportProblems
-          problems={problems.map((problem) => describeProblem(problem, rows))}
+          problems={problems.map((problem) =>
+            describeProblem(problem, rows, columns)
+          )}
         />
         {ignoredHeaders.length > 0 && (
           <p className="break-words">

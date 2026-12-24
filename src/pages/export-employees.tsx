@@ -42,6 +42,10 @@ const extraWords: Record<ExportExtra, { label: string; help: string }> = {
     label: "Personal details",
     help: "Date of birth, gender, family names and blood group.",
   },
+  customFields: {
+    label: "Custom fields",
+    help: "The fields that HR added in settings.",
+  },
   religion: { label: "Religion", help: "Only if you really need it." },
 }
 

@@ -4,6 +4,8 @@ import { z } from "zod"
 
 import {
   activityLog,
+  customFields,
+  customValues,
   departments,
   designations,
   emergencyContacts,
@@ -79,6 +81,24 @@ export async function exportEmployees(
         .orderBy(asc(emergencyContacts.position))
     : null
 
+  const custom = include.has("customFields")
+    ? {
+        fields: await db
+          .select({ id: customFields.id, name: customFields.name })
+          .from(customFields)
+          .where(eq(customFields.active, true))
+          .orderBy(asc(customFields.createdAt)),
+        values: new Map(
+          (await db.select().from(customValues)).map(
+            ({ employeeId, fieldId, value }) => [
+              `${employeeId} ${fieldId}`,
+              value,
+            ]
+          )
+        ),
+      }
+    : null
+
   const people = rows.map(({ id, work }) => {
     const person: ExportedPerson = { work }
     if (contacts) {
@@ -108,6 +128,12 @@ export async function exportEmployees(
         : null
     }
     if (include.has("religion")) person.religion = personal?.religion ?? null
+    if (custom) {
+      person.customFields = custom.fields.map((field) => ({
+        name: field.name,
+        value: custom.values.get(`${id} ${field.id}`) ?? null,
+      }))
+    }
     if (emergency) {
       person.emergencyContacts = emergency
         .filter(({ employeeId }) => employeeId === id)

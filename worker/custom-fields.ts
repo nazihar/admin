@@ -170,7 +170,7 @@ export async function saveCustomAnswers(
       return value === field.value ? [] : [{ field, value }]
     })
     const wrong = changed.filter(
-      ({ field, value }) => value !== null && !isValid(field, value)
+      ({ field, value }) => value !== null && !isValidAnswer(field, value)
     )
     if (wrong.length > 0) {
       throw new Refusal(
@@ -207,7 +207,10 @@ export async function saveCustomAnswers(
   })
 }
 
-function isValid({ kind, choices }: CustomAnswer, value: string): boolean {
+export function isValidAnswer(
+  { kind, choices }: Pick<CustomField, "kind" | "choices">,
+  value: string
+): boolean {
   if (kind === "date") return z.iso.date().safeParse(value).success
   return kind === "choice" ? choices.includes(value) : true
 }
