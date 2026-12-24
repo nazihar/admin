@@ -1,7 +1,7 @@
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
-import { formatDay, formatLeave } from "@/lib/format"
-import { suggestSectionLabels } from "@/lib/labels"
+import { formatDate, formatDay, formatLeave } from "@/lib/format"
+import { correctionLabels, suggestSectionLabels } from "@/lib/labels"
 import type { RequestSummary } from "../../shared/requests"
 
 export function RequestItem({ request }: { request: RequestSummary }) {
@@ -14,7 +14,9 @@ export function RequestItem({ request }: { request: RequestSummary }) {
       description={
         request.kind === "leave"
           ? `${request.typeName}, ${formatLeave(request)}`
-          : `${suggestSectionLabels[request.section]}, sent ${formatDay(sentAt)}`
+          : request.kind === "attendance_correction"
+            ? `${correctionLabels[request.correction]}, ${formatDate(request.date)}`
+            : `${suggestSectionLabels[request.section]}, sent ${formatDay(sentAt)}`
       }
       badge={<StatusBadge status={status} />}
     />

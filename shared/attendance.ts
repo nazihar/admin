@@ -8,6 +8,7 @@ import type { HalfDay } from "./leave-days"
  */
 export const dayResults = [
   "present",
+  "home",
   "half",
   "absent",
   "missing",
@@ -31,6 +32,8 @@ export type AttendanceDay = {
   /** Approved leave on this day. */
   leave: { typeName: string; halfDay: HalfDay | null } | null
   holiday: string | null
+  /** An approved correction, which takes the place of the punches. */
+  correctedBy: string | null
 }
 
 /** Days of each kind. Halves are possible. */
@@ -47,6 +50,8 @@ export type AttendanceMonth = {
   month: string
   /** The working hours on the last of these days. */
   shift: { name: string } & ShiftTimes
+  /** The requests of the person that wait for an answer, by date. */
+  waiting: Record<string, string>
   /** Newest first, without days in the future or outside the employment. */
   days: AttendanceDay[]
   totals: AttendanceTotals
@@ -58,6 +63,9 @@ export type AttendanceTeam = {
   date: string
   people: { employee: PersonLink; day: AttendanceDay }[]
 }
+
+/** People can ask to correct a day for this long, and plan home this far. */
+export const daysToCorrect = 30
 
 /** Punches this close together are one visit to the device. */
 const samePunchMinutes = 5
@@ -74,12 +82,19 @@ export function judgeDay({
   holiday,
   isWeekend,
   isOpen,
-}: Pick<AttendanceDay, "date" | "firstAt" | "leave" | "holiday"> & {
+  isHome,
+  correctedBy,
+}: Pick<
+  AttendanceDay,
+  "date" | "firstAt" | "leave" | "holiday" | "correctedBy"
+> & {
   lastAt: string | null
   times: ShiftTimes
   isWeekend: boolean
   /** More punches may still come for this day. */
   isOpen: boolean
+  /** Approved work from home, where nobody can punch. */
+  isHome: boolean
 }): AttendanceDay {
   const spent = firstAt && lastAt ? minutesOf(lastAt) - minutesOf(firstAt) : 0
   const minutes = spent >= samePunchMinutes ? spent : null
@@ -88,7 +103,11 @@ export function judgeDay({
 
   // Someone with the morning off comes later, so that is not late.
   const late =
-    firstAt && isWorkday && !isFullLeave && leave?.halfDay !== "morning"
+    firstAt &&
+    !isHome &&
+    isWorkday &&
+    !isFullLeave &&
+    leave?.halfDay !== "morning"
       ? minutesOf(firstAt) - minutesOf(times.startsAt)
       : 0
 
@@ -96,6 +115,7 @@ export function judgeDay({
     if (isFullLeave) return "leave"
     if (holiday !== null) return "holiday"
     if (isWeekend) return "weekend"
+    if (isHome) return "home"
     if (isOpen) return "open"
     if (firstAt === null) return "absent"
     if (minutes === null) return "missing"
@@ -112,6 +132,7 @@ export function judgeDay({
     minutes,
     leave,
     holiday,
+    correctedBy,
   }
 }
 
@@ -123,9 +144,10 @@ export function addUp(days: AttendanceDay[]): AttendanceTotals {
       totals.present += 0.5
       totals.absent += 0.5
     }
-    if (result === "present" || result === "absent" || result === "missing") {
+    const kind = result === "home" ? "present" : result
+    if (kind === "present" || kind === "absent" || kind === "missing") {
       // The other half of the day is leave.
-      totals[result] += leave ? 0.5 : 1
+      totals[kind] += leave ? 0.5 : 1
       if (leave) totals.leave += 0.5
     }
     if (lateMinutes !== null) totals.late += 1

@@ -453,6 +453,34 @@ export const deviceNumbers = pgTable("device_numbers", {
   deviceNumber: text("device_number").notNull().unique(),
 })
 
+export const correctionKindEnum = pgEnum("correction_kind", ["times", "home"])
+
+/**
+ * What a person says about a day, such as a forgotten punch or a day of work
+ * from home. It counts once it is approved, and the punches stay as they are.
+ */
+export const attendanceCorrections = pgTable(
+  "attendance_corrections",
+  {
+    requestId: uuid("request_id")
+      .primaryKey()
+      .references(() => requests.id),
+    kind: correctionKindEnum().notNull(),
+    date: date().notNull(),
+    /** For "times" only. */
+    startedAt: time("started_at", { precision: 0 }),
+    endedAt: time("ended_at", { precision: 0 }),
+    note: text().notNull(),
+  },
+  (table) => [
+    index("attendance_corrections_date_idx").on(table.date),
+    check(
+      "attendance_corrections_times",
+      sql`case when ${table.kind} = 'times' then ${table.startedAt} is not null and ${table.endedAt} is not null and ${table.startedAt} < ${table.endedAt} else ${table.startedAt} is null and ${table.endedAt} is null end`
+    ),
+  ]
+)
+
 /**
  * Every time someone used the attendance device, as the device wrote it. Days
  * are worked out from these. Only the person can change, when HR finds that a

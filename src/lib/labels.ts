@@ -1,3 +1,4 @@
+import type { CorrectionKind } from "../../shared/requests"
 import type { CustomFieldKind } from "../../shared/custom-fields"
 import type { LeaveEntryKind } from "../../shared/leave"
 import type { HalfDay } from "../../shared/leave-days"
@@ -41,6 +42,11 @@ export const suggestSectionLabels: Record<SuggestSection, string> = {
   personalContact: "Personal contact",
   personal: "Personal details",
   background: "Background",
+}
+
+export const correctionLabels: Record<CorrectionKind, string> = {
+  times: "Hours of a day",
+  home: "Work from home",
 }
 
 export const backgroundLabels = {

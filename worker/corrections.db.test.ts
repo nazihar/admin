@@ -1,0 +1,151 @@
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
+
+import { addSampleData, sampleSignIn } from "../db/sample-data"
+import { attendanceCorrections, officeSettings, requests } from "../db/schema"
+import { freshDatabase } from "../db/test-database"
+import { addDays } from "../shared/leave-days"
+import { findActor } from "./actor"
+import { getAttendanceMonth } from "./attendance"
+import { saveAttendanceSetup } from "./attendance-settings"
+import { decideCorrection, requestCorrection } from "./corrections"
+import { addPunches } from "./punches"
+import { getRequest, listRequests } from "./request-lists"
+import { withdrawRequest } from "./requests"
+
+const { db, close } = await freshDatabase()
+afterAll(close)
+
+const [hr, , asker, , lead, admin] = [1, 2, 3, 4, 5, 6]
+const stranger = 2
+// A Tuesday.
+const today = "2026-03-10"
+const day = "2026-03-04"
+const actor = async (person: number) =>
+  (await findActor(db, sampleSignIn(person), today))!
+const times = {
+  kind: "times",
+  date: day,
+  startedAt: "09:00",
+  endedAt: "18:00",
+  note: "Forgot to punch",
+}
+const send = async (body: object = times, person = asker) =>
+  requestCorrection(db, await actor(person), today, body)
+const decide = async (id: string, person = lead, approve = true) =>
+  decideCorrection(
+    db,
+    await actor(person),
+    id,
+    approve ? { approve } : { approve, reason: "No" },
+    today
+  )
+const month = async () =>
+  getAttendanceMonth(
+    { db, actor: await actor(asker), code: "NZ-0003", today },
+    { month: "2026-03" }
+  )
+const dayNow = async (date = day) =>
+  (await month()).days.find((entry) => entry.date === date)
+
+beforeAll(async () => {
+  await addSampleData(db)
+  await db.update(officeSettings).set({ attendanceStartsOn: "2026-02-20" })
+  await saveAttendanceSetup(
+    { db, actor: await actor(hr), code: "NZ-0003", today },
+    { deviceNumber: "3" }
+  )
+  await addPunches(db, await actor(hr), {
+    punches: [
+      ["3", `${day} 09:40:00`],
+      ["3", "2026-03-09 09:00:00"],
+    ],
+  })
+})
+beforeEach(async () => {
+  await db.delete(attendanceCorrections)
+  await db.delete(requests)
+})
+
+it("changes the day only once it is approved", async () => {
+  const id = await send()
+  expect(await dayNow()).toMatchObject({ result: "missing", firstAt: "09:40" })
+  expect((await month()).waiting).toEqual({ [day]: id })
+
+  await decide(id)
+  expect(await dayNow()).toMatchObject({
+    result: "present",
+    firstAt: "09:00",
+    lastAt: "18:00",
+    lateMinutes: null,
+    correctedBy: id,
+  })
+  expect((await month()).waiting).toEqual({})
+
+  // A later correction counts instead of the first one.
+  await decide(await send({ ...times, endedAt: "12:00" }))
+  expect(await dayNow()).toMatchObject({ result: "half", lastAt: "12:00" })
+})
+
+it("changes nothing after a refusal or a withdrawal", async () => {
+  await decide(await send(), lead, false)
+  await withdrawRequest(db, await actor(asker), await send())
+  expect(await dayNow()).toMatchObject({ result: "missing" })
+})
+
+it("counts approved work from home, also on a day still to come", async () => {
+  const home = { kind: "home", date: day, note: "Waiting for a repair" }
+  await decide(await send(home))
+  expect(await dayNow()).toMatchObject({ result: "home" })
+  await send({ ...home, date: addDays(today, 30) })
+  await expect(
+    send({ ...home, date: addDays(today, 31) })
+  ).rejects.toMatchObject({ code: "invalid", fields: ["date"] })
+})
+
+it("refuses wrong days and times, and a second request for a day", async () => {
+  for (const [change, field] of [
+    [{ date: addDays(today, 1) }, "date"],
+    [{ date: addDays(today, -31) }, "date"],
+    [{ date: "2026-02-19" }, "date"],
+    [{ endedAt: "09:00" }, "endedAt"],
+    [{ note: " " }, "note"],
+  ] as const) {
+    await expect(send({ ...times, ...change })).rejects.toMatchObject({
+      code: "invalid",
+      fields: [field],
+    })
+  }
+  await send()
+  await expect(send()).rejects.toMatchObject({ code: "already_pending" })
+})
+
+it("goes to the manager, and only they or HR can open and answer it", async () => {
+  const id = await send()
+  const lists = async (person: number) =>
+    listRequests(db, await actor(person), today)
+  const ids = (list: { id: string }[]) => list.map((request) => request.id)
+  expect(ids((await lists(lead)).toDecide)).toEqual([id])
+  expect(ids((await lists(hr)).waitingForManager)).toEqual([id])
+  expect(ids((await lists(asker)).mine)).toEqual([id])
+
+  for (const person of [stranger, admin]) {
+    await expect(
+      getRequest(db, await actor(person), id, today)
+    ).rejects.toMatchObject({ code: "not_found" })
+    await expect(decide(id, person)).rejects.toMatchObject({
+      code: "not_allowed",
+    })
+  }
+  await expect(decide(id, asker)).rejects.toMatchObject({ code: "not_allowed" })
+  expect(await getRequest(db, await actor(lead), id, today)).toMatchObject({
+    kind: "attendance_correction",
+    startedAt: "09:00",
+    note: "Forgot to punch",
+    day: { result: "missing" },
+    canDecide: true,
+  })
+
+  await decide(id, hr)
+  await expect(decide(id)).rejects.toMatchObject({ code: "already_decided" })
+  expect(ids((await lists(lead)).decided)).toEqual([id])
+})

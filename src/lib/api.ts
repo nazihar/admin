@@ -185,6 +185,20 @@ export function useRequestLeave() {
   })
 }
 
+type NewCorrection = {
+  date: string
+  note: string
+} & ({ kind: "times"; startedAt: string; endedAt: string } | { kind: "home" })
+
+export function useRequestCorrection() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (correction: NewCorrection) =>
+      request<{ id: string }>("/attendance-corrections", "POST", correction),
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
 type RequestAnswer =
   | { type: "withdraw" | "cancel" }
   | { type: "decide"; approve: true; evenIfRecordChanged: boolean }

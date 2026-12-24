@@ -4,6 +4,8 @@ import { expect, test, type Page } from "@playwright/test"
 import { readSheet } from "read-excel-file/universal-single-thread"
 
 import { makeExcel } from "../src/lib/excel"
+import { addDays } from "../shared/leave-days"
+import { officeToday } from "../shared/today"
 
 let problems: string[]
 
@@ -880,4 +882,49 @@ test("seeing one's own days, and a manager the team's", async ({
   await row.click()
   await expect(page).toHaveURL("/employees/NZ-0006/attendance")
   await expectNoSidewaysScroll(page)
+})
+
+test("asking to correct a day, and the manager deciding", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  // Each width takes another day, because both share the database.
+  const today = officeToday()
+  const date = addDays(today, testInfo.project.name === "phone" ? -3 : -5)
+
+  await signInAs(6)
+  await page.goto("/attendance")
+  await page.getByRole("link", { name: "Ask for a change" }).click()
+  await page.getByLabel("Day").fill(date)
+  await page.getByLabel("Started at").fill("09:00")
+  await page.getByLabel("Finished at").fill("17:30")
+  await page.getByLabel("Reason").fill("The device was off")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Send request" }).click()
+  await expect(page.getByText("9:00 am to 5:30 pm")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  const request = page.url()
+
+  await signInAs(5)
+  await page.goto(request)
+  await expect(page.getByText("This day now")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Approve" }).click()
+  await expect(page.getByText("Approved", { exact: true })).toBeVisible()
+
+  await page.goto("/employees/NZ-0006/attendance")
+  if (date.slice(0, 7) !== today.slice(0, 7)) {
+    await page.getByRole("button", { name: "Previous month" }).click()
+  }
+  await page
+    .getByRole("link", { name: /9:00 am to 5:30 pm.*Corrected/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/\/requests\//)
 })

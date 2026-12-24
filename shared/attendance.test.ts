@@ -19,6 +19,8 @@ const judge = (day: Partial<Parameters<typeof judgeDay>[0]>) =>
     holiday: null,
     isWeekend: false,
     isOpen: false,
+    isHome: false,
+    correctedBy: null,
     ...day,
   })
 const at = (firstAt: string, lastAt = firstAt) => ({ firstAt, lastAt })
@@ -38,6 +40,8 @@ describe("a day", () => {
     ["weekend", { ...at("11:00", "15:00"), isWeekend: true }, null],
     ["open", { ...at("09:30"), isOpen: true }, 30],
     ["leave", { leave: fullLeave }, null],
+    ["home", { isHome: true, isOpen: true }, null],
+    ["home without being late", { ...at("11:00"), isHome: true }, null],
     [
       "present with the morning off",
       { ...at("14:00", "18:00"), leave: morning },
@@ -68,11 +72,12 @@ it("adds up to the number of working days", () => {
     judge({ leave: fullLeave }),
     judge({ ...at("14:00", "18:00"), leave: morning }),
     judge({ leave: morning }),
+    judge({ isHome: true }),
     judge({ isWeekend: true }),
     judge({ isOpen: true }),
   ]
   expect(addUp(days)).toEqual({
-    present: 2,
+    present: 3,
     absent: 2,
     leave: 2,
     missing: 1,
