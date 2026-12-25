@@ -15,10 +15,25 @@ import type { Role } from "../shared/access"
 import type { Actor } from "./actor"
 import { getBackground, replaceBackground } from "./background"
 import { Refusal } from "./refusal"
-import { decideProfileChange, suggestChange, withdrawRequest } from "./requests"
+import * as changes from "./requests"
+import { withdrawRequest, type Decision } from "./requests"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
+
+const today = "2026-12-25"
+const suggestChange = (
+  on: typeof db,
+  actor: Actor,
+  section: string,
+  input: unknown
+) => changes.suggestChange(on, actor, section, input, today)
+const decideProfileChange = (
+  on: typeof db,
+  actor: Actor,
+  id: string,
+  decision: Decision
+) => changes.decideProfileChange(on, actor, id, decision, today)
 
 let count = 0
 async function addPerson(...roles: Role[]) {

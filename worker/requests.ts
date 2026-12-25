@@ -16,6 +16,7 @@ import { suggestedChanges, type SuggestSection } from "../shared/suggestions"
 import type { Actor } from "./actor"
 import { getBackground, replaceBackground } from "./background"
 import type { Database } from "./database"
+import { emailAnswer, emailNewRequest } from "./emails"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 import { isSameValue } from "./same-value"
@@ -73,7 +74,8 @@ export async function suggestChange(
   db: Database,
   actor: Actor,
   section: string,
-  input: unknown
+  input: unknown,
+  today: string
 ): Promise<string> {
   const { employeeId } = actor
   if (
@@ -122,6 +124,7 @@ export async function suggestChange(
       employeeId,
       details: { requestId: request.id, section, fields: changed },
     })
+    await emailNewRequest(tx, today, request.id)
     return request.id
   })
 }
@@ -196,7 +199,8 @@ export async function decideProfileChange(
   db: Database,
   actor: Actor,
   requestId: string,
-  decision: Decision
+  decision: Decision,
+  today: string
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const request = await lockRequest(tx, requestId)
@@ -237,6 +241,7 @@ export async function decideProfileChange(
       employeeId,
       details: { requestId, section, fields: Object.keys(request.after) },
     })
+    await emailAnswer(tx, today, actor, requestId)
   })
 }
 

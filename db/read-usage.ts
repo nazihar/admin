@@ -4,7 +4,7 @@ import { Client } from "pg"
 
 import { freeLimits, shareUsed, usageLevels } from "../shared/limits"
 import type { LimitName } from "../shared/limits"
-import { backups, usageReadings } from "./schema"
+import { backups, emails, usageReadings } from "./schema"
 
 const env = (name: string) => (process.env[name] ?? "").trim()
 
@@ -44,6 +44,15 @@ async function readUsage() {
         .from(backups)
         .where(gte(backups.at, month))
       readings.cloudflare_backups = Number(daily) + 12 * Number(largest)
+    })
+    await read("The number of emails", async () => {
+      const { rows } = await db.execute<{ most: string | null }>(sql`
+        select max(sent) as most from (
+          select count(*) as sent from ${emails}
+          where ${emails.sentAt} > now() - interval '7 days'
+          group by date_trunc('day', ${emails.sentAt}, 'UTC')
+        ) as days`)
+      readings.emails = Number(rows[0].most ?? 0)
     })
     if (env("NEON_API_KEY")) {
       await read("Neon's use", async () => {

@@ -121,7 +121,7 @@ jobs:
         if: steps.connection.outputs.ready
         run: |
           umask 077
-          jq -n '{DATABASE_URL: env.DATABASE_URL, NEON_AUTH_URL: env.NEON_AUTH_URL, ID_ENCRYPTION_KEY: env.ID_ENCRYPTION_KEY}' > "$RUNNER_TEMP/secrets.json"
+          jq -n '{DATABASE_URL: env.DATABASE_URL, NEON_AUTH_URL: env.NEON_AUTH_URL, ID_ENCRYPTION_KEY: env.ID_ENCRYPTION_KEY, RESEND_API_KEY: env.RESEND_API_KEY} | with_entries(select(.value != ""))' > "$RUNNER_TEMP/secrets.json"
           npx wrangler deploy --secrets-file "$RUNNER_TEMP/secrets.json"
           rm "$RUNNER_TEMP/secrets.json"
         env:
@@ -130,3 +130,4 @@ jobs:
           DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
           NEON_AUTH_URL: ${{ secrets.TEST_NEON_AUTH_URL }}
           ID_ENCRYPTION_KEY: ${{ secrets.TEST_ID_KEY }}
+          RESEND_API_KEY: ${{ secrets.TEST_RESEND_API_KEY }}

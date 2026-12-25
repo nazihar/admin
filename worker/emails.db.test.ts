@@ -1,0 +1,262 @@
+import { eq, sql } from "drizzle-orm"
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
+
+import { addSampleData, sampleSignIn } from "../db/sample-data"
+import { emails, leaveTypes, officeSettings, users } from "../db/schema"
+import { freshDatabase } from "../db/test-database"
+import { findActor } from "./actor"
+import { editPart } from "./editing"
+import { contentOf, forgetOldEmails, sendWaitingEmails } from "./email-sender"
+import { decideLeave, requestLeave } from "./leave-requests"
+import { decideProfileChange, suggestChange } from "./requests"
+import { giveLogin } from "./users"
+
+const { db, close } = await freshDatabase()
+afterAll(close)
+
+const hr = 1
+const colleague = 2
+const teamMember = 3
+const manager = 5
+const admin = 6
+const today = "2027-03-07"
+const address = (person: number) => `person${person}@office.test`
+
+const actor = async (person: number) =>
+  (await findActor(db, sampleSignIn(person), today))!
+const userOf = async (person: number) => (await actor(person)).userId
+
+beforeAll(async () => {
+  await addSampleData(db)
+  await db.update(officeSettings).set({ leaveStartsOn: "2026-12-01" })
+  await useRealAddresses()
+})
+beforeEach(async () => {
+  await db.delete(emails)
+})
+
+const useRealAddresses = () =>
+  db
+    .update(users)
+    .set({ email: sql`replace(${users.email}, 'example.com', 'office.test')` })
+
+const waiting = () =>
+  db
+    .select({ to: users.email, kind: emails.kind, subject: emails.subject })
+    .from(emails)
+    .innerJoin(users, eq(users.id, emails.userId))
+    .orderBy(users.email)
+
+let mobile = 100
+const suggest = async (person: number) =>
+  suggestChange(
+    db,
+    await actor(person),
+    "personalContact",
+    { primaryMobile: `01000 000${++mobile}` },
+    today
+  )
+let day = 7
+const askForLeave = async (person: number) => {
+  const [{ id: typeId }] = await db
+    .select()
+    .from(leaveTypes)
+    .where(eq(leaveTypes.name, "Sick leave"))
+  const date = `2027-03-${String(++day).padStart(2, "0")}`
+  return requestLeave(db, await actor(person), today, {
+    typeId,
+    startsOn: date,
+    endsOn: date,
+    halfDay: null,
+    note: "Made-up illness",
+  })
+}
+
+describe("who gets an email", () => {
+  it("the manager for leave, and then the person who asked", async () => {
+    const id = await askForLeave(teamMember)
+    expect(await waiting()).toEqual([
+      {
+        to: address(manager),
+        kind: "request_sent",
+        subject: "Champa Testwala is waiting for your answer",
+      },
+    ])
+
+    await db.delete(emails)
+    const refusal = { approve: false, reason: "Made-up reason" } as const
+    await decideLeave(db, await actor(manager), id, refusal, today)
+    expect(await waiting()).toEqual([
+      {
+        to: address(teamMember),
+        kind: "request_answered",
+        subject: "Your leave request was refused",
+      },
+    ])
+  })
+
+  it("HR for leave when the manager can't sign in", async () => {
+    const login = eq(users.id, await userOf(manager))
+    await db.update(users).set({ disabledAt: new Date() }).where(login)
+    await askForLeave(teamMember)
+    await db.update(users).set({ disabledAt: null }).where(login)
+    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+  })
+
+  it("HR for a changed record, and an admin when HR asks", async () => {
+    const id = await suggest(teamMember)
+    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+    await db.delete(emails)
+
+    const approve = { approve: true } as const
+    await decideProfileChange(db, await actor(hr), id, approve, today)
+    expect(await waiting()).toMatchObject([
+      {
+        to: address(teamMember),
+        subject: "Your suggested change was approved",
+      },
+    ])
+    await db.delete(emails)
+
+    await suggest(hr)
+    expect((await waiting()).map(({ to }) => to)).toEqual([address(admin)])
+  })
+
+  it("someone with a new login, again if the address is corrected", async () => {
+    const { userId, employeeId } = await actor(colleague)
+    await db.delete(users).where(eq(users.id, userId))
+    const context = { db, actor: await actor(admin), today }
+    await giveLogin(context, employeeId!)
+    // The made-up address isn't written to.
+    expect(await waiting()).toEqual([])
+
+    await editPart(
+      { db, actor: await actor(hr), today, code: "NZ-0002" },
+      "work",
+      {
+        companyEmail: address(colleague),
+      }
+    )
+    expect(await waiting()).toMatchObject([
+      { to: address(colleague), kind: "invitation" },
+    ])
+  })
+
+  it("never says what kind of leave it is, or why", async () => {
+    const id = await askForLeave(teamMember)
+    const refusal = { approve: false, reason: "Made-up reason" } as const
+    await decideLeave(db, await actor(manager), id, refusal, today)
+    const saved = JSON.stringify(await db.select().from(emails))
+    expect(saved).not.toMatch(/sick|illness|made-up reason/i)
+  })
+})
+
+describe("sending", () => {
+  const settings = {
+    key: "made-up",
+    from: "Admin <admin@office.test>",
+    site: "https://office.test/",
+  }
+  const answers = vi.fn<(body: { to: string }) => number>()
+  beforeEach(() => {
+    answers.mockReset().mockReturnValue(200)
+    vi.stubGlobal("fetch", (_url: string, { body }: { body: string }) => {
+      const status = answers(JSON.parse(body) as { to: string })
+      return Promise.resolve(new Response("{}", { status }))
+    })
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const now = new Date("2027-03-07T05:00:00Z")
+  const add = async (
+    many: number,
+    values: Partial<typeof emails.$inferInsert> = {}
+  ) => {
+    const userId = await userOf(hr)
+    await db.insert(emails).values(
+      Array.from({ length: many }, (_, index) => ({
+        userId,
+        kind: "request_sent" as const,
+        subject: `Email ${index}`,
+        text: "Text",
+        button: "Open",
+        path: "/",
+        createdAt: new Date(now.getTime() - 60_000 + index),
+        ...values,
+      }))
+    )
+  }
+  const send = () => sendWaitingEmails(db, settings, now)
+
+  it("sends each email once", async () => {
+    await add(3)
+    await Promise.all([send(), send()])
+    await send()
+    expect(answers).toHaveBeenCalledTimes(3)
+    expect(answers.mock.calls[0][0].to).toBe(address(hr))
+  })
+
+  it("keeps what can't be sent now, and gives up on a refused one", async () => {
+    await add(3)
+    answers.mockReturnValueOnce(422).mockReturnValueOnce(429)
+    await send()
+    expect(answers).toHaveBeenCalledTimes(2)
+    await send()
+    expect(answers).toHaveBeenCalledTimes(4)
+    expect(await db.$count(emails, eq(emails.sentAt, now))).toBe(2)
+  })
+
+  it("stays inside the free limit, and leaves room for requests", async () => {
+    await add(70, { kind: "invitation", sentAt: now })
+    await add(2, { kind: "invitation" })
+    await add(1)
+    await send()
+    expect(answers).toHaveBeenCalledTimes(1)
+
+    await add(29, { sentAt: now })
+    await add(5)
+    await send()
+    expect(answers).toHaveBeenCalledTimes(1)
+
+    const tomorrow = new Date("2027-03-08T00:10:00Z")
+    await sendWaitingEmails(db, settings, tomorrow)
+    expect(answers).toHaveBeenCalledTimes(8)
+  })
+
+  it("leaves out old news, and forgets it after a month", async () => {
+    await add(1, { createdAt: new Date("2027-02-27T05:00:00Z") })
+    await add(1, { createdAt: new Date("2027-02-01T05:00:00Z") })
+    await send()
+    expect(answers).not.toHaveBeenCalled()
+    await forgetOldEmails(db, now)
+    expect(await db.$count(emails)).toBe(1)
+  })
+
+  it("can't be changed by what someone calls themselves", () => {
+    const { html, text } = contentOf(
+      {
+        subject: "",
+        text: '<a href="x">',
+        button: "Open",
+        path: "/requests/1",
+      },
+      settings.site
+    )
+    expect(html).toContain("&lt;a href=&quot;x&quot;&gt;")
+    expect(html).toContain('href="https://office.test/requests/1"')
+    expect(text).toContain("Open: https://office.test/requests/1")
+  })
+})

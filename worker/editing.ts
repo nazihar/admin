@@ -29,6 +29,7 @@ import {
 import type { Actor } from "./actor"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
+import { emailInvitation } from "./emails"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 
@@ -113,7 +114,7 @@ export async function editPart(
       if (typeof changes.joiningDate === "string") {
         await moveJoiningDate(tx, employee, changes.joiningDate)
       }
-      await save(tx, known, employee.id, changes)
+      await save(tx, known, employee.id, changes, context.today)
       await log(tx, context.actor, employee.id, "employee.edited", {
         part,
         fields,
@@ -153,9 +154,10 @@ async function valuesOf(
 async function correctUnusedLogin(
   tx: Database,
   employeeId: string,
-  email: string
+  email: string,
+  today: string
 ) {
-  await tx
+  const corrected = await tx
     .update(users)
     .set({ email })
     .where(
@@ -167,20 +169,23 @@ async function correctUnusedLogin(
         )
       )
     )
+    .returning({ id: users.id })
+  if (corrected.length > 0) await emailInvitation(tx, today, employeeId)
 }
 
 async function save(
   tx: Database,
   part: EditablePart,
   employeeId: string,
-  fields: Values
+  fields: Values,
+  today: string
 ) {
   const changes = { ...fields, updatedAt: new Date() }
 
   if (part === "work") {
     await tx.update(employees).set(changes).where(eq(employees.id, employeeId))
     if (typeof fields.companyEmail === "string") {
-      await correctUnusedLogin(tx, employeeId, fields.companyEmail)
+      await correctUnusedLogin(tx, employeeId, fields.companyEmail, today)
     }
   } else if (part === "personalContact") {
     // This row is created with the employee, because a mobile is required.
