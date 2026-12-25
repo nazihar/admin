@@ -26,11 +26,14 @@ import { isValidAnswer } from "./custom-fields"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
 import { getLists } from "./lists"
+import { findLogins, giveNewEmployeesLogins } from "./users"
 
 const importInput = z.strictObject({
   people: z.array(z.unknown()).min(1).max(mostImported),
   /** False only checks the list and saves nothing. */
   save: z.boolean(),
+  /** Lets everyone sign in with their company email, as ordinary employees. */
+  giveLogins: z.boolean().default(false),
 })
 
 const lists = [
@@ -49,10 +52,11 @@ const plain = (text: string) => text.trim().toLowerCase()
 export async function importEmployees(
   db: Database,
   actor: Actor,
+  today: string,
   input: unknown
 ): Promise<ImportResult> {
   requireHr(actor)
-  const { people: sent, save } = parseInput(importInput, input)
+  const { people: sent, save, giveLogins } = parseInput(importInput, input)
 
   const { people, problems } = readPeople(sent)
   problems.push(...(await findConflicts(db, people)))
@@ -74,20 +78,29 @@ export async function importEmployees(
     })
   ) as Record<JobListName, string[]>
 
+  const signingIn = await findLogins(
+    db,
+    people.map(({ person }) => person.companyEmail)
+  )
+  const existingLogins = people
+    .map(({ person }) => person.companyEmail)
+    .filter((email) => signingIn.has(plain(email)))
+
   const added = save && problems.length === 0
   if (added) {
     await explainRefusals(
-      db.transaction((tx) =>
-        addPeople(
+      db.transaction(async (tx) => {
+        const logins = await addPeople(
           tx,
           actor,
           people.map(({ person }) => person),
           newNames
         )
-      )
+        if (giveLogins) await giveNewEmployeesLogins(tx, actor, today, logins)
+      })
     )
   }
-  return { problems, newNames, added }
+  return { problems, newNames, existingLogins, added }
 }
 
 type PersonInRow = { row: number; person: ImportedPerson }
@@ -302,4 +315,8 @@ async function addPeople(
       details: { from: "import" },
     }))
   )
+  return withId.map(({ employeeId, companyEmail }) => ({
+    employeeId,
+    email: companyEmail,
+  }))
 }

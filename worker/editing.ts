@@ -29,7 +29,7 @@ import {
 import type { Actor } from "./actor"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
-import { emailInvitation } from "./emails"
+import { emailInvitations } from "./emails"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 
@@ -170,7 +170,7 @@ async function correctUnusedLogin(
       )
     )
     .returning({ id: users.id })
-  if (corrected.length > 0) await emailInvitation(tx, today, employeeId)
+  if (corrected.length > 0) await emailInvitations(tx, today, [employeeId])
 }
 
 async function save(

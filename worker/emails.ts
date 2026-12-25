@@ -1,4 +1,14 @@
-import { and, eq, gte, isNull, ne, notLike, or, type SQL } from "drizzle-orm"
+import {
+  and,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  ne,
+  notLike,
+  or,
+  type SQL,
+} from "drizzle-orm"
 
 import { emails, employees, requests, users } from "../db/schema"
 import {
@@ -56,12 +66,12 @@ async function saveFor(
   return people.length
 }
 
-export async function emailInvitation(
+export async function emailInvitations(
   db: Database,
   today: string,
-  employeeId: string
+  employeeIds: string[]
 ): Promise<void> {
-  await saveFor(db, today, eq(users.employeeId, employeeId), {
+  await saveFor(db, today, inArray(users.employeeId, employeeIds), {
     kind: "invitation",
     subject: "You can now sign in to Admin",
     text: "Your company gave you a login for Admin, where you can see your record and ask for leave. Start by choosing a password. You will get a code by email to confirm your address.",

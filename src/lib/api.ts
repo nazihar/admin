@@ -242,8 +242,11 @@ export const exportEmployees = (include: ExportExtra[]) =>
   request<ExportedPerson[]>("/employees/export", "POST", { include })
 
 /** Checks the people from a file, and with "save" also adds them. */
-export const importEmployees = (list: { people: unknown[]; save: boolean }) =>
-  request<ImportResult>("/employees/import", "POST", list)
+export const importEmployees = (list: {
+  people: unknown[]
+  save: boolean
+  giveLogins?: boolean
+}) => request<ImportResult>("/employees/import", "POST", list)
 
 export const requestsQuery = queryOptions({
   queryKey: ["requests"],

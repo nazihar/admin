@@ -15,6 +15,8 @@ export type ImportResult = {
   problems: ImportProblem[]
   /** Names that are not in HR's lists yet. Importing adds them. */
   newNames: Record<JobListName, string[]>
+  /** Emails that already sign in. Only an admin can connect those logins. */
+  existingLogins: string[]
   /** Whether the people were added, or only checked. */
   added: boolean
 }
