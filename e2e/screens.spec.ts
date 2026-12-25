@@ -46,6 +46,9 @@ for (const path of [
   "/employees/import",
   "/employees/export",
   "/employees/NZ-0008",
+  "/employees/NZ-0008?tab=job",
+  "/employees/NZ-0008?tab=documents",
+  "/employees/NZ-0008?tab=notes",
   "/employees/NZ-0008/edit/work",
   "/employees/NZ-0008/edit/photo",
   "/employees/NZ-0008/edit/emergency-contacts",
@@ -210,6 +213,7 @@ test("editing a record", async ({ page }, testInfo) => {
 test("planning a job change and cancelling it", async ({ page }, testInfo) => {
   const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
   await page.goto(`/employees/${code}`)
+  await page.getByRole("tab", { name: "Job" }).click()
   await page.getByRole("link", { name: "Change: Job history" }).click()
   await page.getByLabel("Starts on").fill("2999-01-01")
   await expect(page.getByLabel("Reporting manager")).not.toHaveValue("")
@@ -235,7 +239,7 @@ test("saving, showing and removing an official ID", async ({
   await page.getByLabel("NID number").fill("000 000 0000")
   await page.getByRole("button", { name: "Save changes" }).click()
 
-  await expect(page).toHaveURL(`/employees/${code}`)
+  await expect(page).toHaveURL(`/employees/${code}?tab=documents`)
   await expect(page.getByText("0000000000")).toHaveCount(0)
   await page.getByRole("button", { name: "Show: NID number" }).click()
   await expect(page.getByText("0000000000")).toBeVisible()
@@ -246,7 +250,7 @@ test("saving, showing and removing an official ID", async ({
   await page.getByRole("link", { name: "Edit: Official IDs" }).click()
   await page.getByRole("checkbox").click()
   await page.getByRole("button", { name: "Save changes" }).click()
-  await expect(page).toHaveURL(`/employees/${code}`)
+  await expect(page).toHaveURL(`/employees/${code}?tab=documents`)
   await expect(
     page.getByRole("button", { name: "Show: NID number" })
   ).toHaveCount(0)
@@ -269,6 +273,7 @@ test("background, consent and HR notes", async ({ page }, testInfo) => {
   await expect(page.getByText("Sample degree")).toBeVisible()
   await expect(page.getByText("Example Ltd")).toBeVisible()
 
+  await page.getByRole("tab", { name: "Documents" }).click()
   await page.getByRole("link", { name: "Add: Consent" }).click()
   await page.getByLabel("Given on").fill("2026-01-04")
   await page.getByLabel("What they agreed to").fill("Sample wording")
@@ -278,6 +283,7 @@ test("background, consent and HR notes", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Withdraw consent" }).click()
   await expect(page.getByText("withdrawn on 1 February 2026")).toBeVisible()
 
+  await page.getByRole("tab", { name: "Notes" }).click()
   await page.getByRole("link", { name: "Add: HR notes" }).click()
   await page.getByRole("textbox", { name: "Note" }).fill("Sample note")
   await page.getByRole("button", { name: "Save note" }).click()
@@ -925,7 +931,7 @@ test("setting up shifts", async ({ page }, testInfo) => {
   await page.getByLabel("Has this shift from").fill("2026-02-01")
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save changes" }).click()
-  await expect(page).toHaveURL(`/employees/${code}`)
+  await expect(page).toHaveURL(`/employees/${code}?tab=job`)
   await expect(page.getByText(name)).toBeVisible()
   await expectNoSidewaysScroll(page)
 
@@ -1394,6 +1400,7 @@ test("writing a letter from a template", async ({ page }, testInfo) => {
   // Each width takes another person, because both share the database.
   const code = testInfo.project.name === "phone" ? "NZ-0008" : "NZ-0004"
   await page.goto(`/employees/${code}`)
+  await page.getByRole("tab", { name: "Documents" }).click()
   await page.getByRole("link", { name: "Write: Letters" }).click()
   await page.getByLabel("Kind of letter").fill("Confirm")
   await page.getByRole("option", { name: "Confirmation letter" }).click()

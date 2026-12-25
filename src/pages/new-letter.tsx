@@ -18,6 +18,7 @@ import {
   useSaveLetter,
 } from "@/lib/api"
 import { readText } from "@/lib/record-form"
+import { recordPath } from "@/lib/record-tabs"
 import {
   openBlanks,
   type LetterTemplate,
@@ -88,7 +89,7 @@ function TemplateForm({
         label="Continue"
         error={error}
         isPending={isPending}
-        cancelTo={`/employees/${code}`}
+        cancelTo={recordPath(code, "letters")}
       />
     </form>
   )
@@ -162,7 +163,7 @@ function LetterForm({ code, draft }: { code: string; draft: LetterText }) {
         label="Save letter"
         error={error}
         isPending={isPending || blanks.length > 0}
-        cancelTo={`/employees/${code}`}
+        cancelTo={recordPath(code, "letters")}
       />
     </form>
   )
