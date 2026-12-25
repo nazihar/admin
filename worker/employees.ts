@@ -1,4 +1,4 @@
-import { asc, desc, eq, max, ne } from "drizzle-orm"
+import { asc, desc, eq, max, ne, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import {
@@ -30,13 +30,14 @@ import {
   type NewEmployeeOptions,
   type StatusEntry,
 } from "../shared/employees"
-import { requireHr, type Actor } from "./actor"
+import { requireHr, requireHrOrAdmin, type Actor } from "./actor"
 import { getAttendanceSetup } from "./attendance-settings"
 import { getBackground, getConsents, getHrNotes } from "./background"
 import { currentJobs, currentStatuses } from "./current"
 import { getCustomAnswers } from "./custom-fields"
 import type { Database } from "./database"
 import { getHeldEquipment } from "./equipment"
+import { isHrPerson, isInHr } from "./has-role"
 import { explainRefusals, parseInput } from "./input"
 import { getLetters } from "./letters"
 import { getLists } from "./lists"
@@ -88,6 +89,7 @@ export async function listEmployees(
         location: locations.name,
       },
       managerId: jobs.managerId,
+      isInHr: sql<boolean>`${isHrPerson(db, employees.id)}`,
       status: statuses.status,
     })
     .from(employees)
@@ -99,8 +101,12 @@ export async function listEmployees(
     .where(actor.roles.includes("hr") ? undefined : ne(statuses.status, "left"))
     .orderBy(asc(employees.number))
 
-  return rows.map(({ summary, managerId, status }) => {
-    const relation = relationTo(actor, { employeeId: summary.id, managerId })
+  return rows.map(({ summary, managerId, isInHr, status }) => {
+    const relation = relationTo(actor, {
+      employeeId: summary.id,
+      managerId,
+      isInHr,
+    })
     return status && canView(relation, "employmentDates")
       ? { ...summary, status }
       : summary
@@ -133,6 +139,7 @@ export async function getEmployee(
   const relation = relationTo(actor, {
     employeeId: employee.id,
     managerId: row.managerId,
+    isInHr: await isInHr(db, employee.id),
   })
   if (row.status === "left" && relation !== "hr") throw new Refusal("not_found")
 
@@ -304,7 +311,8 @@ export async function getNewEmployeeOptions(
   db: Database,
   actor: Actor
 ): Promise<NewEmployeeOptions> {
-  requireHr(actor)
+  // An admin needs the lists to change the job of someone in HR.
+  requireHrOrAdmin(actor)
 
   const [{ highest }] = await db
     .select({ highest: max(employees.number) })

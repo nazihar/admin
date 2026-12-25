@@ -5,10 +5,11 @@ import { managerDueOn } from "../shared/leave-days"
 import type { RequestStatus, TeamRequest } from "../shared/requests"
 import { officeToday } from "../shared/today"
 import type { Actor } from "./actor"
-import { canDecideForTeam, hasOtherHr, isInHr } from "./approvers"
+import { canDecideForTeam, hasOtherHr, standsInForHr } from "./approvers"
 import type { Database } from "./database"
 import { log } from "./editing"
 import { emailAnswer, emailHrAfterManager } from "./emails"
+import { isInHr } from "./has-role"
 import { Refusal } from "./refusal"
 import { canDecideAsHr, type Decision } from "./requests"
 import { nameOfUser } from "./user-name"
@@ -17,7 +18,8 @@ import { nameOfUser } from "./user-name"
 // first, and then HR. HR alone is enough when the manager can't answer, or
 // didn't in time. Nobody gives both, unless there is no one else in HR. For
 // people in HR their manager's approval is enough, and an admin steps in when
-// the manager can't answer or didn't in time.
+// the manager can't answer or didn't in time. An admin also answers for HR
+// while everyone in HR is on leave.
 
 /** Whose answer a request waits for, and until when. */
 export function waitingState(
@@ -56,7 +58,7 @@ export async function answersAs(
   db: Database,
   actor: Actor,
   { summary, employeeId, managerId, managerApprovedBy }: Waiting,
-  /** From canDecideAsHr, which a list asks for everyone at once. */
+  /** Whether they may give HR's answer, which a list asks for everyone at once. */
   decidesAsHr: boolean,
   today: string
 ): Promise<"manager" | "hr" | null> {
@@ -77,7 +79,9 @@ export async function turnOf(
   request: Waiting,
   today: string
 ) {
-  const decidesAsHr = await canDecideAsHr(db, actor, request.employeeId)
+  const decidesAsHr =
+    (await canDecideAsHr(db, actor, request.employeeId)) ||
+    (await standsInForHr(db, actor, today))
   const answer = await answersAs(db, actor, request, decidesAsHr, today)
   const goesToHr =
     answer === "manager" &&

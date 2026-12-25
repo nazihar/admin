@@ -157,7 +157,7 @@ export async function withdrawRequest(
 
 /**
  * HR may decide everyone's requests except their own. An admin may step in
- * only when the person asking is in HR.
+ * only when the person asking is in HR. See also standsInForHr.
  */
 export async function canDecideAsHr(
   db: Database,

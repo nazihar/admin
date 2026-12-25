@@ -31,7 +31,8 @@ const app = createApp({
 })
 
 const hr = 1
-const others = [2, 3, 5, 6]
+const admin = 6
+const others = [2, 3, 5, admin]
 const today = officeToday()
 
 async function send(
@@ -98,10 +99,25 @@ it("is for HR only", async () => {
       await send(person, "GET", `/letters/${id}`),
       await send(person, "DELETE", `/letters/${id}`),
     ]
-    expect(answers.map(({ status }) => status)).toEqual(answers.map(() => 403))
+    // An admin writes letters for people in HR, so they get the templates.
+    const [list, one] = person === admin ? [200, 404] : [403, 403]
+    expect(answers.map(({ status }) => status)).toEqual([
+      ...[list, 403, 403, 403, 403],
+      ...[one, one],
+    ])
   }
   const own = (await send(3, "GET", "/employees/NZ-0003")).body
   expect(own).not.toHaveProperty("letters")
+})
+
+it("lets an admin write, open and remove a letter of someone in HR", async () => {
+  const about = "/employees/NZ-0001/letters"
+  const { status, body } = await send(admin, "POST", about, letter)
+  expect(status).toBe(201)
+  const { id } = body as { id: string }
+  expect((await send(hr, "GET", `/letters/${id}`)).status).toBe(404)
+  expect((await send(admin, "GET", `/letters/${id}`)).status).toBe(200)
+  expect((await send(admin, "DELETE", `/letters/${id}`)).status).toBe(204)
 })
 
 it("fills in a template, and logs that the address was used", async () => {
