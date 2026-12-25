@@ -15,10 +15,10 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { getBalanceSheet, importBalances, Refused, useIsHr } from "@/lib/api"
-import { download, makeExcel, readExcel } from "@/lib/excel"
+import { readExcel } from "@/lib/excel"
 import {
-  balanceRows,
   describeBalanceProblem,
+  downloadBalances,
   readBalances,
 } from "@/lib/leave-file"
 import { cn } from "@/lib/utils"
@@ -31,18 +31,6 @@ import type {
 type Checked = ReturnType<typeof readBalances> & {
   types: LeaveBalanceSheet["types"]
   result: LeaveImportResult
-}
-
-async function downloadBalances() {
-  const rows = balanceRows(await getBalanceSheet())
-  const blob = await makeExcel([
-    {
-      sheet: "Leave balances",
-      widths: rows[0].map((_, index) => (index === 1 ? 32 : 16)),
-      rows,
-    },
-  ])
-  download(blob, "leave-balances.xlsx")
 }
 
 /** Checks the file in the browser first, so a wrong file is never sent. */
@@ -127,7 +115,9 @@ export function ImportBalancesPage() {
         file="It is checked first. Nothing changes until you choose Save."
         problem={problem}
         isBusy={isBusy}
-        onDownload={() => void run(downloadBalances)}
+        onDownload={() =>
+          void run(async () => downloadBalances(await getBalanceSheet()))
+        }
         onChoose={(file) => void choose(file)}
       />
       {checked && (

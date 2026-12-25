@@ -5,6 +5,7 @@ import type {
   LeaveBalanceSheet,
   LeaveImportProblem,
 } from "../../shared/leave-import"
+import { download, makeExcel } from "./excel"
 import { plain, readCode } from "./import-file"
 
 const idHeader = "Employee ID"
@@ -20,6 +21,18 @@ export function balanceRows({ types, people }: LeaveBalanceSheet) {
       ...types.map(({ id }) => left[id]),
     ]),
   ]
+}
+
+export async function downloadBalances(sheet: LeaveBalanceSheet) {
+  const rows = balanceRows(sheet)
+  const blob = await makeExcel([
+    {
+      sheet: "Leave balances",
+      widths: rows[0].map((_, index) => (index === 1 ? 32 : 16)),
+      rows,
+    },
+  ])
+  download(blob, "leave-balances.xlsx")
 }
 
 /** Empty cells are left out, so those balances stay as they are. */
