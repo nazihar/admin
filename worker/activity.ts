@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, lt, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
@@ -9,6 +9,7 @@ import {
   type ActivityAction,
   type ActivityPage,
 } from "../shared/activity"
+import type { PersonLink } from "../shared/employees"
 import { addDays } from "../shared/leave-days"
 import { officeTimeZone } from "../shared/today"
 import { requireAdmin, type Actor } from "./actor"
@@ -43,6 +44,18 @@ function aboutOf(details: unknown): string[] {
 /** The first moment of a day in the office. */
 const startOf = (date: string) =>
   sql`${date}::timestamp at time zone ${officeTimeZone}`
+
+/** Everyone the log can be about, also people who left. */
+export async function listActivityPeople(
+  db: Database,
+  actor: Actor
+): Promise<PersonLink[]> {
+  requireAdmin(actor)
+  return db
+    .select({ code: employees.code, fullName: employees.fullName })
+    .from(employees)
+    .orderBy(asc(employees.fullName))
+}
 
 /** Newest first. */
 export async function getActivity(

@@ -89,6 +89,13 @@ it("filters by one or more kinds", async () => {
   expect((await get(admin, "?kind=other")).status).toBe(422)
 })
 
+it("offers everyone for the filter, also people who left", async () => {
+  const response = await get(admin, "/people")
+  const people = (await response.json()) as { code: string }[]
+  expect(people.map(({ code }) => code)).toContain("NZ-0007")
+  expect((await get(2, "/people")).status).toBe(403)
+})
+
 it("filters by person and by day in the office", async () => {
   expect((await page("?person=NZ-0001")).entries).toHaveLength(50)
   expect((await page("?person=NZ-0002")).entries).toEqual([])

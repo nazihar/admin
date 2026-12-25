@@ -7,7 +7,7 @@ import { secureHeaders } from "hono/secure-headers"
 import { z } from "zod"
 
 import { refusalStatus, type RefusalBody } from "../shared/refusals"
-import { getActivity } from "./activity"
+import { getActivity, listActivityPeople } from "./activity"
 import { findActor, requireHr, requireHrOrAdmin, type Actor } from "./actor"
 import {
   addConsent,
@@ -826,6 +826,9 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.get("/usage", async (c) => c.json(await getUsage(c.var.db, c.var.actor)))
 
+  app.get("/activity/people", async (c) =>
+    c.json(await listActivityPeople(c.var.db, c.var.actor))
+  )
   app.get("/activity", async (c) =>
     c.json(
       await getActivity(c.var.db, c.var.actor, {
