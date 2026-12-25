@@ -1,12 +1,12 @@
-import { useState, type FormEvent } from "react"
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { CheckIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
 import { BackgroundList } from "@/components/background-lists"
-import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
+import { RefuseDialog } from "@/components/refuse-dialog"
 import { StatusBadge } from "@/components/status-badge"
 import {
   Breadcrumb,
@@ -36,8 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Textarea } from "@/components/ui/textarea"
-import { Refused, requestQuery, useAnswerRequest } from "@/lib/api"
+import { requestQuery, useAnswerRequest } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
 import {
   formatDate,
@@ -46,12 +45,9 @@ import {
   formatLeave,
   weekdays,
 } from "@/lib/format"
-import {
-  backgroundLabels,
-  correctionLabels,
-  suggestSectionLabels,
-} from "@/lib/labels"
+import { backgroundLabels } from "@/lib/labels"
 import { recordForms } from "@/lib/record-fields"
+import { answerProblem, titleOf } from "@/lib/request-words"
 import { formatClock } from "@/lib/shifts"
 import { buttonTones, requestStatus, statuses } from "@/lib/status"
 import type {
@@ -92,31 +88,6 @@ export function RequestPage() {
       )}
     </div>
   )
-}
-
-function titleOf(request: RequestDetails): string {
-  switch (request.kind) {
-    case "leave":
-      return request.typeName
-    case "attendance_correction":
-      return correctionLabels[request.correction]
-    case "profile_change":
-      return suggestSectionLabels[request.section]
-  }
-}
-
-function problemWith(error: Error | null): string | null {
-  if (!error) return null
-  if (!(error instanceof Refused)) {
-    return "Not saved. Check your connection, then try again."
-  }
-  if (error.code === "record_changed") {
-    return "The record changed a moment ago. Check the values, then decide again."
-  }
-  if (error.code === "not_enough_days") {
-    return "There are not enough days left for this. HR can correct the balance."
-  }
-  return "Someone may have already answered this. Reload the page to see."
 }
 
 function ChangeList({ section, changes }: ProfileChangeDetails) {
@@ -342,7 +313,7 @@ function RequestCard({ request }: { request: RequestDetails }) {
         (request.isMine && status === "pending")) && (
         <CardFooter className="flex-wrap justify-end gap-2">
           <p role="alert" className="text-sm text-destructive">
-            {!isRefusing && !isCancelling && problemWith(error)}
+            {!isRefusing && !isCancelling && answerProblem(error)}
           </p>
           {request.canDecide ? (
             <>
@@ -395,7 +366,7 @@ function RequestCard({ request }: { request: RequestDetails }) {
             </DialogDescription>
           </DialogHeader>
           <p role="alert" className="text-sm text-destructive">
-            {problemWith(error)}
+            {answerProblem(error)}
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCancelling(false)}>
@@ -417,65 +388,11 @@ function RequestCard({ request }: { request: RequestDetails }) {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isRefusing} onOpenChange={setIsRefusing}>
-        <DialogContent>
-          <RefuseForm
-            name={employee.fullName}
-            requestId={request.id}
-            close={() => setIsRefusing(false)}
-          />
-        </DialogContent>
-      </Dialog>
+      <RefuseDialog
+        request={request}
+        isOpen={isRefusing}
+        onOpenChange={setIsRefusing}
+      />
     </Card>
-  )
-}
-
-function RefuseForm({
-  name,
-  requestId,
-  close,
-}: {
-  name: string
-  requestId: string
-  close: () => void
-}) {
-  const { mutate, error, isPending } = useAnswerRequest(requestId)
-  const [reason, setReason] = useState("")
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (reason.trim() === "") return
-    mutate({ type: "decide", approve: false, reason }, { onSuccess: close })
-  }
-
-  return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-      <DialogHeader>
-        <DialogTitle>Refuse this request</DialogTitle>
-        <DialogDescription>{name} will see your reason.</DialogDescription>
-      </DialogHeader>
-      <FormField id="reason" label="Reason" problem={problemWith(error)}>
-        <Textarea
-          id="reason"
-          placeholder="Such as: please send a clearer document"
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          maxLength={1000}
-          required
-        />
-      </FormField>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={close}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          className={buttonTones[statuses.refused.tone]}
-          disabled={isPending || reason.trim() === ""}
-        >
-          Refuse
-        </Button>
-      </DialogFooter>
-    </form>
   )
 }

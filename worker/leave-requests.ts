@@ -37,7 +37,7 @@ import { approversOf, canDecideForTeam } from "./approvers"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
-import { emailEntered, emailNewRequest } from "./emails"
+import { emailCancelledLeave, emailEntered, emailNewRequest } from "./emails"
 import { parseInput } from "./input"
 import { balanceOf, bringUpToDate } from "./leave-entries"
 import { getLeaveSettings } from "./leave-settings"
@@ -379,6 +379,7 @@ export async function cancelLeave(
       .set({ status: "cancelled" })
       .where(eq(requests.id, requestId))
     await log(tx, actor, request.employeeId, "leave.cancelled", { requestId })
+    await emailCancelledLeave(tx, today, actor, requestId)
   })
 }
 

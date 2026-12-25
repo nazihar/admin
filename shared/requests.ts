@@ -53,6 +53,9 @@ export type CorrectionSummary = TeamRequest & {
   kind: "attendance_correction"
   correction: CorrectionKind
   date: string
+  /** Such as "09:00". Only for "times". */
+  startedAt: string | null
+  endedAt: string | null
 }
 export type RequestSummary =
   ProfileChangeSummary | LeaveSummary | CorrectionSummary
@@ -109,9 +112,6 @@ export type LeaveDetails = LeaveSummary &
   }
 export type CorrectionDetails = CorrectionSummary &
   TeamDecision & {
-    /** Such as "09:00". Only for "times". */
-    startedAt: string | null
-    endedAt: string | null
     note: string
     /** What the day is now. Empty for a day that hasn't come. */
     day: AttendanceDay | null

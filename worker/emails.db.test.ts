@@ -26,7 +26,12 @@ import { editPart } from "./editing"
 import { emailWarnings } from "./emails"
 import { addEmployee, getNewEmployeeOptions } from "./employees"
 import { contentOf, forgetOldEmails, sendWaitingEmails } from "./email-sender"
-import { decideLeave, enterLeave, requestLeave } from "./leave-requests"
+import {
+  cancelLeave,
+  decideLeave,
+  enterLeave,
+  requestLeave,
+} from "./leave-requests"
 import { emailLateRequests } from "./request-lists"
 import { decideProfileChange, suggestChange } from "./requests"
 import { changeLoginEmail, changeUser, giveLogin } from "./users"
@@ -315,6 +320,22 @@ describe("who gets an email", () => {
     expect(saved.map(({ subject }) => subject).sort()).toEqual([
       "Leave was entered for Champa Testwala",
       "Leave was entered for you",
+    ])
+  })
+
+  it("the manager when someone cancels their leave", async () => {
+    const id = await askForLeave(teamMember)
+    for (const person of [manager, hr]) {
+      await decideLeave(db, await actor(person), id, { approve: true }, today)
+    }
+    await db.delete(emails)
+    await cancelLeave(db, await actor(teamMember), id, today)
+    expect(await waiting()).toEqual([
+      {
+        to: address(manager),
+        kind: "request_answered",
+        subject: "Approved leave was cancelled for Champa Testwala",
+      },
     ])
   })
 

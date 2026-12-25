@@ -301,6 +301,8 @@ export async function findCorrections(
       decidedAt: requests.decidedAt,
       correction: attendanceCorrections.kind,
       date: attendanceCorrections.date,
+      startedAt: attendanceCorrections.startedAt,
+      endedAt: attendanceCorrections.endedAt,
       employeeId: requests.employeeId,
       managerApprovedBy: requests.managerApprovedBy,
       managerId: approvers.managerId,
@@ -328,6 +330,8 @@ export async function findCorrections(
       decidedAt: row.decidedAt?.toISOString() ?? null,
       correction: row.correction,
       date: row.date,
+      startedAt: row.startedAt?.slice(0, 5) ?? null,
+      endedAt: row.endedAt?.slice(0, 5) ?? null,
       ...waitingState(
         row,
         addDays(officeToday(row.sentAt), daysToAnswer),
@@ -386,8 +390,6 @@ export async function getCorrectionDetails(
   }
   return {
     ...found.summary,
-    startedAt: correction.startedAt?.slice(0, 5) ?? null,
-    endedAt: correction.endedAt?.slice(0, 5) ?? null,
     note: correction.note,
     day: days.get(request.employeeId)?.at(0) ?? null,
     isEntered: request.isEntered,

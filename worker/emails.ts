@@ -337,6 +337,36 @@ export async function emailEntered(
   actor: Actor,
   requestId: string
 ): Promise<void> {
+  await tellBoth(db, today, actor, requestId, (kind) => {
+    const words = kind === "leave" ? "Leave" : "A change to attendance"
+    return {
+      subject: `${words} was entered`,
+      ownText: "If it isn't right, please tell HR.",
+    }
+  })
+}
+
+/** Tells the person and their manager, except for whoever cancelled it. */
+export async function emailCancelledLeave(
+  db: Database,
+  today: string,
+  actor: Actor,
+  requestId: string
+): Promise<void> {
+  await tellBoth(db, today, actor, requestId, () => ({
+    subject: "Approved leave was cancelled",
+    ownText: "The days are back in your balance.",
+  }))
+}
+
+/** Something that is done already. The manager doesn't have to do anything. */
+async function tellBoth(
+  db: Database,
+  today: string,
+  actor: Actor,
+  requestId: string,
+  describe: (kind: RequestKind) => { subject: string; ownText: string }
+): Promise<void> {
   const jobs = currentJobs(db, today)
   const [{ kind, employeeId, name, managerId }] = await db
     .select({
@@ -349,28 +379,23 @@ export async function emailEntered(
     .innerJoin(employees, eq(employees.id, requests.employeeId))
     .leftJoin(jobs, eq(jobs.employeeId, requests.employeeId))
     .where(eq(requests.id, requestId))
-  const words = kind === "leave" ? "Leave" : "A change to attendance"
-  const email = {
-    kind: "request_answered" as const,
-    button: "See the details",
-    path: `/requests/${requestId}`,
-  }
+  const { subject, ownText } = describe(kind)
+  const tell = (toEmployee: string, forWhom: string, text: string) =>
+    saveFor(
+      db,
+      today,
+      and(eq(users.employeeId, toEmployee), ne(users.id, actor.userId)),
+      {
+        kind: "request_answered",
+        subject: `${subject} for ${forWhom}`,
+        text: `${subject} for ${forWhom}. ${text}`,
+        button: "See the details",
+        path: `/requests/${requestId}`,
+      }
+    )
 
-  await saveFor(db, today, eq(users.employeeId, employeeId), {
-    ...email,
-    subject: `${words} was entered for you`,
-    text: `${words} was entered for you. If it isn't right, please tell HR.`,
-  })
-  if (!managerId) return
-  const manager = and(
-    eq(users.employeeId, managerId),
-    ne(users.id, actor.userId)
-  )
-  await saveFor(db, today, manager, {
-    ...email,
-    subject: `${words} was entered for ${name}`,
-    text: `${words} was entered for ${name}. You don't have to do anything.`,
-  })
+  await tell(employeeId, "you", ownText)
+  if (managerId) await tell(managerId, name, "You don't have to do anything.")
 }
 
 /** Neon sends the code through the same email service, with the same limit. */
