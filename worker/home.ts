@@ -19,7 +19,7 @@ import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { findAway } from "./leave-calendar"
-import { getUsage } from "./usage"
+import { getUsage, isOverdue } from "./usage"
 import { busiestHour, manyReveals } from "./reveals"
 import { userName } from "./user-name"
 
@@ -82,7 +82,7 @@ export async function getHome(
     home.exports = await recentExports(db, actor)
     home.manyReveals = await peopleWithManyReveals(db, actor)
     const { limits, lastBackup } = await getUsage(db, actor)
-    if (!lastBackup || isOverdue(lastBackup.at)) {
+    if (!lastBackup || isOverdue(lastBackup)) {
       home.missedBackup = { lastAt: lastBackup?.at ?? null }
     }
     home.nearLimits = limits
@@ -91,12 +91,6 @@ export async function getHome(
   }
   return home
 }
-
-/** They run every night, and GitHub can start them a few hours late. */
-const hoursBetweenBackups = 30
-
-const isOverdue = (at: string) =>
-  Date.now() - Date.parse(at) > hoursBetweenBackups * 60 * 60 * 1000
 
 /** Exports by other people, newest first. */
 async function recentExports(db: Database, actor: Actor) {

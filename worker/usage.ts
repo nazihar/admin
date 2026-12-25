@@ -8,6 +8,16 @@ import type { Database } from "./database"
 /** The latest reading of each free limit, and the latest good backup. */
 export async function getUsage(db: Database, actor: Actor): Promise<Usage> {
   requireAdmin(actor)
+  return readUsage(db)
+}
+
+/** They run every night, and GitHub can start them a few hours late. */
+const hoursBetweenBackups = 30
+
+export const isOverdue = (backup: { at: string }) =>
+  Date.now() - Date.parse(backup.at) > hoursBetweenBackups * 60 * 60 * 1000
+
+export async function readUsage(db: Database): Promise<Usage> {
   const readings = await db
     .selectDistinctOn([usageReadings.name])
     .from(usageReadings)

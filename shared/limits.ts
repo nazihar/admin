@@ -26,6 +26,27 @@ export const usageLevels = { warn: 0.7, urgent: 0.85 }
 export const shareUsed = (name: LimitName, used: number) =>
   used / freeLimits[name].most
 
+export const limitLabels: Record<LimitName, string> = {
+  neon_hours: "Database running time",
+  neon_database: "Database size",
+  neon_transfer: "Data sent by the database",
+  cloudflare_requests: "Requests to the site",
+  emails: "Emails sent",
+  cloudflare_backups: "Stored backups",
+}
+
+/** What happens if the limit is reached. No plan charges by itself. */
+export const limitConsequences: Record<LimitName, string> = {
+  neon_hours: "At the limit, the tool stops until next month.",
+  neon_database: "At the limit, nothing new can be saved.",
+  neon_transfer: "At the limit, the tool stops until next month.",
+  cloudflare_requests: "At the limit, the tool stops until 6 AM.",
+  emails: "At the limit, emails wait until the next day.",
+  cloudflare_backups: "At the limit, new backups fail.",
+}
+
+export const percent = (share: number) => `${Math.floor(share * 100)}%`
+
 export type Usage = {
   /** Empty if it couldn't be read yet. */
   limits: { name: LimitName; used: number | null; readAt: string | null }[]

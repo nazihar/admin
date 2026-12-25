@@ -572,6 +572,7 @@ export const emailKindEnum = pgEnum("email_kind", [
   "invitation",
   "request_sent",
   "request_answered",
+  "warning",
 ])
 
 /** Emails that wait to be sent, and those of the last month. */

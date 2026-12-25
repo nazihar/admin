@@ -1,11 +1,29 @@
-import { and, eq, exists, isNull, ne, notLike, or, type SQL } from "drizzle-orm"
+import {
+  and,
+  eq,
+  exists,
+  gte,
+  isNull,
+  ne,
+  notLike,
+  or,
+  type SQL,
+} from "drizzle-orm"
 
 import { emails, employees, requests, userRoles, users } from "../db/schema"
 import type { Role } from "../shared/access"
+import {
+  limitConsequences,
+  limitLabels,
+  percent,
+  shareUsed,
+  usageLevels,
+} from "../shared/limits"
 import type { Actor } from "./actor"
 import { approversOf } from "./approvers"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
+import { isOverdue, readUsage } from "./usage"
 import { userName } from "./user-name"
 
 // Emails are saved together with what they are about, so none is lost or sent
@@ -173,4 +191,46 @@ export async function emailAnswer(
     button: "Open the request",
     path: `/requests/${requestId}`,
   })
+}
+
+const daysBetweenWarnings = 7
+
+/** Tells admins what the home page also shows, at most once a week for each. */
+export async function emailWarnings(
+  db: Database,
+  today: string
+): Promise<void> {
+  const { limits, lastBackup } = await readUsage(db)
+  const warnings = limits.flatMap(({ name, used }) => {
+    const share = shareUsed(name, used ?? 0)
+    if (share < usageLevels.warn) return []
+    const level =
+      share >= usageLevels.urgent ? usageLevels.urgent : usageLevels.warn
+    return {
+      // The level and not the exact share, so that each is sent once.
+      subject: `${limitLabels[name]}: over ${percent(level)} of the free limit`,
+      text: `${limitLabels[name]} is at ${percent(share)} of what is free. ${limitConsequences[name]}`,
+    }
+  })
+  if (lastBackup && isOverdue(lastBackup)) {
+    warnings.push({
+      subject: "A nightly backup is missing",
+      text: `The last good backup is ${lastBackup.name}. The Backup page on GitHub shows what went wrong.`,
+    })
+  }
+
+  const lately = new Date(Date.now() - daysBetweenWarnings * 24 * 3600 * 1000)
+  for (const warning of warnings) {
+    const earlier = await db.$count(
+      emails,
+      and(eq(emails.subject, warning.subject), gte(emails.createdAt, lately))
+    )
+    if (earlier > 0) continue
+    await saveFor(db, today, hasRole(db, "admin"), {
+      kind: "warning",
+      ...warning,
+      button: "See limits and backups",
+      path: "/usage",
+    })
+  }
 }
