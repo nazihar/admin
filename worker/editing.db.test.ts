@@ -111,6 +111,27 @@ describe("who may edit", () => {
   })
 })
 
+describe("the record of someone in HR", () => {
+  it("is managed by an admin, who can't open other private details", async () => {
+    const open = await record("NZ-0001", admin)
+    expect(open.relation).toBe("hr")
+    expect(open.personalContact?.primaryMobile).toBeTruthy()
+    expect((await record("NZ-0002", admin)).personalContact).toBeUndefined()
+
+    const change = { noticePeriodDays: 45 }
+    const path = "NZ-0001/employmentDates"
+    expect((await send(admin, "PATCH", path, change)).status).toBe(200)
+    expect(await lastLog(1)).toMatchObject({ action: "employee.edited" })
+    const job = { ...(await jobOf(1)), effectiveFrom: "2026-03-01" }
+    expect((await send(admin, "POST", "NZ-0001/job", job)).status).toBe(204)
+    expect((await send(admin, "GET", "new")).status).toBe(200)
+    expect((await send(teamMember, "GET", "new")).status).toBe(403)
+    const { body } = await send(admin, "GET", "NZ-0001/leave")
+    expect(body).toMatchObject({ canCorrect: true })
+    expect((await send(admin, "GET", "NZ-0002/leave")).status).toBe(403)
+  })
+})
+
 describe("editing details", () => {
   it("saves the changes and logs the field names, not the values", async () => {
     const { status } = await send(hr, "PATCH", "NZ-0002/personal", {

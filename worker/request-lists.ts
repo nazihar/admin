@@ -1,25 +1,8 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  exists,
-  inArray,
-  ne,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm"
+import { and, asc, desc, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
-import {
-  activityLog,
-  employees,
-  requests,
-  userRoles,
-  users,
-} from "../db/schema"
+import { activityLog, employees, requests, users } from "../db/schema"
 import type {
   ProfileChangeSummary,
   RequestDetails,
@@ -28,10 +11,11 @@ import type {
 } from "../shared/requests"
 import type { SuggestedValue } from "../shared/suggestions"
 import type { Actor } from "./actor"
-import { hasOtherHr } from "./approvers"
+import { hasOtherHr, isHrAway, standsInForHr } from "./approvers"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
-import { emailHrInstead } from "./emails"
+import { emailHrInstead, emailStandIns } from "./emails"
+import { isHrPerson } from "./has-role"
 import { parseInput } from "./input"
 import { findCorrections, getCorrectionDetails } from "./corrections"
 import { findLeaveRequests, getLeaveDetails } from "./leave-requests"
@@ -93,16 +77,7 @@ function othersToDecide(db: Database, actor: Actor): SQL | undefined {
   if (actor.roles.includes("hr")) return notOwn ?? sql`true`
   if (!actor.roles.includes("admin")) return undefined
 
-  const isInHr = exists(
-    db
-      .select({ id: users.id })
-      .from(users)
-      .innerJoin(userRoles, eq(userRoles.userId, users.id))
-      .where(
-        and(eq(users.employeeId, requests.employeeId), eq(userRoles.role, "hr"))
-      )
-  )
-  return and(notOwn, isInHr)
+  return and(notOwn, isHrPerson(db, requests.employeeId))
 }
 
 const newestFirst = (
@@ -155,21 +130,30 @@ export async function listRequests(
     : []
   const forMe: RequestSummary[] = []
   const forOthers: RequestSummary[] = []
-  if (reachable) {
-    const waiting = and(reachable, isPending)
+  const standsIn = await standsInForHr(db, actor, today)
+  if (reachable || standsIn) {
+    const waiting = and(standsIn ? undefined : reachable, isPending)
     const rows = await db
       .select({ id: requests.id })
       .from(requests)
       .where(and(others ?? sql`false`, isPending))
     const decidesAsHr = new Set(rows.map(({ id }) => id))
+    const isInTeam = new Set(team)
     for (const request of [
       ...(await findLeaveRequests(db, today, waiting)),
       ...(await findCorrections(db, today, waiting)),
     ]) {
       const { summary } = request
-      const asHr = decidesAsHr.has(summary.id)
+      const asHr = standsIn || decidesAsHr.has(summary.id)
       const answer = await answersAs(db, actor, request, asHr, today)
-      ;(answer ? forMe : forOthers).push(summary)
+      if (answer) forMe.push(summary)
+      // Someone who stands in for HR doesn't follow the rest of HR's requests.
+      else if (
+        decidesAsHr.has(summary.id) ||
+        isInTeam.has(request.employeeId)
+      ) {
+        forOthers.push(summary)
+      }
     }
   }
 
@@ -177,7 +161,7 @@ export async function listRequests(
     ? eq(requests.employeeId, actor.employeeId)
     : undefined
   return {
-    decides: reachable !== undefined,
+    decides: reachable !== undefined || standsIn,
     toDecide: [...waitingChanges, ...forMe].sort(oldestFirst),
     waitingForOthers: forOthers.sort(oldestFirst),
     mine: mine
@@ -300,17 +284,23 @@ export async function getRequest(
   }
 }
 
-/** Tells HR about requests the manager didn't answer in time, once for each. */
+/**
+ * Tells HR about requests the manager didn't answer in time, and admins about
+ * those that wait while HR is away. Once for each.
+ */
 export async function emailLateRequests(
   db: Database,
   today: string
 ): Promise<void> {
   const isPending = eq(requests.status, "pending")
+  const isAway = await isHrAway(db, today)
   for (const { summary, managerId, managerApprovedBy } of [
     ...(await findLeaveRequests(db, today, isPending)),
     ...(await findCorrections(db, today, isPending)),
   ]) {
-    if (summary.waitingFor === "hr" && !managerApprovedBy) {
+    if (summary.waitingFor === "hr" && isAway) {
+      await emailStandIns(db, today, summary.id)
+    } else if (summary.waitingFor === "hr" && !managerApprovedBy) {
       await emailHrInstead(db, today, summary.id, managerId)
     }
   }

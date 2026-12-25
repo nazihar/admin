@@ -1200,6 +1200,32 @@ test("an admin sees the free limits and backups", async ({ page, context }) => {
   await expectNoSidewaysScroll(page)
 })
 
+test("an admin manages the record of someone in HR", async ({
+  page,
+  context,
+}) => {
+  await context.addCookies([
+    { name: "sample-person", value: "sample-6", url: "http://localhost:4173" },
+  ])
+  await page.goto("/employees/NZ-0001")
+  await expect(page.getByRole("link", { name: "Edit photo" })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  for (const form of [
+    "edit/work",
+    "edit/job",
+    "leave/correct",
+    "letters/new",
+  ]) {
+    await page.goto(`/employees/NZ-0001/${form}`)
+    await expect(page.locator("main form")).toBeVisible()
+    await expectNoSidewaysScroll(page)
+  }
+
+  await page.goto("/employees/NZ-0002")
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Edit photo" })).toHaveCount(0)
+})
+
 test("HR adds a photo and removes it", async ({ page }, testInfo) => {
   // The two sizes run at the same moment, so each has its own person.
   const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"

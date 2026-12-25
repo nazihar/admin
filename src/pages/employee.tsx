@@ -26,7 +26,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
-import { employeeQuery, useChangeRecord } from "@/lib/api"
+import { employeeQuery, useChangeRecord, useIsHr } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { formatDate, formatDay } from "@/lib/format"
 import { employmentTypeLabels, officialIdLabels } from "@/lib/labels"
@@ -134,6 +134,7 @@ function Record({ record }: { record: EmployeeRecord }) {
   const status = employmentDates?.current
   const isHr = record.relation === "hr"
   const { mutate, error } = useChangeRecord(identity.code)
+  const canOpenEquipment = useIsHr()
 
   const link = (form: string, label = "Edit") => ({
     to: `/employees/${identity.code}/edit/${form}`,
@@ -356,7 +357,10 @@ function Record({ record }: { record: EmployeeRecord }) {
           {record.equipment.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing given out.</p>
           ) : (
-            <EquipmentItems equipment={record.equipment} canOpen={isHr} />
+            <EquipmentItems
+              equipment={record.equipment}
+              canOpen={canOpenEquipment}
+            />
           )}
         </Section>
       )}

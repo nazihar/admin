@@ -8,7 +8,7 @@ import { z } from "zod"
 
 import { refusalStatus, type RefusalBody } from "../shared/refusals"
 import { getActivity } from "./activity"
-import { findActor, requireHr, type Actor } from "./actor"
+import { findActor, requireHr, requireHrOrAdmin, type Actor } from "./actor"
 import {
   addConsent,
   addHrNote,
@@ -551,7 +551,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   })
 
   app.get("/attendance-settings", async (c) => {
-    requireHr(c.var.actor)
+    requireHrOrAdmin(c.var.actor)
     return c.json(await getAttendanceSettings(c.var.db))
   })
 
