@@ -1375,6 +1375,7 @@ test("giving equipment to someone and taking it back", async ({
   await expectNoSidewaysScroll(page)
 
   await page.getByRole("link", { name: /Hasan/ }).click()
+  await page.getByRole("tab", { name: "Job" }).click()
   await page.getByRole("link", { name: new RegExp(name) }).click()
   await page.getByRole("link", { name: "Take back" }).click()
   await page.getByLabel("Note").fill("In good order")

@@ -480,14 +480,6 @@ function Record({ record }: { record: EmployeeRecord }) {
           </p>
         </div>
         {status && <StatusBadge status={status.status} />}
-        {mayEdit("photo") && (
-          <Link
-            to={`/employees/${identity.code}/edit/photo`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            Edit photo
-          </Link>
-        )}
       </div>
 
       {record.relation !== "other" && (
@@ -506,6 +498,14 @@ function Record({ record }: { record: EmployeeRecord }) {
               {label}
             </Link>
           ))}
+          {mayEdit("photo") && (
+            <Link
+              to={`/employees/${identity.code}/edit/photo`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Edit photo
+            </Link>
+          )}
         </div>
       )}
 
