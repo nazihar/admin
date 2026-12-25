@@ -39,6 +39,7 @@ export const statuses = {
   cancelled: { label: "Cancelled", tone: "gray" },
   present: { label: "Present", tone: "green" },
   home: { label: "Work from home", tone: "blue" },
+  visit: { label: "Field work", tone: "blue" },
   late: { label: "Late", tone: "amber" },
   half: { label: "Half day", tone: "amber" },
   absent: { label: "Absent", tone: "red" },

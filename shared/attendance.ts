@@ -1,6 +1,7 @@
 import type { ShiftTimes } from "./attendance-settings"
 import type { PersonLink } from "./employees"
 import type { HalfDay } from "./leave-days"
+import type { WorkPlace } from "./requests"
 
 /**
  * What a day came to. "missing" has only one punch, so the hours are unknown.
@@ -9,6 +10,7 @@ import type { HalfDay } from "./leave-days"
 export const dayResults = [
   "present",
   "home",
+  "visit",
   "half",
   "absent",
   "missing",
@@ -77,7 +79,7 @@ export type AttendanceReportPart = {
   next: number | null
 }
 
-/** People can ask to correct a day for this long, and plan home this far. */
+/** People can ask to correct a day for this long, and plan work elsewhere. */
 export const daysToCorrect = 30
 /** The same for HR, who can also enter leave this late, such as from paper. */
 export const daysToEnter = 90
@@ -97,7 +99,7 @@ export function judgeDay({
   holiday,
   isWeekend,
   isOpen,
-  isHome,
+  workedAt,
   correctedBy,
 }: Pick<
   AttendanceDay,
@@ -108,8 +110,8 @@ export function judgeDay({
   isWeekend: boolean
   /** More punches may still come for this day. */
   isOpen: boolean
-  /** Approved work from home, where nobody can punch. */
-  isHome: boolean
+  /** Approved work outside the office, where nobody can punch. */
+  workedAt: WorkPlace | null
 }): AttendanceDay {
   const spent = firstAt && lastAt ? minutesOf(lastAt) - minutesOf(firstAt) : 0
   const minutes = spent >= samePunchMinutes ? spent : null
@@ -119,7 +121,7 @@ export function judgeDay({
   // Someone with the morning off comes later, so that is not late.
   const late =
     firstAt &&
-    !isHome &&
+    !workedAt &&
     isWorkday &&
     !isFullLeave &&
     leave?.halfDay !== "morning"
@@ -130,7 +132,7 @@ export function judgeDay({
     if (isFullLeave) return "leave"
     if (holiday !== null) return "holiday"
     if (isWeekend) return "weekend"
-    if (isHome) return "home"
+    if (workedAt) return workedAt
     if (isOpen) return "open"
     if (firstAt === null) return "absent"
     if (minutes === null) return "missing"
@@ -159,7 +161,7 @@ export function addUp(days: AttendanceDay[]): AttendanceTotals {
       totals.present += 0.5
       totals.absent += 0.5
     }
-    const kind = result === "home" ? "present" : result
+    const kind = result === "home" || result === "visit" ? "present" : result
     if (kind === "present" || kind === "absent" || kind === "missing") {
       // The other half of the day is leave.
       totals[kind] += leave ? 0.5 : 1

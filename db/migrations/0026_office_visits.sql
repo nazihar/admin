@@ -1,0 +1,1 @@
+ALTER TYPE "public"."correction_kind" ADD VALUE 'visit';
