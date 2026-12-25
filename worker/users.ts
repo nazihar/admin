@@ -4,7 +4,7 @@ import { z } from "zod"
 import { activityLog, employees, userRoles, users } from "../db/schema"
 import type { LoginState, UserEntry } from "../shared/users"
 import { roles } from "../shared/users"
-import { requireAdmin, type Actor } from "./actor"
+import { requireAdmin, requireHr, type Actor } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { emailInvitation } from "./emails"
@@ -93,24 +93,56 @@ export async function giveLogin(
       const joined = await tx
         .update(users)
         .set({ employeeId })
-        .where(
-          and(
-            isNull(users.employeeId),
-            eq(sql`lower(${users.email})`, employee.email.toLowerCase())
-          )
-        )
+        .where(and(isNull(users.employeeId), hasEmail(employee.email)))
         .returning({ id: users.id })
       if (joined.length === 0) {
-        await tx.insert(users).values({ email: employee.email, employeeId })
+        await createLogin(tx, actor, today, employeeId, employee.email)
+      } else {
+        await logInvited(tx, actor, employeeId)
       }
-      await tx.insert(activityLog).values({
-        actorId: actor.userId,
-        action: "user.invited",
-        employeeId,
-      })
-      if (joined.length === 0) await emailInvitation(tx, today, employeeId)
     })
   )
+}
+
+const hasEmail = (email: string) =>
+  eq(sql`lower(${users.email})`, email.toLowerCase())
+
+const logInvited = (tx: Database, actor: Actor, employeeId: string) =>
+  tx.insert(activityLog).values({
+    actorId: actor.userId,
+    action: "user.invited",
+    employeeId,
+  })
+
+/** A new login has no roles. */
+async function createLogin(
+  tx: Database,
+  actor: Actor,
+  today: string,
+  employeeId: string,
+  email: string
+) {
+  await tx.insert(users).values({ email, employeeId })
+  await logInvited(tx, actor, employeeId)
+  await emailInvitation(tx, today, employeeId)
+}
+
+/**
+ * For someone HR is adding now. An address that already signs in is refused,
+ * because that login may have roles, and those are for admins to manage.
+ */
+export async function giveNewEmployeeLogin(
+  tx: Database,
+  actor: Actor,
+  today: string,
+  employeeId: string,
+  email: string
+): Promise<void> {
+  requireHr(actor)
+  if ((await tx.$count(users, hasEmail(email))) > 0) {
+    throw new Refusal("login_exists", ["companyEmail"])
+  }
+  await createLogin(tx, actor, today, employeeId, email)
 }
 
 const userChange = z

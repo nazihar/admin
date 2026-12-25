@@ -29,6 +29,8 @@ export const newEmployee = z.strictObject({
   status: z.enum(["probation", "confirmed"]),
   managerId: z.uuid().nullable().default(null),
   locationId: z.uuid().nullable().default(null),
+  /** Lets them sign in with their company email, as an ordinary employee. */
+  giveLogin: z.boolean().default(false),
 })
 export type NewEmployee = z.input<typeof newEmployee>
 

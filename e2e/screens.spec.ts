@@ -139,7 +139,7 @@ test("choosing an employee number", async ({ page }) => {
   await expect(page.getByText("is already used")).toHaveCount(0)
 })
 
-test("adding an employee", async ({ page }, testInfo) => {
+test("adding an employee", async ({ page, baseURL }, testInfo) => {
   // Both screen sizes share the made-up people, so each adds its own person.
   const number = testInfo.project.name === "phone" ? "0301" : "0302"
   await page.goto("/employees/new")
@@ -158,6 +158,9 @@ test("adding an employee", async ({ page }, testInfo) => {
   await page.getByLabel("Status").click()
   await page.getByRole("option", { name: "On probation" }).click()
   await page.getByLabel("Joining date").fill("2026-02-01")
+  await expect(
+    page.getByRole("checkbox", { name: "Give a login" })
+  ).toBeChecked()
   await page.getByRole("button", { name: "Add employee" }).click()
 
   await expect(page).toHaveURL(`/employees/NZ-${number}`)
@@ -167,6 +170,15 @@ test("adding an employee", async ({ page }, testInfo) => {
   await expect(page.getByText("Esha Demo")).toBeVisible()
   await expect(page.getByText("Contract", { exact: true })).toBeVisible()
   await expectNoSidewaysScroll(page)
+
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-6", url: baseURL }])
+  await page.goto("/users")
+  await page.getByLabel("Search users").fill(number)
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Jamal Tryout" })
+  ).toContainText("Invited")
 })
 
 test("editing a record", async ({ page }, testInfo) => {

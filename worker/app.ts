@@ -344,7 +344,10 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   )
 
   app.post("/employees", async (c) => {
-    return c.json(await addEmployee(c.var.db, c.var.actor, await input(c)), 201)
+    const { db, actor, today } = c.var
+    const added = await addEmployee(db, actor, today, await input(c))
+    sendEmails(c)
+    return c.json(added, 201)
   })
 
   app.post("/employees/import", async (c) =>

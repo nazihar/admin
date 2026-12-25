@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 
+import { CheckField } from "@/components/check-field"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -40,11 +41,18 @@ import type {
   NewEmployee,
   NewEmployeeOptions,
 } from "../../shared/employees"
+import type { RefusalCode } from "../../shared/refusals"
 
 const statusItems = (["probation", "confirmed"] as const).map((value) => ({
   value,
   label: statuses[value].label,
 }))
+
+const emailProblems: Partial<Record<RefusalCode, string>> = {
+  email_taken: "Someone else already has this email.",
+  login_exists:
+    "This email already has a login. Untick Give a login, then ask an admin to check it in Users.",
+}
 
 export function NewEmployeePage() {
   const options = useQuery(newEmployeeOptionsQuery)
@@ -78,6 +86,7 @@ function NewEmployeeForm({
     formatEmployeeCode(options.nextNumber).slice(employeeCodePrefix.length)
   )
   const [number, setNumber] = useState(suggestedNumber)
+  const [giveLogin, setGiveLogin] = useState(true)
 
   const refused = (field: keyof NewEmployee, problem: string) =>
     fieldProblem(error, field, problem)
@@ -109,6 +118,7 @@ function NewEmployeeForm({
         joiningDate: text("joiningDate"),
         ...readJobFields(form),
         status: text("status") as NewEmployee["status"],
+        giveLogin,
       },
       { onSuccess: ({ code }) => void navigate(`/employees/${code}`) }
     )
@@ -162,9 +172,8 @@ function NewEmployeeForm({
           label="Company email"
           problem={refused(
             "companyEmail",
-            error instanceof Refused && error.code === "email_taken"
-              ? "Someone else already has this email."
-              : "Enter a full email address."
+            emailProblems[error instanceof Refused ? error.code : "invalid"] ??
+              "Enter a full email address."
           )}
         >
           <Input
@@ -218,6 +227,19 @@ function NewEmployeeForm({
         >
           <Input id="joiningDate" name="joiningDate" type="date" required />
         </FormField>
+      </FormSection>
+
+      <FormSection title="Login">
+        <CheckField
+          id="giveLogin"
+          label="Give a login"
+          help="They sign in with the company email and choose their own password. Untick this if the email doesn't work yet. An admin can give the login later in Users."
+          checked={giveLogin}
+          onChange={(checked) => {
+            setGiveLogin(checked)
+            reset()
+          }}
+        />
       </FormSection>
 
       <FormFooter label="Add employee" error={error} isPending={isPending} />

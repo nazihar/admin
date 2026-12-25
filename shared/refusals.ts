@@ -11,6 +11,7 @@ export const refusalStatus = {
   record_changed: 409,
   number_taken: 409,
   email_taken: 409,
+  login_exists: 409,
   date_conflict: 409,
   name_taken: 409,
   not_enough_days: 409,
