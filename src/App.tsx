@@ -61,6 +61,7 @@ import { SettingsPage } from "@/pages/settings"
 import { SetPasswordPage } from "@/pages/set-password"
 import { SignInPage } from "@/pages/sign-in"
 import { TaskPage } from "@/pages/task"
+import { UsagePage } from "@/pages/usage"
 import { UserPage } from "@/pages/user"
 import { UsersPage } from "@/pages/users"
 import { UsualTaskPage } from "@/pages/usual-task"
@@ -116,6 +117,7 @@ export function App() {
             <Route path="/requests/:id" element={<RequestPage />} />
             <Route path="/users" element={<UsersPage />} />
             <Route path="/users/:id" element={<UserPage />} />
+            <Route path="/usage" element={<UsagePage />} />
             <Route path="/activity" element={<ActivityPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/settings/leave" element={<LeaveSettingsPage />} />

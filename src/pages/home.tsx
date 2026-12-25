@@ -16,6 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { homeQuery, meQuery, requestsQuery, waitingTasksQuery } from "@/lib/api"
 import { formatDate, formatDay } from "@/lib/format"
+import { limitLabels, percent } from "@/lib/limits"
 import { recordDetailLabels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 import type { WaitingTask } from "../../shared/checklists"
@@ -58,7 +59,14 @@ export function HomePage() {
   }
 
   const { decides, toDecide, mine } = requests.data
-  const { upcoming, awayToday, myMissing, incomplete, missedBackup } = home.data
+  const {
+    upcoming,
+    awayToday,
+    myMissing,
+    incomplete,
+    missedBackup,
+    nearLimits,
+  } = home.data
   const waiting = mine.filter(({ status }) => status === "pending")
 
   return (
@@ -72,6 +80,20 @@ export function HomePage() {
               ? `The last one is from ${formatDay(missedBackup.lastAt)}.`
               : "There isn't one yet."}{" "}
             Open the Backup page under Actions on GitHub to see why.
+          </AlertDescription>
+        </Alert>
+      )}
+      {nearLimits && nearLimits.length > 0 && (
+        <Alert variant="destructive" className="lg:col-span-2">
+          <TriangleAlertIcon />
+          <AlertTitle>A free plan is getting full</AlertTitle>
+          <AlertDescription>
+            {nearLimits
+              .map(
+                ({ name, share }) => `${limitLabels[name]}: ${percent(share)}`
+              )
+              .join(", ")}
+            . <Link to="/usage">See the limits</Link>
           </AlertDescription>
         </Alert>
       )}

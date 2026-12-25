@@ -120,6 +120,7 @@ import {
   setPassword,
   signIn,
 } from "./sign-in"
+import { getUsage } from "./usage"
 import { changeUser, giveLogin, listUsers } from "./users"
 import { addUsualTask, changeUsualTask, listUsualTasks } from "./usual-tasks"
 import { officeToday } from "../shared/today"
@@ -676,6 +677,8 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     await withdrawRequest(c.var.db, c.var.actor, id)
     return c.body(null, 204)
   })
+
+  app.get("/usage", async (c) => c.json(await getUsage(c.var.db, c.var.actor)))
 
   app.get("/activity", async (c) =>
     c.json(

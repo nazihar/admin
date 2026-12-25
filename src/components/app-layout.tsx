@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import {
   CalendarDaysIcon,
   ClockIcon,
+  GaugeIcon,
   HistoryIcon,
   HouseIcon,
   InboxIcon,
@@ -56,6 +57,11 @@ function linksFor({ roles, employee }: Me) {
       to: "/activity",
       label: "Activity",
       icon: HistoryIcon,
+    },
+    roles.includes("admin") && {
+      to: "/usage",
+      label: "Limits and backups",
+      icon: GaugeIcon,
     },
     isHr && { to: "/equipment", label: "Equipment", icon: LaptopIcon },
     isHr && { to: "/settings", label: "Settings", icon: SettingsIcon },

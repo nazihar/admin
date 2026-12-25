@@ -5,6 +5,7 @@ import {
   check,
   customType,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -567,6 +568,17 @@ export const backups = pgTable("backups", {
   /** In bytes, encrypted. */
   size: integer().notNull(),
 })
+
+/** How much of a free limit was used, read once a day. See shared/limits.ts. */
+export const usageReadings = pgTable(
+  "usage_readings",
+  {
+    name: text().notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+    used: doublePrecision().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.name, table.readAt] })]
+)
 
 /** Counts wrong passwords and codes, to slow down someone who is guessing. */
 export const signInTries = pgTable(

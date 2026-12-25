@@ -1156,3 +1156,15 @@ test("signing in, with a first or forgotten password", async ({ page }) => {
   await page.getByRole("button", { name: "Your account" }).click()
   await expect(page.getByRole("menu")).toContainText("Esha Demo")
 })
+
+test("an admin sees the free limits and backups", async ({ page, context }) => {
+  await context.addCookies([
+    { name: "sample-person", value: "sample-6", url: "http://localhost:4173" },
+  ])
+  await page.goto("/")
+  await expect(page.getByText("The nightly backup is missing")).toBeVisible()
+  await page.goto("/usage")
+  await expect(page.getByText("Database running time")).toBeVisible()
+  await expect(page.getByText("Not read yet").first()).toBeVisible()
+  await expectNoSidewaysScroll(page)
+})

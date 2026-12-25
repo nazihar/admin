@@ -19,10 +19,11 @@ Never paste a key or a connection string into a chat, an issue or a pull request
 1. In the [Neon console](https://console.neon.tech), create a project named `admin-test` in **AWS Asia Pacific (Singapore)**.
 2. In that project, open **Auth** (it may be called **Better Auth**) and enable it. Copy the **Base URL**. If Neon says sign-in isn't available in Singapore, stop and say so before choosing another region.
 3. Open **Connect** and copy the connection string.
+4. Go to your organization's **Settings**, then **API keys**, and create a **project-scoped** key for `admin-test`. It can't touch other projects.
 
 ## 3. GitHub
 
-Add these six [repository secrets](https://github.com/nazihar/admin/settings/secrets/actions) with **New repository secret**:
+Add these seven [repository secrets](https://github.com/nazihar/admin/settings/secrets/actions) with **New repository secret**:
 
 | Name                    | Value                                            |
 | ----------------------- | ------------------------------------------------ |
@@ -31,6 +32,7 @@ Add these six [repository secrets](https://github.com/nazihar/admin/settings/sec
 | `TEST_DATABASE_URL`     | The `admin-test` connection string               |
 | `TEST_NEON_AUTH_URL`    | The `admin-test` Auth base URL                   |
 | `TEST_ADMIN_EMAIL`      | Your email address, for the first login          |
+| `TEST_NEON_API_KEY`     | The project-scoped Neon key                      |
 | `TEST_ID_KEY`           | A long random password of at least 40 characters |
 
 `TEST_ID_KEY` encrypts NID, passport and TIN numbers. Let your password manager create it, and keep a copy there. **If it is lost, those numbers can't be read again.** Never replace it once numbers are saved.

@@ -1,4 +1,5 @@
 import type { PersonLink } from "./employees"
+import type { LimitName } from "./limits"
 import type { Away } from "./leave-calendar"
 import type { EmploymentStatus } from "./employment"
 
@@ -36,4 +37,6 @@ export type Home = {
   manyReveals?: { userId: string; name: string; count: number; at: string }[]
   /** Admins only: a nightly backup was missed. Empty if there never was one. */
   missedBackup?: { lastAt: string | null }
+  /** Admins only: free limits that are at least 70% used. */
+  nearLimits?: { name: LimitName; share: number }[]
 }
