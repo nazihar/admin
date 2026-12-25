@@ -1,9 +1,11 @@
 // Who can see and change each section of an employee record.
-// This is the access table from the approved plan. The server decides with it;
-// screens may use it only to choose what to show.
+// This is the access table from the approved plan, with the owner's later
+// changes in docs/decisions.md. The server decides with it; screens may use it
+// only to choose what to show.
 
 export const sections = [
   "identity",
+  "photo",
   "workContact",
   "personalContact",
   "emergencyContacts",
@@ -44,13 +46,9 @@ export type Subject = {
 
 const levels: Record<Section, Record<Relation, Level>> = {
   identity: { self: "view", manager: "view", hr: "edit", other: "view" },
+  photo: { self: "edit", manager: "view", hr: "edit", other: "view" },
   workContact: { self: "view", manager: "view", hr: "edit", other: "view" },
-  personalContact: {
-    self: "suggest",
-    manager: "none",
-    hr: "edit",
-    other: "none",
-  },
+  personalContact: { self: "edit", manager: "none", hr: "edit", other: "none" },
   emergencyContacts: {
     self: "edit",
     manager: "view",
@@ -81,9 +79,10 @@ const hiddenFields: Partial<
 }
 
 /**
- * A person's own record comes first, so HR staff can't change their own record
- * or read HR's notes about themselves. An admin does HR's work for the people
- * in HR, because there may be no one else. Otherwise it gives no extra access.
+ * A person's own record comes first, so HR staff have no more access to their
+ * own record than anyone else, and can't read HR's notes about themselves. An
+ * admin does HR's work for the people in HR, because there may be no one else.
+ * Otherwise it gives no extra access.
  */
 export function relationTo(viewer: Viewer, subject: Subject): Relation {
   if (viewer.employeeId === subject.employeeId) return "self"

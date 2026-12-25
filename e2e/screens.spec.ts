@@ -300,9 +300,9 @@ test("suggesting a change, and HR deciding", async ({
   await signInAs(number)
   await page.goto(`/employees/NZ-000${number}`)
   await page
-    .getByRole("link", { name: "Suggest a change: Personal contact" })
+    .getByRole("link", { name: "Suggest a change: Personal details" })
     .click()
-  await page.getByLabel("Second mobile").fill("01000 000777")
+  await page.getByLabel("Spouse's name").fill("Sample Spouse")
   await page.getByRole("button", { name: "Send to HR" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
   await expect(page.getByText("Waiting")).toBeVisible()
@@ -311,13 +311,13 @@ test("suggesting a change, and HR deciding", async ({
 
   await signInAs(1)
   await page.goto(address)
-  await expect(page.getByText("01000 000777")).toBeVisible()
+  await expect(page.getByText("Sample Spouse")).toBeVisible()
   await expectNoSidewaysScroll(page)
   if (isPhone) {
     await page.getByRole("button", { name: "Approve" }).click()
     await expect(page.getByText("Approved", { exact: true })).toBeVisible()
     await page.goto(`/employees/NZ-000${number}`)
-    await expect(page.getByText("01000 000777")).toBeVisible()
+    await expect(page.getByText("Sample Spouse")).toBeVisible()
   } else {
     await page.getByRole("button", { name: "Refuse" }).click()
     await page.getByLabel("Reason").fill("Please check the number")
@@ -329,6 +329,46 @@ test("suggesting a change, and HR deciding", async ({
     await expect(page.getByText("Refused", { exact: true })).toBeVisible()
     await expect(page.getByText("Please check the number")).toBeVisible()
   }
+})
+
+test("changing one's own contacts and photo at once", async ({
+  page,
+  context,
+}, testInfo) => {
+  const number = testInfo.project.name === "phone" ? 3 : 6
+  await context.addCookies([
+    {
+      name: "sample-person",
+      value: `sample-${number}`,
+      url: "http://localhost:4173",
+    },
+  ])
+  await page.goto(`/employees/NZ-000${number}`)
+  await page.getByRole("link", { name: "Edit: Personal contact" }).click()
+  await page.getByLabel("Second mobile").fill("01000 000777")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByText("01000 000777")).toBeVisible()
+
+  await page.getByRole("link", { name: "Edit photo" }).click()
+  await page.getByLabel("New photo").setInputFiles({
+    name: "picture.png",
+    mimeType: "image/png",
+    buffer: await page.screenshot(),
+  })
+  await expect(page.locator("form img")).toBeVisible()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(
+    page.locator('main img[src^="/api/photos/"]').first()
+  ).toBeVisible()
+
+  await context.clearCookies({ name: "sample-person" })
+  await page.goto("/")
+  await page.getByRole("button", { name: /^Notifications/ }).click()
+  await expect(
+    page.getByText(/Changed their photo, personal contact/).first()
+  ).toBeVisible()
+  await expectNoSidewaysScroll(page)
 })
 
 test("suggesting education, and HR approving", async ({

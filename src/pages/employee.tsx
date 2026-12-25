@@ -30,6 +30,7 @@ import { employeeQuery, useChangeRecord, useIsHr } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { formatDate, formatDay } from "@/lib/format"
 import { employmentTypeLabels, officialIdLabels } from "@/lib/labels"
+import { canEdit, type Section as AccessSection } from "../../shared/access"
 import type { Background } from "../../shared/background"
 import type { SuggestSection } from "../../shared/suggestions"
 import type { EmployeeRecord, JobEntry } from "../../shared/employees"
@@ -140,6 +141,7 @@ function Record({ record }: { record: EmployeeRecord }) {
     to: `/employees/${identity.code}/edit/${form}`,
     label,
   })
+  const mayEdit = (section: AccessSection) => canEdit(record.relation, section)
   const suggestOrEdit = (section: SuggestSection) =>
     isHr
       ? link(section)
@@ -161,7 +163,7 @@ function Record({ record }: { record: EmployeeRecord }) {
           </p>
         </div>
         {status && <StatusBadge status={status.status} />}
-        {isHr && (
+        {mayEdit("photo") && (
           <Link
             to={`/employees/${identity.code}/edit/photo`}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -187,7 +189,7 @@ function Record({ record }: { record: EmployeeRecord }) {
       {contact && (
         <Section
           title="Personal contact"
-          edit={suggestOrEdit("personalContact")}
+          edit={mayEdit("personalContact") && link("personalContact")}
         >
           <Details
             rows={[
@@ -204,9 +206,7 @@ function Record({ record }: { record: EmployeeRecord }) {
       {record.emergencyContacts && (
         <Section
           title="Emergency contacts"
-          edit={
-            (isHr || record.relation === "self") && link("emergency-contacts")
-          }
+          edit={mayEdit("emergencyContacts") && link("emergency-contacts")}
         >
           {record.emergencyContacts.length === 0 ? (
             <NotAdded />
