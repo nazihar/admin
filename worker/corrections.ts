@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, inArray, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, lte, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -33,6 +33,7 @@ const daysToAnswer = 7
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const shared = {
+  /** The first day. */
   date: z.iso.date(),
   note: z.string().trim().min(1).max(500),
 }
@@ -47,8 +48,40 @@ const newCorrection = z.discriminatedUnion("kind", [
     .refine(({ startedAt, endedAt }) => startedAt < endedAt, {
       path: ["endedAt"],
     }),
-  z.strictObject({ kind: z.enum(["home", "visit"]), ...shared }),
+  z
+    .strictObject({
+      kind: z.enum(["home", "visit"]),
+      /** Left out for a single day. */
+      endsOn: z.iso.date().optional(),
+      ...shared,
+    })
+    .refine(({ date, endsOn = date }) => date <= endsOn, { path: ["endsOn"] }),
 ])
+
+const lastDayOf = (correction: z.infer<typeof newCorrection>) =>
+  correction.kind === "times"
+    ? correction.date
+    : (correction.endsOn ?? correction.date)
+
+/** Corrections with any day between two dates. */
+export const touchesDays = (from: string, to: string) =>
+  and(
+    lte(attendanceCorrections.date, to),
+    gte(attendanceCorrections.endsOn, from)
+  )
+
+/** The days of a correction that are between two dates. */
+export function daysWithin(
+  { date, endsOn }: { date: string; endsOn: string },
+  from: string,
+  to: string
+): string[] {
+  const days: string[] = []
+  const last = endsOn < to ? endsOn : to
+  for (let day = date > from ? date : from; day <= last; day = addDays(day, 1))
+    days.push(day)
+  return days
+}
 
 /** Pending requests of one person for days between two dates, by date. */
 export async function waitingCorrections(
@@ -58,7 +91,11 @@ export async function waitingCorrections(
   to: string
 ): Promise<Record<string, string>> {
   const rows = await db
-    .select({ date: attendanceCorrections.date, id: requests.id })
+    .select({
+      date: attendanceCorrections.date,
+      endsOn: attendanceCorrections.endsOn,
+      id: requests.id,
+    })
     .from(requests)
     .innerJoin(
       attendanceCorrections,
@@ -68,10 +105,14 @@ export async function waitingCorrections(
       and(
         eq(requests.employeeId, employeeId),
         eq(requests.status, "pending"),
-        between(attendanceCorrections.date, from, to)
+        touchesDays(from, to)
       )
     )
-  return Object.fromEntries(rows.map(({ date, id }) => [date, id]))
+  return Object.fromEntries(
+    rows.flatMap(({ id, ...days }) =>
+      daysWithin(days, from, to).map((day) => [day, id])
+    )
+  )
 }
 
 /** Who of these people has a pending request for a day. */
@@ -91,7 +132,7 @@ export async function peopleWaiting(
       and(
         inArray(requests.employeeId, employeeIds),
         eq(requests.status, "pending"),
-        eq(attendanceCorrections.date, date)
+        touchesDays(date, date)
       )
     )
   return new Set(rows.map(({ employeeId }) => employeeId))
@@ -172,7 +213,9 @@ export async function enterTeamCorrection(
   requireHr(actor)
   const { codes, correction } = parseInput(teamCorrection, input)
   const { date } = correction
-  if (date > today) throw new Refusal("invalid", ["date"])
+  if (date > today || lastDayOf(correction) !== date) {
+    throw new Refusal("invalid", ["date"])
+  }
 
   await db.transaction(async (tx) => {
     // In the same order each time, so that two of these can't block each other.
@@ -215,7 +258,13 @@ export async function enterTeamCorrection(
       .returning({ requestId: requests.id, employeeId: requests.employeeId })
     await tx
       .insert(attendanceCorrections)
-      .values(saved.map(({ requestId }) => ({ requestId, ...correction })))
+      .values(
+        saved.map(({ requestId }) => ({
+          requestId,
+          ...correction,
+          endsOn: date,
+        }))
+      )
     await tx.insert(activityLog).values(
       saved.map(({ requestId, employeeId }) => ({
         actorId: actor.userId,
@@ -238,14 +287,18 @@ async function saveCorrection(
 ): Promise<string> {
   const correction = parseInput(newCorrection, input)
   const { date, kind } = correction
+  const endsOn = lastDayOf(correction)
   const { startsOn } = await getAttendanceSettings(db)
   const [, first] = [startsOn, person.joiningDate].sort()
   const last = kind === "times" ? today : addDays(today, daysToCorrect)
   if (date < addDays(today, -daysBack) || date < first || date > last) {
     throw new Refusal("invalid", ["date"])
   }
-  const waiting = await waitingCorrections(db, person.id, date, date)
-  if (waiting[date]) throw new Refusal("already_pending", ["date"])
+  if (endsOn > last) throw new Refusal("invalid", ["endsOn"])
+  const waiting = await waitingCorrections(db, person.id, date, endsOn)
+  if (Object.keys(waiting).length > 0) {
+    throw new Refusal("already_pending", ["date"])
+  }
 
   const [{ id: requestId }] = await db
     .insert(requests)
@@ -257,7 +310,9 @@ async function saveCorrection(
       ...answer,
     })
     .returning({ id: requests.id })
-  await db.insert(attendanceCorrections).values({ requestId, ...correction })
+  await db
+    .insert(attendanceCorrections)
+    .values({ requestId, ...correction, endsOn })
   return requestId
 }
 
@@ -301,6 +356,7 @@ export async function findCorrections(
       decidedAt: requests.decidedAt,
       correction: attendanceCorrections.kind,
       date: attendanceCorrections.date,
+      endsOn: attendanceCorrections.endsOn,
       startedAt: attendanceCorrections.startedAt,
       endedAt: attendanceCorrections.endedAt,
       employeeId: requests.employeeId,
@@ -330,6 +386,7 @@ export async function findCorrections(
       decidedAt: row.decidedAt?.toISOString() ?? null,
       correction: row.correction,
       date: row.date,
+      endsOn: row.endsOn,
       startedAt: row.startedAt?.slice(0, 5) ?? null,
       endedAt: row.endedAt?.slice(0, 5) ?? null,
       ...waitingState(
@@ -391,7 +448,10 @@ export async function getCorrectionDetails(
   return {
     ...found.summary,
     note: correction.note,
-    day: days.get(request.employeeId)?.at(0) ?? null,
+    day:
+      correction.date === correction.endsOn
+        ? (days.get(request.employeeId)?.at(0) ?? null)
+        : null,
     isEntered: request.isEntered,
     reason: request.reason,
     decidedByUser: request.decidedBy,

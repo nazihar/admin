@@ -184,6 +184,7 @@ function LeaveInfo({
 
 function CorrectionInfo({
   date,
+  endsOn,
   startedAt,
   endedAt,
   note,
@@ -192,7 +193,9 @@ function CorrectionInfo({
   dueOn,
 }: CorrectionDetails) {
   const rows = [
-    ["Day", `${weekdays[new Date(date).getUTCDay()]}, ${formatDate(date)}`],
+    date === endsOn
+      ? ["Day", `${weekdays[new Date(date).getUTCDay()]}, ${formatDate(date)}`]
+      : ["Days", formatLeave({ startsOn: date, endsOn, halfDay: null })],
     [
       "Worked",
       startedAt &&

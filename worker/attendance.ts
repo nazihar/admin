@@ -46,7 +46,12 @@ import type { CorrectionKind } from "../shared/requests"
 import { officeTimeZone } from "../shared/today"
 import { requireHr, type Actor } from "./actor"
 import { getAttendanceSettings } from "./attendance-settings"
-import { peopleWaiting, waitingCorrections } from "./corrections"
+import {
+  daysWithin,
+  peopleWaiting,
+  touchesDays,
+  waitingCorrections,
+} from "./corrections"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { openRecord, type Context } from "./editing"
@@ -176,6 +181,7 @@ export async function findDays(
         requestId: requests.id,
         kind: attendanceCorrections.kind,
         date: attendanceCorrections.date,
+        endsOn: attendanceCorrections.endsOn,
         startedAt: attendanceCorrections.startedAt,
         endedAt: attendanceCorrections.endedAt,
       })
@@ -188,7 +194,7 @@ export async function findDays(
         and(
           inArray(requests.employeeId, ids),
           eq(requests.status, "approved"),
-          between(attendanceCorrections.date, first, last)
+          touchesDays(first, last)
         )
       )
       // The last answer counts.
@@ -213,7 +219,11 @@ export async function findDays(
     people.map(({ id, joiningDate }) => {
       const own = new Map(punched.get(id)?.map((day) => [day.date, day]))
       const corrected = new Map(
-        corrections.get(id)?.map((correction) => [correction.date, correction])
+        corrections
+          .get(id)
+          ?.flatMap((correction) =>
+            daysWithin(correction, first, last).map((day) => [day, correction])
+          )
       )
       const days = dates
         .filter(

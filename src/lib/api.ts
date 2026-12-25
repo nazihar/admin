@@ -298,7 +298,8 @@ export type NewCorrection = {
   date: string
   note: string
 } & (
-  { kind: "times"; startedAt: string; endedAt: string } | { kind: WorkPlace }
+  | { kind: "times"; startedAt: string; endedAt: string }
+  | { kind: WorkPlace; endsOn?: string }
 )
 
 /** The same as for leave. */

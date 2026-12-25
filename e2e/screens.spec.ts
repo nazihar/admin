@@ -1052,7 +1052,7 @@ test("answering several requests from the list", async ({
     await page.goto("/attendance/change")
     await page.getByLabel("What should change?").click()
     await page.getByRole("option", { name: "Work from home" }).click()
-    await page.getByLabel("Day", { exact: true }).fill(day)
+    await page.getByLabel("First day").fill(day)
     await page.getByLabel("Reason").fill("Sample repair")
     await page.getByRole("button", { name: "Send request" }).click()
     await expect(page).toHaveURL(/\/requests\/.+/)
@@ -1162,7 +1162,8 @@ test("asking for a day at a client's office", async ({
   await page.getByLabel("What should change?").click()
   await page.getByRole("option", { name: "Office visit or field work" }).click()
   await expect(page.getByLabel("Started at")).toHaveCount(0)
-  await page.getByLabel("Day", { exact: true }).fill(addDays(officeToday(), 3))
+  await page.getByLabel("First day").fill(addDays(officeToday(), 3))
+  await page.getByLabel(/^Last day/).fill(addDays(officeToday(), 5))
   await page.getByLabel("Reason").fill("Meeting at a client's office")
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Send request" }).click()
@@ -1170,6 +1171,7 @@ test("asking for a day at a client's office", async ({
   await expect(
     page.getByText("Office visit or field work").first()
   ).toBeVisible()
+  await expect(page.getByText("Days", { exact: true })).toBeVisible()
   await expect(
     page.getByText("Waiting for manager", { exact: true })
   ).toBeVisible()

@@ -511,7 +511,9 @@ export const attendanceCorrections = pgTable(
       .primaryKey()
       .references(() => requests.id),
     kind: correctionKindEnum().notNull(),
+    /** The first day, and the only one for "times". */
     date: date().notNull(),
+    endsOn: date("ends_on").notNull(),
     /** For "times" only. */
     startedAt: time("started_at", { precision: 0 }),
     endedAt: time("ended_at", { precision: 0 }),
@@ -519,6 +521,10 @@ export const attendanceCorrections = pgTable(
   },
   (table) => [
     index("attendance_corrections_date_idx").on(table.date),
+    check(
+      "attendance_corrections_days",
+      sql`${table.date} <= ${table.endsOn} and (${table.kind} <> 'times' or ${table.date} = ${table.endsOn})`
+    ),
     check(
       "attendance_corrections_times",
       sql`case when ${table.kind} = 'times' then ${table.startedAt} is not null and ${table.endedAt} is not null and ${table.startedAt} < ${table.endedAt} else ${table.startedAt} is null and ${table.endedAt} is null end`
