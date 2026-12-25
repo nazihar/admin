@@ -109,6 +109,8 @@ export type LeaveDetails = LeaveSummary &
     /** What is left now. Empty for a type without a balance. */
     left: number | null
     canCancel: boolean
+    /** Only for HR, when someone comes back before the last day. */
+    canShorten: boolean
     /** Only for whoever decides: others in the team who are away then. */
     alsoAway?: PersonLink[]
   }

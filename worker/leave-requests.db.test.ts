@@ -20,6 +20,7 @@ import { getLeaveMonth } from "./leave-calendar"
 import { correctBalance, getEmployeeLeave } from "./leave"
 import {
   cancelLeave,
+  shortenLeave,
   decideLeave,
   enterLeave,
   getLeaveDetails,
@@ -418,6 +419,37 @@ it("gives the days back when leave is cancelled", async () => {
   expect(await codeOf(cancel(hr, id, start))).toBe("already_decided")
   // The dates are free again.
   expect(await codeOf(ask(admin, start))).toBe("accepted")
+})
+
+it("gives the days back that someone didn't take", async () => {
+  // From a Sunday to the Monday of the next week, so 6 working days.
+  const [start, end] = ["2027-08-08", "2027-08-16"]
+  const before = await casual(admin)
+  const id = await ask(admin, start, end)
+  const shorten = async (person: number, endsOn: string) =>
+    shortenLeave(db, await actor(person, end), id, end, { endsOn })
+  expect(await codeOf(shorten(hr, start))).toBe("already_decided")
+  await approveFully(id)
+
+  expect(await codeOf(shorten(admin, start))).toBe("not_allowed")
+  expect(await codeOf(shorten(manager, start))).toBe("not_allowed")
+  expect(await codeOf(shorten(colleague, start))).toBe("not_found")
+  expect(await codeOf(shorten(hr, end))).toBe("invalid")
+  expect(await codeOf(shorten(hr, "2027-08-07"))).toBe("invalid")
+
+  await shorten(hr, "2027-08-09")
+  expect(await casual(admin)).toEqual({
+    ...before,
+    left: before.left! - 2,
+  })
+  expect(
+    await getLeaveDetails(db, await actor(hr, end), id, end)
+  ).toMatchObject({ startsOn: start, endsOn: "2027-08-09", days: 2 })
+  // The other days are free again, and cancelling gives back only the rest.
+  const other = await ask(admin, "2027-08-10")
+  await decide(manager, other)
+  await cancel(hr, id, end)
+  expect((await casual(admin)).left).toBe(before.left)
 })
 
 it("shows who is away to the team, and the type only to some", async () => {

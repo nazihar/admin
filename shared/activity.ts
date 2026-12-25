@@ -48,6 +48,7 @@ export const activityActions = {
   "request.entered": "requests",
   "request.withdrawn": "requests",
   "leave.cancelled": "requests",
+  "leave.shortened": "requests",
   "request.manager_approved": "requests",
   "request.approved": "requests",
   "request.refused": "requests",

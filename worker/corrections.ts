@@ -256,15 +256,13 @@ export async function enterTeamCorrection(
         }))
       )
       .returning({ requestId: requests.id, employeeId: requests.employeeId })
-    await tx
-      .insert(attendanceCorrections)
-      .values(
-        saved.map(({ requestId }) => ({
-          requestId,
-          ...correction,
-          endsOn: date,
-        }))
-      )
+    await tx.insert(attendanceCorrections).values(
+      saved.map(({ requestId }) => ({
+        requestId,
+        ...correction,
+        endsOn: date,
+      }))
+    )
     await tx.insert(activityLog).values(
       saved.map(({ requestId, employeeId }) => ({
         actorId: actor.userId,

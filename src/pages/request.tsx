@@ -1,9 +1,10 @@
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { CheckIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
 import { BackgroundList } from "@/components/background-lists"
+import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { RefuseDialog } from "@/components/refuse-dialog"
@@ -35,8 +36,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { requestQuery, useAnswerRequest } from "@/lib/api"
+import { Refused, requestQuery, useAnswerRequest } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
 import {
   formatDate,
@@ -47,9 +49,12 @@ import {
 } from "@/lib/format"
 import { backgroundLabels } from "@/lib/labels"
 import { recordForms } from "@/lib/record-fields"
+import { readText } from "@/lib/record-form"
 import { answerProblem, titleOf } from "@/lib/request-words"
 import { formatClock } from "@/lib/shifts"
 import { buttonTones, requestStatus, statuses } from "@/lib/status"
+import { addDays } from "../../shared/leave-days"
+import { officeToday } from "../../shared/today"
 import type {
   CorrectionDetails,
   LeaveDetails,
@@ -231,6 +236,7 @@ function RequestCard({ request }: { request: RequestDetails }) {
   const { mutate, error, isPending } = useAnswerRequest(request.id)
   const [isRefusing, setIsRefusing] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
+  const [isShortening, setIsShortening] = useState(false)
   const recordChanged =
     request.kind === "profile_change" &&
     request.changes.some((change) => change.now !== undefined)
@@ -239,6 +245,7 @@ function RequestCard({ request }: { request: RequestDetails }) {
   const isEntered = request.kind !== "profile_change" && request.isEntered
   const goesToHr = request.kind !== "profile_change" && request.goesToHr
   const canCancel = request.kind === "leave" && request.canCancel
+  const canShorten = request.kind === "leave" && request.canShorten
 
   return (
     <Card>
@@ -344,9 +351,16 @@ function RequestCard({ request }: { request: RequestDetails }) {
               </Button>
             </>
           ) : canCancel ? (
-            <Button variant="outline" onClick={() => setIsCancelling(true)}>
-              Cancel this leave
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => setIsCancelling(true)}>
+                Cancel this leave
+              </Button>
+              {canShorten && (
+                <Button variant="outline" onClick={() => setIsShortening(true)}>
+                  Came back early
+                </Button>
+              )}
+            </>
           ) : (
             <Button
               variant="outline"
@@ -391,11 +405,84 @@ function RequestCard({ request }: { request: RequestDetails }) {
         </DialogContent>
       </Dialog>
 
+      {request.kind === "leave" && (
+        <Dialog open={isShortening} onOpenChange={setIsShortening}>
+          <DialogContent>
+            <ShortenForm leave={request} close={() => setIsShortening(false)} />
+          </DialogContent>
+        </Dialog>
+      )}
+
       <RefuseDialog
         request={request}
         isOpen={isRefusing}
         onOpenChange={setIsRefusing}
       />
     </Card>
+  )
+}
+
+function ShortenForm({
+  leave,
+  close,
+}: {
+  leave: LeaveDetails
+  close: () => void
+}) {
+  const { mutate, error, isPending, reset } = useAnswerRequest(leave.id)
+  const latest = addDays(leave.endsOn, -1)
+  const yesterday = addDays(officeToday(), -1)
+  const [, likely] = [leave.startsOn, yesterday].sort()
+  const isDaysOff = error instanceof Refused && error.code === "no_working_days"
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const endsOn = readText(new FormData(event.currentTarget), "endsOn")
+    mutate({ type: "shorten", endsOn }, { onSuccess: close })
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={handleSubmit}
+      onChange={() => {
+        if (error) reset()
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Shorten this leave</DialogTitle>
+        <DialogDescription>
+          The days after it go back to the balance. The person and their manager
+          get an email.
+        </DialogDescription>
+      </DialogHeader>
+      <FormField
+        id="endsOn"
+        label="Last day of leave"
+        problem={
+          isDaysOff
+            ? "No working days would be left. Cancel the leave instead."
+            : answerProblem(error)
+        }
+      >
+        <Input
+          id="endsOn"
+          name="endsOn"
+          type="date"
+          min={leave.startsOn}
+          max={latest}
+          defaultValue={likely < latest ? likely : latest}
+          required
+        />
+      </FormField>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={close}>
+          Keep it
+        </Button>
+        <Button type="submit" disabled={isPending}>
+          Shorten leave
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }

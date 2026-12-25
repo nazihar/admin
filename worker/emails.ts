@@ -359,6 +359,20 @@ export async function emailCancelledLeave(
   }))
 }
 
+/** Someone came back early. */
+export async function emailShortenedLeave(
+  db: Database,
+  today: string,
+  actor: Actor,
+  requestId: string
+): Promise<void> {
+  await tellBoth(db, today, actor, requestId, () => ({
+    subject: "Approved leave was shortened",
+    ownText:
+      "The days that are left over are back in your balance. If it isn't right, please tell HR.",
+  }))
+}
+
 /** Something that is done already. The manager doesn't have to do anything. */
 async function tellBoth(
   db: Database,

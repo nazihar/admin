@@ -89,6 +89,7 @@ import {
 import { getLeaveMonth } from "./leave-calendar"
 import {
   cancelLeave,
+  shortenLeave,
   decideLeave,
   enterLeave,
   requestLeave,
@@ -815,6 +816,15 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.post("/requests/:id/cancel", async (c) => {
     const id = parseInput(z.uuid(), c.req.param("id"))
     await cancelLeave(c.var.db, c.var.actor, id, c.var.today)
+    sendEmails(c)
+    return c.body(null, 204)
+  })
+
+  app.post("/requests/:id/shorten", async (c) => {
+    const { db, actor, today } = c.var
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await shortenLeave(db, actor, id, today, await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 
