@@ -33,7 +33,7 @@ export function NewLetterPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <RecordBreadcrumb code={code} form="Write a letter" />
+      <RecordBreadcrumb code={code} form="Write a letter" part="letters" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : !templates ? (

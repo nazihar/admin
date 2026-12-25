@@ -1428,7 +1428,7 @@ test("writing a letter from a template", async ({ page }, testInfo) => {
 
   await page.getByRole("button", { name: "Remove" }).click()
   await page.getByRole("button", { name: "Remove letter" }).click()
-  await expect(page).toHaveURL(new RegExp(`${code}$`))
+  await expect(page).toHaveURL(`/employees/${code}?tab=documents`)
   await expect(page.getByText("No letters written yet.")).toBeVisible()
 })
 
