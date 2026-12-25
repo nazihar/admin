@@ -78,9 +78,12 @@ function Entry({ kind, days, note, date, leave }: LeaveEntry) {
           )}
         </p>
         <p className="text-xs break-words text-muted-foreground">
-          {leave
-            ? formatLeave({ ...leave, halfDay: null })
-            : [formatDate(date), note].filter(Boolean).join(", ")}
+          {[
+            leave ? formatLeave({ ...leave, halfDay: null }) : formatDate(date),
+            note,
+          ]
+            .filter(Boolean)
+            .join(", ")}
         </p>
       </div>
       <span className="shrink-0 tabular-nums">

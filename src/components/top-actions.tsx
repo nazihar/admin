@@ -86,12 +86,19 @@ function Notifications() {
   const answered = (lists?.mine ?? []).filter(({ decidedAt }) =>
     isRecent(decidedAt)
   )
+  const changedLeave = (lists?.mine ?? []).filter(
+    (request) =>
+      request.kind === "leave" &&
+      request.status === "approved" &&
+      isRecent(request.daysChangedAt)
+  )
   const today = officeToday()
   const dueTasks = (tasks ?? []).filter(({ dueOn }) => dueOn <= today)
   const needed = waiting.length + dueTasks.length
   const count =
     needed +
     answered.length +
+    changedLeave.length +
     manyReveals.length +
     contactChanges.length +
     exports.length
@@ -140,6 +147,15 @@ function Notifications() {
             ))}
             {[...waiting, ...answered].map((request) => (
               <RequestItem key={request.id} request={request} />
+            ))}
+            {changedLeave.map(({ id, employee }) => (
+              <PersonItem
+                key={`changed-${id}`}
+                name={employee.fullName}
+                code={employee.code}
+                to={`/requests/${id}`}
+                description="A holiday changed the days of your leave"
+              />
             ))}
             {dueTasks.map((task) => (
               <WaitingTaskItem key={task.id} task={task} />

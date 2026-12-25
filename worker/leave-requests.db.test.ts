@@ -23,6 +23,7 @@ import {
   getLeaveDetails,
   requestLeave,
 } from "./leave-requests"
+import { addHoliday, removeHoliday } from "./leave-settings"
 import { Refusal } from "./refusal"
 import { getRequest, listRequests } from "./request-lists"
 import { withdrawRequest } from "./requests"
@@ -382,4 +383,56 @@ it("shows who is away to the team, and the type only to some", async () => {
     { code: "NZ-0003", fullName: "Champa Testwala" },
   ])
   expect(await details(admin)).not.toHaveProperty("alsoAway")
+})
+
+it("recounts leave when a holiday is added or removed later", async () => {
+  // The next year, where nobody has used any days.
+  const on = "2028-01-02"
+  const left = await casual(colleague, on)
+  // Sunday to Thursday, all working days.
+  const approved = await ask(colleague, "2028-02-06", "2028-02-10", { on })
+  await decide(hr, approved, on)
+  const waiting = await ask(admin, "2028-02-07", undefined, { on })
+  const halfDay = await ask(teamMember, "2028-02-08", undefined, {
+    halfDay: "morning",
+    on,
+  })
+  await decide(manager, halfDay, on)
+  await decide(hr, halfDay, on)
+  const waitingBefore = (await casual(admin, on)).waiting
+  const halfBefore = (await casual(teamMember, on)).left!
+  expect((await casual(colleague, on)).left).toBe(left.left! - 5)
+
+  const find = async (person: number, id: string) =>
+    (await lists(person, on)).mine.find((request) => request.id === id)!
+  expect(await find(colleague, approved)).toMatchObject({
+    days: 5,
+    daysChangedAt: null,
+  })
+
+  // The last of these days is a Friday, which was off already.
+  const holiday = { startsOn: "2028-02-07", endsOn: "2028-02-11" }
+  await addHoliday(db, await actor(hr), { name: "Sample Eid", ...holiday })
+  expect((await casual(colleague, on)).left).toBe(left.left! - 1)
+  expect((await casual(admin, on)).waiting).toBe(waitingBefore - 1)
+  expect((await casual(teamMember, on)).left).toBe(halfBefore + 0.5)
+  expect(await find(colleague, approved)).toMatchObject({
+    days: 1,
+    daysChangedAt: expect.any(String) as string,
+  })
+  expect(await find(admin, waiting)).toMatchObject({
+    days: 0,
+    daysChangedAt: null,
+  })
+
+  // The holiday moved, so this day is worked again.
+  await removeHoliday(db, await actor(hr), "2028-02-07")
+  expect((await casual(colleague, on)).left).toBe(left.left! - 2)
+  expect((await casual(admin, on)).waiting).toBe(waitingBefore)
+
+  // Only the days that are still used come back.
+  await cancel(colleague, approved, on)
+  expect((await casual(colleague, on)).left).toBe(left.left)
+  await cancel(teamMember, halfDay, on)
+  expect((await casual(teamMember, on)).left).toBe(halfBefore + 0.5)
 })

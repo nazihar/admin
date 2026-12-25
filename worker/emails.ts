@@ -251,6 +251,22 @@ export async function emailAnswer(
   })
 }
 
+/** A holiday was added or removed on days of approved leave. */
+export async function emailLeaveDaysChanged(
+  db: Database,
+  today: string,
+  employeeId: string,
+  requestId: string
+): Promise<void> {
+  await saveFor(db, today, eq(users.employeeId, employeeId), {
+    kind: "request_answered",
+    subject: "A holiday changed your leave",
+    text: "The office holidays changed after your leave was approved, so it now uses a different number of days. Your balance is already corrected.",
+    button: "Open your leave",
+    path: `/requests/${requestId}`,
+  })
+}
+
 /** Neon sends the code through the same email service, with the same limit. */
 export async function countCodeEmail(
   db: Database,

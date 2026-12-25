@@ -39,6 +39,8 @@ export type LeaveSummary = TeamRequest & {
   endsOn: string
   halfDay: HalfDay | null
   days: number
+  /** When a changed holiday last changed the days of approved leave. */
+  daysChangedAt: string | null
 }
 /** "times" says when someone worked, and "home" that they worked from home. */
 export type CorrectionKind = "times" | "home"
