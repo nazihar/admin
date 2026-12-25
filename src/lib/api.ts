@@ -71,6 +71,7 @@ import type { Photos } from "../../shared/photos"
 import type {
   RequestDetails,
   RequestLists,
+  RequestSummary,
   WorkPlace,
 } from "../../shared/requests"
 import type { SuggestSection } from "../../shared/suggestions"
@@ -330,6 +331,29 @@ export function useAnswerRequest(id: string) {
       else await request(`${path}/decision`, "POST", decision)
     },
     // Also after a refusal, which often means someone else answered first.
+    onSettled: () => queryClient.invalidateQueries(),
+  })
+}
+
+/** Approves one after the other, and says which ones were not saved. */
+export function useApproveRequests() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (requests: RequestSummary[]) => {
+      const failed: { request: RequestSummary; error: Error }[] = []
+      for (const each of requests) {
+        try {
+          await request(
+            `/requests/${encodeURIComponent(each.id)}/decision`,
+            "POST",
+            { approve: true }
+          )
+        } catch (error) {
+          failed.push({ request: each, error: error as Error })
+        }
+      }
+      return failed
+    },
     onSettled: () => queryClient.invalidateQueries(),
   })
 }

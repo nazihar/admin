@@ -7,9 +7,10 @@ import { AwayItem } from "@/components/away-item"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
-import { RequestItem } from "@/components/request-item"
+import { OwnRequestItem } from "@/components/request-item"
 import { StatusBadge } from "@/components/status-badge"
 import { WaitingTaskItem } from "@/components/task-item"
+import { WaitingRequests } from "@/components/waiting-requests"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -114,13 +115,7 @@ export function HomePage() {
       {me.employee && toDecide.length === 0 && (
         <YourLeave code={me.employee.code} />
       )}
-      {decides && (
-        <ListCard title="Waiting for you" empty="Nothing is waiting for you.">
-          {toDecide.map((request) => (
-            <RequestItem key={request.id} request={request} />
-          ))}
-        </ListCard>
-      )}
+      {decides && <WaitingRequests requests={toDecide} />}
       {me.employee && toDecide.length > 0 && (
         <YourLeave code={me.employee.code} />
       )}
@@ -128,7 +123,7 @@ export function HomePage() {
       {waiting.length > 0 && (
         <ListCard title="Your requests" empty="">
           {waiting.map((request) => (
-            <RequestItem key={request.id} request={request} />
+            <OwnRequestItem key={request.id} request={request} />
           ))}
         </ListCard>
       )}

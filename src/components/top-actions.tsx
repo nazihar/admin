@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router"
 
 import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
-import { RequestItem } from "@/components/request-item"
+import { OwnRequestItem, RequestItem } from "@/components/request-item"
 import { WaitingTaskItem } from "@/components/task-item"
 import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
@@ -146,8 +146,11 @@ function Notifications() {
                 badge={<Badge variant="destructive">Check</Badge>}
               />
             ))}
-            {[...waiting, ...answered].map((request) => (
+            {waiting.map((request) => (
               <RequestItem key={request.id} request={request} />
+            ))}
+            {answered.map((request) => (
+              <OwnRequestItem key={request.id} request={request} />
             ))}
             {changedLeave.map(({ id, employee }) => (
               <PersonItem

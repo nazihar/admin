@@ -14,11 +14,14 @@ export function ListCard({
   title,
   empty,
   action,
+  before,
   children,
 }: {
   title: string
   empty: ReactNode
   action?: ReactNode
+  /** Shown above the list. */
+  before?: ReactNode
   children?: ReactNode
 }) {
   return (
@@ -27,7 +30,8 @@ export function ListCard({
         <CardTitle>{title}</CardTitle>
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-2">
+        {before}
         {Children.count(children) === 0 ? (
           <p className="text-sm text-muted-foreground">{empty}</p>
         ) : (

@@ -27,14 +27,16 @@ export async function getAttendanceSettings(
   db: Database
 ): Promise<AttendanceSettings> {
   const [office] = await db.select().from(officeSettings)
-  const times = await db
-    .select()
-    .from(shiftTimes)
-    .orderBy(desc(shiftTimes.effectiveFrom))
+  // The shifts first, so that one that is added meanwhile never comes without
+  // its times.
   const rows = await db
     .select()
     .from(shifts)
     .orderBy(asc(shifts.createdAt), asc(shifts.name))
+  const times = await db
+    .select()
+    .from(shiftTimes)
+    .orderBy(desc(shiftTimes.effectiveFrom))
   return {
     shifts: rows.map(({ id, name, active }) => ({
       id,

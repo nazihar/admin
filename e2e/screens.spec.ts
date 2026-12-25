@@ -1022,6 +1022,76 @@ test("seeing one's own days, and a manager the team's", async ({
   await expectNoSidewaysScroll(page)
 })
 
+test("answering several requests from the list", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  // Working days two weeks ahead. Each width takes others, because both share
+  // the database.
+  const sunday = new Date()
+  sunday.setUTCDate(sunday.getUTCDate() + 14 - sunday.getUTCDay())
+  const firstDay = testInfo.project.name === "phone" ? 0 : 2
+  const days = [firstDay, firstDay + 1].map((add) =>
+    addDays(sunday.toISOString().slice(0, 10), add)
+  )
+
+  await signInAs(3)
+  for (const day of days) {
+    await page.goto("/attendance/change")
+    await page.getByLabel("What should change?").click()
+    await page.getByRole("option", { name: "Work from home" }).click()
+    await page.getByLabel("Day", { exact: true }).fill(day)
+    await page.getByLabel("Reason").fill("Sample repair")
+    await page.getByRole("button", { name: "Send request" }).click()
+    await expect(page).toHaveURL(/\/requests\/.+/)
+  }
+  const [one, other] = days.map((day) => {
+    const date = new Date(day).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    })
+    return `Champa Testwala, Work from home, ${date}`
+  })
+
+  await signInAs(5)
+  await page.goto("/requests")
+  await page.getByRole("checkbox", { name: `Choose ${one}` }).click()
+  await page.getByRole("checkbox", { name: `Choose ${other}` }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Approve 2" }).click()
+  await expect(page.getByRole("button", { name: one })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: other })).toHaveCount(0)
+
+  await signInAs(1)
+  await page.goto("/requests")
+  await page.getByRole("button", { name: `Approve ${one}` }).click()
+  await expect(page.getByRole("button", { name: one })).toHaveCount(0)
+  await page.getByRole("button", { name: `Refuse ${other}` }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Reason").fill("We need you here")
+  await dialog.getByRole("button", { name: "Refuse" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole("button", { name: other })).toHaveCount(0)
+
+  await signInAs(3)
+  await page.goto("/requests")
+  const mine = page.getByRole("group", { name: "Your requests" })
+  const rowOf = (words: string) =>
+    mine.getByRole("link", { name: words.split(", ").at(-1) })
+  await expect(rowOf(one)).toContainText("Approved")
+  await expect(rowOf(other)).toContainText("Refused")
+  await expect(mine).not.toContainText("Champa Testwala")
+  await expectNoSidewaysScroll(page)
+})
+
 test("asking to correct a day, and the manager deciding", async ({
   page,
   baseURL,
