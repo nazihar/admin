@@ -34,4 +34,6 @@ export type Home = {
   exports?: { id: number; name: string; exportedAt: string }[]
   /** Admins only: other people who showed many ID numbers within an hour. */
   manyReveals?: { userId: string; name: string; count: number; at: string }[]
+  /** Admins only: a nightly backup was missed. Empty if there never was one. */
+  missedBackup?: { lastAt: string | null }
 }
