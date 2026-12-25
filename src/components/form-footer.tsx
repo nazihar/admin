@@ -8,7 +8,8 @@ import type { RefusalCode } from "../../shared/refusals"
 const wordsFor: Partial<Record<RefusalCode, string>> = {
   already_pending:
     "A request for this section is already waiting. Withdraw it first.",
-  not_enough_days: "Not saved. There aren't enough days left for this.",
+  not_enough_days:
+    "Not saved. There aren't enough days left for this. Choose fewer days, or another type such as leave without pay.",
   already_away: "Not saved. There is already leave or a request on these days.",
   no_working_days: "Not saved. These are all days off.",
 }

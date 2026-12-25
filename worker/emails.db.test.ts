@@ -29,7 +29,7 @@ import { contentOf, forgetOldEmails, sendWaitingEmails } from "./email-sender"
 import { decideLeave, enterLeave, requestLeave } from "./leave-requests"
 import { emailLateRequests } from "./request-lists"
 import { decideProfileChange, suggestChange } from "./requests"
-import { giveLogin } from "./users"
+import { changeLoginEmail, changeUser, giveLogin } from "./users"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
@@ -273,6 +273,25 @@ describe("who gets an email", () => {
     await add(901, true)
     expect(await waiting()).toMatchObject([
       { to: address(901), kind: "invitation" },
+    ])
+  })
+
+  it("someone whose login moved, also when it was switched off", async () => {
+    await db.delete(emails)
+    const context = { db, actor: await actor(admin), today }
+    const { employeeId } = await actor(4)
+    await changeUser(context, employeeId!, { disabled: true })
+    await changeLoginEmail(context, employeeId!, { email: address(904) })
+    expect(await waiting()).toEqual([])
+    await changeUser(context, employeeId!, { disabled: false })
+    expect(await waiting()).toMatchObject([
+      { to: address(904), kind: "invitation" },
+    ])
+
+    await db.delete(emails)
+    await changeLoginEmail(context, employeeId!, { email: address(905) })
+    expect(await waiting()).toMatchObject([
+      { to: address(905), kind: "invitation" },
     ])
   })
 

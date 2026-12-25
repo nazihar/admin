@@ -192,6 +192,16 @@ describe("editing details", () => {
     await correct(4, "newer4@example.com")
     expect((await loginOf(4)).email).toBe("newer4@example.com")
 
+    // A login that an admin moved was in use, even before its new password.
+    const { id: userId, employeeId } = await loginOf(4)
+    await db.insert(activityLog).values({
+      actorId: userId,
+      action: "user.email_changed",
+      employeeId,
+    })
+    await correct(4, "newest4@example.com")
+    expect((await loginOf(4)).email).toBe("newer4@example.com")
+
     // An admin's invitation stays where it was sent.
     const { authUserId, email } = await loginOf(admin)
     await inviteOnly(admin)

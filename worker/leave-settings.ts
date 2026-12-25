@@ -17,6 +17,7 @@ const days = z.number().multipleOf(0.5).min(0.5).max(366)
 const shared = {
   name: z.string().trim().min(1).max(100),
   countsDaysOff: z.boolean(),
+  partFirstYear: z.boolean(),
   instructions: z
     .string()
     .trim()
@@ -49,8 +50,14 @@ const typeChange = z
 
 /** Each way of giving days needs its own numbers, and no others. */
 function requireNumbers(
-  type: Pick<z.output<typeof newType>, "grant" | keyof typeof numbers>
+  type: Pick<
+    z.output<typeof newType>,
+    "grant" | "partFirstYear" | keyof typeof numbers
+  >
 ) {
+  if (type.partFirstYear && type.grant !== "yearly") {
+    throw new Refusal("invalid", ["partFirstYear"])
+  }
   const needed: readonly string[] = numbersFor[type.grant]
   const wrong = (Object.keys(numbers) as (keyof typeof numbers)[]).filter(
     (field) => needed.includes(field) !== (type[field] !== null)
@@ -67,6 +74,7 @@ export async function getLeaveSettings(db: Database): Promise<LeaveSettings> {
       daysPerYear: leaveTypes.daysPerYear,
       workDaysPerDay: leaveTypes.workDaysPerDay,
       mostDays: leaveTypes.mostDays,
+      partFirstYear: leaveTypes.partFirstYear,
       countsDaysOff: leaveTypes.countsDaysOff,
       instructions: leaveTypes.instructions,
       active: leaveTypes.active,
@@ -124,19 +132,11 @@ export async function changeLeaveType(
         .where(eq(leaveTypes.id, id))
         .for("update")
       if (!type) throw new Refusal("not_found")
-      requireNumbers({ ...type, ...changes })
+      const changed = { ...type, ...changes }
+      requireNumbers(changed)
 
       await tx.update(leaveTypes).set(changes).where(eq(leaveTypes.id, id))
-      const { daysPerYear } = changes
-      if (daysPerYear && type.daysPerYear && daysPerYear !== type.daysPerYear) {
-        await adjustYearlyGrants(
-          tx,
-          id,
-          type.daysPerYear,
-          daysPerYear,
-          actor.userId
-        )
-      }
+      await adjustYearlyGrants(tx, type, changed, actor.userId)
       await tx.insert(activityLog).values({
         actorId: actor.userId,
         action: "leave_type.changed",
