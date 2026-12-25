@@ -120,6 +120,8 @@ export type EmployeeRecord = {
   letters?: LetterSummary[]
   /** Only HR gets this, like the notes. */
   attendanceSetup?: AttendanceSetup
+  /** Only for HR, while nothing happened to this person yet. */
+  canDelete?: boolean
   /** What this person has from the company now. */
   equipment?: HeldEquipment[]
   /** HR's own fields. The employee gets only the ones opened to them. */

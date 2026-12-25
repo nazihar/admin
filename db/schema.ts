@@ -748,7 +748,8 @@ export const activityLog = pgTable(
     /** Empty for work the system does by itself. */
     actorId: uuid("actor_id").references(() => users.id),
     action: text().notNull(),
-    employeeId: uuid("employee_id").references(() => employees.id),
+    /** No reference, because the log outlives a record added by mistake. */
+    employeeId: uuid("employee_id"),
     details: jsonb().notNull().default({}),
   },
   (table) => [

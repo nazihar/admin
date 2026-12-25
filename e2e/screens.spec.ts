@@ -186,6 +186,16 @@ test("adding an employee", async ({ page, baseURL }, testInfo) => {
   await expect(
     page.getByRole("listitem").filter({ hasText: "Jamal Tryout" })
   ).toContainText("Invited")
+
+  // Nothing happened to this person yet, so the record can go again.
+  await page.context().clearCookies({ name: "sample-person" })
+  await page.goto(`/employees/NZ-${number}?tab=job`)
+  await page.getByRole("button", { name: "Delete", exact: true }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Delete record" }).click()
+  await expect(page).toHaveURL("/employees")
+  await page.getByLabel("Search employees").fill(number)
+  await expect(page.getByText("Jamal Tryout")).toHaveCount(0)
 })
 
 test("editing a record", async ({ page }, testInfo) => {

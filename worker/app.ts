@@ -7,6 +7,7 @@ import { secureHeaders } from "hono/secure-headers"
 import { z } from "zod"
 
 import { refusalStatus, type RefusalBody } from "../shared/refusals"
+import { deleteRecord } from "./delete-record"
 import { getActivity, listActivityPeople } from "./activity"
 import { findActor, requireHr, requireHrOrAdmin, type Actor } from "./actor"
 import {
@@ -392,6 +393,11 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.put("/employees/:code/photo", async (c) => {
     await savePhoto(editing(c), new Uint8Array(await c.req.arrayBuffer()))
+    return c.body(null, 204)
+  })
+
+  app.delete("/employees/:code", async (c) => {
+    await deleteRecord(editing(c))
     return c.body(null, 204)
   })
 

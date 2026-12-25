@@ -36,6 +36,7 @@ import { getBackground, getConsents, getHrNotes } from "./background"
 import { currentJobs, currentStatuses } from "./current"
 import { getCustomAnswers } from "./custom-fields"
 import type { Database } from "./database"
+import { hasNoHistory } from "./delete-record"
 import { getHeldEquipment } from "./equipment"
 import { isHrPerson, isInHr } from "./has-role"
 import { explainRefusals, parseInput } from "./input"
@@ -290,6 +291,7 @@ export async function getEmployee(
     record.hrNotes = await getHrNotes(db, employee.id)
     record.letters = await getLetters(db, employee.id)
     record.attendanceSetup = await getAttendanceSetup(db, employee.id)
+    record.canDelete = await hasNoHistory(db, employee.id)
   }
 
   const custom = await getCustomAnswers(db, employee.id, relation)

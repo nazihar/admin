@@ -1,7 +1,7 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { CalendarDaysIcon, ClockIcon } from "lucide-react"
-import { Link, useParams, useSearchParams } from "react-router"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { BackgroundList } from "@/components/background-lists"
 import { EquipmentItems } from "@/components/equipment-items"
@@ -11,14 +11,23 @@ import { OfficialId } from "@/components/official-ids"
 import { PersonAvatar, PersonName } from "@/components/person"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import { StatusBadge } from "@/components/status-badge"
-import { buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardAction,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   Item,
   ItemContent,
@@ -28,7 +37,12 @@ import {
 } from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { employeeQuery, useChangeRecord, useIsHr } from "@/lib/api"
+import {
+  employeeQuery,
+  useChangeRecord,
+  useDeleteRecord,
+  useIsHr,
+} from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { formatDate, formatDay } from "@/lib/format"
 import { employmentTypeLabels, officialIdLabels } from "@/lib/labels"
@@ -355,6 +369,7 @@ function Record({ record }: { record: EmployeeRecord }) {
             )}
           </Section>
         )}
+        {record.canDelete && <DeleteRecord record={record} />}
       </>
     ),
     documents: (
@@ -532,6 +547,61 @@ function Record({ record }: { record: EmployeeRecord }) {
         </Tabs>
       )}
     </>
+  )
+}
+
+/** For a record that was added by mistake. */
+function DeleteRecord({ record }: { record: EmployeeRecord }) {
+  const navigate = useNavigate()
+  const { code, fullName } = record.identity
+  const { mutate, error, isPending } = useDeleteRecord(code)
+  const [isOpen, setIsOpen] = useState(false)
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Added by mistake?</CardTitle>
+        <CardDescription>
+          This record can be deleted until something is saved about the person,
+          such as leave, attendance or a letter.
+        </CardDescription>
+        <CardAction>
+          <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
+            Delete
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete this record?</DialogTitle>
+            <DialogDescription>
+              Everything about {fullName}, {code}, is deleted and can't be
+              brought back. For someone who left, change the status instead.
+            </DialogDescription>
+          </DialogHeader>
+          <p role="alert" className="text-sm text-destructive">
+            {error && "Not deleted. Reload the page, then try again."}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsOpen(false)}>
+              Keep it
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isPending}
+              onClick={() =>
+                mutate(undefined, {
+                  onSuccess: () => void navigate("/employees"),
+                })
+              }
+            >
+              Delete record
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
   )
 }
 

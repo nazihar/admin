@@ -749,6 +749,18 @@ export function useRemoveLetter(id: string, code: string) {
   })
 }
 
+/** Only for a record that was added by mistake. */
+export function useDeleteRecord(code: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<void>(recordPath(code), "DELETE"),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: employeeQuery(code).queryKey })
+      return queryClient.invalidateQueries({ refetchType: "none" })
+    },
+  })
+}
+
 export const attendanceMonthQuery = (code: string, month: string) =>
   queryOptions({
     queryKey: ["attendance", code, month],
