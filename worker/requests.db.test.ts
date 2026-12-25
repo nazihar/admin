@@ -14,6 +14,7 @@ import type { Role } from "../shared/access"
 import type { Actor } from "./actor"
 import { getBackground, replaceBackground } from "./background"
 import { Refusal } from "./refusal"
+import { listRequests } from "./request-lists"
 import * as changes from "./requests"
 import { withdrawRequest, type Decision } from "./requests"
 
@@ -164,6 +165,24 @@ describe("changing a request that waits", () => {
       [first, "withdrawn", newReligion],
       [second, "pending", { spouseName: "Sample Spouse" }],
     ])
+  })
+
+  it("finds the waiting one behind many newer requests", async () => {
+    const id = await suggestChange(db, worker, "personal", newReligion)
+    await db.insert(requests).values(
+      Array.from({ length: 50 }, () => ({
+        kind: "profile_change" as const,
+        employeeId: worker.employeeId,
+        section: "personal",
+        status: "withdrawn" as const,
+        before: {},
+        after: {},
+        createdAt: new Date(Date.now() + 60_000),
+      }))
+    )
+    const { mine } = await listRequests(db, worker, today)
+    expect(mine).toHaveLength(51)
+    expect(mine.at(-1)?.id).toBe(id)
   })
 
   it("only for one's own waiting request about the same section", async () => {

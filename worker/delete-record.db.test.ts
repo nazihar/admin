@@ -6,6 +6,7 @@ import {
   activityLog,
   employees,
   jobHistory,
+  leaveEntries,
   leaveTypes,
   userRoles,
   users,
@@ -21,7 +22,7 @@ import {
   listEmployees,
 } from "./employees"
 import { enterLeave } from "./leave-requests"
-import { getEmployeeLeave } from "./leave"
+import { correctBalance, getEmployeeLeave } from "./leave"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
@@ -71,7 +72,17 @@ beforeEach(async () => {
 
 it("deletes a new record with its login, and keeps the log", async () => {
   // Looking at the leave gives the days of the year, which is no history.
-  await getEmployeeLeave(await on(code))
+  const { balances } = await getEmployeeLeave(await on(code))
+  // Neither is a change of a yearly type, which corrects everyone's days.
+  await db.insert(leaveEntries).values({
+    employeeId: id,
+    typeId: balances[0].type.id,
+    kind: "corrected",
+    year: 2026,
+    days: 1,
+    note: "The yearly days changed",
+    createdBy: (await actor(hr)).userId,
+  })
   expect(await canDelete(code)).toBe(true)
   await remove(code)
 
@@ -115,6 +126,17 @@ it.each<[string, () => Promise<unknown>]>([
         endsOn: "2026-12-21",
         halfDay: null,
         note: null,
+      })
+    },
+  ],
+  [
+    "a balance from HR",
+    async () => {
+      const { balances } = await getEmployeeLeave(await on(code))
+      await correctBalance(await on(code), {
+        typeId: balances[0].type.id,
+        left: 20,
+        note: "Sample",
       })
     },
   ],

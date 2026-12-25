@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
 
 import {
@@ -87,12 +87,12 @@ export async function hasNoHistory(
         // A later job or status, besides the one they started with.
         severalOf(jobHistory.employeeId),
         severalOf(statusHistory.employeeId),
-        // The tool gives days by itself, but HR corrects a balance.
+        // A balance from HR. The tool also corrects days by itself.
         exists(
-          leaveEntries.employeeId,
+          activityLog.employeeId,
           and(
-            eq(leaveEntries.employeeId, employeeId),
-            ne(leaveEntries.kind, "granted")
+            eq(activityLog.employeeId, employeeId),
+            eq(activityLog.action, "leave.corrected")
           )
         ),
         // A login that was used, or has a role.

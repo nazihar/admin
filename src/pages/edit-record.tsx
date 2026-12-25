@@ -214,19 +214,17 @@ function SuggestFields({
   suggested: EmployeeRecord
 }) {
   const navigate = useNavigate()
-  const { mutate, error, isPending, reset } = useSuggestChange(
+  const { mutateAsync, error, isPending, reset } = useSuggestChange(
     section,
     waitingId
   )
   const withdraw = useAnswerRequest(waitingId ?? "")
   const recordPath = `/employees/${record.identity.code}`
   // With the record's own values again, there is nothing left to ask for.
-  const sendNothing = () => {
-    if (!waitingId) return void navigate(recordPath)
-    withdraw.mutate(
-      { type: "withdraw" },
-      { onSuccess: () => void navigate(`/requests/${waitingId}`) }
-    )
+  async function sendNothing() {
+    if (!waitingId) return navigate(recordPath)
+    await withdraw.mutateAsync({ type: "withdraw" })
+    return navigate(`/requests/${waitingId}`)
   }
   const shared = {
     label: "Send to HR",
@@ -239,15 +237,20 @@ function SuggestFields({
       cancelTo: recordPath,
     },
   }
-  const send = (changes: Record<string, unknown>) =>
-    mutate(changes, {
-      onSuccess: ({ id }) => void navigate(`/requests/${id}`),
-      onError: (error) => {
-        if (error instanceof Refused && error.code === "nothing_changed") {
-          sendNothing()
-        }
-      },
-    })
+  /** Awaited, because the new list of requests can replace this form. */
+  async function send(changes: Record<string, unknown>) {
+    try {
+      const { id } = await mutateAsync(changes)
+      await navigate(`/requests/${id}`)
+    } catch (error) {
+      if (error instanceof Refused && error.code === "nothing_changed") {
+        await sendNothing()
+      }
+    }
+  }
+  const run = (work: Promise<unknown>) =>
+    // The form shows what went wrong.
+    void work.catch(() => undefined)
 
   return (
     <>
@@ -257,15 +260,19 @@ function SuggestFields({
           " These values are waiting for HR already. You can still change them."}
       </p>
       {section === "background" ? (
-        <BackgroundFields {...shared} record={suggested} onSave={send} />
+        <BackgroundFields
+          {...shared}
+          record={suggested}
+          onSave={(changes) => run(send(changes))}
+        />
       ) : (
         <FieldsForm
           {...shared}
           record={record}
           shown={suggested}
           part={section}
-          onUnchanged={sendNothing}
-          onSave={send}
+          onUnchanged={() => run(sendNothing())}
+          onSave={(changes) => run(send(changes))}
         />
       )}
     </>

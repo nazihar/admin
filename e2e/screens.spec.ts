@@ -330,6 +330,15 @@ test("suggesting a change, and HR deciding", async ({
   await page.getByRole("link", { name: "Change it" }).click()
   await expect(page.getByLabel("Spouse's name")).toHaveValue("Sample Spose")
   await expectNoSidewaysScroll(page)
+  // Taking everything back withdraws it.
+  await page.getByLabel("Spouse's name").fill("")
+  await page.getByRole("button", { name: "Send to HR" }).click()
+  await expect(page.getByText("Withdrawn", { exact: true })).toBeVisible()
+
+  await page.goto(`/employees/NZ-000${number}/edit/personal`)
+  await page.getByLabel("Spouse's name").fill("Sample Spose")
+  await page.getByRole("button", { name: "Send to HR" }).click()
+  await page.getByRole("link", { name: "Change it" }).click()
   await page.getByLabel("Spouse's name").fill("Sample Spouse")
   await page.getByRole("button", { name: "Send to HR" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)

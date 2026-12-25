@@ -160,17 +160,24 @@ export async function listRequests(
   const mine = actor.employeeId
     ? eq(requests.employeeId, actor.employeeId)
     : undefined
+  const sent = mine
+    ? newestFirst(
+        ({ sentAt }) => sentAt,
+        await findChanges(mine, desc(requests.createdAt), shownHistory),
+        await findTeamHistory(mine)
+      )
+    : []
+  // The form for a change opens the one that waits, however old it is.
+  const olderChanges = mine
+    ? (
+        await findChanges(and(mine, isPending), desc(requests.createdAt))
+      ).filter(({ id }) => !sent.some((request) => request.id === id))
+    : []
   return {
     decides: reachable !== undefined || standsIn,
     toDecide: [...waitingChanges, ...forMe].sort(oldestFirst),
     waitingForOthers: forOthers.sort(oldestFirst),
-    mine: mine
-      ? newestFirst(
-          ({ sentAt }) => sentAt,
-          await findChanges(mine, desc(requests.createdAt), shownHistory),
-          await findTeamHistory(mine)
-        )
-      : [],
+    mine: [...sent, ...olderChanges],
     decided: newestFirst(
       ({ decidedAt }) => decidedAt,
       others
