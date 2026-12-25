@@ -5,7 +5,7 @@ import { managerDueOn } from "../shared/leave-days"
 import type { RequestStatus, TeamRequest } from "../shared/requests"
 import { officeToday } from "../shared/today"
 import type { Actor } from "./actor"
-import { canDecideForTeam, hasOtherHr } from "./approvers"
+import { canDecideForTeam, hasOtherHr, isInHr } from "./approvers"
 import type { Database } from "./database"
 import { log } from "./editing"
 import { emailAnswer, emailHrAfterManager } from "./emails"
@@ -15,7 +15,9 @@ import { nameOfUser } from "./user-name"
 
 // Leave and attendance requests need two approvals: the person's own manager
 // first, and then HR. HR alone is enough when the manager can't answer, or
-// didn't in time. Nobody gives both, unless there is no one else in HR.
+// didn't in time. Nobody gives both, unless there is no one else in HR. The
+// manager alone is enough when the person asking is the only one in HR and no
+// admin can answer instead.
 
 /** Whose answer a request waits for, and until when. */
 export function waitingState(
@@ -46,6 +48,7 @@ type Waiting = {
   employeeId: string
   managerId: string | null
   managerApprovedBy: string | null
+  canManagerAnswer: boolean | null
 }
 
 /** Which of the two answers this person can give now, if any. */
@@ -76,10 +79,12 @@ export async function turnOf(
 ) {
   const decidesAsHr = await canDecideAsHr(db, actor, request.employeeId)
   const answer = await answersAs(db, actor, request, decidesAsHr, today)
+  if (answer !== "manager") return { answer, goesToHr: false }
+  // Without anyone in HR, an ordinary request waits until someone is.
+  const mayBeEnough = decidesAsHr || (await isInHr(db, request.employeeId))
   const goesToHr =
-    answer === "manager" &&
-    (!decidesAsHr ||
-      (await hasOtherHr(db, request.employeeId, actor.userId, today)))
+    !mayBeEnough ||
+    (await hasOtherHr(db, request.employeeId, actor.userId, today))
   return { answer, goesToHr }
 }
 
@@ -159,6 +164,12 @@ export async function decisionDetails(
   const { answer, goesToHr } = await turnOf(db, actor, request, today)
   return {
     canDecide: answer !== null,
+    // HR gets a turn before the manager answered only if the manager can't.
+    nobodyCanAnswer:
+      request.summary.waitingFor === "hr" &&
+      answer === null &&
+      !request.canManagerAnswer &&
+      !(await hasOtherHr(db, request.employeeId, null, today)),
     goesToHr,
     managerApproval:
       by && at ? { by: await nameOfUser(db, by), at: at.toISOString() } : null,

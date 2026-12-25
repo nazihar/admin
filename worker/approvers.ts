@@ -34,33 +34,40 @@ export function approversOf(db: Database, today: string) {
     .as("approvers")
 }
 
+export async function isInHr(
+  db: Database,
+  employeeId: string
+): Promise<boolean> {
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.employeeId, employeeId), hasRole(db, "hr")))
+  return user !== undefined
+}
+
 /**
- * Whether anyone besides this user can answer for HR. In an office with one
- * HR person who is also the manager, a second answer could never come.
+ * Whether anyone can answer for HR about this person, besides the user who
+ * already gives the manager's answer. In a small office there may be no one.
  */
 export async function hasOtherHr(
   db: Database,
   employeeId: string,
-  userId: string,
+  userId: string | null,
   today: string
 ): Promise<boolean> {
   const statuses = currentStatuses(db, today)
-  const [ownHrRole] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(and(eq(users.employeeId, employeeId), hasRole(db, "hr")))
   const [other] = await db
     .select({ id: users.id })
     .from(users)
     .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
     .where(
       and(
-        ne(users.id, userId),
+        userId ? ne(users.id, userId) : undefined,
         or(isNull(users.employeeId), ne(users.employeeId, employeeId)),
         isNull(users.disabledAt),
         or(isNull(statuses.status), ne(statuses.status, "left")),
         // An admin answers only for people in HR.
-        ownHrRole
+        (await isInHr(db, employeeId))
           ? or(hasRole(db, "hr"), hasRole(db, "admin"))
           : hasRole(db, "hr")
       )

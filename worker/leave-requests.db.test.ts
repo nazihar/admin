@@ -195,6 +195,46 @@ it("needs another HR person when the manager is in HR", async () => {
     .where(and(eq(userRoles.userId, userId), eq(userRoles.role, "hr")))
 })
 
+it("doesn't get stuck when the only HR person asks", async () => {
+  const { userId: usualHr } = await actor(hr)
+  const { userId: onlyHr } = await actor(teamMember)
+  const isAdmin = eq(users.id, (await actor(admin)).userId)
+  const isManager = eq(users.id, (await actor(manager)).userId)
+  const switchOff = (who: typeof isAdmin, off: boolean) =>
+    db
+      .update(users)
+      .set({ disabledAt: off ? new Date() : null })
+      .where(who)
+  const isRole = and(eq(userRoles.role, "hr"), eq(userRoles.userId, usualHr))
+  await db.update(userRoles).set({ userId: onlyHr }).where(isRole)
+
+  const id = await ask(teamMember, "2027-04-05")
+  const details = async (person: number) =>
+    getLeaveDetails(db, await actor(person), id, today)
+  // An admin gives HR's answer for people in HR.
+  expect(await details(manager)).toMatchObject({ goesToHr: true })
+
+  await switchOff(isAdmin, true)
+  expect(await details(teamMember)).toMatchObject({ nobodyCanAnswer: false })
+  await switchOff(isManager, true)
+  expect(await details(teamMember)).toMatchObject({
+    nobodyCanAnswer: true,
+    canDecide: false,
+  })
+  expect(await codeOf(decide(teamMember, id))).toBe("not_allowed")
+  await switchOff(isManager, false)
+  expect(await details(manager)).toMatchObject({ goesToHr: false })
+  await decide(manager, id)
+  expect((await details(teamMember)).status).toBe("approved")
+
+  await cancel(teamMember, id)
+  await switchOff(isAdmin, false)
+  await db
+    .update(userRoles)
+    .set({ userId: usualHr })
+    .where(and(eq(userRoles.role, "hr"), eq(userRoles.userId, onlyHr)))
+})
+
 it("comes to HR when the manager is late, away or has no login", async () => {
   const id = await ask(teamMember, "2027-05-02")
   const waitsForHr = async (on: string) =>
