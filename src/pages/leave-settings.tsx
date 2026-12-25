@@ -65,8 +65,11 @@ function CardLink({ to, children }: { to: string; children: string }) {
   )
 }
 
-function daysOf({ grant, daysPerYear, workDaysPerDay, mostDays }: LeaveType) {
-  if (grant === "yearly") return `${daysPerYear} days each calendar year`
+function daysOf(type: LeaveType) {
+  const { grant, daysPerYear, workDaysPerDay, mostDays } = type
+  if (grant === "yearly") {
+    return `${daysPerYear} days each calendar year${type.partFirstYear ? ", and a part of it for new people" : ""}`
+  }
   if (grant === "earned") {
     return `1 day for every ${workDaysPerDay} days worked, up to ${mostDays} saved`
   }

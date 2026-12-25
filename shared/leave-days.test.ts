@@ -7,6 +7,7 @@ import {
   earnedDays,
   leaveDaysByYear,
   workingDates,
+  yearlyDays,
 } from "./leave-days"
 
 const office = { weekend: [5, 6], holidays: new Set(["2027-02-21"]) }
@@ -39,6 +40,24 @@ it("rounds earned days up to the next half", () => {
   expect(earnedDays(248, 18)).toBe(14)
   expect(earnedDays(243, 18)).toBe(13.5)
   expect(earnedDays(0, 18)).toBe(0)
+})
+
+it.each([
+  ["2026-01-31", 10],
+  ["2026-02-01", 9.5],
+  ["2026-07-01", 5],
+  ["2026-10-15", 2.5],
+  ["2026-12-28", 1],
+  ["2025-12-28", 10],
+  ["2027-01-01", 0],
+])("gives someone who joins on %s %d of 10 days in 2026", (joined, days) => {
+  const type = { daysPerYear: 10, partFirstYear: true }
+  expect(yearlyDays(type, joined, 2026)).toBe(days)
+})
+
+it("gives the whole year when the type has no part of it", () => {
+  const type = { daysPerYear: 14, partFirstYear: false }
+  expect(yearlyDays(type, "2026-12-28", 2026)).toBe(14)
 })
 
 it("counts the days of a leave in each year", () => {

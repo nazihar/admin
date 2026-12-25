@@ -16,6 +16,8 @@ export type LeaveType = {
   workDaysPerDay: number | null
   /** For "earned" only: the balance never grows past this. */
   mostDays: number | null
+  /** For "yearly" only: new people get days for the months left in the year. */
+  partFirstYear: boolean
   /** Weekends and holidays inside the leave also use up days. */
   countsDaysOff: boolean
   /** Shown to the person asking, such as which paper HR needs. */

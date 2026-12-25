@@ -1,5 +1,5 @@
 {
-  "id": "b4d50561-bd14-48ad-b235-d5a0d17686f0",
+  "id": "2b4ffb9e-bedb-4fb4-8e5c-a47ed5380475",
   "prevId": "3c0e146a-cc9e-4079-acb3-278df764d519",
   "version": "7",
   "dialect": "postgresql",
@@ -887,59 +887,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.device_use": {
-      "name": "device_use",
-      "schema": "",
-      "columns": {
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "effective_from": {
-          "name": "effective_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "uses_device": {
-          "name": "uses_device",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "device_use_employee_id_employees_id_fk": {
-          "name": "device_use_employee_id_employees_id_fk",
-          "tableFrom": "device_use",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "device_use_employee_id_effective_from_pk": {
-          "name": "device_use_employee_id_effective_from_pk",
-          "columns": [
-            "employee_id",
-            "effective_from"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2446,6 +2393,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "part_first_year": {
+          "name": "part_first_year",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "counts_days_off": {
           "name": "counts_days_off",
           "type": "boolean",
@@ -2503,6 +2457,10 @@
         "leave_types_earned": {
           "name": "leave_types_earned",
           "value": "(\"leave_types\".\"grant\" = 'earned') = (\"leave_types\".\"work_days_per_day\" is not null and \"leave_types\".\"most_days\" is not null)"
+        },
+        "leave_types_part_first_year": {
+          "name": "leave_types_part_first_year",
+          "value": "not \"leave_types\".\"part_first_year\" or \"leave_types\".\"grant\" = 'yearly'"
         },
         "leave_types_positive": {
           "name": "leave_types_positive",
