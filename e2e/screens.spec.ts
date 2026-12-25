@@ -1135,7 +1135,8 @@ test("signing in, with a first or forgotten password", async ({ page }) => {
   await page
     .getByRole("link", { name: "First time here, or forgot your password?" })
     .click()
-  await expect(page).toHaveURL("/set-password")
+  // Both pages have an email field, so wait until the first one is gone.
+  await expect(page.getByLabel("Password")).toHaveCount(0)
   await page.getByLabel("Company email").fill("person2@example.com")
   await page.getByRole("button", { name: "Email me a code" }).click()
   await page.getByLabel("Code").fill("123456")
