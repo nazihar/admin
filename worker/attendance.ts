@@ -51,6 +51,7 @@ import { openRecord, type Context } from "./editing"
 import { parseInput } from "./input"
 import { getLeaveSettings } from "./leave-settings"
 import { Refusal } from "./refusal"
+import { canDecideAsHr } from "./requests"
 
 type Person = Pick<typeof employees.$inferSelect, "id" | "joiningDate">
 
@@ -294,6 +295,9 @@ export async function getAttendanceMonth(
       waiting: await waitingCorrections(tx, person.id, from, to),
       days,
       totals: addUp(days),
+      canCorrect:
+        context.actor.employeeId !== person.id &&
+        (await canDecideAsHr(tx, context.actor, person.id)),
       hasTeam: await hasTeam(tx, context.actor, context.today),
     }
   })

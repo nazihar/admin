@@ -7,7 +7,7 @@ import {
   employees,
   requests,
 } from "../db/schema"
-import { daysToCorrect } from "../shared/attendance"
+import { daysToCorrect, daysToEnter } from "../shared/attendance"
 import { addDays } from "../shared/leave-days"
 import type { CorrectionSummary } from "../shared/requests"
 import { officeToday } from "../shared/today"
@@ -16,13 +16,14 @@ import { approversOf, canDecideForTeam } from "./approvers"
 import { findDays } from "./attendance"
 import { getAttendanceSettings } from "./attendance-settings"
 import type { Database } from "./database"
-import { emailNewRequest } from "./emails"
-import { log } from "./editing"
+import { log, openRecord, type Context } from "./editing"
+import { emailEntered, emailNewRequest } from "./emails"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 import {
   answerTeamRequest,
   decisionDetails,
+  enteredBy,
   waitingState,
 } from "./team-requests"
 import type { Decision } from "./requests"
@@ -81,8 +82,6 @@ export async function requestCorrection(
 ): Promise<string> {
   const { employeeId } = actor
   if (employeeId === null) throw new Refusal("not_allowed")
-  const correction = parseInput(newCorrection, input)
-  const { date, kind } = correction
 
   return db.transaction(async (tx) => {
     // Locked, so that two requests for one day can't be sent at once.
@@ -91,25 +90,13 @@ export async function requestCorrection(
       .from(employees)
       .where(eq(employees.id, employeeId))
       .for("update")
-    const { startsOn } = await getAttendanceSettings(tx)
-    const [, first] = [startsOn, person.joiningDate].sort()
-    const last = kind === "times" ? today : addDays(today, daysToCorrect)
-    if (date < addDays(today, -daysToCorrect) || date < first || date > last) {
-      throw new Refusal("invalid", ["date"])
-    }
-    const waiting = await waitingCorrections(tx, employeeId, date, date)
-    if (waiting[date]) throw new Refusal("already_pending", ["date"])
-
-    const [{ id: requestId }] = await tx
-      .insert(requests)
-      .values({
-        kind: "attendance_correction",
-        employeeId,
-        before: {},
-        after: {},
-      })
-      .returning({ id: requests.id })
-    await tx.insert(attendanceCorrections).values({ requestId, ...correction })
+    const requestId = await saveCorrection(
+      tx,
+      person,
+      today,
+      daysToCorrect,
+      input
+    )
     await log(tx, actor, employeeId, "request.sent", {
       requestId,
       part: "attendance",
@@ -117,6 +104,65 @@ export async function requestCorrection(
     await emailNewRequest(tx, today, requestId)
     return requestId
   })
+}
+
+/** A correction that HR makes for someone else. It needs no more answers. */
+export async function enterCorrection(
+  context: Context,
+  input: unknown
+): Promise<string> {
+  const { db, actor, today } = context
+  return db.transaction(async (tx) => {
+    const person = await openRecord(tx, context, ["attendance"])
+    const requestId = await saveCorrection(
+      tx,
+      person,
+      today,
+      daysToEnter,
+      input,
+      enteredBy(actor)
+    )
+    await log(tx, actor, person.id, "request.entered", {
+      requestId,
+      part: "attendance",
+    })
+    await emailEntered(tx, today, actor, requestId)
+    return requestId
+  })
+}
+
+/** Checks a correction for a person whose record is locked, and saves it. */
+async function saveCorrection(
+  db: Database,
+  person: typeof employees.$inferSelect,
+  today: string,
+  daysBack: number,
+  input: unknown,
+  answer?: ReturnType<typeof enteredBy>
+): Promise<string> {
+  const correction = parseInput(newCorrection, input)
+  const { date, kind } = correction
+  const { startsOn } = await getAttendanceSettings(db)
+  const [, first] = [startsOn, person.joiningDate].sort()
+  const last = kind === "times" ? today : addDays(today, daysToCorrect)
+  if (date < addDays(today, -daysBack) || date < first || date > last) {
+    throw new Refusal("invalid", ["date"])
+  }
+  const waiting = await waitingCorrections(db, person.id, date, date)
+  if (waiting[date]) throw new Refusal("already_pending", ["date"])
+
+  const [{ id: requestId }] = await db
+    .insert(requests)
+    .values({
+      kind: "attendance_correction",
+      employeeId: person.id,
+      before: {},
+      after: {},
+      ...answer,
+    })
+    .returning({ id: requests.id })
+  await db.insert(attendanceCorrections).values({ requestId, ...correction })
+  return requestId
 }
 
 export async function decideCorrection(
@@ -248,6 +294,7 @@ export async function getCorrectionDetails(
     endedAt: correction.endedAt?.slice(0, 5) ?? null,
     note: correction.note,
     day: days.get(request.employeeId)?.at(0) ?? null,
+    isEntered: request.isEntered,
     reason: request.reason,
     decidedByUser: request.decidedBy,
     isMine,

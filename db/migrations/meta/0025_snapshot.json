@@ -1,5 +1,5 @@
 {
-  "id": "fa45db3d-2db1-43e7-8aaf-3006c409861a",
+  "id": "c7875a88-f4a7-47a9-93a3-4e57ba142431",
   "prevId": "89f74208-47f3-424c-b91e-fdd54b05a837",
   "version": "7",
   "dialect": "postgresql",
@@ -3196,6 +3196,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "is_entered": {
+          "name": "is_entered",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -3915,8 +3922,7 @@
       "schema": "public",
       "values": [
         "times",
-        "home",
-        "visit"
+        "home"
       ]
     },
     "public.custom_field_kind": {
