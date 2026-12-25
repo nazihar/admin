@@ -40,4 +40,6 @@ Do this only when the first release is ready. Everything fits the free plans.
 | `EMAIL_FROM`     | Such as `Admin <admin@hr.company.com>`                                                         |
 | `SITE_ADDRESS`   | Such as `https://hr.company.com`                                                               |
 
-The first login has the HR and admin roles, so that someone can add the first people. Add yourself as an employee with the same email address, then choose **Give a login** for that person under **Users and roles**. The two become one, with the same password and roles.
+4. **Nightly backups:** create a second environment, `production-nightly`, that allows only `master` and has no reviewer, because nobody can approve it at night. Add `DATABASE_URL` and `ID_KEY` with the same values, and `NEON_API_KEY`, a project-scoped key for `admin-production`. After the first release, add the [repository variable](https://github.com/nazihar/admin/settings/variables/actions) `LIVE` with the value `true`.
+
+The first login has the HR and admin roles, so that someone can add the first people. Add yourself as an employee with the same email address, then choose **Give a login** for that person under **Users**. The two become one, with the same password and roles.

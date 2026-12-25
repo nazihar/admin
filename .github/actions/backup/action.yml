@@ -1,0 +1,50 @@
+name: Back up a site
+description: Copies a database, proves the copy can be restored, and reads how much of the free limits is used. The job needs a Postgres 18 service.
+
+inputs:
+  database-url:
+    description: The site's connection string
+    required: true
+  key:
+    description: The password that the backup key is made from
+    required: true
+  store:
+    description: The name of the Cloudflare KV store
+    required: true
+  neon-api-key:
+    description: Reads Neon's running time. Can be empty
+    default: ""
+  cloudflare-api-token:
+    description: The Cloudflare token
+    required: true
+  cloudflare-account-id:
+    description: The Cloudflare account
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - run: scripts/backup.sh make
+      shell: bash
+      env:
+        DATABASE_URL: ${{ inputs.database-url }}
+        BACKUP_KEY: ${{ inputs.key }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+        KV_NAME: ${{ inputs.store }}
+        CHECK_DATABASE_URL: postgres://postgres:local-only@localhost:5432/postgres
+        RECORD: ${{ github.event_name != 'pull_request' }}
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      if: always()
+      with:
+        node-version: 22
+        cache: npm
+    - run: npm ci --ignore-scripts && npx tsx db/read-usage.ts
+      if: always()
+      shell: bash
+      env:
+        DATABASE_URL: ${{ inputs.database-url }}
+        NEON_API_KEY: ${{ inputs.neon-api-key }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+        RECORD: ${{ github.event_name != 'pull_request' }}

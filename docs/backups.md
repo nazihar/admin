@@ -14,6 +14,8 @@ Neon can go back up to 6 hours by itself, without losing a day. Try that first, 
 For anything older:
 
 1. Create a new, empty Neon project, and save its connection string as the GitHub secret `RESTORE_DATABASE_URL`. A database that isn't empty is refused, so a restore can't overwrite one.
-2. Open [Backup](https://github.com/nazihar/admin/actions/workflows/backup.yml), choose **Run workflow**, and type the name of the copy, such as `daily-2026-12-25`.
+2. Open [Backup](https://github.com/nazihar/admin/actions/workflows/backup.yml), choose **Run workflow**, type the name of the copy, such as `daily-2026-12-25`, and choose the site.
 3. Check the people and the latest entries in the activity log.
-4. Put the new connection string in `TEST_DATABASE_URL`, and the new project's Auth base URL in `TEST_NEON_AUTH_URL`. Then publish again and delete `RESTORE_DATABASE_URL`.
+4. Put the new connection string in `TEST_DATABASE_URL`, and the new project's Auth base URL in `TEST_NEON_AUTH_URL`. For the live site, change `DATABASE_URL` and `NEON_AUTH_URL` in both of its environments instead. Then publish again and delete `RESTORE_DATABASE_URL`.
+
+The copies of the test site and the live site are kept apart. Each release of the live site also makes a copy, such as `release-12`.
