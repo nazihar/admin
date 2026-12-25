@@ -385,6 +385,8 @@ export const leaveTypes = pgTable(
     daysPerYear: leaveDays("days_per_year"),
     workDaysPerDay: integer("work_days_per_day"),
     mostDays: leaveDays("most_days"),
+    /** People who join during the year get days for the months left in it. */
+    partFirstYear: boolean("part_first_year").notNull().default(false),
     /** Weekends and holidays inside the leave also use up days. */
     countsDaysOff: boolean("counts_days_off").notNull().default(false),
     /** Shown to the person asking, such as which paper HR needs. */
@@ -401,6 +403,10 @@ export const leaveTypes = pgTable(
     check(
       "leave_types_earned",
       sql`(${table.grant} = 'earned') = (${table.workDaysPerDay} is not null and ${table.mostDays} is not null)`
+    ),
+    check(
+      "leave_types_part_first_year",
+      sql`not ${table.partFirstYear} or ${table.grant} = 'yearly'`
     ),
     check(
       "leave_types_positive",

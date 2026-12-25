@@ -7,10 +7,12 @@ import {
   leaveEntries,
   leaveTypes,
   officeSettings,
+  statusHistory,
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { findActor } from "./actor"
 import { correctBalance, getEmployeeLeave } from "./leave"
+import { editPart } from "./editing"
 import { changeLeaveType } from "./leave-settings"
 import { Refusal } from "./refusal"
 
@@ -64,6 +66,7 @@ it("gives yearly days at once, and earned days after one year", async () => {
     "Sick leave": 14,
     "Annual leave": 0,
     "Maternity leave": null,
+    "Leave without pay": null,
   })
   // 261 days without Fridays and Saturdays, divided by 18.
   expect(await leftOn("2027-01-04")).toMatchObject({
@@ -140,4 +143,54 @@ it("gives everyone the difference when a yearly type changes", async () => {
   expect((await leftOn(`${thisYear}-12-31`))["Sick leave"]).toBe(
     before["Sick leave"]! + 2
   )
+})
+
+it("gives new people casual leave for the months left, and full sick leave", async () => {
+  const code = "NZ-0002"
+  const join = async (joiningDate: string) =>
+    editPart(await open(hr, `${thisYear}-12-31`, code), "work", { joiningDate })
+  const left = async (year = thisYear) => {
+    const { balances } = await getEmployeeLeave(
+      await open(hr, `${year}-12-31`, code)
+    )
+    return Object.fromEntries(
+      balances.map(({ type, left }) => [type.name, left])
+    )
+  }
+  const sick = 16
+  const changeCasual = async (change: object) => {
+    const { actor } = await open(hr, `${thisYear}-12-31`)
+    await changeLeaveType(db, actor, await typeId("Casual leave"), change)
+  }
+
+  await db.update(officeSettings).set({ leaveStartsOn: `${thisYear}-01-01` })
+  // The status of July would be before the joining date.
+  await db
+    .delete(statusHistory)
+    .where(eq(statusHistory.effectiveFrom, "2026-07-01"))
+  await join(`${thisYear}-10-15`)
+  expect(await left()).toMatchObject({
+    "Casual leave": 2.5,
+    "Sick leave": sick,
+  })
+  expect(await left(thisYear + 1)).toMatchObject({ "Casual leave": 10 })
+
+  // Days that were already given follow a corrected date and a changed type.
+  await join(`${thisYear}-12-28`)
+  expect(await left()).toMatchObject({ "Casual leave": 1, "Sick leave": sick })
+  await changeCasual({ daysPerYear: 24 })
+  expect((await left())["Casual leave"]).toBe(2)
+  await changeCasual({ partFirstYear: false })
+  expect((await left())["Casual leave"]).toBe(24)
+  await changeCasual({ daysPerYear: 10, partFirstYear: true })
+  expect((await left())["Casual leave"]).toBe(1)
+
+  // A balance that HR set by hand stays when the date is corrected.
+  await correctBalance(await open(hr, `${thisYear}-12-31`, code), {
+    typeId: await typeId("Casual leave"),
+    left: 3,
+    note: "Balance from Excel",
+  })
+  await join(`${thisYear}-01-31`)
+  expect((await left())["Casual leave"]).toBe(3)
 })
