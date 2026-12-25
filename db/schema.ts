@@ -559,6 +559,15 @@ export const users = pgTable(
   (table) => [uniqueIndex("users_email_key").on(sql`lower(${table.email})`)]
 )
 
+/** One row for each copy of this database that was stored and restored well. */
+export const backups = pgTable("backups", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  name: text().notNull(),
+  /** In bytes, encrypted. */
+  size: integer().notNull(),
+})
+
 /** Counts wrong passwords and codes, to slow down someone who is guessing. */
 export const signInTries = pgTable(
   "sign_in_tries",

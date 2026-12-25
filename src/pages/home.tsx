@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { TriangleAlertIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { AwayItem } from "@/components/away-item"
@@ -9,11 +10,12 @@ import { PersonItem } from "@/components/person-item"
 import { RequestItem } from "@/components/request-item"
 import { StatusBadge } from "@/components/status-badge"
 import { WaitingTaskItem } from "@/components/task-item"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { homeQuery, meQuery, requestsQuery, waitingTasksQuery } from "@/lib/api"
-import { formatDate } from "@/lib/format"
+import { formatDate, formatDay } from "@/lib/format"
 import { recordDetailLabels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 import type { WaitingTask } from "../../shared/checklists"
@@ -56,11 +58,23 @@ export function HomePage() {
   }
 
   const { decides, toDecide, mine } = requests.data
-  const { upcoming, awayToday, myMissing, incomplete } = home.data
+  const { upcoming, awayToday, myMissing, incomplete, missedBackup } = home.data
   const waiting = mine.filter(({ status }) => status === "pending")
 
   return (
     <div className="grid max-w-5xl items-start gap-4 lg:grid-cols-2">
+      {missedBackup && (
+        <Alert variant="destructive" className="lg:col-span-2">
+          <TriangleAlertIcon />
+          <AlertTitle>The nightly backup is missing</AlertTitle>
+          <AlertDescription>
+            {missedBackup.lastAt
+              ? `The last one is from ${formatDay(missedBackup.lastAt)}.`
+              : "There isn't one yet."}{" "}
+            Open the Backup page under Actions on GitHub to see why.
+          </AlertDescription>
+        </Alert>
+      )}
       {decides && (
         <ListCard title="Waiting for you" empty="Nothing is waiting for you.">
           {toDecide.map((request) => (

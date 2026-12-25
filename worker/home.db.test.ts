@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest"
 import { addSampleData, sampleSignIn } from "../db/sample-data"
 import {
   activityLog,
+  backups,
   employees,
   employmentTerms,
   statusHistory,
@@ -145,4 +146,20 @@ it("warns admins when someone shows many ID numbers within an hour", async () =>
     { userId: hrUser, count: 10 },
   ])
   expect(await homeOf(hr)).not.toHaveProperty("manyReveals")
+})
+
+it("tells admins when the nightly backup is missing", async () => {
+  expect((await homeOf(admin)).missedBackup).toEqual({ lastAt: null })
+  expect(await homeOf(hr)).not.toHaveProperty("missedBackup")
+
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000)
+  const old = hoursAgo(31)
+  await db.insert(backups).values({ at: old, name: "daily-1", size: 1 })
+  expect((await homeOf(admin)).missedBackup).toEqual({
+    lastAt: old.toISOString(),
+  })
+  await db
+    .insert(backups)
+    .values({ at: hoursAgo(20), name: "daily-2", size: 1 })
+  expect(await homeOf(admin)).not.toHaveProperty("missedBackup")
 })
