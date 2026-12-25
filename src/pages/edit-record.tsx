@@ -125,7 +125,7 @@ export function EditRecordPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <RecordBreadcrumb code={code} form={title ?? "Not found"} />
+      <RecordBreadcrumb code={code} form={title ?? "Not found"} part={form} />
       {content()}
     </div>
   )

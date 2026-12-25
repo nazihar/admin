@@ -18,6 +18,7 @@ import {
   useSaveLetter,
 } from "@/lib/api"
 import { readText } from "@/lib/record-form"
+import { recordPath } from "@/lib/record-tabs"
 import {
   openBlanks,
   type LetterTemplate,
@@ -32,7 +33,7 @@ export function NewLetterPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <RecordBreadcrumb code={code} form="Write a letter" />
+      <RecordBreadcrumb code={code} form="Write a letter" part="letters" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : !templates ? (
@@ -88,7 +89,7 @@ function TemplateForm({
         label="Continue"
         error={error}
         isPending={isPending}
-        cancelTo={`/employees/${code}`}
+        cancelTo={recordPath(code, "letters")}
       />
     </form>
   )
@@ -162,7 +163,7 @@ function LetterForm({ code, draft }: { code: string; draft: LetterText }) {
         label="Save letter"
         error={error}
         isPending={isPending || blanks.length > 0}
-        cancelTo={`/employees/${code}`}
+        cancelTo={recordPath(code, "letters")}
       />
     </form>
   )

@@ -26,6 +26,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { letterQuery, useRemoveLetter } from "@/lib/api"
 import { formatDay } from "@/lib/format"
+import { recordPath } from "@/lib/record-tabs"
 import type { LetterDetails } from "../../shared/letters"
 
 export function LetterPage() {
@@ -53,7 +54,7 @@ function Letter({ letter }: { letter: LetterDetails }) {
   return (
     <div className="max-w-3xl">
       <div className="flex flex-col gap-4 print:hidden">
-        <RecordBreadcrumb code={employee.code} form={title} />
+        <RecordBreadcrumb code={employee.code} form={title} part="letters" />
         <Card>
           <CardHeader className="border-b">
             <CardTitle>{title}</CardTitle>
@@ -126,7 +127,8 @@ function RemoveLetter({
           disabled={isPending}
           onClick={() =>
             mutate(undefined, {
-              onSuccess: () => void navigate(`/employees/${employee.code}`),
+              onSuccess: () =>
+                void navigate(recordPath(employee.code, "letters")),
             })
           }
         >
