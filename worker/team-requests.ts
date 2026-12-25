@@ -45,6 +45,14 @@ export function waitingState(
   }
 }
 
+/** What a request that HR writes down for someone else is saved with. */
+export const enteredBy = (actor: Actor) => ({
+  status: "approved" as const,
+  isEntered: true,
+  decidedBy: actor.userId,
+  decidedAt: new Date(),
+})
+
 type Waiting = {
   summary: Pick<TeamRequest, "id" | "status" | "waitingFor">
   employeeId: string

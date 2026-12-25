@@ -55,6 +55,8 @@ export type AttendanceMonth = {
   /** Newest first, without days in the future or outside the employment. */
   days: AttendanceDay[]
   totals: AttendanceTotals
+  /** HR may correct everyone's days except their own. */
+  canCorrect: boolean
   /** Whether the person looking can also see other people's days. */
   hasTeam: boolean
 }
@@ -77,6 +79,8 @@ export type AttendanceReportPart = {
 
 /** People can ask to correct a day for this long, and plan home this far. */
 export const daysToCorrect = 30
+/** The same for HR, who can also enter leave this late, such as from paper. */
+export const daysToEnter = 90
 
 /** Punches this close together are one visit to the device. */
 const samePunchMinutes = 5
