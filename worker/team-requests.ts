@@ -175,11 +175,11 @@ export async function decisionDetails(
   const { answer, goesToHr } = await turnOf(db, actor, request, today)
   return {
     canDecide: answer !== null,
-    // HR gets a turn before the manager answered only if the manager can't.
+    // Before the manager answered, they can still do it if they are there.
     nobodyCanAnswer:
       request.summary.waitingFor === "hr" &&
       answer === null &&
-      !request.canManagerAnswer &&
+      (by !== null || !request.canManagerAnswer) &&
       !(await hasOtherHr(db, request.employeeId, null, today)),
     goesToHr,
     managerApproval:

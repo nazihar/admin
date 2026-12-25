@@ -179,7 +179,11 @@ export async function emailHrInstead(
       and(
         eq(emails.path, email.path),
         eq(emails.kind, "request_sent"),
-        isNotManager
+        isNotManager,
+        // An earlier manager, or an admin who stood in, may have had one too.
+        (await isInHr(db, employeeId))
+          ? or(hasRole(db, "hr"), hasRole(db, "admin"))
+          : hasRole(db, "hr")
       )
     )
     .limit(1)

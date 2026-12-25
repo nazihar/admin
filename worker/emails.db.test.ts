@@ -142,11 +142,24 @@ describe("who gets an email", () => {
       { to: address(teamMember), subject: "Your leave request was approved" },
     ])
 
-    await sentOn(await askForLeave(teamMember), "2027-03-01")
+    const late = await askForLeave(teamMember)
+    await sentOn(late, "2027-03-01")
     await db.delete(emails)
+    // Someone who was the manager then got an email, which HR doesn't see.
+    await db.insert(emails).values({
+      userId: await userOf(4),
+      kind: "request_sent",
+      subject: "Sample",
+      text: "Sample",
+      button: "Open",
+      path: `/requests/${late}`,
+    })
     await emailLateRequests(db, today)
     await emailLateRequests(db, today)
-    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+    expect((await waiting()).map(({ to }) => to)).toEqual([
+      address(hr),
+      address(4),
+    ])
   })
 
   it("HR for leave when the manager can't sign in", async () => {
