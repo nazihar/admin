@@ -2,6 +2,7 @@ import { and, asc, eq, gt, isNull, notExists } from "drizzle-orm"
 
 import {
   activityLog,
+  deviceUse,
   emergencyContacts,
   employees,
   employmentTerms,
@@ -245,6 +246,29 @@ async function moveJoiningDate(
         .set({ effectiveFrom: joiningDate })
         .where(eq(table.id, first.id))
     }
+  }
+
+  // Someone who never used the attendance device shouldn't be absent on the
+  // days that come before.
+  const [firstUse] = await tx
+    .select({ effectiveFrom: deviceUse.effectiveFrom })
+    .from(deviceUse)
+    .where(eq(deviceUse.employeeId, employee.id))
+    .orderBy(asc(deviceUse.effectiveFrom))
+    .limit(1)
+  if (
+    firstUse?.effectiveFrom === employee.joiningDate &&
+    joiningDate < employee.joiningDate
+  ) {
+    await tx
+      .update(deviceUse)
+      .set({ effectiveFrom: joiningDate })
+      .where(
+        and(
+          eq(deviceUse.employeeId, employee.id),
+          eq(deviceUse.effectiveFrom, firstUse.effectiveFrom)
+        )
+      )
   }
 }
 

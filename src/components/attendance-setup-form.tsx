@@ -41,10 +41,13 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
   const didntPunch = !(entryOn(setup.deviceUse, firstDay)?.usesDevice ?? true)
   const isUseChanged = doesntPunch !== null && doesntPunch !== didntPunch
   // Someone who never used the device shouldn't be absent on earlier days.
+  const { startsOn } = settings.data
   const useFrom =
-    didntPunch || settings.data.startsOn < joiningDate
+    setup.deviceUse.length > 0
       ? firstDay
-      : settings.data.startsOn
+      : startsOn < joiningDate
+        ? joiningDate
+        : startsOn
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

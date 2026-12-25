@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm"
+import { and, asc, desc, eq, gt } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -356,8 +356,20 @@ export async function saveAttendanceSetup(
           throw new Refusal("date_conflict", ["deviceUseFrom"])
         }
         const now = entryOn(current.deviceUse, effectiveFrom)
-        if ((now?.usesDevice ?? true) !== usesDevice) {
+        const hasLater = current.deviceUse.some(
+          (entry) => entry.effectiveFrom > effectiveFrom
+        )
+        if ((now?.usesDevice ?? true) !== usesDevice || hasLater) {
           fields.push("deviceUse")
+          // The choice holds from this day on, so later ones end here.
+          await tx
+            .delete(deviceUse)
+            .where(
+              and(
+                eq(deviceUse.employeeId, employeeId),
+                gt(deviceUse.effectiveFrom, effectiveFrom)
+              )
+            )
           await tx
             .insert(deviceUse)
             .values({ employeeId, effectiveFrom, usesDevice })
