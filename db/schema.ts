@@ -573,9 +573,13 @@ export const emailKindEnum = pgEnum("email_kind", [
   "request_sent",
   "request_answered",
   "warning",
+  "sign_in_code",
 ])
 
-/** Emails that wait to be sent, and those of the last month. */
+/**
+ * Emails that wait to be sent, and those of the last month. Neon sends the
+ * codes itself, so those are here only to be counted.
+ */
 export const emails = pgTable(
   "emails",
   {

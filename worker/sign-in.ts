@@ -15,6 +15,7 @@ import type { Actor } from "./actor"
 import type { AuthService, Identity } from "./auth-service"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
+import { countCodeEmail } from "./emails"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 
@@ -153,6 +154,7 @@ export async function sendCode(
     await context.auth.createAccount(login.email, login.name ?? login.email)
   }
   await context.auth.sendCode(login.email)
+  await countCodeEmail(context.db, login.id)
 }
 
 const setPasswordInput = z.strictObject({

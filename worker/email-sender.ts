@@ -13,14 +13,19 @@ export type EmailSettings = {
 }
 
 const day = 24 * 60 * 60 * 1000
-/** Sent once more people ask, or at the next daily run. */
-const mostAtOnce = 20
+/** Cloudflare's free plan allows 50 calls to other services in one run. */
+const mostAtOnce = 45
 /** Older news is no longer useful, for example after emails were switched off. */
-const daysToTry = 7
+const daysToTry = 14
 const daysToKeep = 30
-/** The rest stays free for requests while many people are invited. */
-const mostInvitations = 70
-const mostADay = freeLimits.emails.most
+/**
+ * Everyone who is invited also needs a code to set a password, usually on the
+ * same day. So this takes up to 80 emails, and the rest is for requests.
+ */
+const mostInvitations = 40
+/** Codes can't wait until tomorrow, so the last ones are kept for them. */
+const keptForCodes = 10
+const mostADay = freeLimits.emails.most - keptForCodes
 
 const escape = (text: string) =>
   text
