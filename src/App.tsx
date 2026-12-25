@@ -12,6 +12,7 @@ import { AttendanceSettingsPage } from "@/pages/attendance-settings"
 import { ShiftPage } from "@/pages/shift"
 import { AttendancePage, EmployeeAttendancePage } from "@/pages/attendance"
 import { AttendanceTeamPage } from "@/pages/attendance-team"
+import { CorrectTeamPage } from "@/pages/correct-team"
 import { AttendanceReportPage } from "@/pages/attendance-report"
 import { ActivityPage } from "@/pages/activity"
 import {
@@ -93,6 +94,10 @@ export function App() {
               element={<AttendanceReportPage />}
             />
             <Route path="/attendance/team" element={<AttendanceTeamPage />} />
+            <Route
+              path="/attendance/team/correct"
+              element={<CorrectTeamPage />}
+            />
             <Route
               path="/employees/:code/attendance"
               element={<EmployeeAttendancePage />}

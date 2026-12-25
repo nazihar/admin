@@ -147,6 +147,9 @@ it("counts days as present for someone who doesn't use the device", async () => 
     "08": "absent",
     "10": "open",
   })
+  // A choice from an earlier day replaces the later one.
+  await use(false, "2026-03-04")
+  expect(await results()).toMatchObject({ "08": "present", "10": "present" })
   await expect(use(false, "2020-01-01")).rejects.toMatchObject({
     code: "date_conflict",
   })

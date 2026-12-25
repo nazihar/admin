@@ -292,7 +292,7 @@ export function useRequestLeave(code?: string) {
 
 const recordPath = (code: string) => `/employees/${encodeURIComponent(code)}`
 
-type NewCorrection = {
+export type NewCorrection = {
   date: string
   note: string
 } & (
@@ -717,6 +717,16 @@ export const attendanceTeamQuery = (date: string) =>
     queryKey: ["attendance", "team", date],
     queryFn: () => request<AttendanceTeam>(`/attendance?date=${date}`),
   })
+
+/** The same correction for many people at once. */
+export function useCorrectTeam() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (change: { codes: string[]; correction: NewCorrection }) =>
+      request<void>("/attendance/corrections", "POST", change),
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
 
 /** Everyone's month. It comes in parts, which are fetched one by one. */
 export const attendanceReportQuery = (month: string) =>

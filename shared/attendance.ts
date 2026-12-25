@@ -65,7 +65,13 @@ export type AttendanceMonth = {
 
 export type AttendanceTeam = {
   date: string
-  people: { employee: PersonLink; day: AttendanceDay }[]
+  people: {
+    employee: PersonLink
+    department: string
+    day: AttendanceDay
+    /** Their own request for this day waits for an answer. */
+    isWaiting: boolean
+  }[]
 }
 
 export type AttendanceReportPart = {
