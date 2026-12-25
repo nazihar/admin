@@ -21,6 +21,7 @@ import type {
   Me,
   NewEmployee,
   NewEmployeeOptions,
+  PersonLink,
 } from "../../shared/employees"
 import type { ActivityPage } from "../../shared/activity"
 import type { CustomField } from "../../shared/custom-fields"
@@ -343,11 +344,31 @@ export const usageQuery = queryOptions({
   queryFn: () => request<Usage>("/usage"),
 })
 
-export const activityQuery = (kinds: string[]) =>
+export type ActivityFilters = {
+  kinds: string[]
+  /** Employee IDs of who did it, or of whose record it was. */
+  people: string[]
+  /** Dates such as 2026-01-31, or empty. */
+  from: string
+  to: string
+}
+
+export const activityPeopleQuery = queryOptions({
+  queryKey: ["activity-people"],
+  queryFn: () => request<PersonLink[]>("/activity/people"),
+})
+
+export const activityQuery = (filters: ActivityFilters) =>
   infiniteQueryOptions({
-    queryKey: ["activity", kinds],
+    queryKey: ["activity", filters],
     queryFn: ({ pageParam }) => {
-      const query = new URLSearchParams(kinds.map((kind) => ["kind", kind]))
+      const { kinds, people, from, to } = filters
+      const query = new URLSearchParams([
+        ...kinds.map((kind) => ["kind", kind]),
+        ...people.map((code) => ["person", code]),
+      ])
+      if (from) query.set("from", from)
+      if (to) query.set("to", to)
       if (pageParam) query.set("before", String(pageParam))
       return request<ActivityPage>(`/activity?${query}`)
     },
@@ -398,11 +419,14 @@ export function useSaveCustomField(id: string | undefined) {
   })
 }
 
-export const employeeLeaveQuery = (code: string) =>
+/** Without a year, the balances are this year's. */
+export const employeeLeaveQuery = (code: string, year?: number) =>
   queryOptions({
-    queryKey: ["leave", code],
+    queryKey: ["leave", code, ...(year ? [year] : [])],
     queryFn: () =>
-      request<EmployeeLeave>(`/employees/${encodeURIComponent(code)}/leave`),
+      request<EmployeeLeave>(
+        `/employees/${encodeURIComponent(code)}/leave${year ? `?year=${year}` : ""}`
+      ),
   })
 
 export function useCorrectLeave(code: string) {

@@ -578,3 +578,28 @@ it("says so when HR is gone after the manager approved", async () => {
   await db.insert(userRoles).values(roles)
   await decide(hr, id)
 })
+
+it("shows the balance of the year in which the leave falls", async () => {
+  const on = "2027-12-20"
+  const id = await ask(admin, "2028-01-10", undefined, { on })
+  const balance = async (year?: number) => {
+    const context = {
+      db,
+      actor: await actor(admin, on),
+      code: "NZ-0006",
+      today: on,
+    }
+    const { balances } = await getEmployeeLeave(context, { year })
+    const { left, waiting } = balances[0]
+    return { left, waiting }
+  }
+  const nextYear = await balance(2028)
+  expect(nextYear.waiting).toBeGreaterThanOrEqual(1)
+  expect((await balance()).waiting).toBe((await balance(2027)).waiting)
+  expect(await codeOf(balance(2030))).toBe("invalid")
+  await withdrawRequest(db, await actor(admin, on), id)
+  expect(await balance(2028)).toEqual({
+    left: nextYear.left,
+    waiting: nextYear.waiting - 1,
+  })
+})

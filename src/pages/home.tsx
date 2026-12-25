@@ -13,9 +13,22 @@ import { WaitingTaskItem } from "@/components/task-item"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { homeQuery, meQuery, requestsQuery, waitingTasksQuery } from "@/lib/api"
-import { formatDate, formatDay } from "@/lib/format"
+import {
+  employeeLeaveQuery,
+  homeQuery,
+  meQuery,
+  requestsQuery,
+  waitingTasksQuery,
+} from "@/lib/api"
+import { formatDate, formatDay, formatDays } from "@/lib/format"
 import { recordDetailLabels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 import { limitLabels, percent } from "../../shared/limits"
@@ -97,6 +110,10 @@ export function HomePage() {
           </AlertDescription>
         </Alert>
       )}
+      {/* What others wait for comes first. */}
+      {me.employee && toDecide.length === 0 && (
+        <YourLeave code={me.employee.code} />
+      )}
       {decides && (
         <ListCard title="Waiting for you" empty="Nothing is waiting for you.">
           {toDecide.map((request) => (
@@ -104,12 +121,12 @@ export function HomePage() {
           ))}
         </ListCard>
       )}
+      {me.employee && toDecide.length > 0 && (
+        <YourLeave code={me.employee.code} />
+      )}
       {tasks.data.length > 0 && <YourTasks tasks={tasks.data} />}
-      {me.employee && (
-        <ListCard
-          title="Your requests"
-          empty="None of your requests are waiting."
-        >
+      {waiting.length > 0 && (
+        <ListCard title="Your requests" empty="">
           {waiting.map((request) => (
             <RequestItem key={request.id} request={request} />
           ))}
@@ -145,16 +162,56 @@ export function HomePage() {
           <AwayItem key={away.requestId} away={away} />
         ))}
       </ListCard>
-      <ListCard title="Upcoming dates" empty="Nothing in the next 30 days.">
-        {upcoming.map((entry) => (
-          <UpcomingItem
-            key={`${entry.kind} ${entry.date} ${entry.employee.code}`}
-            entry={entry}
-          />
-        ))}
-      </ListCard>
+      {(incomplete || upcoming.length > 0) && (
+        <ListCard title="Upcoming dates" empty="Nothing in the next 30 days.">
+          {upcoming.map((entry) => (
+            <UpcomingItem
+              key={`${entry.kind} ${entry.date} ${entry.employee.code}`}
+              entry={entry}
+            />
+          ))}
+        </ListCard>
+      )}
       {incomplete && <IncompleteRecords people={incomplete} />}
     </div>
+  )
+}
+
+/** How many days are left, and the way to ask for some. */
+function YourLeave({ code }: { code: string }) {
+  const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
+  if (error) return <LoadProblem error={error} retry={refetch} />
+  if (!data) return <Skeleton className="h-32" aria-label="Loading" />
+  const balances = data.balances.filter(
+    ({ type, left }) => type.active && left !== null
+  )
+
+  return (
+    <Card role="group" aria-label="Your leave">
+      <CardHeader className="border-b">
+        <CardTitle>Your leave</CardTitle>
+        <CardAction>
+          <Link to="/leave/new" className={cn(buttonVariants({ size: "sm" }))}>
+            Request leave
+          </Link>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-3 gap-3 text-sm">
+          {balances.map(({ type, left, waiting }) => (
+            <div key={type.id}>
+              <dt className="text-xs text-muted-foreground">{type.name}</dt>
+              <dd className="font-medium">{formatDays(left ?? 0)} left</dd>
+              {waiting > 0 && (
+                <dd className="text-xs text-muted-foreground">
+                  {formatDays(waiting)} waiting
+                </dd>
+              )}
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
   )
 }
 

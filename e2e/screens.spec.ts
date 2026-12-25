@@ -791,6 +791,18 @@ test("an admin switches a login off and on, and gives a role", async ({
   await page.getByRole("button", { name: "Kind" }).click()
   await page.getByRole("option", { name: "Settings" }).click()
   await expect(page.getByText("Changed the roles: Admin")).toHaveCount(0)
+  await page.getByRole("option", { name: "Settings" }).click()
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Person" }).click()
+  await page.getByRole("option", { name: /NZ-0003/ }).click()
+  await page.keyboard.press("Escape")
+  await expect(page.getByText("Changed the roles: Admin")).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Reset" }).click()
+  await expect(page.getByText("Changed the roles: Admin").first()).toBeVisible()
+  await page.getByLabel("To", { exact: true }).fill("2026-01-01")
+  await expect(page.getByText("matches these filters")).toBeVisible()
 })
 
 test("moving around with the menu", async ({ page }, testInfo) => {
@@ -1441,4 +1453,32 @@ test("HR adds a photo and removes it", async ({ page }, testInfo) => {
   await expect(page).toHaveURL(new RegExp(`/employees/${code}$`))
   await expect(page.getByRole("link", { name: "Edit photo" })).toBeVisible()
   await expect(photo).toHaveCount(0)
+})
+
+test("asking for leave from the home page, also for an absent day", async ({
+  page,
+  baseURL,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-2", url: baseURL }])
+  await page.goto("/")
+  const leave = page.getByRole("group", { name: "Your leave" })
+  await expect(leave).toContainText("Casual leave")
+  await expect(leave).toContainText("days left")
+  await expectNoSidewaysScroll(page)
+  await leave.getByRole("link", { name: "Request leave" }).click()
+
+  // Leave in the next year has the balance of that year.
+  const year = Number(officeToday().slice(0, 4)) + 1
+  await page.getByRole("combobox", { name: "Leave type" }).click()
+  await page.getByRole("option", { name: "Casual leave" }).click()
+  await page.getByLabel("First day").fill(`${year}-01-10`)
+  await expect(page.getByText(`left in ${year}.`)).toBeVisible()
+
+  const date = addDays(officeToday(), -4)
+  await page.goto(`/attendance/change?date=${date}`)
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("link", { name: "Request leave" }).click()
+  await expect(page.getByLabel("First day")).toHaveValue(date)
 })

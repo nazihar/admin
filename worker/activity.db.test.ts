@@ -88,3 +88,37 @@ it("filters by one or more kinds", async () => {
   expect((await page("?kind=looked&kind=records")).entries).toHaveLength(50)
   expect((await get(admin, "?kind=other")).status).toBe(422)
 })
+
+it("offers everyone for the filter, also people who left", async () => {
+  const response = await get(admin, "/people")
+  const people = (await response.json()) as { code: string }[]
+  expect(people.map(({ code }) => code)).toContain("NZ-0007")
+  expect((await get(2, "/people")).status).toBe(403)
+})
+
+it("filters by person and by day in the office", async () => {
+  expect((await page("?person=NZ-0001")).entries).toHaveLength(50)
+  expect((await page("?person=NZ-0002")).entries).toEqual([])
+
+  const [admins] = await db
+    .select()
+    .from(users)
+    .where(eq(users.authUserId, sampleSignIn(admin)))
+  await db.insert(activityLog).values(
+    [
+      // Late on 1 May and just after midnight on 2 May in Dhaka.
+      { at: new Date("2026-05-01T17:59:00Z"), action: "employee.viewed" },
+      { at: new Date("2026-05-01T18:01:00Z"), action: "employee.viewed" },
+    ].map((row) => ({
+      ...row,
+      actorId: admins.id,
+      employeeId: admins.employeeId,
+    }))
+  )
+  const count = async (query: string) => (await page(query)).entries.length
+  expect(await count("?from=2026-05-01&to=2026-05-01")).toBe(1)
+  expect(await count("?from=2026-05-01&to=2026-05-02")).toBe(2)
+  expect(await count("?to=2026-05-02&person=NZ-0006")).toBe(2)
+  expect(await count("?to=2026-05-02&person=NZ-0001")).toBe(0)
+  expect((await get(admin, "?from=soon")).status).toBe(422)
+})

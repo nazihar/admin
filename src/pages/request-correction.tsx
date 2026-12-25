@@ -14,8 +14,11 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import { buttonVariants } from "@/components/ui/button"
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card"
 import { meQuery, Refused, useRequestCorrection } from "@/lib/api"
 import { readCorrection } from "@/lib/read-correction"
+import { cn } from "@/lib/utils"
 import { daysToCorrect, daysToEnter } from "../../shared/attendance"
 import { addDays } from "../../shared/leave-days"
 import type { CorrectionKind } from "../../shared/requests"
@@ -70,6 +73,7 @@ function CorrectionForm({ code }: { code?: string }) {
   const { mutate, error, isPending, reset } = useRequestCorrection(code)
   const [kind, setKind] = useState<CorrectionKind>("times")
   const today = officeToday()
+  const date = address.get("date")
   const daysBack = code ? daysToEnter : daysToCorrect
   const isWaiting = error instanceof Refused && error.code === "already_pending"
 
@@ -88,6 +92,29 @@ function CorrectionForm({ code }: { code?: string }) {
         if (error) reset()
       }}
     >
+      {date && date <= today && (
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle>
+              {code ? "Were they on leave?" : "Were you on leave?"}
+            </CardTitle>
+            <CardAction>
+              <Link
+                to={
+                  code
+                    ? `/employees/${code}/leave/new?date=${date}`
+                    : `/leave/new?date=${date}`
+                }
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" })
+                )}
+              >
+                {code ? "Enter leave" : "Request leave"}
+              </Link>
+            </CardAction>
+          </CardHeader>
+        </Card>
+      )}
       <CorrectionFields
         kind={kind}
         onKindChange={setKind}
@@ -106,7 +133,7 @@ function CorrectionForm({ code }: { code?: string }) {
               ? "A request for this day waits for an answer. Open it from the attendance page."
               : "You already asked for a change on this day."
         }
-        dayInput={{ defaultValue: address.get("date") ?? undefined }}
+        dayInput={{ defaultValue: date ?? undefined }}
         readers={code ? "This person, their manager" : "Only your manager"}
         isForOthers={code !== undefined}
       />

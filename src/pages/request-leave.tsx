@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate, useParams } from "react-router"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -41,8 +41,10 @@ import {
   halfDays,
   leaveDaysByYear,
   sumDays,
+  yearOf,
   type HalfDay,
 } from "../../shared/leave-days"
+import { officeToday } from "../../shared/today"
 
 const partItems: { value: HalfDay | null; label: string }[] = [
   { value: null, label: "Whole day" },
@@ -123,13 +125,15 @@ function LeaveForm({
   )
   const balances = leave.balances.filter(({ type }) => type.active)
   const [typeId, setTypeId] = useState<string | null>(null)
-  const [startsOn, setStartsOn] = useState("")
+  const [address] = useSearchParams()
+  const [startsOn, setStartsOn] = useState(address.get("date") ?? "")
   const [lastDay, setLastDay] = useState("")
   const [part, setPart] = useState<HalfDay | null>(null)
 
   const chosen = balances.find(({ type }) => type.id === typeId)
   const endsOn = lastDay || startsOn
   const isOneDay = startsOn !== "" && startsOn === endsOn
+  const inOtherYears = useOtherYears(leave.code, startsOn, endsOn)
   const dates = { startsOn, endsOn, halfDay: isOneDay ? part : null }
   const days =
     chosen && startsOn
@@ -164,7 +168,7 @@ function LeaveForm({
           <FormField
             id="type"
             label="Leave type"
-            help={chosen && balanceHelp(chosen)}
+            help={chosen && balanceHelp(chosen, inOtherYears)}
           >
             <Select
               items={balances.map(({ type }) => ({
@@ -284,13 +288,62 @@ function LeaveForm({
   )
 }
 
-function balanceHelp({
-  type,
-  left,
-  waiting,
-}: EmployeeLeave["balances"][number]): string {
-  const balance =
-    left !== null &&
-    `${formatDays(left)} left${waiting > 0 ? `, ${waiting} of them waiting for an answer` : ""}.`
-  return [balance, type.instructions].filter(Boolean).join(" ")
+type Balances = EmployeeLeave["balances"]
+type YearBalances = { year: number; balances: Balances }[]
+
+/**
+ * The balances of the years of the leave, if any of it is not in this year.
+ * Empty for leave in this year.
+ */
+function useOtherYears(
+  code: string,
+  startsOn: string,
+  endsOn: string
+): YearBalances {
+  const thisYear = yearOf(officeToday())
+  const [first, last] = [startsOn, endsOn].map((date) => {
+    const year = date ? yearOf(date) : thisYear
+    // Someone may still be typing, and other years are refused anyway.
+    return Math.abs(year - thisYear) > 1 ? thisYear : year
+  })
+  const isNeeded = first !== thisYear || last !== thisYear
+  const start = useQuery({
+    ...employeeLeaveQuery(code, first),
+    enabled: isNeeded,
+  })
+  const end = useQuery({ ...employeeLeaveQuery(code, last), enabled: isNeeded })
+  if (!isNeeded) return []
+  return [
+    ...(start.data ? [{ year: first, balances: start.data.balances }] : []),
+    ...(end.data && last !== first
+      ? [{ year: last, balances: end.data.balances }]
+      : []),
+  ]
+}
+
+function daysLeft({ left, waiting }: Balances[number], year?: number) {
+  if (left === null) return null
+  return [
+    `${formatDays(left)} left`,
+    year && ` in ${year}`,
+    waiting > 0 && `, ${waiting} of them waiting for an answer`,
+    ".",
+  ]
+    .filter(Boolean)
+    .join("")
+}
+
+function balanceHelp(chosen: Balances[number], otherYears: YearBalances) {
+  const { type } = chosen
+  // Earned days carry over, so they are the same in every year.
+  const years =
+    type.grant === "yearly"
+      ? otherYears.flatMap(({ year, balances }) => {
+          const balance = balances.find((other) => other.type.id === type.id)
+          return balance ? [daysLeft(balance, year)] : []
+        })
+      : []
+  return [...(years.length > 0 ? years : [daysLeft(chosen)]), type.instructions]
+    .filter(Boolean)
+    .join(" ")
 }
