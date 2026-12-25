@@ -11,7 +11,11 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { activityKindLabels, describeActivity } from "@/lib/activity-words"
-import { activityQuery, employeesQuery, type ActivityFilters } from "@/lib/api"
+import {
+  activityPeopleQuery,
+  activityQuery,
+  type ActivityFilters,
+} from "@/lib/api"
 import { formatMoment } from "@/lib/format"
 import { activityKinds, type ActivityEntry } from "../../shared/activity"
 
@@ -21,7 +25,7 @@ export function ActivityPage() {
   const [filters, setFilters] = useState(noFilters)
   const change = (changes: Partial<ActivityFilters>) =>
     setFilters({ ...filters, ...changes })
-  const { data: employees = [] } = useQuery(employeesQuery)
+  const { data: people = [] } = useQuery(activityPeopleQuery)
   const isFiltered = Object.values(filters).some(({ length }) => length > 0)
   const { data, error, refetch, hasNextPage, fetchNextPage, isFetching } =
     useInfiniteQuery(activityQuery(filters))
@@ -41,7 +45,7 @@ export function ActivityPage() {
         />
         <FacetedFilter
           title="Person"
-          options={employees.map(({ code, fullName }) => ({
+          options={people.map(({ code, fullName }) => ({
             value: code,
             label: `${fullName}, ${code}`,
           }))}

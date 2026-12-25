@@ -21,6 +21,7 @@ import type {
   Me,
   NewEmployee,
   NewEmployeeOptions,
+  PersonLink,
 } from "../../shared/employees"
 import type { ActivityPage } from "../../shared/activity"
 import type { CustomField } from "../../shared/custom-fields"
@@ -375,6 +376,11 @@ export type ActivityFilters = {
   from: string
   to: string
 }
+
+export const activityPeopleQuery = queryOptions({
+  queryKey: ["activity-people"],
+  queryFn: () => request<PersonLink[]>("/activity/people"),
+})
 
 export const activityQuery = (filters: ActivityFilters) =>
   infiniteQueryOptions({
