@@ -11,7 +11,7 @@ An internal admin and HR tool: employee records first, then leave, attendance, a
 3. Merged changes go to the test site, which holds only made-up people.
 4. Going live always needs the owner's approval.
 
-To connect the accounts, see [docs/setup.md](docs/setup.md). Decisions are recorded in [docs/decisions.md](docs/decisions.md).
+To connect the accounts, see [docs/setup.md](docs/setup.md). To go live or undo a release, see [docs/releases.md](docs/releases.md). Decisions are recorded in [docs/decisions.md](docs/decisions.md).
 
 ## Commands
 

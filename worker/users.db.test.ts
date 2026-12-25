@@ -172,3 +172,35 @@ it("refuses changes to one's own login", async () => {
     .where(eq(userRoles.userId, me.id))
   expect(mine.map(({ role }) => role)).toEqual(["admin"])
 })
+
+it("an admin who becomes an employee keeps their login and roles", async () => {
+  const email = "Owner@example.com"
+  const [owner] = await db.insert(users).values({ email }).returning()
+  await db.insert(userRoles).values({ userId: owner.id, role: "admin" })
+  const [job] = await db.select().from(jobHistory).limit(1)
+  const [added] = await db
+    .insert(employees)
+    .values({
+      number: 10,
+      fullName: "Omar Owner",
+      companyEmail: email.toLowerCase(),
+      joiningDate: "2026-06-01",
+    })
+    .returning()
+  await db.insert(jobHistory).values({
+    ...job,
+    id: undefined,
+    employeeId: added.id,
+    managerId: null,
+    effectiveFrom: "2026-06-01",
+  })
+  await db.insert(statusHistory).values({
+    employeeId: added.id,
+    effectiveFrom: "2026-06-01",
+    status: "confirmed",
+  })
+
+  expect((await send(admin, "POST", `/users/${added.id}`)).status).toBe(204)
+  expect(await entry("NZ-0010")).toMatchObject({ email, roles: ["admin"] })
+  expect((await list()).filter((user) => user.email === email)).toHaveLength(1)
+})

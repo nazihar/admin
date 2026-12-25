@@ -1,4 +1,4 @@
-import { asc, eq, ne, or, isNull } from "drizzle-orm"
+import { and, asc, eq, isNull, ne, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { activityLog, employees, userRoles, users } from "../db/schema"
@@ -89,13 +89,26 @@ export async function giveLogin(
         throw new Refusal("not_found")
       }
 
-      await tx.insert(users).values({ email: employee.email, employeeId })
+      // An admin who wasn't an employee yet keeps their login and roles.
+      const joined = await tx
+        .update(users)
+        .set({ employeeId })
+        .where(
+          and(
+            isNull(users.employeeId),
+            eq(sql`lower(${users.email})`, employee.email.toLowerCase())
+          )
+        )
+        .returning({ id: users.id })
+      if (joined.length === 0) {
+        await tx.insert(users).values({ email: employee.email, employeeId })
+      }
       await tx.insert(activityLog).values({
         actorId: actor.userId,
         action: "user.invited",
         employeeId,
       })
-      await emailInvitation(tx, today, employeeId)
+      if (joined.length === 0) await emailInvitation(tx, today, employeeId)
     })
   )
 }

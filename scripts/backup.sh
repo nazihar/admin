@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Encrypted copies of a database, kept in Cloudflare KV. See docs/backups.md.
 #
-#   backup.sh make             copy, encrypt, store, then prove it can be restored
+#   backup.sh make [NAME]      copy, encrypt, store, then prove it can be restored
 #   backup.sh restore NAME     put a stored copy into an empty database
 #
 # The logs are public: only names, sizes and counts may be printed.
@@ -74,7 +74,13 @@ case "${1:-}" in
     : "${CHECK_DATABASE_URL:?}"
     # Dhaka's date, because the nightly run is shortly after midnight there.
     today=$(TZ=Asia/Dhaka date +%F)
-    name="daily-$today"
+    name=${2:-daily-$today}
+
+    if [ "${MAY_BE_EMPTY:-}" = true ] &&
+      [ "$(ask DATABASE_URL "select to_regclass('public.employees') is null")" = t ]; then
+      echo "The database is still empty, so there is nothing to copy."
+      exit 0
+    fi
 
     postgres 'pg_dump --format custom --no-owner --no-acl "$DATABASE_URL"' > "$work/copy"
     before=$(ask DATABASE_URL "$counts")
@@ -86,7 +92,7 @@ case "${1:-}" in
     fi
 
     store "$name" 30
-    if [[ $today == *-01 ]]; then store "monthly-${today%-01}" 366; fi
+    if [[ $name == daily-*-01 ]]; then store "monthly-${today%-01}" 366; fi
 
     # What counts is what comes back, so restore the stored copy.
     fetch "$name"
@@ -109,7 +115,7 @@ case "${1:-}" in
     echo "Restored $2: $(ask TARGET_URL "$counts")"
     ;;
   *)
-    echo "Use: backup.sh make | restore NAME" >&2
+    echo "Use: backup.sh make [NAME] | restore NAME" >&2
     exit 2
     ;;
 esac
