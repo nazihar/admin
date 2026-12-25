@@ -1,0 +1,176 @@
+name: Release
+
+# Publishes to the live site, only when someone starts it here and the owner
+# approves it. See docs/releases.md.
+on:
+  workflow_dispatch:
+    inputs:
+      undo:
+        description: Put the previous version of the app back instead. The data stays as it is.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  check:
+    name: Check that it can be released
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Only from master
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::Choose the master branch."
+          exit 1
+      - name: The live site must ask for the owner's approval
+        run: |
+          rules=$(gh api "repos/$REPO/environments/production" --jq '[.protection_rules[].type] | join(" ")') || rules=""
+          if [[ " $rules " != *" required_reviewers "* ]]; then
+            echo "::error::The production environment has no required reviewer yet. See docs/releases.md."
+            exit 1
+          fi
+      - name: All tests passed for this version
+        if: ${{ !inputs.undo }}
+        run: |
+          passed=$(gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.conclusion == "success") | .name] | join("\n")')
+          for name in "Types, lint and tests" "Screens on phone and computer" "Publish to the test site"; do
+            if ! grep -qxF "$name" <<< "$passed"; then
+              echo "::error::This hasn't passed for this version: $name"
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: List what is new, to read before approving
+        env:
+          UNDO: ${{ inputs.undo }}
+        run: |
+          {
+            if [ "$UNDO" = true ]; then
+              echo "## Puts the previous version of the app back"
+            else
+              last=$(git describe --tags --match 'release-*' --abbrev=0 2>/dev/null || true)
+              echo "## New since ${last:-the start}"
+              git log --format='- %s' "${last:+$last..}HEAD"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Publish to the live site
+    if: ${{ !inputs.undo }}
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: write
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: local-only
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build
+        run: npm ci && npm run build
+        env:
+          CLOUDFLARE_ENV: production
+      - name: Copy the database before anything changes
+        run: scripts/backup.sh make "release-$GITHUB_RUN_NUMBER"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_KEY: ${{ secrets.ID_KEY }}
+          KV_NAME: admin-production-backups
+          CHECK_DATABASE_URL: postgres://postgres:local-only@localhost:5432/postgres
+          # Nothing is there to copy before the first release.
+          MAY_BE_EMPTY: "true"
+      - name: Update the database
+        run: npx tsx db/prepare-production.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      - name: Publish, with the server's secrets
+        run: |
+          umask 077
+          jq -n '{DATABASE_URL: env.DATABASE_URL, NEON_AUTH_URL: env.NEON_AUTH_URL, ID_ENCRYPTION_KEY: env.ID_ENCRYPTION_KEY, RESEND_API_KEY: env.RESEND_API_KEY, EMAIL_FROM: env.EMAIL_FROM, SITE_ADDRESS: env.SITE_ADDRESS, AUTH_ORIGIN: env.SITE_ADDRESS}' > "$RUNNER_TEMP/secrets.json"
+          if jq -e 'any(.[]; . == "")' "$RUNNER_TEMP/secrets.json" > /dev/null; then
+            echo "::error::Some secrets of the production environment are missing. See docs/releases.md."
+            exit 1
+          fi
+          npx wrangler deploy --secrets-file "$RUNNER_TEMP/secrets.json"
+          rm "$RUNNER_TEMP/secrets.json"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_AUTH_URL: ${{ secrets.NEON_AUTH_URL }}
+          ID_ENCRYPTION_KEY: ${{ secrets.ID_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          SITE_ADDRESS: ${{ secrets.SITE_ADDRESS }}
+      - name: Check that the live site answers
+        run: |
+          for _ in 1 2 3 4 5 6; do
+            if [ "$(curl -s "$SITE_ADDRESS/api/health" | jq -r .environment)" = production ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::The live site doesn't answer. To put the previous version back, run this again with undo."
+          exit 1
+        env:
+          SITE_ADDRESS: ${{ secrets.SITE_ADDRESS }}
+      - name: Mark this version as released
+        run: |
+          last=$(git describe --tags --match 'release-*' --abbrev=0 2>/dev/null || true)
+          git log --format='- %s' "${last:+$last..}HEAD" > "$RUNNER_TEMP/changes.md"
+          gh release create "release-$GITHUB_RUN_NUMBER" --target "$GITHUB_SHA" \
+            --title "Release $GITHUB_RUN_NUMBER" --notes-file "$RUNNER_TEMP/changes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  undo:
+    name: Put the previous version back
+    if: inputs.undo
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts && npx wrangler rollback --env production --yes --message "Undone from GitHub"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
