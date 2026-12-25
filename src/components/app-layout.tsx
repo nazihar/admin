@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import {
+  CalendarCheckIcon,
   CalendarDaysIcon,
   ClockIcon,
   GaugeIcon,
@@ -51,6 +52,7 @@ function menuFor({ roles, employee }: Me) {
   ].filter((link) => link !== null)
   const hr = [
     { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
+    { to: "/leave/balances", label: "Leave balances", icon: CalendarCheckIcon },
     { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
     { to: "/equipment", label: "Equipment", icon: LaptopIcon },
     { to: "/settings", label: "Settings", icon: SettingsIcon },
