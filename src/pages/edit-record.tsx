@@ -50,6 +50,7 @@ import {
 import { officialIdLabels, suggestSectionLabels } from "@/lib/labels"
 import { readText, useRecordForm } from "@/lib/record-form"
 import { buttonTones, statuses } from "@/lib/status"
+import { canSuggest } from "../../shared/access"
 import type { EditablePart } from "../../shared/editing"
 import type { SuggestSection } from "../../shared/suggestions"
 import {
@@ -90,7 +91,11 @@ const isPart = (form: string): form is EditablePart =>
   Object.hasOwn(recordForms, form)
 
 const isSuggestable = (form: string): form is SuggestSection =>
-  Object.hasOwn(suggestSectionLabels, form)
+  Object.hasOwn(suggestSectionLabels, form) &&
+  canSuggest("self", form as SuggestSection)
+
+/** People change these on their own record at once. */
+const ownForms = ["personalContact", "emergency-contacts", "photo"]
 
 export function EditRecordPage() {
   const { code = "", form = "" } = useParams()
@@ -106,7 +111,7 @@ export function EditRecordPage() {
     const mayEdit =
       record.relation === "hr" ||
       (record.relation === "self" &&
-        (form === "emergency-contacts" || isSuggestable(form)))
+        (ownForms.includes(form) || isSuggestable(form)))
     if (!mayEdit) return problem("not_allowed")
     if (record.relation === "self" && isSuggestable(form)) {
       return <SuggestForm record={record} section={form} />
@@ -126,7 +131,7 @@ export function EditRecordPage() {
   )
 }
 
-/** Saves at once, for HR. */
+/** Saves at once. */
 function PartForm({ record, part }: FormProps & { part: EditablePart }) {
   const { save, goBack, formProps, footerProps } = useRecordForm(record)
 

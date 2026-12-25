@@ -491,3 +491,17 @@ it("lets HR enter leave for others, but nobody for themselves", async () => {
   await cancel(hr, id)
   expect((await casual(teamMember))!.left).toBe(before!.left)
 })
+
+it("says so when HR is gone after the manager approved", async () => {
+  const id = await ask(teamMember, "2027-11-01")
+  await decide(manager, id)
+  const details = async () =>
+    getLeaveDetails(db, await actor(teamMember), id, today)
+  expect(await details()).toMatchObject({ nobodyCanAnswer: false })
+  const isHr = eq(userRoles.role, "hr")
+  const roles = await db.select().from(userRoles).where(isHr)
+  await db.delete(userRoles).where(isHr)
+  expect(await details()).toMatchObject({ nobodyCanAnswer: true })
+  await db.insert(userRoles).values(roles)
+  await decide(hr, id)
+})

@@ -37,6 +37,7 @@ import {
   waitingTasksQuery,
 } from "@/lib/api"
 import { formatDay } from "@/lib/format"
+import { ownPartLabels } from "@/lib/labels"
 import type { Me } from "../../shared/employees"
 import { officeToday } from "../../shared/today"
 
@@ -70,9 +71,9 @@ function isRecent(moment: string | null) {
 }
 
 /**
- * What waits for this person, tasks that are due, and recent answers to their own requests.
- * HR also hears about changed emergency contacts, and admins about exports
- * and people who showed many ID numbers.
+ * What waits for this person, tasks that are due, and recent answers to their
+ * own requests. HR also hears about contacts and photos that people changed,
+ * and admins about exports and people who showed many ID numbers.
  */
 function Notifications() {
   const [open, setOpen] = useState(false)
@@ -81,7 +82,7 @@ function Notifications() {
   const { data: tasks } = useQuery(waitingTasksQuery)
   const exports = home?.exports ?? []
   const manyReveals = home?.manyReveals ?? []
-  const contactChanges = home?.contactChanges ?? []
+  const ownChanges = home?.ownChanges ?? []
   const waiting = lists?.toDecide ?? []
   const answered = (lists?.mine ?? []).filter(({ decidedAt }) =>
     isRecent(decidedAt)
@@ -93,7 +94,7 @@ function Notifications() {
     needed +
     answered.length +
     manyReveals.length +
-    contactChanges.length +
+    ownChanges.length +
     exports.length
 
   return (
@@ -152,13 +153,13 @@ function Notifications() {
                 description={`Exported employees, ${formatDay(exportedAt)}`}
               />
             ))}
-            {contactChanges.map(({ employee, changedAt }) => (
+            {ownChanges.map(({ employee, parts, changedAt }) => (
               <PersonItem
                 key={employee.code}
                 name={employee.fullName}
                 code={employee.code}
                 to={`/employees/${employee.code}`}
-                description={`Changed emergency contacts, ${formatDay(changedAt)}`}
+                description={`Changed their ${parts.map((part) => ownPartLabels[part]).join(", ")}, ${formatDay(changedAt)}`}
               />
             ))}
           </ItemGroup>

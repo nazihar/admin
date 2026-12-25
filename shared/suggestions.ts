@@ -1,7 +1,10 @@
 import { background, type Background } from "./background"
 import { personal, personalContact } from "./profile"
 
-/** The sections an employee may suggest changes to, and their valid values. */
+/**
+ * The sections with changes that HR approves, and their valid values. People
+ * now change their personal contact at once, but older requests can remain.
+ */
 export const suggestedChanges = {
   personalContact: personalContact.partial(),
   personal: personal.partial(),
