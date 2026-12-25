@@ -15,9 +15,9 @@ import { nameOfUser } from "./user-name"
 
 // Leave and attendance requests need two approvals: the person's own manager
 // first, and then HR. HR alone is enough when the manager can't answer, or
-// didn't in time. Nobody gives both, unless there is no one else in HR. The
-// manager alone is enough when the person asking is the only one in HR and no
-// admin can answer instead.
+// didn't in time. Nobody gives both, unless there is no one else in HR. For
+// people in HR their manager's approval is enough, and an admin steps in when
+// the manager can't answer or didn't in time.
 
 /** Whose answer a request waits for, and until when. */
 export function waitingState(
@@ -79,12 +79,11 @@ export async function turnOf(
 ) {
   const decidesAsHr = await canDecideAsHr(db, actor, request.employeeId)
   const answer = await answersAs(db, actor, request, decidesAsHr, today)
-  if (answer !== "manager") return { answer, goesToHr: false }
-  // Without anyone in HR, an ordinary request waits until someone is.
-  const mayBeEnough = decidesAsHr || (await isInHr(db, request.employeeId))
   const goesToHr =
-    !mayBeEnough ||
-    (await hasOtherHr(db, request.employeeId, actor.userId, today))
+    answer === "manager" &&
+    !(await isInHr(db, request.employeeId)) &&
+    (!decidesAsHr ||
+      (await hasOtherHr(db, request.employeeId, actor.userId, today)))
   return { answer, goesToHr }
 }
 
