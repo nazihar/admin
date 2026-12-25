@@ -1,0 +1,77 @@
+import { useQuery } from "@tanstack/react-query"
+
+import { LoadProblem } from "@/components/load-problem"
+import { StatusBadge } from "@/components/status-badge"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Progress, ProgressLabel } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
+import { usageQuery } from "@/lib/api"
+import { formatMoment } from "@/lib/format"
+import {
+  formatBytes,
+  limitConsequences,
+  limitLabels,
+  usageStatus,
+  usedWords,
+} from "@/lib/limits"
+import { shareUsed, type Usage } from "../../shared/limits"
+
+export function UsagePage() {
+  const { data: usage, error, refetch } = useQuery(usageQuery)
+
+  if (error) return <LoadProblem error={error} retry={refetch} />
+  if (!usage)
+    return <Skeleton className="h-64 max-w-3xl" aria-label="Loading" />
+
+  const { limits, lastBackup } = usage
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <Card role="group" aria-label="Free limits">
+        <CardHeader className="border-b">
+          <CardTitle>Free limits</CardTitle>
+          <CardDescription>
+            Read once a night. You'll see a warning on the home page from 70%.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          {limits.map((limit) => (
+            <Limit key={limit.name} limit={limit} />
+          ))}
+        </CardContent>
+      </Card>
+      <Card role="group" aria-label="Last backup">
+        <CardHeader className="border-b">
+          <CardTitle>Last backup</CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm">
+          {lastBackup
+            ? `${formatMoment(lastBackup.at)}, ${formatBytes(lastBackup.size)}. It was restored as a test.`
+            : "There isn't one yet. The first is made tonight."}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function Limit({ limit: { name, used } }: { limit: Usage["limits"][number] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Progress value={Math.min(shareUsed(name, used ?? 0) * 100, 100)}>
+        <ProgressLabel>{limitLabels[name]}</ProgressLabel>
+        <span className="ml-auto">
+          <StatusBadge status={usageStatus(name, used)} />
+        </span>
+      </Progress>
+      <p className="text-sm text-muted-foreground">
+        {used !== null && `${usedWords(name, used)}. `}
+        {limitConsequences[name]}
+      </p>
+    </div>
+  )
+}

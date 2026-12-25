@@ -78,6 +78,7 @@ import type {
   UsualTaskValues,
   WaitingTask,
 } from "../../shared/checklists"
+import type { Usage } from "../../shared/limits"
 import type { UserEntry } from "../../shared/users"
 import type { Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
@@ -289,6 +290,11 @@ export function useAnswerRequest(id: string) {
 export const usersQuery = queryOptions({
   queryKey: ["users"],
   queryFn: () => request<UserEntry[]>("/users"),
+})
+
+export const usageQuery = queryOptions({
+  queryKey: ["usage"],
+  queryFn: () => request<Usage>("/usage"),
 })
 
 export const activityQuery = (kinds: string[]) =>

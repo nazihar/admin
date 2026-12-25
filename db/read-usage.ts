@@ -1,0 +1,155 @@
+import { gte, sql } from "drizzle-orm"
+import { drizzle } from "drizzle-orm/node-postgres"
+import { Client } from "pg"
+
+import { freeLimits, shareUsed, usageLevels } from "../shared/limits"
+import type { LimitName } from "../shared/limits"
+import { backups, usageReadings } from "./schema"
+
+const env = (name: string) => (process.env[name] ?? "").trim()
+
+/**
+ * Reads how much of each free limit is used, and saves it for the admins. Runs
+ * every night. The log is public: only the names and shares may be printed.
+ */
+async function readUsage() {
+  const client = new Client({ connectionString: env("DATABASE_URL") })
+  await client.connect()
+  const db = drizzle({ client })
+
+  const readings: Partial<Record<LimitName, number>> = {}
+  const read = async (from: string, work: () => Promise<void>) => {
+    try {
+      await work()
+    } catch (error) {
+      console.log(`::warning::${from} could not be read: ${String(error)}`)
+    }
+  }
+
+  try {
+    await read("The database size", async () => {
+      const { rows } = await db.execute<{ size: string }>(
+        sql`select pg_database_size(current_database()) as size`
+      )
+      readings.neon_database = Number(rows[0].size)
+    })
+    await read("The size of the backups", async () => {
+      const month = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+      // About a year of monthly copies stays too, and they are smaller.
+      const [{ daily, largest }] = await db
+        .select({
+          daily: sql<string>`coalesce(sum(${backups.size}), 0)`,
+          largest: sql<string>`coalesce(max(${backups.size}), 0)`,
+        })
+        .from(backups)
+        .where(gte(backups.at, month))
+      readings.cloudflare_backups = Number(daily) + 12 * Number(largest)
+    })
+    if (env("NEON_API_KEY")) {
+      await read("Neon's use", async () => {
+        const { rows } = await db.execute<{ id: string }>(
+          sql`select current_setting('neon.project_id') as id`
+        )
+        const { project } = (await answerOf(
+          `https://console.neon.tech/api/v2/projects/${rows[0].id}`,
+          env("NEON_API_KEY")
+        )) as {
+          project: { compute_time_seconds: number; data_transfer_bytes: number }
+        }
+        readings.neon_hours = project.compute_time_seconds / 3600
+        readings.neon_transfer = project.data_transfer_bytes
+      })
+    } else {
+      console.log("::notice::TEST_NEON_API_KEY is not set. See docs/setup.md.")
+    }
+    await read("Cloudflare's use", async () => {
+      readings.cloudflare_requests = await busiestDay()
+    })
+
+    for (const [name, used] of Object.entries(readings)) {
+      const share = shareUsed(name as LimitName, used)
+      const level = share >= usageLevels.warn ? "::warning::" : ""
+      const { most, unit } = freeLimits[name as LimitName]
+      console.log(
+        `${level}${name}: ${(share * 100).toFixed(1)}% of ${most} ${unit}`
+      )
+    }
+    if (env("RECORD") === "true") {
+      await db
+        .insert(usageReadings)
+        .values(
+          Object.entries(readings).map(([name, used]) => ({ name, used }))
+        )
+    }
+  } finally {
+    await client.end()
+  }
+}
+
+async function answerOf(url: string, key: string, body?: unknown) {
+  const response = await fetch(url, {
+    method: body ? "POST" : "GET",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!response.ok) throw new Error(`status ${response.status}`)
+  return (await response.json()) as unknown
+}
+
+/** The most requests on one day of the last week, for the whole account. */
+async function busiestDay(): Promise<number> {
+  const day = (daysAgo: number) =>
+    new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10)
+  const { data, errors } = (await answerOf(
+    "https://api.cloudflare.com/client/v4/graphql",
+    env("CLOUDFLARE_API_TOKEN"),
+    {
+      query: `query ($account: string!, $from: Date!, $to: Date!) {
+        viewer { accounts(filter: { accountTag: $account }) {
+          workersInvocationsAdaptive(
+            limit: 100, filter: { date_geq: $from, date_leq: $to }
+          ) { sum { requests } dimensions { date } }
+        } }
+      }`,
+      variables: {
+        account: env("CLOUDFLARE_ACCOUNT_ID"),
+        from: day(6),
+        to: day(0),
+      },
+    }
+  )) as {
+    data?: {
+      viewer: {
+        accounts: {
+          workersInvocationsAdaptive: {
+            sum: { requests: number }
+            dimensions: { date: string }
+          }[]
+        }[]
+      }
+    }
+    errors?: { message: string }[]
+  }
+  if (!data || errors?.length) {
+    const account = env("CLOUDFLARE_ACCOUNT_ID")
+    throw new Error(errors?.[0]?.message.replaceAll(account, "") ?? "no answer")
+  }
+  const days = new Map<string, number>()
+  for (const { workersInvocationsAdaptive: rows } of data.viewer.accounts) {
+    for (const { sum, dimensions } of rows) {
+      const requests = days.get(dimensions.date) ?? 0
+      days.set(dimensions.date, requests + sum.requests)
+    }
+  }
+  return Math.max(0, ...days.values())
+}
+
+readUsage().catch((error: unknown) => {
+  console.error("The use could not be read.", { name: (error as Error).name })
+  process.exitCode = 1
+})

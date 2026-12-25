@@ -2,7 +2,6 @@ import { and, asc, desc, eq, gt, gte, lte, ne, or, sql } from "drizzle-orm"
 
 import {
   activityLog,
-  backups,
   consents,
   emergencyContacts,
   employees,
@@ -15,10 +14,12 @@ import {
   users,
 } from "../db/schema"
 import { recordDetails, type Home, type UpcomingDate } from "../shared/home"
+import { shareUsed, usageLevels } from "../shared/limits"
 import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { findAway } from "./leave-calendar"
+import { getUsage } from "./usage"
 import { busiestHour, manyReveals } from "./reveals"
 
 const daysAhead = 30
@@ -79,10 +80,13 @@ export async function getHome(
   if (actor.roles.includes("admin")) {
     home.exports = await recentExports(db, actor)
     home.manyReveals = await peopleWithManyReveals(db, actor)
-    const lastBackup = await latestBackup(db)
-    if (!lastBackup || isOverdue(lastBackup)) {
-      home.missedBackup = { lastAt: lastBackup?.toISOString() ?? null }
+    const { limits, lastBackup } = await getUsage(db, actor)
+    if (!lastBackup || isOverdue(lastBackup.at)) {
+      home.missedBackup = { lastAt: lastBackup?.at ?? null }
     }
+    home.nearLimits = limits
+      .map(({ name, used }) => ({ name, share: shareUsed(name, used ?? 0) }))
+      .filter(({ share }) => share >= usageLevels.warn)
   }
   return home
 }
@@ -90,17 +94,8 @@ export async function getHome(
 /** They run every night, and GitHub can start them a few hours late. */
 const hoursBetweenBackups = 30
 
-const isOverdue = (backup: Date) =>
-  Date.now() - backup.getTime() > hoursBetweenBackups * 60 * 60 * 1000
-
-async function latestBackup(db: Database): Promise<Date | undefined> {
-  const [latest] = await db
-    .select({ at: backups.at })
-    .from(backups)
-    .orderBy(desc(backups.at))
-    .limit(1)
-  return latest?.at
-}
+const isOverdue = (at: string) =>
+  Date.now() - Date.parse(at) > hoursBetweenBackups * 60 * 60 * 1000
 
 /** Exports by other people, newest first. */
 async function recentExports(db: Database, actor: Actor) {

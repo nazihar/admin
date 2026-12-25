@@ -134,6 +134,13 @@
       "when": 1798196369864,
       "tag": "0018_backups",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798196644968,
+      "tag": "0019_usage_readings",
+      "breakpoints": true
     }
   ]
 }

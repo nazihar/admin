@@ -48,6 +48,10 @@ export const statuses = {
   given: { label: "Given out", tone: "blue" },
   available: { label: "Available", tone: "green" },
   retired: { label: "Not in use", tone: "gray" },
+  below: { label: "Fine", tone: "green" },
+  near: { label: "Getting full", tone: "amber" },
+  almost: { label: "Almost full", tone: "red" },
+  unknown: { label: "Not read yet", tone: "gray" },
   done: { label: "Done", tone: "green" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 
