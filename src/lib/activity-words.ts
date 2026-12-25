@@ -64,6 +64,7 @@ const actionWords: Record<ActivityAction, string> = {
   "user.disabled": "Switched off the login",
   "user.enabled": "Switched on the login",
   "user.roles_changed": "Changed the roles",
+  "user.email_changed": "Changed the login email",
   "list.added": "Added to a list",
   "list.changed": "Changed a list",
   "custom_field.added": "Added a custom field",

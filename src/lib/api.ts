@@ -338,7 +338,9 @@ export const activityQuery = (kinds: string[]) =>
   })
 
 type UserChange =
-  { type: "giveLogin" } | { type: "change"; disabled?: boolean; roles?: Role[] }
+  | { type: "giveLogin" }
+  | { type: "changeEmail"; email: string }
+  | { type: "change"; disabled?: boolean; roles?: Role[] }
 
 export function useChangeUser(id: string) {
   const queryClient = useQueryClient()
@@ -346,13 +348,15 @@ export function useChangeUser(id: string) {
     mutationFn: async (change: UserChange) => {
       if (change.type === "giveLogin") {
         await request(`/users/${id}`, "POST")
+      } else if (change.type === "changeEmail") {
+        await request(`/users/${id}/email`, "PUT", { email: change.email })
       } else {
         const { disabled, roles } = change
         await request(`/users/${id}`, "PATCH", { disabled, roles })
       }
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: usersQuery.queryKey }),
+    // A changed email also shows on the record.
+    onSuccess: () => queryClient.invalidateQueries(),
   })
 }
 

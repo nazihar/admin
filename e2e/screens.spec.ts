@@ -728,6 +728,13 @@ test("an admin switches a login off and on, and gives a role", async ({
   await page.reload()
   await expect(page.getByRole("checkbox", { name: "Admin" })).toBeChecked()
 
+  const email = `moved-${testInfo.project.name}@example.com`
+  await page.getByLabel("Company email").fill(email)
+  await page.getByRole("button", { name: "Change email" }).click()
+  await expect(page.getByText("Invited", { exact: true })).toBeVisible()
+  await expect(page.getByText(email)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
   await page.goto("/activity")
   await expect(page.getByText("Changed the roles: Admin").first()).toBeVisible()
   await expectNoSidewaysScroll(page)
