@@ -268,11 +268,16 @@ export const requestQuery = (id: string) =>
     staleTime: 0,
   })
 
-export function useSuggestChange(section: SuggestSection) {
+/** With the ID of a request that waits, the new values take its place. */
+export function useSuggestChange(section: SuggestSection, replaces?: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (changes: Record<string, unknown>) =>
-      request<{ id: string }>(`/requests/${section}`, "POST", changes),
+      request<{ id: string }>(
+        `/requests/${section}${replaces ? `?replaces=${replaces}` : ""}`,
+        "POST",
+        changes
+      ),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: requestsQuery.queryKey }),
   })

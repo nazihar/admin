@@ -25,8 +25,9 @@ const suggestChange = (
   on: typeof db,
   actor: Actor,
   section: string,
-  input: unknown
-) => changes.suggestChange(on, actor, section, input, today)
+  input: unknown,
+  replaces?: string
+) => changes.suggestChange(on, actor, section, input, today, replaces)
 const decideProfileChange = (
   on: typeof db,
   actor: Actor,
@@ -141,6 +142,49 @@ describe("sending a request", () => {
         })
       )
     ).toBe("accepted")
+  })
+})
+
+describe("changing a request that waits", () => {
+  it("sends the new values instead of the old ones", async () => {
+    const first = await suggestChange(db, worker, "personal", newReligion)
+    const second = await suggestChange(
+      db,
+      worker,
+      "personal",
+      { spouseName: "Sample Spouse" },
+      first
+    )
+    const rows = await db
+      .select()
+      .from(requests)
+      .where(eq(requests.employeeId, worker.employeeId))
+      .orderBy(requests.createdAt)
+    expect(rows.map(({ id, status, after }) => [id, status, after])).toEqual([
+      [first, "withdrawn", newReligion],
+      [second, "pending", { spouseName: "Sample Spouse" }],
+    ])
+  })
+
+  it("only for one's own waiting request about the same section", async () => {
+    const id = await suggestChange(db, worker, "personal", newReligion)
+    const replace = (who: Actor, section: string, values: object) =>
+      codeOf(suggestChange(db, who, section, values, id))
+    const values = { spouseName: "Sample Spouse" }
+    expect(await replace(hr, "personal", values)).toBe("not_found")
+    expect(await replace(worker, "background", { education: [] })).toBe(
+      "not_found"
+    )
+    // A refusal keeps the old request.
+    expect(await replace(worker, "personal", {})).toBe("nothing_changed")
+    const [request] = await db
+      .select()
+      .from(requests)
+      .where(eq(requests.id, id))
+    expect(request.status).toBe("pending")
+
+    await withdrawRequest(db, worker, id)
+    expect(await replace(worker, "personal", values)).toBe("already_decided")
   })
 })
 

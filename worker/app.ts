@@ -752,12 +752,14 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.post("/requests/:section", async (c) => {
     const { db, actor } = c.var
     const section = c.req.param("section")
+    const replaces = parseInput(z.uuid().optional(), c.req.query("replaces"))
     const id = await suggestChange(
       db,
       actor,
       section,
       await input(c),
-      c.var.today
+      c.var.today,
+      replaces
     )
     sendEmails(c)
     return c.json({ id }, 201)

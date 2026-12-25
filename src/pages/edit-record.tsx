@@ -39,6 +39,9 @@ import {
   fieldProblem,
   newEmployeeOptionsQuery,
   Refused,
+  requestQuery,
+  requestsQuery,
+  useAnswerRequest,
   useSuggestChange,
 } from "@/lib/api"
 import {
@@ -148,29 +151,100 @@ function PartForm({ record, part }: FormProps & { part: EditablePart }) {
   )
 }
 
-/** Sends the changes to HR, for the employee themselves. */
+/** Opens the values that wait for HR already, if there are any. */
 function SuggestForm({
   record,
   section,
 }: FormProps & { section: SuggestSection }) {
+  const lists = useQuery(requestsQuery)
+  const waitingId = lists.data?.mine.find(
+    (request) =>
+      request.kind === "profile_change" &&
+      request.section === section &&
+      request.status === "pending"
+  )?.id
+  const waiting = useQuery({
+    ...requestQuery(waitingId ?? ""),
+    enabled: waitingId !== undefined,
+  })
+
+  const error = lists.error ?? waiting.error
+  if (error) {
+    return (
+      <LoadProblem
+        error={error}
+        retry={() => (lists.error ? lists.refetch() : waiting.refetch())}
+      />
+    )
+  }
+  if (!lists.data || (waitingId && !waiting.data)) {
+    return <Skeleton className="h-64" aria-label="Loading" />
+  }
+  const changes =
+    waiting.data?.kind === "profile_change" ? waiting.data.changes : []
+  return (
+    <SuggestFields
+      key={waitingId}
+      record={record}
+      section={section}
+      waitingId={waitingId}
+      suggested={{
+        ...record,
+        [section]: {
+          ...record[section],
+          ...Object.fromEntries(
+            changes.map(({ field, after }) => [field, after])
+          ),
+        },
+      }}
+    />
+  )
+}
+
+/** Sends the changes to HR, for the employee themselves. */
+function SuggestFields({
+  record,
+  section,
+  waitingId,
+  suggested,
+}: FormProps & {
+  section: SuggestSection
+  waitingId: string | undefined
+  /** The record as it would be with the changes that wait. */
+  suggested: EmployeeRecord
+}) {
   const navigate = useNavigate()
-  const { mutate, error, isPending, reset } = useSuggestChange(section)
+  const { mutate, error, isPending, reset } = useSuggestChange(
+    section,
+    waitingId
+  )
+  const withdraw = useAnswerRequest(waitingId ?? "")
   const recordPath = `/employees/${record.identity.code}`
-  const goBack = () => void navigate(recordPath)
+  // With the record's own values again, there is nothing left to ask for.
+  const sendNothing = () => {
+    if (!waitingId) return void navigate(recordPath)
+    withdraw.mutate(
+      { type: "withdraw" },
+      { onSuccess: () => void navigate(`/requests/${waitingId}`) }
+    )
+  }
   const shared = {
-    record,
     label: "Send to HR",
     onChange: () => {
       if (error) reset()
     },
-    footerProps: { error, isPending, cancelTo: recordPath },
+    footerProps: {
+      error: error ?? withdraw.error,
+      isPending: isPending || withdraw.isPending,
+      cancelTo: recordPath,
+    },
   }
   const send = (changes: Record<string, unknown>) =>
     mutate(changes, {
       onSuccess: ({ id }) => void navigate(`/requests/${id}`),
       onError: (error) => {
         if (error instanceof Refused && error.code === "nothing_changed") {
-          goBack()
+          sendNothing()
         }
       },
     })
@@ -179,14 +253,18 @@ function SuggestForm({
     <>
       <p className="text-sm text-muted-foreground">
         HR checks your changes before they appear on your record.
+        {waitingId &&
+          " These values are waiting for HR already. You can still change them."}
       </p>
       {section === "background" ? (
-        <BackgroundFields {...shared} onSave={send} />
+        <BackgroundFields {...shared} record={suggested} onSave={send} />
       ) : (
         <FieldsForm
           {...shared}
+          record={record}
+          shown={suggested}
           part={section}
-          onUnchanged={goBack}
+          onUnchanged={sendNothing}
           onSave={send}
         />
       )}
@@ -196,6 +274,7 @@ function SuggestForm({
 
 function FieldsForm({
   record,
+  shown = record,
   part,
   label,
   onUnchanged,
@@ -203,6 +282,8 @@ function FieldsForm({
   onChange,
   footerProps,
 }: FormProps & {
+  /** What the fields start with, if that isn't what the record says. */
+  shown?: EmployeeRecord
   part: EditablePart
   label: string
   onUnchanged: () => void
@@ -212,6 +293,7 @@ function FieldsForm({
 }) {
   const { title, fields } = recordForms[part]
   const [before] = useState(() => startingValues(record, part))
+  const [start] = useState(() => startingValues(shown, part))
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -238,7 +320,7 @@ function FieldsForm({
             label={field.label}
             problem={fieldProblem(footerProps.error, field.name, field.problem)}
           >
-            <FieldInput field={field} value={before[field.name]} />
+            <FieldInput field={field} value={start[field.name]} />
           </FormField>
         ))}
       </FormSection>

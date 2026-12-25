@@ -310,9 +310,20 @@ test("suggesting a change, and HR deciding", async ({
   await page
     .getByRole("link", { name: "Suggest a change: Personal details" })
     .click()
+  await page.getByLabel("Spouse's name").fill("Sample Spose")
+  await page.getByRole("button", { name: "Send to HR" }).click()
+  await expect(page).toHaveURL(/\/requests\/.+/)
+  await expect(page.getByText("Waiting")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  // A mistake can still be corrected while it waits.
+  await page.getByRole("link", { name: "Change it" }).click()
+  await expect(page.getByLabel("Spouse's name")).toHaveValue("Sample Spose")
+  await expectNoSidewaysScroll(page)
   await page.getByLabel("Spouse's name").fill("Sample Spouse")
   await page.getByRole("button", { name: "Send to HR" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
+  await expect(page.getByText("Sample Spouse")).toBeVisible()
   await expect(page.getByText("Waiting")).toBeVisible()
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0)
   const address = page.url()
