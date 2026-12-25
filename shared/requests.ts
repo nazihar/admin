@@ -42,8 +42,13 @@ export type LeaveSummary = TeamRequest & {
   /** When a changed holiday last changed the days of approved leave. */
   daysChangedAt: string | null
 }
-/** "times" says when someone worked, and "home" that they worked from home. */
-export type CorrectionKind = "times" | "home"
+/**
+ * "times" says when someone worked. "home" and "visit" say that they worked
+ * somewhere else, where nobody can punch.
+ */
+export type CorrectionKind = "times" | "home" | "visit"
+/** Where someone worked instead of the office. */
+export type WorkPlace = Exclude<CorrectionKind, "times">
 export type CorrectionSummary = TeamRequest & {
   kind: "attendance_correction"
   correction: CorrectionKind

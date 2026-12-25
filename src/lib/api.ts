@@ -67,7 +67,11 @@ import {
   type UnknownNumbers,
 } from "../../shared/punches"
 import type { Photos } from "../../shared/photos"
-import type { RequestDetails, RequestLists } from "../../shared/requests"
+import type {
+  RequestDetails,
+  RequestLists,
+  WorkPlace,
+} from "../../shared/requests"
 import type { SuggestSection } from "../../shared/suggestions"
 import type {
   Checklist,
@@ -291,7 +295,9 @@ const recordPath = (code: string) => `/employees/${encodeURIComponent(code)}`
 type NewCorrection = {
   date: string
   note: string
-} & ({ kind: "times"; startedAt: string; endedAt: string } | { kind: "home" })
+} & (
+  { kind: "times"; startedAt: string; endedAt: string } | { kind: WorkPlace }
+)
 
 /** The same as for leave. */
 export function useRequestCorrection(code?: string) {

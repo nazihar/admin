@@ -54,6 +54,7 @@ export const suggestSectionLabels: Record<SuggestSection, string> = {
 export const correctionLabels: Record<CorrectionKind, string> = {
   times: "Hours of a day",
   home: "Work from home",
+  visit: "Office visit or field work",
 }
 
 export const backgroundLabels = {

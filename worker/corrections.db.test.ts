@@ -102,15 +102,26 @@ it("changes nothing after a refusal or a withdrawal", async () => {
   expect(await dayNow()).toMatchObject({ result: "missing" })
 })
 
-it("counts approved work from home, also on a day still to come", async () => {
-  const home = { kind: "home", date: day, note: "Waiting for a repair" }
-  await approveFully(await send(home))
-  expect(await dayNow()).toMatchObject({ result: "home" })
-  await send({ ...home, date: addDays(today, 30) })
-  await expect(
-    send({ ...home, date: addDays(today, 31) })
-  ).rejects.toMatchObject({ code: "invalid", fields: ["date"] })
-})
+it.each(["home", "visit"])(
+  "counts an approved %s as work, also on a day still to come",
+  async (kind) => {
+    const elsewhere = { kind, date: day, note: "Sample reason" }
+    const id = await send(elsewhere)
+    await decide(id)
+    expect(await dayNow()).toMatchObject({ result: "missing" })
+    await decide(id, hr)
+    expect(await dayNow()).toMatchObject({ result: kind })
+    expect((await month()).totals).toMatchObject({ present: 1, missing: 0 })
+
+    await send({ ...elsewhere, date: addDays(today, 30) })
+    await expect(
+      send({ ...elsewhere, date: addDays(today, 31) })
+    ).rejects.toMatchObject({ code: "invalid", fields: ["date"] })
+    await expect(
+      send({ ...times, kind, date: addDays(day, 1) })
+    ).rejects.toMatchObject({ code: "invalid" })
+  }
+)
 
 it("refuses wrong days and times, and a second request for a day", async () => {
   for (const [change, field] of [
