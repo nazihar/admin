@@ -382,6 +382,7 @@ export async function findLeaveRequests(
         employeeId: row.employeeId,
         managerId: row.managerId,
         managerApprovedBy: row.managerApprovedBy,
+        canManagerAnswer: row.canManagerAnswer,
       }
     }
   )

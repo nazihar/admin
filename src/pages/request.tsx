@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { CheckIcon, XIcon } from "lucide-react"
+import { CheckIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
 import { BackgroundList } from "@/components/background-lists"
@@ -16,6 +16,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -300,6 +301,15 @@ function RequestCard({ request }: { request: RequestDetails }) {
             </span>
             <PersonName {...managerApproval.by} />
           </div>
+        )}
+        {request.nobodyCanAnswer && (
+          <Alert variant="destructive">
+            <TriangleAlertIcon />
+            <AlertTitle>Nobody can answer this now</AlertTitle>
+            <AlertDescription>
+              Someone else needs the HR role. An admin can give it under Users.
+            </AlertDescription>
+          </Alert>
         )}
         {goesToHr && (
           <p className="text-sm text-muted-foreground">

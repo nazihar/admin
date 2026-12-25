@@ -28,6 +28,7 @@ import type {
 } from "../shared/requests"
 import type { SuggestedValue } from "../shared/suggestions"
 import type { Actor } from "./actor"
+import { hasOtherHr } from "./approvers"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { emailHrInstead } from "./emails"
@@ -294,6 +295,8 @@ export async function getRequest(
     decidedBy: nameOrNull(row.decidedBy),
     isMine,
     canDecide: isPending && mayDecide,
+    nobodyCanAnswer:
+      isPending && !(await hasOtherHr(db, row.employeeId, null, today)),
   }
 }
 

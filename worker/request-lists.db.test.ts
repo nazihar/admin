@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm"
+import { and, desc, eq, ne } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import {
@@ -173,6 +173,16 @@ it("sends HR's own request to another HR person or an admin", async () => {
     reason: "Please check it",
     decidedBy: { name: "Farid Specimen", code: "NZ-0006" },
   })
+})
+
+it("says when nobody can answer the only HR person", async () => {
+  const id = await suggest(hr, "personal", { gender: "Other" })
+  expect(await details(hr, id)).toMatchObject({ nobodyCanAnswer: false })
+  const others = ne(users.authUserId, sampleSignIn(hr))
+  await db.update(users).set({ disabledAt: new Date() }).where(others)
+  expect(await details(hr, id)).toMatchObject({ nobodyCanAnswer: true })
+  await db.update(users).set({ disabledAt: null }).where(others)
+  await send(hr, "POST", `/${id}/withdraw`)
 })
 
 it("names a wrong field, and refuses a second request for a section", async () => {

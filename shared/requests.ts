@@ -69,6 +69,8 @@ type Decision = {
   decidedBy: UserName | null
   isMine: boolean
   canDecide: boolean
+  /** Such as when the only person in HR asks, and nobody else is an admin. */
+  nobodyCanAnswer: boolean
 }
 
 type TeamDecision = Decision & {

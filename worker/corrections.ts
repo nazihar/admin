@@ -197,6 +197,7 @@ export async function findCorrections(
       employeeId: row.employeeId,
       managerId: row.managerId,
       managerApprovedBy: row.managerApprovedBy,
+      canManagerAnswer: row.canManagerAnswer,
     }
   })
 }
