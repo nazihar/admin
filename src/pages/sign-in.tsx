@@ -1,63 +1,67 @@
-import type { FormEvent } from "react"
-import { useNavigate } from "react-router"
+import { Link, useLocation, useNavigate } from "react-router"
 
-import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormField } from "@/components/form-field"
+import { SignInCard } from "@/components/sign-in-card"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useSignIn } from "@/lib/api"
+import { cn } from "@/lib/utils"
 
 export function SignInPage() {
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const { mutate, error, isPending } = useSignIn()
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    void navigate("/")
+  function handleSubmit(values: FormData) {
+    mutate(
+      {
+        email: String(values.get("email")),
+        password: String(values.get("password")),
+      },
+      {
+        // Back to the page they were on, if there was one.
+        onSuccess: () =>
+          navigate(typeof state === "string" ? state : "/", { replace: true }),
+      }
+    )
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Sign in to Admin</CardTitle>
-          <CardDescription>
-            Sign-in isn't connected yet, so this form doesn't check anything.
-            Don't type a real password.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit}>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="email">Company email</FieldLabel>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="name@company.com"
-                  autoComplete="off"
-                  required
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="password">Password</FieldLabel>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="Your password"
-                  autoComplete="off"
-                  required
-                />
-              </Field>
-              <Button type="submit">Sign in</Button>
-            </FieldGroup>
-          </form>
-        </CardContent>
-      </Card>
-    </main>
+    <SignInCard
+      title="Sign in to Admin"
+      description="Use your company email and your password for this tool."
+      error={error}
+      onSubmit={handleSubmit}
+    >
+      <FormField id="email" label="Company email">
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          placeholder="name@company.com"
+          autoComplete="username"
+          required
+        />
+      </FormField>
+      <FormField id="password" label="Password">
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          placeholder="Your password"
+          autoComplete="current-password"
+          required
+        />
+      </FormField>
+      <Button type="submit" disabled={isPending}>
+        Sign in
+      </Button>
+      <Link
+        to="/set-password"
+        className={cn(buttonVariants({ variant: "link" }))}
+      >
+        First time here, or forgot your password?
+      </Link>
+    </SignInCard>
   )
 }

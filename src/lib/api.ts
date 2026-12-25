@@ -1,5 +1,6 @@
 import {
   infiniteQueryOptions,
+  QueryCache,
   QueryClient,
   queryOptions,
   useMutation,
@@ -111,7 +112,19 @@ async function request<T>(
 }
 
 export function createQueryClient() {
-  return new QueryClient({
+  const queryClient: QueryClient = new QueryClient({
+    queryCache: new QueryCache({
+      // Asking again who is signed in leads to the sign-in page.
+      onError: (error, { queryKey }) => {
+        if (
+          error instanceof Refused &&
+          error.code === "not_signed_in" &&
+          queryKey[0] !== "me"
+        ) {
+          void queryClient.invalidateQueries({ queryKey: ["me"] })
+        }
+      },
+    }),
     defaultOptions: {
       queries: {
         // Screens don't refresh by themselves, so the database can sleep.
@@ -121,6 +134,38 @@ export function createQueryClient() {
         retry: (failures, error) => !(error instanceof Refused) && failures < 1,
       },
     },
+  })
+  return queryClient
+}
+
+export const useSignIn = () =>
+  useSessionChange((login: { email: string; password: string }) =>
+    request<void>("/sign-in", "POST", login)
+  )
+
+export const useSendCode = () =>
+  useMutation({
+    mutationFn: (email: string) =>
+      request<void>("/sign-in/code", "POST", { email }),
+  })
+
+type NewPassword = { email: string; code: string; password: string }
+
+/** Also signs the person in. */
+export const useSetPassword = () =>
+  useSessionChange((login: NewPassword) =>
+    request<void>("/sign-in/password", "POST", login)
+  )
+
+export const useSignOut = () =>
+  useSessionChange(() => request<void>("/sign-out", "POST"))
+
+/** Nothing of one person's data may stay for the next. */
+function useSessionChange<T>(change: (input: T) => Promise<void>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: change,
+    onSuccess: () => queryClient.clear(),
   })
 }
 

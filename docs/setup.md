@@ -22,7 +22,7 @@ Never paste a key or a connection string into a chat, an issue or a pull request
 
 ## 3. GitHub
 
-Add these five [repository secrets](https://github.com/nazihar/admin/settings/secrets/actions) with **New repository secret**:
+Add these six [repository secrets](https://github.com/nazihar/admin/settings/secrets/actions) with **New repository secret**:
 
 | Name                    | Value                                            |
 | ----------------------- | ------------------------------------------------ |
@@ -30,13 +30,20 @@ Add these five [repository secrets](https://github.com/nazihar/admin/settings/se
 | `CLOUDFLARE_API_TOKEN`  | The Cloudflare token                             |
 | `TEST_DATABASE_URL`     | The `admin-test` connection string               |
 | `TEST_NEON_AUTH_URL`    | The `admin-test` Auth base URL                   |
+| `TEST_ADMIN_EMAIL`      | Your email address, for the first login          |
 | `TEST_ID_KEY`           | A long random password of at least 40 characters |
 
 `TEST_ID_KEY` encrypts NID, passport and TIN numbers. Let your password manager create it, and keep a copy there. **If it is lost, those numbers can't be read again.** Never replace it once numbers are saved.
 
 If a Cloudflare or Neon key is ever exposed, delete it in Cloudflare or reset it in Neon, then save the new one here.
 
-## 4. Require passing checks
+## 4. First sign-in
+
+Open the test site, choose **First time here, or forgot your password?**, and type the address from `TEST_ADMIN_EMAIL`. It gets a code to set a password with. That login belongs to the made-up HR manager and is also an admin.
+
+To see the tool as someone else, change that person's company email in their record to another address you can read, such as `you+colleague@company.com`. Then set their password the same way. This works until their first sign-in; after that a login keeps its address.
+
+## 5. Require passing checks
 
 This makes GitHub refuse a merge into `master` until the automated checks pass.
 

@@ -1,11 +1,18 @@
+import { eq } from "drizzle-orm"
+
+import { addDays } from "../shared/leave-days"
+import { officeToday } from "../shared/today"
 import {
   departments,
   designations,
+  deviceNumbers,
   employees,
   jobHistory,
   locations,
+  officeSettings,
   personalContacts,
   personalDetails,
+  punches,
   statusHistory,
   userRoles,
   users,
@@ -89,6 +96,16 @@ export const samplePeople: SamplePerson[] = [
 /** The made-up sign-in ID of the person at a position in the list. */
 export const sampleSignIn = (position: number) => `sample-${position}`
 
+/** For tests: whoever the Test-Sign-In header names has just signed in. */
+export const testIdentify = (request: Request) => {
+  const id = request.headers.get("Test-Sign-In")
+  return Promise.resolve(id === null ? null : { id, signedInAt: new Date() })
+}
+
+export const noAuth = (): never => {
+  throw new Error("This test has no sign-in service")
+}
+
 /** Fills an empty database. Positions count from 1, like the employee numbers. */
 export async function addSampleData(db: Database) {
   const unique = (values: string[]) =>
@@ -169,4 +186,33 @@ export async function addSampleData(db: Database) {
       await db.insert(userRoles).values({ userId: user.id, role })
     }
   }
+}
+
+const daysWithPunches = 40
+
+/** Attendance for one person, from the made-up device. */
+export async function addSamplePunches(db: Database) {
+  // Farid came in at 9:25 on each of the last days, and today too.
+  const [person] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.number, 6))
+  const deviceNumber = "6"
+  await db.insert(deviceNumbers).values({ employeeId: person.id, deviceNumber })
+  const today = officeToday()
+  const firstDay = addDays(today, -daysWithPunches)
+  await db.update(officeSettings).set({ attendanceStartsOn: firstDay })
+  const punch = (date: string, time: string) => ({
+    deviceNumber,
+    employeeId: person.id,
+    punchedAt: new Date(`${date}T${time}:00+06:00`),
+  })
+  await db
+    .insert(punches)
+    .values([
+      punch(today, "00:01"),
+      ...Array.from({ length: daysWithPunches }, (_, day) =>
+        addDays(firstDay, day)
+      ).flatMap((date) => [punch(date, "09:25"), punch(date, "18:05")]),
+    ])
 }
