@@ -262,6 +262,7 @@ function RequestCard({ request }: { request: RequestDetails }) {
     request.changes.some((change) => change.now !== undefined)
   const managerApproval =
     request.kind === "profile_change" ? null : request.managerApproval
+  const isEntered = request.kind !== "profile_change" && request.isEntered
   const goesToHr = request.kind !== "profile_change" && request.goesToHr
   const canCancel = request.kind === "leave" && request.canCancel
 
@@ -274,7 +275,8 @@ function RequestCard({ request }: { request: RequestDetails }) {
           </Link>
         </CardTitle>
         <CardDescription>
-          {titleOf(request)}, sent {formatDay(request.sentAt)}
+          {titleOf(request)}, {isEntered ? "entered" : "sent"}{" "}
+          {formatDay(request.sentAt)}
         </CardDescription>
         <CardAction>
           <StatusBadge status={requestStatus(request)} />
@@ -319,8 +321,11 @@ function RequestCard({ request }: { request: RequestDetails }) {
         {decidedAt && (
           <div className="flex flex-col gap-1 text-sm">
             <span className="text-xs text-muted-foreground">
-              {statuses[status === "cancelled" ? "approved" : status].label} on{" "}
-              {formatDay(decidedAt)} by
+              {isEntered
+                ? "Entered"
+                : statuses[status === "cancelled" ? "approved" : status]
+                    .label}{" "}
+              on {formatDay(decidedAt)} by
             </span>
             {request.decidedBy && <PersonName {...request.decidedBy} />}
             {request.reason && (

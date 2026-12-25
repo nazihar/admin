@@ -272,25 +272,39 @@ export function useSuggestChange(section: SuggestSection) {
   })
 }
 
-export function useRequestLeave() {
+/** For the signed-in person, or for someone else when HR gives their code. */
+export function useRequestLeave(code?: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (leave: LeaveDates & { typeId: string; note: string | null }) =>
-      request<{ id: string }>("/leave-requests", "POST", leave),
+      request<{ id: string }>(
+        code ? `${recordPath(code)}/leave-requests` : "/leave-requests",
+        "POST",
+        leave
+      ),
     onSuccess: () => queryClient.invalidateQueries(),
   })
 }
+
+const recordPath = (code: string) => `/employees/${encodeURIComponent(code)}`
 
 type NewCorrection = {
   date: string
   note: string
 } & ({ kind: "times"; startedAt: string; endedAt: string } | { kind: "home" })
 
-export function useRequestCorrection() {
+/** The same as for leave. */
+export function useRequestCorrection(code?: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (correction: NewCorrection) =>
-      request<{ id: string }>("/attendance-corrections", "POST", correction),
+      request<{ id: string }>(
+        code
+          ? `${recordPath(code)}/attendance-corrections`
+          : "/attendance-corrections",
+        "POST",
+        correction
+      ),
     onSuccess: () => queryClient.invalidateQueries(),
   })
 }

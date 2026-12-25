@@ -7,7 +7,11 @@ import { addDays } from "../shared/leave-days"
 import { findActor } from "./actor"
 import { getAttendanceMonth } from "./attendance"
 import { saveAttendanceSetup } from "./attendance-settings"
-import { decideCorrection, requestCorrection } from "./corrections"
+import {
+  decideCorrection,
+  enterCorrection,
+  requestCorrection,
+} from "./corrections"
 import { addPunches } from "./punches"
 import { getRequest, listRequests } from "./request-lists"
 import { withdrawRequest } from "./requests"
@@ -157,4 +161,36 @@ it("goes to the manager, and then to HR, and nobody else can open it", async () 
   await decide(id, hr)
   await expect(decide(id)).rejects.toMatchObject({ code: "already_decided" })
   expect(ids((await lists(lead)).decided)).toEqual([id])
+})
+
+it("lets HR correct a day for others at once", async () => {
+  const enter = async (person: number, about: number, body: object = times) =>
+    enterCorrection(
+      { db, actor: await actor(person), code: `NZ-000${about}`, today },
+      body
+    )
+  const id = await enter(hr, asker)
+  expect(await dayNow()).toMatchObject({ result: "present", correctedBy: id })
+  expect(await getRequest(db, await actor(lead), id, today)).toMatchObject({
+    status: "approved",
+    isEntered: true,
+    canDecide: false,
+  })
+
+  // A request that waits has to be answered first.
+  await send()
+  await expect(enter(hr, asker)).rejects.toMatchObject({
+    code: "already_pending",
+  })
+  for (const [person, about] of [
+    [hr, hr],
+    [lead, asker],
+    [asker, asker],
+    [admin, asker],
+  ]) {
+    await expect(enter(person, about)).rejects.toMatchObject({
+      code: "not_allowed",
+    })
+  }
+  await enter(admin, hr)
 })

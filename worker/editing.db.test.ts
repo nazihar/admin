@@ -88,7 +88,6 @@ const jobOf = async (number: number) => {
 describe("who may edit", () => {
   const parts = [
     ["PATCH", "work", { fullName: "Changed" }],
-    ["PATCH", "personalContact", { primaryMobile: "01999 999999" }],
     ["PATCH", "personal", { religion: "Changed" }],
     ["PATCH", "employmentDates", { noticePeriodDays: 1 }],
     ["POST", "status", { effectiveFrom: "2026-03-01", status: "confirmed" }],
@@ -109,6 +108,26 @@ describe("who may edit", () => {
     const job = { ...(await jobOf(1)), effectiveFrom: "2026-03-01" }
     expect((await send(hr, "POST", "NZ-0001/job", job)).status).toBe(403)
   })
+})
+
+it("lets people change their own contacts, and nobody else's", async () => {
+  const change = { primaryMobile: "01999 999999" }
+  for (const person of [colleague, manager, admin]) {
+    const path = "NZ-0003/personalContact"
+    expect((await send(person, "PATCH", path, change)).status).toBe(403)
+  }
+  for (const person of [teamMember, hr]) {
+    const code = `NZ-000${person}`
+    const path = `${code}/personalContact`
+    expect((await send(person, "PATCH", path, change)).status).toBe(200)
+    expect(await record(code, person)).toMatchObject({
+      personalContact: change,
+    })
+    expect(await lastLog(person)).toMatchObject({
+      action: "employee.edited",
+      details: { part: "personalContact", fields: ["primaryMobile"] },
+    })
+  }
 })
 
 describe("the record of someone in HR", () => {

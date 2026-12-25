@@ -58,21 +58,14 @@ async function list(person: number) {
 const open = (id: string, cookie = "") =>
   app.request(`/api/photos/${id}`, { headers: { Cookie: cookie } }, env)
 
-it("only HR can save a photo, and never their own", async () => {
-  for (const person of [colleague, 3, 5, 6]) {
+it("people save their own photo, and HR everyone's", async () => {
+  for (const person of [colleague, 5, 6]) {
     expect((await save(person, jpeg(1))).status).toBe(403)
     expect((await save(person, null)).status).toBe(403)
   }
-  const own = await app.request(
-    "/api/employees/NZ-0001/photo",
-    {
-      method: "PUT",
-      headers: { "Test-Sign-In": sampleSignIn(hr) },
-      body: jpeg(1),
-    },
-    env
-  )
-  expect(own.status).toBe(403)
+  expect((await save(3, jpeg(1))).status).toBe(204)
+  expect((await list(colleague)).photos).toHaveProperty(code)
+  expect((await save(hr, null)).status).toBe(204)
   expect((await list(hr)).photos).toEqual({})
 })
 

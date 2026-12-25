@@ -96,7 +96,7 @@ export async function savePhoto(
   photo: Uint8Array | null
 ): Promise<void> {
   await context.db.transaction(async (tx) => {
-    const employee = await openRecord(tx, context, ["identity"])
+    const employee = await openRecord(tx, context, ["photo"])
     if (photo && (photo.length > largestPhoto || !isJpeg(photo))) {
       throw new Refusal("invalid", ["photo"])
     }

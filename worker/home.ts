@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, gt, gte, lte, ne, or, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  lte,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm"
 
 import {
   activityLog,
@@ -13,7 +25,13 @@ import {
   statusHistory,
   users,
 } from "../db/schema"
-import { recordDetails, type Home, type UpcomingDate } from "../shared/home"
+import {
+  ownParts,
+  recordDetails,
+  type Home,
+  type OwnPart,
+  type UpcomingDate,
+} from "../shared/home"
 import { shareUsed, usageLevels } from "../shared/limits"
 import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
@@ -76,7 +94,7 @@ export async function getHome(
     home.incomplete = people
       .filter(({ id, missing }) => id !== actor.employeeId && missing.length)
       .map(({ employee, missing }) => ({ employee, missing }))
-    home.contactChanges = await contactChanges(db, actor)
+    home.ownChanges = await ownChanges(db, actor)
   }
   if (actor.roles.includes("admin")) {
     home.exports = await recentExports(db, actor)
@@ -265,13 +283,15 @@ async function plannedChanges(
   ]
 }
 
-/** The latest change of each person, if they made it themselves. */
-async function contactChanges(db: Database, actor: Actor) {
+/** What each person changed on their own record, the latest first. */
+async function ownChanges(db: Database, actor: Actor) {
+  const part = sql<OwnPart>`${activityLog.details}->>'part'`
   const rows = await db
     .select({
       code: employees.code,
       fullName: employees.fullName,
       at: activityLog.at,
+      part,
     })
     .from(activityLog)
     .innerJoin(employees, eq(employees.id, activityLog.employeeId))
@@ -286,16 +306,22 @@ async function contactChanges(db: Database, actor: Actor) {
       and(
         ne(activityLog.actorId, actor.userId),
         eq(activityLog.action, "employee.edited"),
-        sql`${activityLog.details}->>'part' = 'emergencyContacts'`,
+        inArray(part, [...ownParts]),
         gte(activityLog.at, recently())
       )
     )
     .orderBy(desc(activityLog.at))
 
-  const latest = new Map<string, (typeof rows)[number]>()
-  for (const row of rows) if (!latest.has(row.code)) latest.set(row.code, row)
-  return [...latest.values()].map(({ code, fullName, at }) => ({
-    employee: { code, fullName },
-    changedAt: at.toISOString(),
-  }))
+  const changes = new Map<string, NonNullable<Home["ownChanges"]>[number]>()
+  for (const { code, fullName, at, part } of rows) {
+    const earlier = changes.get(code)
+    if (!earlier) {
+      changes.set(code, {
+        employee: { code, fullName },
+        parts: [part],
+        changedAt: at.toISOString(),
+      })
+    } else if (!earlier.parts.includes(part)) earlier.parts.push(part)
+  }
+  return [...changes.values()]
 }

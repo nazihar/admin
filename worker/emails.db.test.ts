@@ -26,7 +26,7 @@ import { editPart } from "./editing"
 import { emailWarnings } from "./emails"
 import { addEmployee, getNewEmployeeOptions } from "./employees"
 import { contentOf, forgetOldEmails, sendWaitingEmails } from "./email-sender"
-import { decideLeave, requestLeave } from "./leave-requests"
+import { decideLeave, enterLeave, requestLeave } from "./leave-requests"
 import { emailLateRequests } from "./request-lists"
 import { decideProfileChange, suggestChange } from "./requests"
 import { giveLogin } from "./users"
@@ -67,13 +67,13 @@ const waiting = () =>
     .innerJoin(users, eq(users.id, emails.userId))
     .orderBy(users.email)
 
-let mobile = 100
+let names = 0
 const suggest = async (person: number) =>
   suggestChange(
     db,
     await actor(person),
-    "personalContact",
-    { primaryMobile: `01000 000${++mobile}` },
+    "personal",
+    { spouseName: `Sample ${++names}` },
     today
   )
 // A Saturday, so the next five days are working days, and so on.
@@ -142,11 +142,24 @@ describe("who gets an email", () => {
       { to: address(teamMember), subject: "Your leave request was approved" },
     ])
 
-    await sentOn(await askForLeave(teamMember), "2027-03-01")
+    const late = await askForLeave(teamMember)
+    await sentOn(late, "2027-03-01")
     await db.delete(emails)
+    // Someone who was the manager then got an email, which HR doesn't see.
+    await db.insert(emails).values({
+      userId: await userOf(4),
+      kind: "request_sent",
+      subject: "Sample",
+      text: "Sample",
+      button: "Open",
+      path: `/requests/${late}`,
+    })
     await emailLateRequests(db, today)
     await emailLateRequests(db, today)
-    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+    expect((await waiting()).map(({ to }) => to)).toEqual([
+      address(hr),
+      address(4),
+    ])
   })
 
   it("HR for leave when the manager can't sign in", async () => {
@@ -260,6 +273,29 @@ describe("who gets an email", () => {
     await add(901, true)
     expect(await waiting()).toMatchObject([
       { to: address(901), kind: "invitation" },
+    ])
+  })
+
+  it("tells the person and their manager what HR entered", async () => {
+    await db.delete(emails)
+    const [{ id: typeId }] = await db
+      .select({ id: leaveTypes.id })
+      .from(leaveTypes)
+      .where(eq(leaveTypes.name, "Casual leave"))
+    await enterLeave(
+      { db, actor: await actor(hr), code: "NZ-0003", today },
+      {
+        typeId,
+        startsOn: "2027-02-01",
+        endsOn: "2027-02-01",
+        halfDay: null,
+        note: "Private",
+      }
+    )
+    const saved = await waiting()
+    expect(saved.map(({ subject }) => subject).sort()).toEqual([
+      "Leave was entered for Champa Testwala",
+      "Leave was entered for you",
     ])
   })
 
