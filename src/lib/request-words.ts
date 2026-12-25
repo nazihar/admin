@@ -22,10 +22,10 @@ export function detailsOf(request: RequestSummary): string {
     case "leave":
       return `${formatLeave(request)} (${formatDays(request.days)})`
     case "attendance_correction": {
-      const { date, startedAt, endedAt } = request
+      const { date, endsOn, startedAt, endedAt } = request
       return startedAt && endedAt
         ? `${formatDate(date)}, ${formatClock(startedAt)} to ${formatClock(endedAt)}`
-        : formatDate(date)
+        : formatLeave({ startsOn: date, endsOn, halfDay: null })
     }
     case "profile_change":
       return `sent ${formatDay(request.sentAt)}`

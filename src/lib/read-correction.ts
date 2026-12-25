@@ -15,5 +15,5 @@ export function readCorrection(
         endedAt: readText(form, "endedAt"),
         ...shared,
       }
-    : { kind, ...shared }
+    : { kind, endsOn: readText(form, "endsOn") || undefined, ...shared }
 }

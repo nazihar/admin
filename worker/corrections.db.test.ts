@@ -124,6 +124,58 @@ it.each(["home", "visit"])(
   }
 )
 
+it("covers several days outside the office in one request", async () => {
+  // From a Tuesday to a Sunday, with the weekend in between.
+  const visit = {
+    kind: "visit",
+    date: "2026-03-03",
+    endsOn: "2026-03-08",
+    note: "Sample client",
+  }
+  const id = await send(visit)
+  const waiting = Object.keys((await month()).waiting).sort()
+  expect([waiting[0], waiting.length, waiting.at(-1)]).toEqual([
+    "2026-03-03",
+    6,
+    "2026-03-08",
+  ])
+  // Another request for any of these days has to wait.
+  for (const other of [
+    { ...times, date: "2026-03-08" },
+    { ...visit, date: "2026-03-01", endsOn: "2026-03-03" },
+  ]) {
+    await expect(send(other)).rejects.toMatchObject({ code: "already_pending" })
+  }
+
+  await approveFully(id)
+  const results = Object.fromEntries(
+    (await month()).days.map(({ date, result }) => [date.slice(8), result])
+  )
+  expect(results).toMatchObject({
+    "03": "visit",
+    "05": "visit",
+    "06": "weekend",
+    "08": "visit",
+  })
+  expect(results["02"]).not.toBe("visit")
+  expect(results["09"]).not.toBe("visit")
+  expect(await getRequest(db, await actor(asker), id, today)).toMatchObject({
+    date: visit.date,
+    endsOn: visit.endsOn,
+    day: null,
+  })
+
+  for (const endsOn of ["2026-03-02", addDays(today, 31)]) {
+    await expect(send({ ...visit, endsOn })).rejects.toMatchObject({
+      code: "invalid",
+      fields: ["endsOn"],
+    })
+  }
+  await expect(send({ ...times, endsOn: "2026-03-05" })).rejects.toMatchObject({
+    code: "invalid",
+  })
+})
+
 it("refuses wrong days and times, and a second request for a day", async () => {
   for (const [change, field] of [
     [{ date: addDays(today, 1) }, "date"],

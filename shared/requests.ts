@@ -52,7 +52,9 @@ export type WorkPlace = Exclude<CorrectionKind, "times">
 export type CorrectionSummary = TeamRequest & {
   kind: "attendance_correction"
   correction: CorrectionKind
+  /** The first day, and the only one for "times". */
   date: string
+  endsOn: string
   /** Such as "09:00". Only for "times". */
   startedAt: string | null
   endedAt: string | null
@@ -107,13 +109,15 @@ export type LeaveDetails = LeaveSummary &
     /** What is left now. Empty for a type without a balance. */
     left: number | null
     canCancel: boolean
+    /** Only for HR, when someone comes back before the last day. */
+    canShorten: boolean
     /** Only for whoever decides: others in the team who are away then. */
     alsoAway?: PersonLink[]
   }
 export type CorrectionDetails = CorrectionSummary &
   TeamDecision & {
     note: string
-    /** What the day is now. Empty for a day that hasn't come. */
+    /** What a single day is now. Empty for a day that hasn't come. */
     day: AttendanceDay | null
   }
 export type RequestDetails =

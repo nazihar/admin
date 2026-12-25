@@ -38,6 +38,7 @@ export function CorrectionFields({
   dayInput,
   readers,
   isForOthers,
+  isOneDay = false,
 }: {
   kind: CorrectionKind
   onKindChange: (kind: CorrectionKind) => void
@@ -54,7 +55,11 @@ export function CorrectionFields({
   /** Who can read the reason besides HR. */
   readers: string
   isForOthers: boolean
+  /** Leaves out the last day, which only work outside the office can have. */
+  isOneDay?: boolean
 }) {
+  const canLast = kind !== "times" && !isOneDay
+
   return (
     <FormSection title="Change">
       <FormField id="kind" label="What should change?">
@@ -77,7 +82,7 @@ export function CorrectionFields({
       </FormField>
       <FormField
         id="date"
-        label="Day"
+        label={canLast ? "First day" : "Day"}
         help={dayHelp}
         problem={
           dayProblem ??
@@ -98,6 +103,26 @@ export function CorrectionFields({
           required
         />
       </FormField>
+      {canLast && (
+        <FormField
+          id="endsOn"
+          label="Last day (optional)"
+          help="Leave it empty for one day."
+          problem={fieldProblem(
+            error,
+            "endsOn",
+            "Choose a day after the first one, but not too far ahead."
+          )}
+        >
+          <Input
+            id="endsOn"
+            name="endsOn"
+            type="date"
+            min={firstDay}
+            max={lastDay}
+          />
+        </FormField>
+      )}
       {kind === "times" && (
         <>
           <FormField id="startedAt" label="Started at">

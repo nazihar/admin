@@ -130,8 +130,8 @@ function CorrectionForm({ code }: { code?: string }) {
           !isWaiting
             ? undefined
             : code
-              ? "A request for this day waits for an answer. Open it from the attendance page."
-              : "You already asked for a change on this day."
+              ? "A request for these days waits for an answer. Open it from the attendance page."
+              : "You already asked for a change on one of these days."
         }
         dayInput={{ defaultValue: date ?? undefined }}
         readers={code ? "This person, their manager" : "Only your manager"}

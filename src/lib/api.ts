@@ -298,7 +298,8 @@ export type NewCorrection = {
   date: string
   note: string
 } & (
-  { kind: "times"; startedAt: string; endedAt: string } | { kind: WorkPlace }
+  | { kind: "times"; startedAt: string; endedAt: string }
+  | { kind: WorkPlace; endsOn?: string }
 )
 
 /** The same as for leave. */
@@ -319,16 +320,21 @@ export function useRequestCorrection(code?: string) {
 
 type RequestAnswer =
   | { type: "withdraw" | "cancel" }
+  | { type: "shorten"; endsOn: string }
   | { type: "decide"; approve: true; evenIfRecordChanged: boolean }
   | { type: "decide"; approve: false; reason: string }
 
 export function useAnswerRequest(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ type, ...decision }: RequestAnswer) => {
-      const path = `/requests/${encodeURIComponent(id)}`
-      if (type !== "decide") await request(`${path}/${type}`, "POST")
-      else await request(`${path}/decision`, "POST", decision)
+    mutationFn: async ({ type, ...details }: RequestAnswer) => {
+      const action = type === "decide" ? "decision" : type
+      const isEmpty = type === "withdraw" || type === "cancel"
+      await request(
+        `/requests/${encodeURIComponent(id)}/${action}`,
+        "POST",
+        isEmpty ? undefined : details
+      )
     },
     // Also after a refusal, which often means someone else answered first.
     onSettled: () => queryClient.invalidateQueries(),

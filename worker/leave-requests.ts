@@ -37,7 +37,12 @@ import { approversOf, canDecideForTeam } from "./approvers"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
-import { emailCancelledLeave, emailEntered, emailNewRequest } from "./emails"
+import {
+  emailCancelledLeave,
+  emailEntered,
+  emailNewRequest,
+  emailShortenedLeave,
+} from "./emails"
 import { parseInput } from "./input"
 import { balanceOf, bringUpToDate } from "./leave-entries"
 import { getLeaveSettings } from "./leave-settings"
@@ -316,7 +321,10 @@ async function addEntries(
   db: Database,
   actor: Actor,
   { id: requestId, employeeId }: { id: string; employeeId: string },
-  { typeId, daysByYear }: typeof leaveRequests.$inferSelect,
+  {
+    typeId,
+    daysByYear,
+  }: Pick<typeof leaveRequests.$inferSelect, "typeId" | "daysByYear">,
   kind: "used" | "returned"
 ) {
   // Holidays that were added later can leave a year without any.
@@ -351,6 +359,37 @@ async function canCancel(
   return canDecideAsHr(db, actor, request.employeeId)
 }
 
+/** Shortening gives days back, so nobody does that for themselves. */
+const canShorten = async (
+  db: Database,
+  actor: Actor,
+  request: { employeeId: string; status: string },
+  leave: { startsOn: string; endsOn: string }
+) =>
+  request.status === "approved" &&
+  leave.startsOn < leave.endsOn &&
+  (await canDecideAsHr(db, actor, request.employeeId))
+
+/** Approved leave to change, for the people who may know about it. */
+async function lockApprovedLeave(
+  db: Database,
+  actor: Actor,
+  requestId: string,
+  today: string
+) {
+  const { request, leave } = await lockLeave(db, requestId)
+  const { employeeId } = request
+  if (
+    employeeId !== actor.employeeId &&
+    !(await canDecideForTeam(db, actor, employeeId, today))
+  ) {
+    throw new Refusal("not_found")
+  }
+  if (request.status !== "approved") throw new Refusal("already_decided")
+  await lockEmployee(db, employeeId)
+  return { request, leave }
+}
+
 export async function cancelLeave(
   db: Database,
   actor: Actor,
@@ -358,21 +397,16 @@ export async function cancelLeave(
   today: string
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    const { request, leave } = await lockLeave(tx, requestId)
-    const isMine = request.employeeId === actor.employeeId
-    const mayDecide = await canDecideForTeam(
+    const { request, leave } = await lockApprovedLeave(
       tx,
       actor,
-      request.employeeId,
+      requestId,
       today
     )
-    if (!isMine && !mayDecide) throw new Refusal("not_found")
-    if (request.status !== "approved") throw new Refusal("already_decided")
     if (!(await canCancel(tx, actor, request, leave.startsOn, today))) {
       throw new Refusal("not_allowed")
     }
 
-    await lockEmployee(tx, request.employeeId)
     await addEntries(tx, actor, request, leave, "returned")
     await tx
       .update(requests)
@@ -380,6 +414,70 @@ export async function cancelLeave(
       .where(eq(requests.id, requestId))
     await log(tx, actor, request.employeeId, "leave.cancelled", { requestId })
     await emailCancelledLeave(tx, today, actor, requestId)
+  })
+}
+
+const shorterLeave = z.strictObject({ endsOn: z.iso.date() })
+
+/** For someone who came back early. The days after it go to the balance. */
+export async function shortenLeave(
+  db: Database,
+  actor: Actor,
+  requestId: string,
+  today: string,
+  input: unknown
+): Promise<void> {
+  const { endsOn } = parseInput(shorterLeave, input)
+  await db.transaction(async (tx) => {
+    const { request, leave } = await lockApprovedLeave(
+      tx,
+      actor,
+      requestId,
+      today
+    )
+    if (!(await canShorten(tx, actor, request, leave))) {
+      throw new Refusal("not_allowed")
+    }
+    if (endsOn < leave.startsOn || endsOn >= leave.endsOn) {
+      throw new Refusal("invalid", ["endsOn"])
+    }
+
+    const settings = await getLeaveSettings(tx)
+    const type = settings.types.find(({ id }) => id === leave.typeId)!
+    const counted = leaveDaysByYear({ ...leave, endsOn }, type.countsDaysOff, {
+      weekend: settings.weekend,
+      holidays: new Set(settings.holidays.map(({ date }) => date)),
+    })
+    // The weekend may have changed since the leave was counted, and that never
+    // makes shorter leave use more days.
+    const before = leave.daysByYear
+    const daysByYear = Object.fromEntries(
+      Object.entries(before).map(([year, days]) => [
+        year,
+        Math.min(days, counted[year] ?? 0),
+      ])
+    )
+    if (sumDays(daysByYear) === 0) throw new Refusal("no_working_days")
+    const returned = Object.fromEntries(
+      Object.entries(before).map(([year, days]) => [
+        year,
+        days - daysByYear[year],
+      ])
+    )
+
+    await addEntries(
+      tx,
+      actor,
+      request,
+      { typeId: leave.typeId, daysByYear: returned },
+      "returned"
+    )
+    await tx
+      .update(leaveRequests)
+      .set({ endsOn, daysByYear })
+      .where(eq(leaveRequests.requestId, requestId))
+    await log(tx, actor, request.employeeId, "leave.shortened", { requestId })
+    await emailShortenedLeave(tx, today, actor, requestId)
   })
 }
 
@@ -555,6 +653,7 @@ export async function getLeaveDetails(
       isMine,
       ...(await decisionDetails(tx, actor, found, request, today)),
       canCancel: await canCancel(tx, actor, request, leave.startsOn, today),
+      canShorten: await canShorten(tx, actor, request, leave),
     }
   })
 }
