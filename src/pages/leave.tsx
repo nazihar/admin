@@ -7,12 +7,13 @@ import { PersonName } from "@/components/person"
 import { buttonVariants } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
-import { employeeLeaveQuery, meQuery } from "@/lib/api"
+import { employeeLeaveQuery, meQuery, useIsHr } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 /** The signed-in person's own leave. */
 export function LeavePage() {
   const { data: me } = useQuery(meQuery)
+  const isHr = useIsHr()
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
@@ -21,6 +22,14 @@ export function LeavePage() {
       ) : me.employee ? (
         <>
           <div className="flex flex-wrap justify-end gap-2">
+            {isHr && (
+              <Link
+                to="/leave/balances"
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                Everyone's balances
+              </Link>
+            )}
             <Link
               to="/leave/calendar"
               className={cn(buttonVariants({ variant: "outline" }))}

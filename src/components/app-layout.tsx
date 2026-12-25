@@ -76,6 +76,7 @@ const otherTitles = [
   ["/tasks/", "Task"],
   ["/equipment/", "Equipment"],
   ["/leave/new", "Request leave"],
+  ["/leave/balances", "Leave balances"],
   ["/leave/calendar", "Leave calendar"],
   ["/attendance/change", "Ask for a change"],
   ["/attendance/report", "Attendance report"],

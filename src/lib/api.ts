@@ -414,10 +414,8 @@ export function useCorrectLeave(code: string) {
         "POST",
         balance
       ),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: employeeLeaveQuery(code).queryKey,
-      }),
+    // The page with everyone's balances shows it too.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["leave"] }),
   })
 }
 
@@ -429,6 +427,13 @@ export const leaveMonthQuery = (month: string) =>
 
 export const getBalanceSheet = () =>
   request<LeaveBalanceSheet>("/leave-balances")
+
+export const balanceSheetQuery = queryOptions({
+  queryKey: ["leave", "balances"],
+  queryFn: getBalanceSheet,
+  // Almost any change to leave or a record can change a balance.
+  staleTime: 0,
+})
 
 /** Checks the balances from a file, and with "save" also saves them. */
 export const importBalances = (list: { people: unknown[]; save: boolean }) =>
