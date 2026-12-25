@@ -12,7 +12,14 @@ const types = [
 it("reads back the template it makes", async () => {
   const rows = balanceRows({
     types,
-    people: [{ number: 7, fullName: "Sample Person", left: { c: 6.5, s: 0 } }],
+    people: [
+      {
+        number: 7,
+        fullName: "Sample Person",
+        department: null,
+        left: { c: 6.5, s: 0 },
+      },
+    ],
   })
   const blob = await makeExcel([{ sheet: "Leave", widths: [], rows }])
   expect(readBalances(await readSheet(blob), types)).toEqual({

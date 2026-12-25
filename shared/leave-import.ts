@@ -1,7 +1,13 @@
-/** What HR needs to fill in the Excel file. */
+/** Everyone who works here, with the days they have left. */
 export type LeaveBalanceSheet = {
   types: { id: string; name: string }[]
-  people: { number: number; fullName: string; left: Record<string, number> }[]
+  people: {
+    number: number
+    fullName: string
+    department: string | null
+    /** By the ID of the leave type. */
+    left: Record<string, number>
+  }[]
 }
 
 export type LeaveImportProblem = {
