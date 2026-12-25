@@ -176,7 +176,7 @@ function WaitingItem({
             {titleOf(request)}, {detailsOf(request)}
           </ItemDescription>
         </ItemContent>
-        <ItemActions className="relative z-10 ml-auto">
+        <ItemActions className="relative z-10 w-full justify-end sm:w-auto">
           <Button
             size="sm"
             className={buttonTones[statuses.refused.tone]}
