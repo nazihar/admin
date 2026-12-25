@@ -119,7 +119,7 @@ function TaskCard({ task }: { task: TaskDetails }) {
                 to={`/employees/${employee.code}`}
                 className="hover:underline"
               >
-                <PersonName name={employee.fullName} />
+                <PersonName name={employee.fullName} code={employee.code} />
               </Link>
             </dd>
           </div>
@@ -127,7 +127,10 @@ function TaskCard({ task }: { task: TaskDetails }) {
             <dt className="text-xs text-muted-foreground">Who does it</dt>
             <dd className="mt-1">
               {task.assignee ? (
-                <PersonName name={task.assignee.fullName} />
+                <PersonName
+                  name={task.assignee.fullName}
+                  code={task.assignee.code}
+                />
               ) : (
                 "HR"
               )}
@@ -143,7 +146,7 @@ function TaskCard({ task }: { task: TaskDetails }) {
                 Done on {formatDay(doneAt)} by
               </dt>
               <dd className="mt-1">
-                {task.doneBy && <PersonName name={task.doneBy} />}
+                {task.doneBy && <PersonName name={task.doneBy} code={null} />}
               </dd>
             </div>
           )}

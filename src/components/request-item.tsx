@@ -10,6 +10,7 @@ export function RequestItem({ request }: { request: RequestSummary }) {
   return (
     <PersonItem
       name={employee.fullName}
+      code={employee.code}
       to={`/requests/${id}`}
       description={
         request.kind === "leave"

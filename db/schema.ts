@@ -173,6 +173,14 @@ export const emergencyContacts = pgTable(
 
 // Dated history: a change adds a row and leaves the old one in place.
 
+/** Small pictures, made in the browser. A new photo gets a new id. */
+export const employeePhotos = pgTable("employee_photos", {
+  employeeId: employeeId().primaryKey(),
+  id: uuid().notNull().unique().defaultRandom(),
+  photo: bytea().notNull(),
+  createdAt: createdAt(),
+})
+
 export const jobHistory = pgTable(
   "job_history",
   {

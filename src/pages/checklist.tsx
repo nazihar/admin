@@ -110,7 +110,7 @@ function Summary({ checklist }: { checklist: Checklist }) {
       <CardHeader className="border-b">
         <CardTitle>
           <Link to={`/employees/${employee.code}`} className="hover:underline">
-            <PersonName name={employee.fullName} />
+            <PersonName name={employee.fullName} code={employee.code} />
           </Link>
         </CardTitle>
         <CardDescription>
@@ -193,7 +193,10 @@ function TaskItem({
           <ItemDescription>By {formatDate(task.dueOn)}</ItemDescription>
           <div className="text-sm text-muted-foreground">
             {task.assignee ? (
-              <PersonName name={task.assignee.fullName} />
+              <PersonName
+                name={task.assignee.fullName}
+                code={task.assignee.code}
+              />
             ) : (
               "HR"
             )}

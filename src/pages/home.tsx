@@ -193,6 +193,7 @@ function UpcomingItem({ entry }: { entry: UpcomingDate }) {
   return (
     <PersonItem
       name={employee.fullName}
+      code={employee.code}
       to={`/employees/${employee.code}`}
       description={`${upcomingLabels[kind]}, ${formatDate(date)}`}
       badge={
@@ -234,6 +235,7 @@ function IncompleteRecords({
         <PersonItem
           key={employee.code}
           name={employee.fullName}
+          code={employee.code}
           to={`/employees/${employee.code}`}
           description={names(missing)}
         />

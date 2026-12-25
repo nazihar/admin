@@ -41,6 +41,7 @@ export function EquipmentPage() {
                 <PersonItem
                   key={id}
                   name={person.fullName}
+                  code={person.code}
                   to={`/employees/${person.code}`}
                   description={
                     <>

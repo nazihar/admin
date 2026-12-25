@@ -127,7 +127,7 @@ function LoginCard({ user }: { user: UserEntry }) {
     <Card>
       <CardHeader className="border-b">
         <CardTitle>
-          <PersonName name={user.name} />
+          <PersonName name={user.name} code={user.code} />
         </CardTitle>
         <CardAction>
           <StatusBadge status={user.login} />

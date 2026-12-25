@@ -339,7 +339,10 @@ function ReturnForm({ equipment }: { equipment: EquipmentDetails }) {
       <FormSection title={equipment.name}>
         {equipment.holder && (
           <p className="text-sm sm:col-span-2">
-            <PersonName name={equipment.holder.fullName} />
+            <PersonName
+              name={equipment.holder.fullName}
+              code={equipment.holder.code}
+            />
           </p>
         )}
         <DateField label="Returned on" error={error} />

@@ -14,6 +14,7 @@ import {
 } from "@/components/hr-forms"
 import { JobFields, readJobFields } from "@/components/job-fields"
 import { LoadProblem } from "@/components/load-problem"
+import { PhotoForm } from "@/components/photo-form"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -69,6 +70,7 @@ const otherForms: Record<
   string,
   { title: string; Form: (props: FormProps) => ReactNode }
 > = {
+  photo: { title: "Photo", Form: PhotoForm },
   "emergency-contacts": {
     title: "Emergency contacts",
     Form: EmergencyContactsForm,

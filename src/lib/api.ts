@@ -66,6 +66,7 @@ import {
   type PunchesAdded,
   type UnknownNumbers,
 } from "../../shared/punches"
+import type { Photos } from "../../shared/photos"
 import type { RequestDetails, RequestLists } from "../../shared/requests"
 import type { SuggestSection } from "../../shared/suggestions"
 import type {
@@ -101,11 +102,26 @@ async function request<T>(
   method = "GET",
   body?: unknown
 ): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  return answerOf<T>(
+    await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  )
+}
+
+/** Sends the picture itself, or removes the one that is there. */
+const sendPhoto = async (path: string, photo: Blob | null) =>
+  answerOf<void>(
+    await fetch(`/api${path}`, {
+      method: photo ? "PUT" : "DELETE",
+      headers: photo ? { "Content-Type": "image/jpeg" } : {},
+      body: photo,
+    })
+  )
+
+async function answerOf<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T
   if (response.ok) return (await response.json()) as T
   if (response.status >= 500) throw new Error("The server had a problem")
@@ -169,6 +185,13 @@ function useSessionChange<T>(change: (input: T) => Promise<void>) {
     onSuccess: () => queryClient.clear(),
   })
 }
+
+/** Which photo each person has. Loading it also gives a pass to open them. */
+export const photosQuery = queryOptions({
+  queryKey: ["photos"],
+  queryFn: () => request<Photos>("/photos"),
+  staleTime: 6 * 60 * 60 * 1000,
+})
 
 export const meQuery = queryOptions({
   queryKey: ["me"],
@@ -798,6 +821,7 @@ type AttendanceSetupChange = {
 type RecordChange =
   | { type: "part"; part: EditablePart; changes: Record<string, unknown> }
   | { type: "officialIds"; changes: OfficialIdChanges }
+  | { type: "photo"; photo: Blob | null }
   | { type: "emergencyContacts"; contacts: EmergencyContact[] }
   | { type: "customFields"; answers: Record<string, unknown> }
   | { type: "background"; background: Background }
@@ -821,6 +845,9 @@ export function useChangeRecord(code: string) {
           return request(`${path}/${change.part}`, "PATCH", change.changes)
         case "officialIds":
           await request(`${path}/officialIds`, "PATCH", change.changes)
+          break
+        case "photo":
+          await sendPhoto(`${path}/photo`, change.photo)
           break
         case "emergencyContacts":
           await request(`${path}/emergency-contacts`, "PUT", change.contacts)

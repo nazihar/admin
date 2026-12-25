@@ -83,7 +83,7 @@ function Entry({ entry }: { entry: ActivityEntry }) {
   return (
     <li className="flex flex-col gap-1 text-sm">
       <div className="flex flex-wrap items-center gap-x-2">
-        {actor ? <PersonName name={actor} /> : "The system"}
+        {actor ? <PersonName name={actor} code={null} /> : "The system"}
         <time dateTime={at} className="text-xs text-muted-foreground">
           {formatMoment(at)}
         </time>
@@ -96,7 +96,7 @@ function Entry({ entry }: { entry: ActivityEntry }) {
             to={`/employees/${employee.code}`}
             className="text-foreground hover:underline"
           >
-            <PersonName name={employee.fullName} />
+            <PersonName name={employee.fullName} code={employee.code} />
           </Link>
         </p>
       )}

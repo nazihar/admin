@@ -86,6 +86,7 @@ export function AttendanceReportPage() {
             <PersonItem
               key={person.employee.code}
               name={person.employee.fullName}
+              code={person.employee.code}
               to={`/employees/${person.employee.code}/attendance`}
               description={describeTotals(person)}
             />

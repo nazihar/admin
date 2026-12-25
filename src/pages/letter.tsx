@@ -58,7 +58,7 @@ function Letter({ letter }: { letter: LetterDetails }) {
           <CardHeader className="border-b">
             <CardTitle>{title}</CardTitle>
             <CardDescription>
-              <PersonName name={employee.fullName} />
+              <PersonName name={employee.fullName} code={employee.code} />
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 text-sm">
@@ -67,7 +67,7 @@ function Letter({ letter }: { letter: LetterDetails }) {
               <p className="mb-1 text-xs text-muted-foreground">
                 Written on {formatDay(writtenAt)} by
               </p>
-              <PersonName name={writtenBy} />
+              <PersonName name={writtenBy} code={null} />
             </div>
           </CardContent>
           <CardFooter className="flex-wrap justify-end gap-2">

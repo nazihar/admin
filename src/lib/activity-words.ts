@@ -90,6 +90,7 @@ const names: Record<string, string> = {
   ...officialIdLabels,
   ...roleLabels,
   work: "Work details",
+  photo: "Photo",
   left: "People who have left",
   ...suggestSectionLabels,
   ...backgroundLabels,

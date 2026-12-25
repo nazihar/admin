@@ -43,6 +43,7 @@ export function ChecklistsPage() {
             <PersonItem
               key={`${employee.code} ${kind}`}
               name={employee.fullName}
+              code={employee.code}
               to={`/checklists/new?${new URLSearchParams({ person: employee.code, kind, date })}`}
               description={`${checklistKindLabels[kind]}, ${formatDate(date)}`}
             />
@@ -66,6 +67,7 @@ function ChecklistItem({ checklist }: { checklist: ChecklistSummary }) {
   return (
     <PersonItem
       name={employee.fullName}
+      code={employee.code}
       to={`/checklists/${id}`}
       description={
         <>

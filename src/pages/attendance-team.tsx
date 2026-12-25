@@ -108,6 +108,7 @@ export function AttendanceTeamPage() {
             <PersonItem
               key={employee.code}
               name={employee.fullName}
+              code={employee.code}
               to={`/employees/${employee.code}/attendance`}
               description={describeDay(day)}
               badge={<StatusBadge status={statusOf(day)} />}

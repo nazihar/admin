@@ -12,6 +12,7 @@ export function WaitingTaskItem({ task }: { task: WaitingTask }) {
   return (
     <PersonItem
       name={employee.fullName}
+      code={employee.code}
       to={`/tasks/${id}`}
       description={
         <>
