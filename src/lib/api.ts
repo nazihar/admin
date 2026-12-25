@@ -268,11 +268,16 @@ export const requestQuery = (id: string) =>
     staleTime: 0,
   })
 
-export function useSuggestChange(section: SuggestSection) {
+/** With the ID of a request that waits, the new values take its place. */
+export function useSuggestChange(section: SuggestSection, replaces?: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (changes: Record<string, unknown>) =>
-      request<{ id: string }>(`/requests/${section}`, "POST", changes),
+      request<{ id: string }>(
+        `/requests/${section}${replaces ? `?replaces=${replaces}` : ""}`,
+        "POST",
+        changes
+      ),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: requestsQuery.queryKey }),
   })
@@ -741,6 +746,18 @@ export function useRemoveLetter(id: string, code: string) {
     mutationFn: () => request<void>(`/letters/${id}`, "DELETE"),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: employeeQuery(code).queryKey }),
+  })
+}
+
+/** Only for a record that was added by mistake. */
+export function useDeleteRecord(code: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<void>(recordPath(code), "DELETE"),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: employeeQuery(code).queryKey })
+      return queryClient.invalidateQueries({ refetchType: "none" })
+    },
   })
 }
 

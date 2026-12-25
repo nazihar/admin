@@ -141,7 +141,7 @@ describe("a record", () => {
       "equipment",
     ].sort()
     expect(await sectionsFor(hr, "NZ-0003")).toEqual(
-      [...all, "hrNotes", "letters", "attendanceSetup"].sort()
+      [...all, "hrNotes", "letters", "attendanceSetup", "canDelete"].sort()
     )
     expect(await sectionsFor(teamMember, "NZ-0003")).toEqual(all)
     expect(await sectionsFor(manager, "NZ-0003")).toEqual(

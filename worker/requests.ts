@@ -75,7 +75,9 @@ export async function suggestChange(
   actor: Actor,
   section: string,
   input: unknown,
-  today: string
+  today: string,
+  /** Their own request that waits, when these are its corrected values. */
+  replaces?: string
 ): Promise<string> {
   const { employeeId } = actor
   if (
@@ -89,6 +91,8 @@ export async function suggestChange(
   const values = parseInput<Values>(suggestedChanges[section], input)
 
   return db.transaction(async (tx) => {
+    // HR may be looking at the old values, so those can't be approved anymore.
+    if (replaces) await withdraw(tx, actor, replaces, section)
     const existing = await currentValues(
       tx,
       section,
@@ -134,24 +138,35 @@ export async function withdrawRequest(
   actor: Actor,
   requestId: string
 ): Promise<void> {
-  await db.transaction(async (tx) => {
-    const request = await lockRequest(tx, requestId)
-    // Say "not found" so that nobody learns about other people's requests.
-    if (request.employeeId !== actor.employeeId) {
-      throw new Refusal("not_found")
-    }
-    if (request.status !== "pending") throw new Refusal("already_decided")
+  await db.transaction((tx) => withdraw(tx, actor, requestId))
+}
 
-    await tx
-      .update(requests)
-      .set({ status: "withdrawn" })
-      .where(eq(requests.id, requestId))
-    await tx.insert(activityLog).values({
-      actorId: actor.userId,
-      action: "request.withdrawn",
-      employeeId: request.employeeId,
-      details: { requestId },
-    })
+async function withdraw(
+  db: Database,
+  actor: Actor,
+  requestId: string,
+  /** Only a request about this part of the record. */
+  section?: SuggestSection
+): Promise<void> {
+  const request = await lockRequest(db, requestId)
+  // Say "not found" so that nobody learns about other people's requests.
+  if (
+    request.employeeId !== actor.employeeId ||
+    (section && request.section !== section)
+  ) {
+    throw new Refusal("not_found")
+  }
+  if (request.status !== "pending") throw new Refusal("already_decided")
+
+  await db
+    .update(requests)
+    .set({ status: "withdrawn" })
+    .where(eq(requests.id, requestId))
+  await db.insert(activityLog).values({
+    actorId: actor.userId,
+    action: "request.withdrawn",
+    employeeId: request.employeeId,
+    details: { requestId },
   })
 }
 

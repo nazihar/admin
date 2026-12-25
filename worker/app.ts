@@ -7,6 +7,7 @@ import { secureHeaders } from "hono/secure-headers"
 import { z } from "zod"
 
 import { refusalStatus, type RefusalBody } from "../shared/refusals"
+import { deleteRecord } from "./delete-record"
 import { getActivity, listActivityPeople } from "./activity"
 import { findActor, requireHr, requireHrOrAdmin, type Actor } from "./actor"
 import {
@@ -395,6 +396,11 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.body(null, 204)
   })
 
+  app.delete("/employees/:code", async (c) => {
+    await deleteRecord(editing(c))
+    return c.body(null, 204)
+  })
+
   app.delete("/employees/:code/photo", async (c) => {
     await savePhoto(editing(c), null)
     return c.body(null, 204)
@@ -752,12 +758,14 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.post("/requests/:section", async (c) => {
     const { db, actor } = c.var
     const section = c.req.param("section")
+    const replaces = parseInput(z.uuid().optional(), c.req.query("replaces"))
     const id = await suggestChange(
       db,
       actor,
       section,
       await input(c),
-      c.var.today
+      c.var.today,
+      replaces
     )
     sendEmails(c)
     return c.json({ id }, 201)

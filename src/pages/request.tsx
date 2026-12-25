@@ -18,7 +18,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardAction,
@@ -53,6 +53,7 @@ import { readText } from "@/lib/record-form"
 import { answerProblem, titleOf } from "@/lib/request-words"
 import { formatClock } from "@/lib/shifts"
 import { buttonTones, requestStatus, statuses } from "@/lib/status"
+import { cn } from "@/lib/utils"
 import { addDays } from "../../shared/leave-days"
 import { officeToday } from "../../shared/today"
 import type {
@@ -362,13 +363,23 @@ function RequestCard({ request }: { request: RequestDetails }) {
               )}
             </>
           ) : (
-            <Button
-              variant="outline"
-              disabled={isPending}
-              onClick={() => mutate({ type: "withdraw" })}
-            >
-              Withdraw request
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                disabled={isPending}
+                onClick={() => mutate({ type: "withdraw" })}
+              >
+                Withdraw request
+              </Button>
+              {request.kind === "profile_change" && (
+                <Link
+                  to={`/employees/${employee.code}/edit/${request.section}`}
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  Change it
+                </Link>
+              )}
+            </>
           )}
         </CardFooter>
       )}

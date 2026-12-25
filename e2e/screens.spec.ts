@@ -186,6 +186,16 @@ test("adding an employee", async ({ page, baseURL }, testInfo) => {
   await expect(
     page.getByRole("listitem").filter({ hasText: "Jamal Tryout" })
   ).toContainText("Invited")
+
+  // Nothing happened to this person yet, so the record can go again.
+  await page.context().clearCookies({ name: "sample-person" })
+  await page.goto(`/employees/NZ-${number}?tab=job`)
+  await page.getByRole("button", { name: "Delete", exact: true }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Delete record" }).click()
+  await expect(page).toHaveURL("/employees")
+  await page.getByLabel("Search employees").fill(number)
+  await expect(page.getByText("Jamal Tryout")).toHaveCount(0)
 })
 
 test("editing a record", async ({ page }, testInfo) => {
@@ -310,9 +320,29 @@ test("suggesting a change, and HR deciding", async ({
   await page
     .getByRole("link", { name: "Suggest a change: Personal details" })
     .click()
+  await page.getByLabel("Spouse's name").fill("Sample Spose")
+  await page.getByRole("button", { name: "Send to HR" }).click()
+  await expect(page).toHaveURL(/\/requests\/.+/)
+  await expect(page.getByText("Waiting")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  // A mistake can still be corrected while it waits.
+  await page.getByRole("link", { name: "Change it" }).click()
+  await expect(page.getByLabel("Spouse's name")).toHaveValue("Sample Spose")
+  await expectNoSidewaysScroll(page)
+  // Taking everything back withdraws it.
+  await page.getByLabel("Spouse's name").fill("")
+  await page.getByRole("button", { name: "Send to HR" }).click()
+  await expect(page.getByText("Withdrawn", { exact: true })).toBeVisible()
+
+  await page.goto(`/employees/NZ-000${number}/edit/personal`)
+  await page.getByLabel("Spouse's name").fill("Sample Spose")
+  await page.getByRole("button", { name: "Send to HR" }).click()
+  await page.getByRole("link", { name: "Change it" }).click()
   await page.getByLabel("Spouse's name").fill("Sample Spouse")
   await page.getByRole("button", { name: "Send to HR" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
+  await expect(page.getByText("Sample Spouse")).toBeVisible()
   await expect(page.getByText("Waiting")).toBeVisible()
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0)
   const address = page.url()
