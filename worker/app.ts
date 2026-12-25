@@ -846,6 +846,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.patch("/users/:id", async (c) => {
     const id = parseInput(z.uuid(), c.req.param("id"))
     await changeUser(c.var, id, await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 

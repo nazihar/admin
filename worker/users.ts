@@ -244,7 +244,7 @@ export async function changeLoginEmail(
 
 /** The ID is the one from listUsers. */
 export async function changeUser(
-  { db, actor }: Context,
+  { db, actor, today }: Context,
   id: string,
   input: unknown
 ): Promise<void> {
@@ -271,6 +271,10 @@ export async function changeUser(
         .set({ disabledAt: change.disabled ? new Date() : null })
         .where(eq(users.id, user.id))
       await log(change.disabled ? "user.disabled" : "user.enabled")
+      // Nobody is told about an address while the login is off.
+      if (!change.disabled && !user.authUserId && user.employeeId) {
+        await emailInvitations(tx, today, [user.employeeId])
+      }
     }
 
     if (change.roles) {
