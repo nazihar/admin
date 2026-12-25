@@ -63,7 +63,7 @@ it("is for admins only", async () => {
 it("names what was looked at, but not what a status became", async () => {
   const { entries } = await page()
   expect(entries[0]).toMatchObject({
-    actor: "Ayesha Sample",
+    actor: { name: "Ayesha Sample", code: "NZ-0001" },
     action: "official_id.revealed",
     employee: { code: "NZ-0001" },
     about: ["nid"],

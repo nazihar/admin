@@ -33,6 +33,7 @@ import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
+import { userName } from "./user-name"
 
 const body = z.string().trim().min(1).max(20_000)
 const newTemplate = z.strictObject({
@@ -259,8 +260,7 @@ export async function getLetter(
       body: letters.body,
       employee: { code: employees.code, fullName: employees.fullName },
       createdAt: letters.createdAt,
-      writerName: writer.fullName,
-      writerEmail: users.email,
+      writtenBy: userName(writer),
       employeeId: letters.employeeId,
     })
     .from(letters)
@@ -270,12 +270,11 @@ export async function getLetter(
     .where(mayOpen(actor, id))
   if (!row) throw new Refusal("not_found")
 
-  const { createdAt, writerName, writerEmail, employeeId, ...letter } = row
+  const { createdAt, employeeId, ...letter } = row
   await log(db, actor, employeeId, "letter.viewed", { letterId: id })
   return {
     ...letter,
     writtenAt: createdAt.toISOString(),
-    writtenBy: writerName ?? writerEmail,
   }
 }
 

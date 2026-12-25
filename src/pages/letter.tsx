@@ -67,7 +67,7 @@ function Letter({ letter }: { letter: LetterDetails }) {
               <p className="mb-1 text-xs text-muted-foreground">
                 Written on {formatDay(writtenAt)} by
               </p>
-              <PersonName name={writtenBy} code={null} />
+              <PersonName {...writtenBy} />
             </div>
           </CardContent>
           <CardFooter className="flex-wrap justify-end gap-2">

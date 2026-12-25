@@ -294,9 +294,7 @@ function RequestCard({ request }: { request: RequestDetails }) {
               {statuses[status === "cancelled" ? "approved" : status].label} on{" "}
               {formatDay(decidedAt)} by
             </span>
-            {request.decidedBy && (
-              <PersonName name={request.decidedBy} code={null} />
-            )}
+            {request.decidedBy && <PersonName {...request.decidedBy} />}
             {request.reason && (
               <p className="break-words whitespace-pre-line">
                 {request.reason}

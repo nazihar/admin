@@ -5,6 +5,9 @@ export const roles = ["hr", "admin"] as const satisfies readonly Role[]
 export const loginStates = ["active", "invited", "disabled", "none"] as const
 export type LoginState = (typeof loginStates)[number]
 
+/** Someone who did something. An admin who is not an employee has no ID. */
+export type UserName = { name: string; code: string | null }
+
 /** Someone who has a login, or an employee who could get one. */
 export type UserEntry = {
   /** The employee's ID, or the login's for an admin who is not an employee. */

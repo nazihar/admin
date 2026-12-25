@@ -142,7 +142,7 @@ it("tells HR when the record changed after the request was sent", async () => {
   ).toBe(204)
   expect(await details(employee, id)).toMatchObject({
     status: "approved",
-    decidedBy: "Ayesha Sample",
+    decidedBy: { name: "Ayesha Sample", code: "NZ-0001" },
   })
   expect((await lists(hr)).decided.map((r) => r.id)).toEqual([id])
 })
@@ -171,7 +171,7 @@ it("sends HR's own request to another HR person or an admin", async () => {
   expect(await details(hr, id)).toMatchObject({
     status: "refused",
     reason: "Please check it",
-    decidedBy: "Farid Specimen",
+    decidedBy: { name: "Farid Specimen", code: "NZ-0006" },
   })
 })
 

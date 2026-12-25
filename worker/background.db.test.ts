@@ -142,7 +142,7 @@ describe("HR notes", () => {
     expect(entry).toMatchObject({ action: "hr_note.added", details: {} })
 
     expect((await record(hr)).hrNotes).toMatchObject([
-      { ...note, author: "Ayesha Sample" },
+      { ...note, author: { name: "Ayesha Sample", code: "NZ-0001" } },
     ])
     for (const person of others) {
       expect(await record(person)).not.toHaveProperty("hrNotes")

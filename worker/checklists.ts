@@ -18,6 +18,7 @@ import {
   type TaskDetails,
   type WaitingTask,
 } from "../shared/checklists"
+import type { UserName } from "../shared/users"
 import { addDays } from "../shared/leave-days"
 import { requireHr, type Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
@@ -27,6 +28,7 @@ import { getHeldEquipment } from "./equipment"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 import { findPerson, taskText } from "./usual-tasks"
+import { nameOrNull, userName } from "./user-name"
 
 type Context = { db: Database; actor: Actor; today: string }
 
@@ -150,21 +152,19 @@ const taskColumns = {
   dueOn: checklistTasks.dueOn,
   assignee: { code: assignee.code, fullName: assignee.fullName },
   doneAt: checklistTasks.doneAt,
-  doneByName: doer.fullName,
-  doneByEmail: users.email,
+  doneBy: userName(doer),
 }
 
 function toTask<
   T extends {
     doneAt: Date | null
-    doneByName: string | null
-    doneByEmail: string | null
+    doneBy: UserName
   },
->({ doneAt, doneByName, doneByEmail, ...task }: T) {
+>({ doneAt, doneBy, ...task }: T) {
   return {
     ...task,
     doneAt: doneAt?.toISOString() ?? null,
-    doneBy: doneByName ?? doneByEmail,
+    doneBy: nameOrNull(doneBy),
   }
 }
 

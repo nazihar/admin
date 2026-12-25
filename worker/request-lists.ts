@@ -27,6 +27,7 @@ import type {
   RequestSummary,
 } from "../shared/requests"
 import type { SuggestedValue } from "../shared/suggestions"
+import type { UserName } from "../shared/users"
 import type { Actor } from "./actor"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
@@ -41,6 +42,7 @@ import {
   kindOfRequest,
 } from "./requests"
 import { isSameValue } from "./same-value"
+import { nameOrNull, userName } from "./user-name"
 
 const shownHistory = 50
 
@@ -220,7 +222,7 @@ export async function getRequest(
     )
     return {
       ...details,
-      decidedBy: decidedByUser && (await nameOfUser(db, decidedByUser)),
+      decidedBy: decidedByUser ? await nameOfUser(db, decidedByUser) : null,
     }
   }
 
@@ -232,8 +234,7 @@ export async function getRequest(
       before: requests.before,
       after: requests.after,
       reason: requests.reason,
-      deciderName: decider.fullName,
-      deciderEmail: users.email,
+      decidedBy: userName(decider),
     })
     .from(requests)
     .innerJoin(employees, eq(employees.id, requests.employeeId))
@@ -279,17 +280,17 @@ export async function getRequest(
         : { now: shown(now[field]) }),
     })),
     reason: row.reason,
-    decidedBy: row.deciderName ?? row.deciderEmail,
+    decidedBy: nameOrNull(row.decidedBy),
     isMine,
     canDecide: isPending && mayDecide,
   }
 }
 
-async function nameOfUser(db: Database, userId: string): Promise<string> {
+async function nameOfUser(db: Database, userId: string): Promise<UserName> {
   const [user] = await db
-    .select({ name: employees.fullName, email: users.email })
+    .select(userName(employees))
     .from(users)
     .leftJoin(employees, eq(employees.id, users.employeeId))
     .where(eq(users.id, userId))
-  return user.name ?? user.email
+  return user
 }

@@ -144,7 +144,7 @@ it("saves a letter, logs each view, and removes it", async () => {
   expect(opened).toMatchObject({
     ...letter,
     employee: { code: "NZ-0003" },
-    writtenBy: "Ayesha Sample",
+    writtenBy: { name: "Ayesha Sample", code: "NZ-0001" },
   })
   expect(await lastAction()).toMatchObject({ action: "letter.viewed" })
 

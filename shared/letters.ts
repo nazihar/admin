@@ -1,3 +1,4 @@
+import type { UserName } from "./users"
 import type { PersonLink } from "./employees"
 
 /** What the tool can fill in by itself. A template writes it as [Full name]. */
@@ -51,5 +52,5 @@ export type LetterDetails = LetterText & {
   id: string
   employee: PersonLink
   writtenAt: string
-  writtenBy: string
+  writtenBy: UserName
 }

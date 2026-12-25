@@ -103,7 +103,7 @@ it("logs each export and tells admins", async () => {
   })
 
   expect((await homeOf(admin)).exports?.[0]).toMatchObject({
-    name: "Ayesha Sample",
+    person: { name: "Ayesha Sample", code: "NZ-0001" },
   })
   expect(await homeOf(hr)).not.toHaveProperty("exports")
 })

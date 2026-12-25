@@ -1,3 +1,4 @@
+import type { UserName } from "./users"
 import type { PersonLink } from "./employees"
 import type { LimitName } from "./limits"
 import type { Away } from "./leave-calendar"
@@ -32,9 +33,9 @@ export type Home = {
   /** HR only: people who changed their own emergency contacts lately. */
   contactChanges?: { employee: PersonLink; changedAt: string }[]
   /** Admins only: exports to Excel by other people lately. */
-  exports?: { id: number; name: string; exportedAt: string }[]
+  exports?: { id: number; person: UserName; exportedAt: string }[]
   /** Admins only: other people who showed many ID numbers within an hour. */
-  manyReveals?: { userId: string; name: string; count: number; at: string }[]
+  manyReveals?: { person: UserName; count: number; at: string }[]
   /** Admins only: a nightly backup was missed. Empty if there never was one. */
   missedBackup?: { lastAt: string | null }
   /** Admins only: free limits that are at least 70% used. */

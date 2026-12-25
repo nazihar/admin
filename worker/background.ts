@@ -21,6 +21,7 @@ import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
+import { userName } from "./user-name"
 
 export async function getBackground(
   db: Database,
@@ -176,8 +177,7 @@ export async function getHrNotes(
     .select({
       id: hrNotes.id,
       note: hrNotes.note,
-      authorName: employees.fullName,
-      authorEmail: users.email,
+      author: userName(employees),
       createdAt: hrNotes.createdAt,
     })
     .from(hrNotes)
@@ -185,10 +185,8 @@ export async function getHrNotes(
     .leftJoin(employees, eq(employees.id, users.employeeId))
     .where(eq(hrNotes.employeeId, employeeId))
     .orderBy(desc(hrNotes.createdAt))
-  return rows.map(({ id, note, authorName, authorEmail, createdAt }) => ({
-    id,
-    note,
-    author: authorName ?? authorEmail,
+  return rows.map(({ createdAt, ...note }) => ({
+    ...note,
     writtenAt: createdAt.toISOString(),
   }))
 }

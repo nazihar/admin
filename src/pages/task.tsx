@@ -146,7 +146,7 @@ function TaskCard({ task }: { task: TaskDetails }) {
                 Done on {formatDay(doneAt)} by
               </dt>
               <dd className="mt-1">
-                {task.doneBy && <PersonName name={task.doneBy} code={null} />}
+                {task.doneBy && <PersonName {...task.doneBy} />}
               </dd>
             </div>
           )}

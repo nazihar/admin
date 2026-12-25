@@ -21,6 +21,7 @@ import type { Database } from "./database"
 import { findAway } from "./leave-calendar"
 import { getUsage } from "./usage"
 import { busiestHour, manyReveals } from "./reveals"
+import { userName } from "./user-name"
 
 const daysAhead = 30
 const daysOfNews = 7
@@ -102,8 +103,7 @@ async function recentExports(db: Database, actor: Actor) {
   const rows = await db
     .select({
       id: activityLog.id,
-      name: employees.fullName,
-      email: users.email,
+      person: userName(employees),
       at: activityLog.at,
     })
     .from(activityLog)
@@ -117,9 +117,9 @@ async function recentExports(db: Database, actor: Actor) {
       )
     )
     .orderBy(desc(activityLog.id))
-  return rows.map(({ id, name, email, at }) => ({
+  return rows.map(({ id, person, at }) => ({
     id,
-    name: name ?? email,
+    person,
     exportedAt: at.toISOString(),
   }))
 }
@@ -129,8 +129,7 @@ async function peopleWithManyReveals(db: Database, actor: Actor) {
   const rows = await db
     .select({
       userId: users.id,
-      name: employees.fullName,
-      email: users.email,
+      person: userName(employees),
       at: activityLog.at,
       number: sql<string>`${activityLog.employeeId} || ':' || (${activityLog.details}->>'field')`,
     })
@@ -152,12 +151,11 @@ async function peopleWithManyReveals(db: Database, actor: Actor) {
     else byUser.set(row.userId, [row])
   }
   return [...byUser.values()]
-    .map((reveals) => ({ person: reveals[0], ...busiestHour(reveals) }))
+    .map((reveals) => ({ person: reveals[0].person, ...busiestHour(reveals) }))
     .filter(({ count }) => count >= manyReveals)
     .sort((one, other) => other.at.getTime() - one.at.getTime())
     .map(({ person, count, at }) => ({
-      userId: person.userId,
-      name: person.name ?? person.email,
+      person,
       count,
       at: at.toISOString(),
     }))

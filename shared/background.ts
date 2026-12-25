@@ -1,3 +1,4 @@
+import type { UserName } from "./users"
 import { z } from "zod"
 
 import { optionalText } from "./profile"
@@ -50,6 +51,6 @@ export type Consent = NewConsent & { id: string; withdrawnOn: string | null }
 export type HrNote = {
   id: string
   note: string
-  author: string
+  author: UserName
   writtenAt: string
 }
