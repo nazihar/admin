@@ -1,4 +1,4 @@
-import { and, between, desc, eq, type SQL } from "drizzle-orm"
+import { and, asc, between, desc, eq, inArray, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -11,7 +11,7 @@ import { daysToCorrect, daysToEnter } from "../shared/attendance"
 import { addDays } from "../shared/leave-days"
 import type { CorrectionSummary } from "../shared/requests"
 import { officeToday } from "../shared/today"
-import type { Actor } from "./actor"
+import { requireHr, type Actor } from "./actor"
 import { approversOf, canDecideForTeam } from "./approvers"
 import { findDays } from "./attendance"
 import { getAttendanceSettings } from "./attendance-settings"
@@ -74,6 +74,29 @@ export async function waitingCorrections(
   return Object.fromEntries(rows.map(({ date, id }) => [date, id]))
 }
 
+/** Who of these people has a pending request for a day. */
+export async function peopleWaiting(
+  db: Database,
+  employeeIds: string[],
+  date: string
+): Promise<Set<string>> {
+  const rows = await db
+    .select({ employeeId: requests.employeeId })
+    .from(requests)
+    .innerJoin(
+      attendanceCorrections,
+      eq(attendanceCorrections.requestId, requests.id)
+    )
+    .where(
+      and(
+        inArray(requests.employeeId, employeeIds),
+        eq(requests.status, "pending"),
+        eq(attendanceCorrections.date, date)
+      )
+    )
+  return new Set(rows.map(({ employeeId }) => employeeId))
+}
+
 export async function requestCorrection(
   db: Database,
   actor: Actor,
@@ -128,6 +151,79 @@ export async function enterCorrection(
     })
     await emailEntered(tx, today, actor, requestId)
     return requestId
+  })
+}
+
+const teamCorrection = z.strictObject({
+  codes: z.array(z.string()).min(1).max(1000),
+  correction: newCorrection,
+})
+
+/**
+ * The same correction for many people, such as when the device was off. It sends
+ * no emails, because they would use up the free ones. People see it in the app.
+ */
+export async function enterTeamCorrection(
+  db: Database,
+  actor: Actor,
+  today: string,
+  input: unknown
+): Promise<void> {
+  requireHr(actor)
+  const { codes, correction } = parseInput(teamCorrection, input)
+  const { date } = correction
+  if (date > today) throw new Refusal("invalid", ["date"])
+
+  await db.transaction(async (tx) => {
+    // In the same order each time, so that two of these can't block each other.
+    const people = await tx
+      .select()
+      .from(employees)
+      .where(inArray(employees.code, codes))
+      .orderBy(asc(employees.id))
+      .for("update")
+    if (people.length !== new Set(codes).size) {
+      throw new Refusal("invalid", ["codes"])
+    }
+    if (people.some(({ id }) => id === actor.employeeId)) {
+      throw new Refusal("not_allowed")
+    }
+    const { startsOn } = await getAttendanceSettings(tx)
+    if (
+      date < startsOn ||
+      date < addDays(today, -daysToEnter) ||
+      people.some(({ joiningDate }) => date < joiningDate)
+    ) {
+      throw new Refusal("invalid", ["date"])
+    }
+    const ids = people.map(({ id }) => id)
+    if ((await peopleWaiting(tx, ids, date)).size > 0) {
+      throw new Refusal("already_pending", ["codes"])
+    }
+
+    const saved = await tx
+      .insert(requests)
+      .values(
+        ids.map((employeeId) => ({
+          kind: "attendance_correction" as const,
+          employeeId,
+          before: {},
+          after: {},
+          ...enteredBy(actor),
+        }))
+      )
+      .returning({ requestId: requests.id, employeeId: requests.employeeId })
+    await tx
+      .insert(attendanceCorrections)
+      .values(saved.map(({ requestId }) => ({ requestId, ...correction })))
+    await tx.insert(activityLog).values(
+      saved.map(({ requestId, employeeId }) => ({
+        actorId: actor.userId,
+        action: "request.entered",
+        employeeId,
+        details: { requestId, part: "attendance" },
+      }))
+    )
   })
 }
 

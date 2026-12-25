@@ -70,6 +70,7 @@ for (const path of [
   "/leave",
   "/leave/new",
   "/leave/calendar",
+  "/attendance/team/correct",
   "/requests",
   "/settings",
   "/settings/fields/new",
@@ -1073,6 +1074,35 @@ test("HR enters leave and corrects a day for someone", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save correction" }).click()
   await expect(page.getByText(/^Entered on/)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+})
+
+test("HR corrects a day for many people", async ({ page }, testInfo) => {
+  // Each width has its own day, because both share the database.
+  const today = officeToday()
+  let date = addDays(today, testInfo.project.name === "phone" ? -8 : -15)
+  while ([5, 6].includes(new Date(date).getUTCDay())) date = addDays(date, -1)
+
+  await page.goto(`/attendance/team?date=${date}`)
+  await page.getByRole("link", { name: "Correct this day" }).click()
+  await expect(page.getByLabel("Day", { exact: true })).toHaveValue(date)
+  await page.getByLabel("Started at").fill("09:00")
+  await page.getByLabel("Finished at").fill("17:30")
+  await page.getByLabel("Reason").fill("The device was off")
+  const everyone = page.getByRole("checkbox", { name: "Everyone in this list" })
+  await everyone.click()
+  if (!(await everyone.isChecked())) await everyone.click()
+  await page.getByRole("checkbox", { name: "Dipu" }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: /^Correct \d+ people$/ }).click()
+
+  await expect(page).toHaveURL(/\/attendance\/team\?date=/)
+  await expect(
+    page.getByRole("link", { name: /9:00 am to 5:30 pm.*Corrected/ })
+  ).not.toHaveCount(0)
+  await expect(page.getByRole("link", { name: /Dipu.*Corrected/ })).toHaveCount(
+    0
+  )
   await expectNoSidewaysScroll(page)
 })
 

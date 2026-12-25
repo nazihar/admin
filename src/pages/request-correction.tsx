@@ -2,9 +2,8 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
-import { FormField } from "@/components/form-field"
+import { CorrectionFields } from "@/components/correction-fields"
 import { FormFooter } from "@/components/form-footer"
-import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import {
@@ -15,33 +14,12 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
-import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { fieldProblem, meQuery, Refused, useRequestCorrection } from "@/lib/api"
-import { correctionLabels } from "@/lib/labels"
-import { readText } from "@/lib/record-form"
+import { meQuery, Refused, useRequestCorrection } from "@/lib/api"
+import { readCorrection } from "@/lib/read-correction"
 import { daysToCorrect, daysToEnter } from "../../shared/attendance"
 import { addDays } from "../../shared/leave-days"
 import type { CorrectionKind } from "../../shared/requests"
 import { officeToday } from "../../shared/today"
-
-/** An example of a reason, for each kind. */
-const reasonExamples: Record<CorrectionKind, string> = {
-  times: "Such as: Forgot to punch out",
-  home: "Such as: Waiting for a repair at home",
-  visit: "Such as: Meeting at a client's office",
-}
-
-const kindItems = Object.entries(correctionLabels).map(([value, label]) => ({
-  value: value as CorrectionKind,
-  label,
-}))
 
 export function RequestCorrectionPage() {
   const { data: me, refetch } = useQuery(meQuery)
@@ -97,22 +75,9 @@ function CorrectionForm({ code }: { code?: string }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const shared = {
-      date: readText(form, "date"),
-      note: readText(form, "note"),
-    }
-    mutate(
-      kind === "times"
-        ? {
-            kind,
-            startedAt: readText(form, "startedAt"),
-            endedAt: readText(form, "endedAt"),
-            ...shared,
-          }
-        : { kind, ...shared },
-      { onSuccess: ({ id }) => void navigate(`/requests/${id}`) }
-    )
+    mutate(readCorrection(new FormData(event.currentTarget), kind), {
+      onSuccess: ({ id }) => void navigate(`/requests/${id}`),
+    })
   }
 
   return (
@@ -123,99 +88,28 @@ function CorrectionForm({ code }: { code?: string }) {
         if (error) reset()
       }}
     >
-      <FormSection title="Change">
-        <FormField id="kind" label="What should change?">
-          <Select
-            items={kindItems}
-            value={kind}
-            onValueChange={(value) => value && setKind(value)}
-          >
-            <SelectTrigger id="kind" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {kindItems.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormField>
-        <FormField
-          id="date"
-          label="Day"
-          help={
-            kind === "times"
-              ? `From the last ${daysBack} days.`
-              : `Up to ${daysToCorrect} days from now.`
-          }
-          problem={
-            isWaiting
-              ? code
-                ? "A request for this day waits for an answer. Open it from the attendance page."
-                : "You already asked for a change on this day."
-              : fieldProblem(
-                  error,
-                  "date",
-                  "Choose a day when your attendance was counted."
-                )
-          }
-        >
-          <Input
-            id="date"
-            name="date"
-            type="date"
-            min={addDays(today, -daysBack)}
-            max={kind === "times" ? today : addDays(today, daysToCorrect)}
-            defaultValue={address.get("date") ?? undefined}
-            required
-          />
-        </FormField>
-        {kind === "times" && (
-          <>
-            <FormField id="startedAt" label="Started at">
-              <Input id="startedAt" name="startedAt" type="time" required />
-            </FormField>
-            <FormField
-              id="endedAt"
-              label="Finished at"
-              problem={fieldProblem(
-                error,
-                "endedAt",
-                "Choose a time after the start."
-              )}
-            >
-              <Input id="endedAt" name="endedAt" type="time" required />
-            </FormField>
-          </>
-        )}
-        <div className="sm:col-span-2">
-          <FormField
-            id="note"
-            label="Reason"
-            help={
-              code
-                ? "This person, their manager and HR can read this."
-                : "Only your manager and HR can read this."
-            }
-            problem={fieldProblem(error, "note", "Enter a reason.")}
-          >
-            <Input
-              id="note"
-              name="note"
-              placeholder={
-                code && kind === "times"
-                  ? "Such as: The device was off"
-                  : reasonExamples[kind]
-              }
-              maxLength={500}
-              autoComplete="off"
-              required
-            />
-          </FormField>
-        </div>
-      </FormSection>
+      <CorrectionFields
+        kind={kind}
+        onKindChange={setKind}
+        error={error}
+        firstDay={addDays(today, -daysBack)}
+        lastDay={kind === "times" ? today : addDays(today, daysToCorrect)}
+        dayHelp={
+          kind === "times"
+            ? `From the last ${daysBack} days.`
+            : `Up to ${daysToCorrect} days from now.`
+        }
+        dayProblem={
+          !isWaiting
+            ? undefined
+            : code
+              ? "A request for this day waits for an answer. Open it from the attendance page."
+              : "You already asked for a change on this day."
+        }
+        dayInput={{ defaultValue: address.get("date") ?? undefined }}
+        readers={code ? "This person, their manager" : "Only your manager"}
+        isForOthers={code !== undefined}
+      />
       {code && (
         <p className="text-sm text-muted-foreground">
           This is approved at once. The person and their manager get an email.

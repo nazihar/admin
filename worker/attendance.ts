@@ -16,6 +16,7 @@ import { z } from "zod"
 import {
   employees,
   attendanceCorrections,
+  departments,
   employeeShifts,
   holidays,
   leaveRequests,
@@ -44,7 +45,7 @@ import type { CorrectionKind } from "../shared/requests"
 import { officeTimeZone } from "../shared/today"
 import { requireHr, type Actor } from "./actor"
 import { getAttendanceSettings } from "./attendance-settings"
-import { waitingCorrections } from "./corrections"
+import { peopleWaiting, waitingCorrections } from "./corrections"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { openRecord, type Context } from "./editing"
@@ -342,18 +343,28 @@ export async function getAttendanceTeam(
       code: employees.code,
       fullName: employees.fullName,
       joiningDate: employees.joiningDate,
+      department: departments.name,
     })
     .from(employees)
     .innerJoin(jobs, eq(jobs.employeeId, employees.id))
+    .innerJoin(departments, eq(departments.id, jobs.departmentId))
     .where(isHr ? undefined : eq(jobs.managerId, actor.employeeId!))
     .orderBy(asc(employees.number))
   const settings = await getAttendanceSettings(db)
   const days = await findDays(db, people, settings, date, date, today)
+  const waiting = await peopleWaiting(
+    db,
+    people.map(({ id }) => id),
+    date
+  )
   return {
     date,
-    people: people.flatMap(({ id, code, fullName }) => {
+    people: people.flatMap(({ id, code, fullName, department }) => {
       const [day] = days.get(id) ?? []
-      return day ? [{ employee: { code, fullName }, day }] : []
+      const employee = { code, fullName }
+      return day
+        ? [{ employee, department, day, isWaiting: waiting.has(id) }]
+        : []
     }),
   }
 }
