@@ -21,6 +21,7 @@ import { correctBalance, getEmployeeLeave } from "./leave"
 import {
   cancelLeave,
   decideLeave,
+  enterLeave,
   getLeaveDetails,
   requestLeave,
 } from "./leave-requests"
@@ -452,7 +453,7 @@ it("shows who is away to the team, and the type only to some", async () => {
 it("recounts leave when a holiday is added or removed later", async () => {
   // The next year, where nobody has used any days.
   const on = "2028-01-02"
-  const left = await casual(colleague, on)
+  const left = (await casual(colleague, on))!
   // Sunday to Thursday, all working days.
   const approved = await ask(colleague, "2028-02-06", "2028-02-10", { on })
   await decide(hr, approved, on)
@@ -463,9 +464,9 @@ it("recounts leave when a holiday is added or removed later", async () => {
   })
   await decide(manager, halfDay, on)
   await decide(hr, halfDay, on)
-  const waitingBefore = (await casual(admin, on)).waiting
-  const halfBefore = (await casual(teamMember, on)).left!
-  expect((await casual(colleague, on)).left).toBe(left.left! - 5)
+  const waitingBefore = (await casual(admin, on))!.waiting
+  const halfBefore = (await casual(teamMember, on))!.left!
+  expect((await casual(colleague, on))!.left).toBe(left.left! - 5)
 
   const find = async (person: number, id: string) =>
     (await lists(person, on)).mine.find((request) => request.id === id)!
@@ -477,9 +478,9 @@ it("recounts leave when a holiday is added or removed later", async () => {
   // The last of these days is a Friday, which was off already.
   const holiday = { startsOn: "2028-02-07", endsOn: "2028-02-11" }
   await addHoliday(db, await actor(hr), { name: "Sample Eid", ...holiday })
-  expect((await casual(colleague, on)).left).toBe(left.left! - 1)
-  expect((await casual(admin, on)).waiting).toBe(waitingBefore - 1)
-  expect((await casual(teamMember, on)).left).toBe(halfBefore + 0.5)
+  expect((await casual(colleague, on))!.left).toBe(left.left! - 1)
+  expect((await casual(admin, on))!.waiting).toBe(waitingBefore - 1)
+  expect((await casual(teamMember, on))!.left).toBe(halfBefore + 0.5)
   expect(await find(colleague, approved)).toMatchObject({
     days: 1,
     daysChangedAt: expect.any(String) as string,
@@ -491,24 +492,24 @@ it("recounts leave when a holiday is added or removed later", async () => {
 
   // The holiday moved, so this day is worked again.
   await removeHoliday(db, await actor(hr), "2028-02-07")
-  expect((await casual(colleague, on)).left).toBe(left.left! - 2)
-  expect((await casual(admin, on)).waiting).toBe(waitingBefore)
+  expect((await casual(colleague, on))!.left).toBe(left.left! - 2)
+  expect((await casual(admin, on))!.waiting).toBe(waitingBefore)
 
   // Only the days that are still used come back.
   await cancel(colleague, approved, on)
-  expect((await casual(colleague, on)).left).toBe(left.left)
+  expect((await casual(colleague, on))!.left).toBe(left.left)
   await cancel(teamMember, halfDay, on)
-  expect((await casual(teamMember, on)).left).toBe(halfBefore + 0.5)
+  expect((await casual(teamMember, on))!.left).toBe(halfBefore + 0.5)
 })
 
 it("gives back only days that were taken, also after the weekend changed", async () => {
   const on = "2028-01-02"
-  const { left } = await casual(teamMember, on)
+  const { left } = (await casual(teamMember, on))!
   // Thursday to Sunday, with a weekend inside.
   const id = await ask(teamMember, "2028-02-17", "2028-02-20", { on })
   await decide(manager, id, on)
   await decide(hr, id, on)
-  expect((await casual(teamMember, on)).left).toBe(left! - 2)
+  expect((await casual(teamMember, on))!.left).toBe(left! - 2)
 
   const saturday = "2028-02-19"
   await db.update(officeSettings).set({ weekend: [5] })
@@ -517,6 +518,63 @@ it("gives back only days that were taken, also after the weekend changed", async
     startsOn: saturday,
     endsOn: saturday,
   })
-  expect((await casual(teamMember, on)).left).toBe(left! - 2)
+  expect((await casual(teamMember, on))!.left).toBe(left! - 2)
   await db.update(officeSettings).set({ weekend: [5, 6] })
+})
+
+it("lets HR enter leave for others, but nobody for themselves", async () => {
+  const enter = async (person: number, about: number, startsOn: string) =>
+    enterLeave(
+      { db, actor: await actor(person), code: `NZ-000${about}`, today },
+      {
+        typeId: await typeId("Casual leave"),
+        startsOn,
+        endsOn: startsOn,
+        halfDay: null,
+        note: "By phone",
+      }
+    )
+  const before = await casual(teamMember)
+  const id = await enter(hr, teamMember, "2027-02-03")
+  const { left } = (await casual(teamMember))!
+  expect(left).toBe(before!.left! - 1)
+  const details = await getLeaveDetails(db, await actor(manager), id, today)
+  expect(details).toMatchObject({
+    status: "approved",
+    isEntered: true,
+    managerApproval: null,
+    canDecide: false,
+  })
+
+  expect(await codeOf(enter(hr, teamMember, "2027-02-03"))).toBe("already_away")
+  expect(await codeOf(enter(hr, teamMember, addDays(today, -91)))).toBe(
+    "invalid"
+  )
+  for (const [person, about] of [
+    [hr, hr],
+    [manager, teamMember],
+    [teamMember, teamMember],
+    [admin, teamMember],
+  ]) {
+    expect(await codeOf(enter(person, about, "2027-02-04"))).toBe("not_allowed")
+  }
+  // An admin does it for someone in HR.
+  await cancel(admin, await enter(admin, hr, "2027-02-04"))
+  // HR takes back what was entered by mistake.
+  await cancel(hr, id)
+  expect((await casual(teamMember))!.left).toBe(before!.left)
+})
+
+it("says so when HR is gone after the manager approved", async () => {
+  const id = await ask(teamMember, "2027-11-01")
+  await decide(manager, id)
+  const details = async () =>
+    getLeaveDetails(db, await actor(teamMember), id, today)
+  expect(await details()).toMatchObject({ nobodyCanAnswer: false })
+  const isHr = eq(userRoles.role, "hr")
+  const roles = await db.select().from(userRoles).where(isHr)
+  await db.delete(userRoles).where(isHr)
+  expect(await details()).toMatchObject({ nobodyCanAnswer: true })
+  await db.insert(userRoles).values(roles)
+  await decide(hr, id)
 })

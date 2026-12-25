@@ -53,6 +53,7 @@ const actionWords: Record<ActivityAction, string> = {
   "equipment.given": "Gave equipment to someone",
   "equipment.returned": "Took equipment back",
   "request.sent": "Sent a request",
+  "request.entered": "Entered leave or attendance for someone",
   "request.withdrawn": "Withdrew a request",
   "leave.cancelled": "Cancelled approved leave",
   "request.manager_approved": "Approved a request as the manager",

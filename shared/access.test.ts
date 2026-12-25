@@ -13,8 +13,9 @@ import {
 const plan: [Section, self: Level, manager: Level, hr: Level, other: Level][] =
   [
     ["identity", "view", "view", "edit", "view"],
+    ["photo", "edit", "view", "edit", "view"],
     ["workContact", "view", "view", "edit", "view"],
-    ["personalContact", "suggest", "none", "edit", "none"],
+    ["personalContact", "edit", "none", "edit", "none"],
     ["emergencyContacts", "edit", "view", "edit", "none"],
     ["job", "view", "view", "edit", "view"],
     ["employmentDates", "view", "view", "edit", "none"],

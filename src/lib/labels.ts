@@ -5,7 +5,7 @@ import type { HalfDay } from "../../shared/leave-days"
 import type { LeaveGrant } from "../../shared/leave-settings"
 import type { SuggestSection } from "../../shared/suggestions"
 import type { Role } from "../../shared/access"
-import type { RecordDetail } from "../../shared/home"
+import type { OwnPart, RecordDetail } from "../../shared/home"
 import type { OfficialIdField } from "../../shared/official-ids"
 import type { EmploymentType } from "../../shared/employment"
 
@@ -36,6 +36,13 @@ export const customFieldKindLabels: Record<CustomFieldKind, string> = {
   text: "Text",
   date: "Date",
   choice: "List to choose from",
+}
+
+/** As in "Changed their photo". */
+export const ownPartLabels: Record<OwnPart, string> = {
+  personalContact: "personal contact",
+  emergencyContacts: "emergency contacts",
+  photo: "photo",
 }
 
 export const suggestSectionLabels: Record<SuggestSection, string> = {

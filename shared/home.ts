@@ -21,6 +21,14 @@ export const recordDetails = [
 ] as const
 export type RecordDetail = (typeof recordDetails)[number]
 
+/** What people change on their own record at once, without HR's approval. */
+export const ownParts = [
+  "personalContact",
+  "emergencyContacts",
+  "photo",
+] as const
+export type OwnPart = (typeof ownParts)[number]
+
 export type Home = {
   /** Soonest first. An end date that has passed stays until HR acts on it. */
   upcoming: UpcomingDate[]
@@ -30,8 +38,8 @@ export type Home = {
   myMissing: RecordDetail[]
   /** HR only: records with something missing. */
   incomplete?: { employee: PersonLink; missing: RecordDetail[] }[]
-  /** HR only: people who changed their own emergency contacts lately. */
-  contactChanges?: { employee: PersonLink; changedAt: string }[]
+  /** HR only: people who changed these parts of their own record lately. */
+  ownChanges?: { employee: PersonLink; parts: OwnPart[]; changedAt: string }[]
   /** Admins only: exports to Excel by other people lately. */
   exports?: { id: number; person: UserName; exportedAt: string }[]
   /** Admins only: other people who showed many ID numbers within an hour. */

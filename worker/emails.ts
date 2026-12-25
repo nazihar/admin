@@ -21,7 +21,7 @@ import {
 } from "../shared/limits"
 import type { Actor } from "./actor"
 import { approversOf, isHrAway } from "./approvers"
-import { currentStatuses } from "./current"
+import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { hasRole, isInHr, isStandIn } from "./has-role"
 import { isOverdue, readUsage } from "./usage"
@@ -194,7 +194,11 @@ export async function emailHrInstead(
       and(
         eq(emails.path, email.path),
         eq(emails.kind, "request_sent"),
-        isNotManager
+        isNotManager,
+        // An earlier manager, or an admin who stood in, may have had one too.
+        (await isInHr(db, employeeId))
+          ? or(hasRole(db, "hr"), hasRole(db, "admin"))
+          : hasRole(db, "hr")
       )
     )
     .limit(1)
@@ -320,6 +324,52 @@ export async function emailLeaveDaysChanged(
     text: "The office holidays changed after your leave was approved, so it now uses a different number of days. Your balance is already corrected.",
     button: "Open your leave",
     path: `/requests/${requestId}`,
+  })
+}
+
+/**
+ * Tells the person and their manager what HR wrote down, or an admin for someone
+ * in HR. Nobody has to answer.
+ */
+export async function emailEntered(
+  db: Database,
+  today: string,
+  actor: Actor,
+  requestId: string
+): Promise<void> {
+  const jobs = currentJobs(db, today)
+  const [{ kind, employeeId, name, managerId }] = await db
+    .select({
+      kind: requests.kind,
+      employeeId: requests.employeeId,
+      name: employees.fullName,
+      managerId: jobs.managerId,
+    })
+    .from(requests)
+    .innerJoin(employees, eq(employees.id, requests.employeeId))
+    .leftJoin(jobs, eq(jobs.employeeId, requests.employeeId))
+    .where(eq(requests.id, requestId))
+  const words = kind === "leave" ? "Leave" : "A change to attendance"
+  const email = {
+    kind: "request_answered" as const,
+    button: "See the details",
+    path: `/requests/${requestId}`,
+  }
+
+  await saveFor(db, today, eq(users.employeeId, employeeId), {
+    ...email,
+    subject: `${words} was entered for you`,
+    text: `${words} was entered for you. If it isn't right, please tell HR.`,
+  })
+  if (!managerId) return
+  const manager = and(
+    eq(users.employeeId, managerId),
+    ne(users.id, actor.userId)
+  )
+  await saveFor(db, today, manager, {
+    ...email,
+    subject: `${words} was entered for ${name}`,
+    text: `${words} was entered for ${name}. You don't have to do anything.`,
   })
 }
 

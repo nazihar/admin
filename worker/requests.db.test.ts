@@ -4,7 +4,6 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import {
   activityLog,
   employees,
-  personalContacts,
   personalDetails,
   requests,
   userRoles,
@@ -49,8 +48,8 @@ async function addPerson(...roles: Role[]) {
     })
     .returning()
   await db
-    .insert(personalContacts)
-    .values({ employeeId: employee.id, primaryMobile: "01000000000" })
+    .insert(personalDetails)
+    .values({ employeeId: employee.id, religion: "Sample" })
   const [user] = await db
     .insert(users)
     .values({ email, employeeId: employee.id })
@@ -74,15 +73,15 @@ const codeOf = (work: Promise<unknown>) =>
     }
   )
 
-const mobileOf = async (employeeId: string) => {
+const religionOf = async (employeeId: string) => {
   const [row] = await db
     .select()
-    .from(personalContacts)
-    .where(eq(personalContacts.employeeId, employeeId))
-  return row.primaryMobile
+    .from(personalDetails)
+    .where(eq(personalDetails.employeeId, employeeId))
+  return row.religion
 }
 
-const newMobile = { primaryMobile: "01999999999" }
+const newReligion = { religion: "New sample" }
 const approve = { approve: true } as const
 
 let worker: Awaited<ReturnType<typeof addPerson>>
@@ -97,20 +96,20 @@ beforeEach(async () => {
 
 describe("sending a request", () => {
   it("leaves the record alone and keeps only what changed", async () => {
-    const id = await suggestChange(db, worker, "personalContact", {
-      ...newMobile,
-      personalEmail: null,
+    const id = await suggestChange(db, worker, "personal", {
+      ...newReligion,
+      spouseName: null,
     })
 
-    expect(await mobileOf(worker.employeeId)).toBe("01000000000")
+    expect(await religionOf(worker.employeeId)).toBe("Sample")
     const [request] = await db
       .select()
       .from(requests)
       .where(eq(requests.id, id))
     expect(request).toMatchObject({
       status: "pending",
-      before: { primaryMobile: "01000000000" },
-      after: newMobile,
+      before: { religion: "Sample" },
+      after: newReligion,
     })
   })
 
@@ -118,23 +117,28 @@ describe("sending a request", () => {
     ["officialIds", { nid: "1" }, "not_allowed"],
     ["job", { designation: "Boss" }, "not_allowed"],
     ["toString", {}, "not_allowed"],
-    ["personalContact", { employeeId: "x" }, "invalid"],
-    ["personalContact", { primaryMobile: null }, "invalid"],
-    ["personalContact", { primaryMobile: "01000000000" }, "nothing_changed"],
-    ["personalContact", {}, "nothing_changed"],
+    ["personalContact", { primaryMobile: "01999999999" }, "not_allowed"],
+    ["personal", { employeeId: "x" }, "invalid"],
+    ["personal", { dateOfBirth: "x" }, "invalid"],
+    ["personal", { religion: "Sample" }, "nothing_changed"],
+    ["personal", {}, "nothing_changed"],
   ])("refuses %s %j as %s", async (section, input, code) => {
     expect(await codeOf(suggestChange(db, worker, section, input))).toBe(code)
   })
 
   it("allows one waiting request for each section", async () => {
-    await suggestChange(db, worker, "personalContact", newMobile)
+    await suggestChange(db, worker, "personal", newReligion)
 
     expect(
-      await codeOf(suggestChange(db, worker, "personalContact", newMobile))
+      await codeOf(suggestChange(db, worker, "personal", newReligion))
     ).toBe("already_pending")
     expect(
       await codeOf(
-        suggestChange(db, worker, "personal", { religion: "Sample" })
+        suggestChange(db, worker, "background", {
+          education: [
+            { qualification: "Sample", institution: "Example", year: null },
+          ],
+        })
       )
     ).toBe("accepted")
   })
@@ -204,19 +208,22 @@ describe("education and past employers", () => {
 
 describe("deciding", () => {
   const send = (actor: Actor) =>
-    suggestChange(db, actor, "personalContact", newMobile)
+    suggestChange(db, actor, "personal", newReligion)
 
   it("updates the record when HR approves, and only once", async () => {
     const id = await send(worker)
     await decideProfileChange(db, hr, id, approve)
 
-    expect(await mobileOf(worker.employeeId)).toBe("01999999999")
+    expect(await religionOf(worker.employeeId)).toBe("New sample")
     expect(await codeOf(decideProfileChange(db, hr, id, approve))).toBe(
       "already_decided"
     )
   })
 
   it("creates personal details that did not exist yet", async () => {
+    await db
+      .delete(personalDetails)
+      .where(eq(personalDetails.employeeId, worker.employeeId))
     const id = await suggestChange(db, worker, "personal", {
       bloodGroup: "O+",
     })
@@ -241,7 +248,7 @@ describe("deciding", () => {
       approve: false,
       reason: "Please check the number",
     })
-    expect(await mobileOf(worker.employeeId)).toBe("01000000000")
+    expect(await religionOf(worker.employeeId)).toBe("Sample")
   })
 
   it("is closed to the person, colleagues and admins", async () => {
@@ -265,26 +272,26 @@ describe("deciding", () => {
     const otherHr = await addPerson("hr")
     const second = await send(otherHr)
     await decideProfileChange(db, hr, second, approve)
-    expect(await mobileOf(otherHr.employeeId)).toBe("01999999999")
+    expect(await religionOf(otherHr.employeeId)).toBe("New sample")
   })
 
   it("stops when the record changed meanwhile, until that is accepted", async () => {
     const id = await send(worker)
     await db
-      .update(personalContacts)
-      .set({ primaryMobile: "01555555555" })
-      .where(eq(personalContacts.employeeId, worker.employeeId))
+      .update(personalDetails)
+      .set({ religion: "Other sample" })
+      .where(eq(personalDetails.employeeId, worker.employeeId))
 
     expect(await codeOf(decideProfileChange(db, hr, id, approve))).toBe(
       "record_changed"
     )
-    expect(await mobileOf(worker.employeeId)).toBe("01555555555")
+    expect(await religionOf(worker.employeeId)).toBe("Other sample")
 
     await decideProfileChange(db, hr, id, {
       approve: true,
       evenIfRecordChanged: true,
     })
-    expect(await mobileOf(worker.employeeId)).toBe("01999999999")
+    expect(await religionOf(worker.employeeId)).toBe("New sample")
   })
 
   it("accepts only one of two decisions made at the same moment", async () => {
@@ -303,7 +310,7 @@ describe("deciding", () => {
 
 describe("withdrawing", () => {
   it("works for the sender only, while it is waiting", async () => {
-    const id = await suggestChange(db, worker, "personalContact", newMobile)
+    const id = await suggestChange(db, worker, "personal", newReligion)
 
     expect(await codeOf(withdrawRequest(db, hr, id))).toBe("not_found")
     await withdrawRequest(db, worker, id)
@@ -311,7 +318,7 @@ describe("withdrawing", () => {
       "already_decided"
     )
     expect(
-      await codeOf(suggestChange(db, worker, "personalContact", newMobile))
+      await codeOf(suggestChange(db, worker, "personal", newReligion))
     ).toBe("accepted")
   })
 })

@@ -72,14 +72,14 @@ const suggest = async (person: number, section: string, changes: object) =>
     .id
 
 it("shows a request to its sender and HR, and to nobody else", async () => {
-  const id = await suggest(employee, "personalContact", {
-    secondMobile: "01000 000333",
+  const id = await suggest(employee, "personal", {
+    spouseName: "Sample 333",
   })
 
   expect((await lists(employee)).mine.map((r) => r.id)).toEqual([id])
   expect((await lists(employee)).toDecide).toEqual([])
   expect((await lists(hr)).toDecide).toMatchObject([
-    { id, employee: { code: "NZ-0003" }, section: "personalContact" },
+    { id, employee: { code: "NZ-0003" }, section: "personal" },
   ])
   for (const person of [colleague, manager, admin]) {
     expect(await lists(person)).toMatchObject({
@@ -101,7 +101,7 @@ it("shows the values, and logs HR looking at them", async () => {
   expect(await details(hr, id)).toMatchObject({
     isMine: false,
     canDecide: true,
-    changes: [{ field: "secondMobile", before: null, after: "01000 000333" }],
+    changes: [{ field: "spouseName", before: null, after: "Sample 333" }],
   })
 
   const views = await db
@@ -109,25 +109,25 @@ it("shows the values, and logs HR looking at them", async () => {
     .from(activityLog)
     .where(eq(activityLog.action, "request.viewed"))
   expect(views).toHaveLength(1)
-  expect(JSON.stringify(views)).not.toContain("000333")
+  expect(JSON.stringify(views)).not.toContain("Sample 333")
 })
 
 it("tells HR when the record changed after the request was sent", async () => {
   const [{ id }] = (await lists(employee)).mine
   await app.request(
-    "/api/employees/NZ-0003/personalContact",
+    "/api/employees/NZ-0003/personal",
     {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
         "Test-Sign-In": sampleSignIn(hr),
       },
-      body: JSON.stringify({ secondMobile: "01000 000444" }),
+      body: JSON.stringify({ spouseName: "Sample 444" }),
     },
     { APP_ENV: "test" }
   )
 
-  expect((await details(hr, id)).changes[0].now).toBe("01000 000444")
+  expect((await details(hr, id)).changes[0].now).toBe("Sample 444")
   expect(await send(hr, "POST", `/${id}/decision`, { approve: true })).toEqual({
     status: 409,
     body: { error: "record_changed" },
@@ -187,10 +187,10 @@ it("says when nobody can answer the only HR person", async () => {
 
 it("names a wrong field, and refuses a second request for a section", async () => {
   expect(
-    await send(employee, "POST", "/personalContact", { primaryMobile: "abc" })
+    await send(employee, "POST", "/personal", { dateOfBirth: "abc" })
   ).toEqual({
     status: 422,
-    body: { error: "invalid", fields: ["primaryMobile"] },
+    body: { error: "invalid", fields: ["dateOfBirth"] },
   })
 
   const id = await suggest(employee, "personal", { gender: "Other" })

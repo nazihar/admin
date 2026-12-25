@@ -92,7 +92,7 @@ it("lists incomplete records for HR only", async () => {
   for (const person of [teamMember, manager, admin]) {
     const home = await homeOf(person)
     expect(home).not.toHaveProperty("incomplete")
-    expect(home).not.toHaveProperty("contactChanges")
+    expect(home).not.toHaveProperty("ownChanges")
     expect(home.myMissing).toEqual(["emergencyContact", "dateOfBirth"])
   }
 })
@@ -109,13 +109,14 @@ it("tells HR when someone changes their own emergency contacts", async () => {
       [{ name: "Sample", relationship: "Sister", phone: "01000 000009" }]
     )
   await save(hr)
-  expect((await homeOf(hr)).contactChanges).toEqual([])
+  expect((await homeOf(hr)).ownChanges).toEqual([])
 
   await save(teamMember)
   await save(teamMember)
-  expect((await homeOf(hr)).contactChanges).toEqual([
+  expect((await homeOf(hr)).ownChanges).toEqual([
     {
       employee: { code: "NZ-0003", fullName: "Champa Testwala" },
+      parts: ["emergencyContacts"],
       changedAt: expect.any(String) as string,
     },
   ])

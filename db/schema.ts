@@ -663,7 +663,7 @@ export const requests = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     kind: requestKindEnum().notNull(),
     status: requestStatusEnum().notNull().default("pending"),
-    /** The employee the request is about, who is also the one who sent it. */
+    /** The employee the request is about, who sent it unless it was entered. */
     employeeId: employeeId(),
     /** For a profile change: the section of the record. */
     section: text(),
@@ -674,6 +674,8 @@ export const requests = pgTable(
     managerApprovedAt: timestamp("manager_approved_at", { withTimezone: true }),
     decidedBy: uuid("decided_by").references(() => users.id),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    /** Entered for the person by whoever decided it, so nobody had to ask. */
+    isEntered: boolean("is_entered").notNull().default(false),
     reason: text(),
     createdAt: createdAt(),
   },
