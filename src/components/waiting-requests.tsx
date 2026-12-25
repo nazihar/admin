@@ -47,73 +47,75 @@ export function WaitingRequests({ requests }: { requests: RequestSummary[] }) {
     })
 
   return (
-    <ListCard
-      title="Waiting for you"
-      empty="Nothing is waiting for you."
-      before={
-        <>
-          {quick.length > 1 && (
-            <div className="flex min-h-8 items-center gap-2">
-              <Field orientation="horizontal" className="px-3">
-                <Checkbox
-                  id="all-requests"
-                  checked={chosen.length === quick.length}
-                  onCheckedChange={(checked) =>
-                    setChosenIds(checked ? quick.map(({ id }) => id) : [])
-                  }
-                />
-                <FieldLabel htmlFor="all-requests">Choose all</FieldLabel>
-              </Field>
-              {chosen.length > 0 && (
-                <Button
-                  size="sm"
-                  className={buttonTones[statuses.approved.tone]}
-                  disabled={isPending}
-                  onClick={() => approve(chosen)}
-                >
-                  <CheckIcon />
-                  Approve {chosen.length}
-                </Button>
-              )}
-            </div>
-          )}
-          {failed && failed.length > 0 && (
-            <ul role="alert" className="text-sm text-destructive">
-              {failed.map(({ request, error }) => (
-                <li key={request.id}>
-                  {request.employee.fullName}: {answerProblem(error)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      }
-    >
-      {requests.map((request) =>
-        canAnswerHere(request) ? (
-          <WaitingItem
-            key={request.id}
-            request={request}
-            isPending={isPending}
-            isChosen={quick.length > 1 ? chosen.includes(request) : null}
-            onChosenChange={(isChosen) =>
-              setChosenIds((earlier) =>
-                isChosen
-                  ? [...earlier, request.id]
-                  : earlier.filter((id) => id !== request.id)
-              )
-            }
-            approve={() => approve([request])}
-            refuse={() => {
-              reset()
-              setRefusing(request)
-              setIsRefusing(true)
-            }}
-          />
-        ) : (
-          <RequestItem key={request.id} request={request} />
-        )
-      )}
+    <>
+      <ListCard
+        title="Waiting for you"
+        empty="Nothing is waiting for you."
+        before={
+          <>
+            {quick.length > 1 && (
+              <div className="flex min-h-8 items-center gap-2">
+                <Field orientation="horizontal" className="px-3">
+                  <Checkbox
+                    id="all-requests"
+                    checked={chosen.length === quick.length}
+                    onCheckedChange={(checked) =>
+                      setChosenIds(checked ? quick.map(({ id }) => id) : [])
+                    }
+                  />
+                  <FieldLabel htmlFor="all-requests">Choose all</FieldLabel>
+                </Field>
+                {chosen.length > 0 && (
+                  <Button
+                    size="sm"
+                    className={buttonTones[statuses.approved.tone]}
+                    disabled={isPending}
+                    onClick={() => approve(chosen)}
+                  >
+                    <CheckIcon />
+                    Approve {chosen.length}
+                  </Button>
+                )}
+              </div>
+            )}
+            {failed && failed.length > 0 && (
+              <ul role="alert" className="text-sm text-destructive">
+                {failed.map(({ request, error }) => (
+                  <li key={request.id}>
+                    {request.employee.fullName}: {answerProblem(error)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        }
+      >
+        {requests.map((request) =>
+          canAnswerHere(request) ? (
+            <WaitingItem
+              key={request.id}
+              request={request}
+              isPending={isPending}
+              isChosen={quick.length > 1 ? chosen.includes(request) : null}
+              onChosenChange={(isChosen) =>
+                setChosenIds((earlier) =>
+                  isChosen
+                    ? [...earlier, request.id]
+                    : earlier.filter((id) => id !== request.id)
+                )
+              }
+              approve={() => approve([request])}
+              refuse={() => {
+                reset()
+                setRefusing(request)
+                setIsRefusing(true)
+              }}
+            />
+          ) : (
+            <RequestItem key={request.id} request={request} />
+          )
+        )}
+      </ListCard>
       {refusing && (
         <RefuseDialog
           key={refusing.id}
@@ -122,7 +124,7 @@ export function WaitingRequests({ requests }: { requests: RequestSummary[] }) {
           onOpenChange={setIsRefusing}
         />
       )}
-    </ListCard>
+    </>
   )
 }
 
