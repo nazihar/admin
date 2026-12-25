@@ -259,13 +259,13 @@ describe("sending", () => {
   })
 
   it("stays inside the free limit, and leaves room for requests", async () => {
-    await add(70, { kind: "invitation", sentAt: now })
+    await add(40, { kind: "invitation", sentAt: now })
     await add(2, { kind: "invitation" })
     await add(1)
     await send()
     expect(answers).toHaveBeenCalledTimes(1)
 
-    await add(29, { sentAt: now })
+    await add(49, { kind: "sign_in_code", sentAt: now })
     await add(5)
     await send()
     expect(answers).toHaveBeenCalledTimes(1)
@@ -275,8 +275,14 @@ describe("sending", () => {
     expect(answers).toHaveBeenCalledTimes(8)
   })
 
+  it("sends a whole day's invitations in the morning run", async () => {
+    await add(60, { kind: "invitation" })
+    await send()
+    expect(answers).toHaveBeenCalledTimes(40)
+  })
+
   it("leaves out old news, and forgets it after a month", async () => {
-    await add(1, { createdAt: new Date("2027-02-27T05:00:00Z") })
+    await add(1, { createdAt: new Date("2027-02-20T05:00:00Z") })
     await add(1, { createdAt: new Date("2027-02-01T05:00:00Z") })
     await send()
     expect(answers).not.toHaveBeenCalled()

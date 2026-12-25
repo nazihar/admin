@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
 
 import { addSampleData } from "../db/sample-data"
-import { activityLog, signInTries, users } from "../db/schema"
+import { activityLog, signInTries, users, emails } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { createApp } from "./app"
 import type { AuthService, SignedIn } from "./auth-service"
@@ -125,6 +125,8 @@ it("lets an invited person set a password, sign in and sign out", async () => {
   expect((await signIn(employee)).error).toBe("wrong_password")
 
   const asked = await send("/sign-in/code", { email: " Person2@Example.com " })
+  // It counts towards the free limit of the email service.
+  expect(await db.$count(emails, eq(emails.kind, "sign_in_code"))).toBe(1)
   expect(asked.status).toBe(204)
   expect(codes).toEqual([emailOf(employee)])
   expect((await userOf(employee)).authUserId).toBeNull()

@@ -193,6 +193,22 @@ export async function emailAnswer(
   })
 }
 
+/** Neon sends the code through the same email service, with the same limit. */
+export async function countCodeEmail(
+  db: Database,
+  userId: string
+): Promise<void> {
+  await db.insert(emails).values({
+    userId,
+    kind: "sign_in_code",
+    subject: "",
+    text: "",
+    button: "",
+    path: "",
+    sentAt: new Date(),
+  })
+}
+
 const daysBetweenWarnings = 7
 
 /** Tells admins what the home page also shows, at most once a week for each. */

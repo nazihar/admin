@@ -23,8 +23,10 @@ Run the same workflow with **undo** on. The previous version of the app comes ba
 
 Do this only when the first release is ready. Everything fits the free plans.
 
-1. **Neon:** create a second project named `admin-production` in **AWS Asia Pacific (Singapore)** and enable **Auth**. Under Auth, add the live address as a trusted domain and turn off localhost. Neon counts the free limits for each project separately.
-2. **Resend:** verify the subdomain that sends the emails, then create a key that can only send.
+1. **Resend:** verify the subdomain that sends the emails, then create two keys that can only send: one for the tool, and one for Neon in the next step.
+2. **Neon:** create a second project named `admin-production` in **AWS Asia Pacific (Singapore)** and enable **Auth**. Under Auth, add the live address as a trusted domain and turn off localhost. Neon counts the free limits for each project separately. In the project's **Settings**, **Better Auth**:
+   - Replace the shared email sender, which is only for testing, with a **custom SMTP provider**: host `smtp.resend.com`, port `465`, username `resend`, and Neon's Resend key as the password. Use a sender on the same subdomain, and `Admin` as its name. Then send a test email.
+   - Set the application name to `Admin`, because it shows in the emails with the codes.
 3. **GitHub:** open [Environments](https://github.com/nazihar/admin/settings/environments) and create `production`:
    - **Required reviewers:** yourself. Without this the release refuses to run.
    - **Deployment branches:** only `master`.
@@ -43,3 +45,7 @@ Do this only when the first release is ready. Everything fits the free plans.
 4. **Nightly backups:** create a second environment, `production-nightly`, that allows only `master` and has no reviewer, because nobody can approve it at night. Add `DATABASE_URL` and `ID_KEY` with the same values, and `NEON_API_KEY`, a project-scoped key for `admin-production`. After the first release, add the [repository variable](https://github.com/nazihar/admin/settings/variables/actions) `LIVE` with the value `true`.
 
 The first login has the HR and admin roles, so that someone can add the first people. Add yourself as an employee with the same email address, then choose **Give a login** for that person under **Users**. The two become one, with the same password and roles.
+
+## Inviting everyone
+
+Resend's free plan sends 100 emails a day. Each invited person needs two: the invitation, and the code to set a password. So the tool sends at most 40 invitations a day and the rest on the following mornings. Inviting 200 people takes five days.
