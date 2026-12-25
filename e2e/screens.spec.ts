@@ -676,6 +676,9 @@ test("importing people from Excel", async ({ page }, testInfo) => {
     .getByLabel("Excel file")
     .setInputFiles(await excel([person(first), person(first + 1)]))
   await expect(page.getByText(`Tester ${first}`)).toBeVisible()
+  await expect(
+    page.getByRole("checkbox", { name: "Give logins" })
+  ).toBeChecked()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Import 2 people" }).click()
 

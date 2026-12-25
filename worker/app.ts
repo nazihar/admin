@@ -351,9 +351,12 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.json(added, 201)
   })
 
-  app.post("/employees/import", async (c) =>
-    c.json(await importEmployees(c.var.db, c.var.actor, await input(c)))
-  )
+  app.post("/employees/import", async (c) => {
+    const { db, actor, today } = c.var
+    const result = await importEmployees(db, actor, today, await input(c))
+    if (result.added) sendEmails(c)
+    return c.json(result)
+  })
 
   // Not a GET, because every export is written to the activity log.
   app.post("/employees/export", async (c) => {

@@ -42,7 +42,7 @@ import { getLetters } from "./letters"
 import { getLists } from "./lists"
 import { savedOfficialIds } from "./official-ids"
 import { Refusal } from "./refusal"
-import { giveNewEmployeeLogin } from "./users"
+import { giveNewEmployeesLogins } from "./users"
 
 /** Opening these on someone else's record is written to the activity log. */
 const loggedSections = ["personalContact", "personal", "background"] as const
@@ -363,13 +363,12 @@ export async function addEmployee(
         employeeId,
       })
       if (values.giveLogin) {
-        await giveNewEmployeeLogin(
-          tx,
-          actor,
-          today,
-          employeeId,
-          values.companyEmail
-        )
+        const existing = await giveNewEmployeesLogins(tx, actor, today, [
+          { employeeId, email: values.companyEmail },
+        ])
+        if (existing.size > 0) {
+          throw new Refusal("login_exists", ["companyEmail"])
+        }
       }
       return { code: employee.code }
     })

@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router"
 
+import { CheckField } from "@/components/check-field"
 import { ImportProblems, ImportSteps } from "@/components/import-steps"
 import { LoadProblem } from "@/components/load-problem"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -98,9 +99,9 @@ export function ImportEmployeesPage() {
       else setChecked(answer)
     })
 
-  const save = ({ people, ...content }: Checked) =>
+  const save = ({ people, ...content }: Checked, giveLogins: boolean) =>
     run(async () => {
-      const result = await importEmployees({ people, save: true })
+      const result = await importEmployees({ people, save: true, giveLogins })
       if (result.added) {
         await queryClient.invalidateQueries()
         void navigate("/employees")
@@ -126,7 +127,7 @@ export function ImportEmployeesPage() {
           checked={checked}
           columns={columns}
           isBusy={isBusy}
-          onSave={() => void save(checked)}
+          onSave={(giveLogins) => void save(checked, giveLogins)}
         />
       )}
     </div>
@@ -142,10 +143,11 @@ function CheckResult({
   checked: Checked
   columns: Columns
   isBusy: boolean
-  onSave: () => void
+  onSave: (giveLogins: boolean) => void
 }) {
   const { people, rows, ignoredHeaders, result } = checked
-  const { problems, newNames } = result
+  const { problems, newNames, existingLogins } = result
+  const [giveLogins, setGiveLogins] = useState(true)
   const isReady = problems.length === 0
 
   return (
@@ -186,6 +188,22 @@ function CheckResult({
             Check new names for spelling mistakes. They are added to your lists.
           </p>
         )}
+        {isReady && (
+          <CheckField
+            id="giveLogins"
+            label="Give logins"
+            help="They sign in with their company email and choose their own password. Untick this if the emails don't work yet. An admin can give the logins later in Users."
+            checked={giveLogins}
+            onChange={setGiveLogins}
+          />
+        )}
+        {isReady && giveLogins && existingLogins.length > 0 && (
+          <p className="break-words">
+            <span className="font-medium">Already have a login:</span>{" "}
+            {existingLogins.join(", ")}. Ask an admin to connect{" "}
+            {existingLogins.length === 1 ? "it" : "them"} in Users.
+          </p>
+        )}
       </CardContent>
       {isReady && (
         <CardFooter className="justify-end gap-2">
@@ -195,7 +213,7 @@ function CheckResult({
           >
             Cancel
           </Link>
-          <Button disabled={isBusy} onClick={onSave}>
+          <Button disabled={isBusy} onClick={() => onSave(giveLogins)}>
             Import {people.length} {people.length === 1 ? "person" : "people"}
           </Button>
         </CardFooter>

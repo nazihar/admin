@@ -1,4 +1,4 @@
-import { count } from "drizzle-orm"
+import { count, eq, gte } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import {
@@ -7,7 +7,13 @@ import {
   noAuth,
   testIdentify,
 } from "../db/sample-data"
-import { customFields, employees } from "../db/schema"
+import {
+  activityLog,
+  customFields,
+  employees,
+  userRoles,
+  users,
+} from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import type { EmployeeRecord } from "../shared/employees"
 import type { ImportResult } from "../shared/import-result"
@@ -100,6 +106,7 @@ it("only checks, until asked to save", async () => {
   expect(result).toEqual({
     problems: [],
     newNames: { departments: [], designations: ["Tester"], locations: [] },
+    existingLogins: [],
     added: false,
   })
   expect(await howMany()).toBe(before)
@@ -127,6 +134,55 @@ it("adds everyone, with managers from the file or from before", async () => {
     designation: "Tester",
     manager: { code: "NZ-0005" },
   })
+})
+
+it("gives ordinary logins only when asked", async () => {
+  const [owner] = await db
+    .insert(users)
+    .values({ email: "outside-owner@example.com" })
+    .returning()
+  await db.insert(userRoles).values({ userId: owner.id, role: "admin" })
+  const before = await db.$count(users)
+
+  await importPeople([person(110)])
+  expect(await db.$count(users)).toBe(before)
+
+  const people = [
+    person(111),
+    person(112),
+    person(113, { companyEmail: "Outside-Owner@example.com" }),
+  ]
+  const { body } = await send(hr, "POST", "import", {
+    people,
+    save: true,
+    giveLogins: true,
+  })
+  expect(body).toMatchObject({
+    added: true,
+    existingLogins: ["Outside-Owner@example.com"],
+  })
+  const logins = await db
+    .select({ number: employees.number, role: userRoles.role })
+    .from(users)
+    .innerJoin(employees, eq(employees.id, users.employeeId))
+    .leftJoin(userRoles, eq(userRoles.userId, users.id))
+    .where(gte(employees.number, 110))
+    .orderBy(employees.number)
+  expect(logins).toEqual([
+    { number: 111, role: null },
+    { number: 112, role: null },
+  ])
+  // A login that may have roles is for an admin to connect.
+  expect(await db.select().from(users).where(eq(users.id, owner.id))).toEqual([
+    owner,
+  ])
+  const invited = await db
+    .select({ number: employees.number })
+    .from(activityLog)
+    .innerJoin(employees, eq(employees.id, activityLog.employeeId))
+    .where(eq(activityLog.action, "user.invited"))
+    .orderBy(employees.number)
+  expect(invited.map(({ number }) => number)).toEqual([111, 112])
 })
 
 it("refuses a list that is too long", async () => {

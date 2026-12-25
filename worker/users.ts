@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne, or, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { activityLog, employees, userRoles, users } from "../db/schema"
@@ -7,7 +7,7 @@ import { roles } from "../shared/users"
 import { requireAdmin, requireHr, type Actor } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
-import { emailInvitation } from "./emails"
+import { emailInvitations } from "./emails"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 
@@ -96,53 +96,79 @@ export async function giveLogin(
         .where(and(isNull(users.employeeId), hasEmail(employee.email)))
         .returning({ id: users.id })
       if (joined.length === 0) {
-        await createLogin(tx, actor, today, employeeId, employee.email)
+        await createLogins(tx, actor, today, [
+          { employeeId, email: employee.email },
+        ])
       } else {
-        await logInvited(tx, actor, employeeId)
+        await logInvited(tx, actor, [employeeId])
       }
     })
   )
 }
 
-const hasEmail = (email: string) =>
-  eq(sql`lower(${users.email})`, email.toLowerCase())
+const hasEmail = (...emails: string[]) =>
+  inArray(
+    sql`lower(${users.email})`,
+    emails.map((email) => email.toLowerCase())
+  )
 
-const logInvited = (tx: Database, actor: Actor, employeeId: string) =>
-  tx.insert(activityLog).values({
-    actorId: actor.userId,
-    action: "user.invited",
-    employeeId,
-  })
+const logInvited = (tx: Database, actor: Actor, employeeIds: string[]) =>
+  tx.insert(activityLog).values(
+    employeeIds.map((employeeId) => ({
+      actorId: actor.userId,
+      action: "user.invited",
+      employeeId,
+    }))
+  )
 
-/** A new login has no roles. */
-async function createLogin(
+type NewLogin = { employeeId: string; email: string }
+
+/** New logins have no roles. */
+async function createLogins(
   tx: Database,
   actor: Actor,
   today: string,
-  employeeId: string,
-  email: string
+  logins: NewLogin[]
 ) {
-  await tx.insert(users).values({ email, employeeId })
-  await logInvited(tx, actor, employeeId)
-  await emailInvitation(tx, today, employeeId)
+  const employeeIds = logins.map(({ employeeId }) => employeeId)
+  await tx.insert(users).values(logins)
+  await logInvited(tx, actor, employeeIds)
+  await emailInvitations(tx, today, employeeIds)
+}
+
+/** Which of these addresses already sign in, in small letters. */
+export async function findLogins(
+  db: Database,
+  emails: string[]
+): Promise<Set<string>> {
+  if (emails.length === 0) return new Set()
+  const rows = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(hasEmail(...emails))
+  return new Set(rows.map(({ email }) => email.toLowerCase()))
 }
 
 /**
- * For someone HR is adding now. An address that already signs in is refused,
- * because that login may have roles, and those are for admins to manage.
+ * For people HR is adding now. An address that already signs in is left alone
+ * and returned, because that login may have roles, and those are for admins.
  */
-export async function giveNewEmployeeLogin(
+export async function giveNewEmployeesLogins(
   tx: Database,
   actor: Actor,
   today: string,
-  employeeId: string,
-  email: string
-): Promise<void> {
+  people: NewLogin[]
+): Promise<Set<string>> {
   requireHr(actor)
-  if ((await tx.$count(users, hasEmail(email))) > 0) {
-    throw new Refusal("login_exists", ["companyEmail"])
-  }
-  await createLogin(tx, actor, today, employeeId, email)
+  const existing = await findLogins(
+    tx,
+    people.map(({ email }) => email)
+  )
+  const logins = people.filter(
+    ({ email }) => !existing.has(email.toLowerCase())
+  )
+  if (logins.length > 0) await createLogins(tx, actor, today, logins)
+  return existing
 }
 
 const userChange = z
