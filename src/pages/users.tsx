@@ -100,6 +100,7 @@ function UserList({ users }: { users: UserEntry[] }) {
           <PersonItem
             key={user.id}
             name={user.name}
+            code={user.code}
             to={`/users/${user.id}`}
             description={[
               user.code,

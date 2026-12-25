@@ -81,7 +81,7 @@ function TaskItem({ task }: { task: UsualTask }) {
           <ItemDescription>{describeDays(task)}</ItemDescription>
           <div className="text-sm text-muted-foreground">
             {task.person ? (
-              <PersonName name={task.person.fullName} />
+              <PersonName name={task.person.fullName} code={task.person.code} />
             ) : (
               taskDoerLabels[task.doer]
             )}

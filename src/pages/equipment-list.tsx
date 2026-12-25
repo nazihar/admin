@@ -158,7 +158,10 @@ function EquipmentList({ everything }: { everything: EquipmentSummary[] }) {
                     </ItemDescription>
                     {one.holder && (
                       <div className="text-sm text-muted-foreground">
-                        <PersonName name={one.holder.fullName} />
+                        <PersonName
+                          name={one.holder.fullName}
+                          code={one.holder.code}
+                        />
                       </div>
                     )}
                   </ItemContent>
@@ -196,7 +199,12 @@ function EquipmentList({ everything }: { everything: EquipmentSummary[] }) {
                     <TableCell>{one.type}</TableCell>
                     <TableCell>{one.tag}</TableCell>
                     <TableCell>
-                      {one.holder && <PersonName name={one.holder.fullName} />}
+                      {one.holder && (
+                        <PersonName
+                          name={one.holder.fullName}
+                          code={one.holder.code}
+                        />
+                      )}
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={one.status} />

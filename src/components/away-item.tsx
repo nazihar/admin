@@ -13,6 +13,7 @@ export function AwayItem({ away }: { away: Away }) {
   return (
     <PersonItem
       name={employee.fullName}
+      code={employee.code}
       to={typeName ? `/requests/${requestId}` : `/employees/${employee.code}`}
       description={[typeName ?? "Away", period].filter(Boolean).join(", ")}
       badge={isWaiting && <StatusBadge status="pending" />}

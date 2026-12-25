@@ -104,7 +104,9 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
             </Link>
           </div>
         )}
-        {!isOwn && data && <PersonName name={data.employee.fullName} />}
+        {!isOwn && data && (
+          <PersonName name={data.employee.fullName} code={data.employee.code} />
+        )}
       </div>
       {error ? (
         <LoadProblem error={error} retry={refetch} />

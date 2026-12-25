@@ -201,7 +201,7 @@ function LeaveInfo({
           </dt>
           <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-2">
             {alsoAway.map(({ code, fullName }) => (
-              <PersonName key={code} name={fullName} />
+              <PersonName key={code} name={fullName} code={code} />
             ))}
           </dd>
         </div>
@@ -264,7 +264,7 @@ function RequestCard({ request }: { request: RequestDetails }) {
       <CardHeader className="border-b">
         <CardTitle>
           <Link to={`/employees/${employee.code}`} className="hover:underline">
-            <PersonName name={employee.fullName} />
+            <PersonName name={employee.fullName} code={employee.code} />
           </Link>
         </CardTitle>
         <CardDescription>
@@ -294,7 +294,9 @@ function RequestCard({ request }: { request: RequestDetails }) {
               {statuses[status === "cancelled" ? "approved" : status].label} on{" "}
               {formatDay(decidedAt)} by
             </span>
-            {request.decidedBy && <PersonName name={request.decidedBy} />}
+            {request.decidedBy && (
+              <PersonName name={request.decidedBy} code={null} />
+            )}
             {request.reason && (
               <p className="break-words whitespace-pre-line">
                 {request.reason}

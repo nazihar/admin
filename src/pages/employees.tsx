@@ -179,7 +179,7 @@ function EmployeeList({ everyone }: { everyone: EmployeeSummary[] }) {
                   render={<Link to={`/employees/${person.code}`} />}
                 >
                   <ItemMedia>
-                    <PersonAvatar name={person.fullName} />
+                    <PersonAvatar name={person.fullName} code={person.code} />
                   </ItemMedia>
                   <ItemContent className="min-w-0">
                     <ItemTitle>{person.fullName}</ItemTitle>
@@ -226,7 +226,7 @@ function EmployeeList({ everyone }: { everyone: EmployeeSummary[] }) {
                         to={`/employees/${person.code}`}
                         className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                       >
-                        <PersonName name={person.fullName} />
+                        <PersonName name={person.fullName} code={person.code} />
                       </Link>
                     </TableCell>
                     <TableCell>{person.designation}</TableCell>

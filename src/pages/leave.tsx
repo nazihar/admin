@@ -56,7 +56,7 @@ export function EmployeeLeavePage() {
       <RecordBreadcrumb code={code} form="Leave" />
       {data && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <PersonName name={data.fullName} />
+          <PersonName name={data.fullName} code={data.code} />
           {data.canCorrect && (
             <Link
               to={`/employees/${code}/leave/correct`}

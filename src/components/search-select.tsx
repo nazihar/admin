@@ -14,7 +14,7 @@ import { InputGroupAddon } from "@/components/ui/input-group"
 type Option = {
   value: string
   label: string
-  /** Shown in gray after the label. */
+  /** Shown in gray after the label. For people, their employee ID. */
   detail?: string
 }
 
@@ -51,7 +51,11 @@ export function SearchSelect({
       <ComboboxInput id={id} placeholder={placeholder} className="w-full">
         {people && selected && (
           <InputGroupAddon>
-            <PersonAvatar name={selected.label} size="sm" />
+            <PersonAvatar
+              name={selected.label}
+              code={selected.detail}
+              size="sm"
+            />
           </InputGroupAddon>
         )}
       </ComboboxInput>
@@ -60,7 +64,11 @@ export function SearchSelect({
         <ComboboxList>
           {(option: Option) => (
             <ComboboxItem key={option.value} value={option}>
-              {people ? <PersonName name={option.label} /> : option.label}
+              {people ? (
+                <PersonName name={option.label} code={option.detail} />
+              ) : (
+                option.label
+              )}
               {option.detail && (
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {option.detail}

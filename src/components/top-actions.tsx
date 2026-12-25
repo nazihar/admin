@@ -133,6 +133,7 @@ function Notifications() {
               <PersonItem
                 key={userId}
                 name={name}
+                code={null}
                 to="/activity"
                 description={`Saw ${count} ID numbers in an hour, ${formatDay(at)}`}
                 badge={<Badge variant="destructive">Check</Badge>}
@@ -148,6 +149,7 @@ function Notifications() {
               <PersonItem
                 key={id}
                 name={name}
+                code={null}
                 to="/activity"
                 description={`Exported employees, ${formatDay(exportedAt)}`}
               />
@@ -156,6 +158,7 @@ function Notifications() {
               <PersonItem
                 key={employee.code}
                 name={employee.fullName}
+                code={employee.code}
                 to={`/employees/${employee.code}`}
                 description={`Changed emergency contacts, ${formatDay(changedAt)}`}
               />
@@ -184,12 +187,12 @@ function UserMenu({ me }: { me: Me }) {
           />
         }
       >
-        <PersonAvatar name={name} className="size-7" />
+        <PersonAvatar name={name} code={me.employee?.code} className="size-7" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex items-center gap-2">
-            <PersonAvatar name={name} />
+            <PersonAvatar name={name} code={me.employee?.code} />
             <span className="min-w-0">
               <span className="block truncate text-sm text-foreground">
                 {name}

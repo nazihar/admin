@@ -47,6 +47,7 @@ for (const path of [
   "/employees/export",
   "/employees/NZ-0008",
   "/employees/NZ-0008/edit/work",
+  "/employees/NZ-0008/edit/photo",
   "/employees/NZ-0008/edit/emergency-contacts",
   "/employees/NZ-0008/edit/job",
   "/employees/NZ-0008/edit/official-ids",
@@ -1167,4 +1168,39 @@ test("an admin sees the free limits and backups", async ({ page, context }) => {
   await expect(page.getByText("Database running time")).toBeVisible()
   await expect(page.getByText("Not read yet").first()).toBeVisible()
   await expectNoSidewaysScroll(page)
+})
+
+test("HR adds a photo and removes it", async ({ page }, testInfo) => {
+  // The two sizes run at the same moment, so each has its own person.
+  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  await page.goto(`/employees/${code}`)
+  await page.getByRole("link", { name: "Edit photo" }).click()
+
+  const file = page.getByLabel("New photo")
+  await file.setInputFiles({
+    name: "notes.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("not a picture"),
+  })
+  await expect(page.getByText("This picture can't be opened.")).toBeVisible()
+
+  await file.setInputFiles({
+    name: "picture.png",
+    mimeType: "image/png",
+    buffer: await page.screenshot(),
+  })
+  await expect(page.locator("form img")).toBeVisible()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page).toHaveURL(new RegExp(`/employees/${code}$`))
+  const photo = page.locator('main img[src^="/api/photos/"]').first()
+  await expect(photo).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await page.getByRole("link", { name: "Edit photo" }).click()
+  await page.getByRole("button", { name: "Remove photo" }).click()
+  await expect(page.locator("form img")).toHaveCount(0)
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page).toHaveURL(new RegExp(`/employees/${code}$`))
+  await expect(page.getByRole("link", { name: "Edit photo" })).toBeVisible()
+  await expect(photo).toHaveCount(0)
 })

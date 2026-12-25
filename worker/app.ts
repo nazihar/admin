@@ -101,6 +101,14 @@ import {
 } from "./letters"
 import { addListEntry, changeListEntry, getLists } from "./lists"
 import { revealOfficialId, saveOfficialIds } from "./official-ids"
+import {
+  checkPass,
+  forgetPass,
+  listPhotos,
+  readPhoto,
+  savePass,
+  savePhoto,
+} from "./photos"
 import { addPunches, getUnknownNumbers } from "./punches"
 import { Refusal } from "./refusal"
 import { getRequest, listRequests } from "./request-lists"
@@ -160,10 +168,12 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     })
   )
 
-  // Employee data must never be kept by a browser or a proxy.
+  // Employee data must never be kept by a browser or a proxy, except photos.
   app.use(async (c, next) => {
     await next()
-    c.header("Cache-Control", "no-store")
+    if (!c.res.headers.has("Cache-Control")) {
+      c.header("Cache-Control", "no-store")
+    }
   })
 
   app.use(csrf())
@@ -209,8 +219,25 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.post("/sign-out", async (c) => {
     const token = readSession(c)
     forgetSession(c)
+    forgetPass(c)
     if (token) await connectAuth(c.env).signOut(token)
     return c.body(null, 204)
+  })
+
+  // Photos have their own pass. See worker/photos.ts.
+  app.get("/photos/:id", async (c) => {
+    await checkPass(c, c.env.ID_ENCRYPTION_KEY)
+    const { db, close } = await openDatabase(c.env)
+    try {
+      const photo = await readPhoto(db, c.req.param("id"))
+      // A changed photo gets a new address, so a browser asks for each once.
+      return c.body(photo, 200, {
+        "Content-Type": "image/jpeg",
+        "Cache-Control": "private, max-age=31536000, immutable",
+      })
+    } finally {
+      await close()
+    }
   })
 
   // Everything below needs a signed-in person whom HR has invited.
@@ -252,6 +279,12 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     c.json(await getHome(c.var.db, c.var.actor, c.var.today))
   )
 
+  app.get("/photos", async (c) => {
+    const photos = await listPhotos(c.var.db, c.var.actor, c.var.today)
+    await savePass(c, c.env.ID_ENCRYPTION_KEY)
+    return c.json(photos)
+  })
+
   app.get("/employees", async (c) =>
     c.json(await listEmployees(c.var.db, c.var.actor, c.var.today))
   )
@@ -282,6 +315,16 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.put("/employees/:code/emergency-contacts", async (c) => {
     await saveEmergencyContacts(editing(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.put("/employees/:code/photo", async (c) => {
+    await savePhoto(editing(c), new Uint8Array(await c.req.arrayBuffer()))
+    return c.body(null, 204)
+  })
+
+  app.delete("/employees/:code/photo", async (c) => {
+    await savePhoto(editing(c), null)
     return c.body(null, 204)
   })
 

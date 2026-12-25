@@ -141,6 +141,13 @@
       "when": 1798196644968,
       "tag": "0019_usage_readings",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798202406266,
+      "tag": "0020_employee_photos",
+      "breakpoints": true
     }
   ]
 }

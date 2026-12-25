@@ -117,7 +117,7 @@ function jobRows(job: JobEntry): Row[] {
       "Reporting manager",
       job.manager && (
         <Link to={`/employees/${job.manager.code}`} className="hover:underline">
-          <PersonName name={job.manager.fullName} />
+          <PersonName name={job.manager.fullName} code={job.manager.code} />
         </Link>
       ),
     ],
@@ -151,8 +151,8 @@ function Record({ record }: { record: EmployeeRecord }) {
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        <PersonAvatar name={identity.fullName} size="lg" />
+      <div className="flex flex-wrap items-center gap-3">
+        <PersonAvatar name={identity.fullName} code={identity.code} size="lg" />
         <div className="min-w-0 flex-1">
           <h2 className="font-medium break-words">{identity.fullName}</h2>
           <p className="text-sm text-muted-foreground">
@@ -160,6 +160,14 @@ function Record({ record }: { record: EmployeeRecord }) {
           </p>
         </div>
         {status && <StatusBadge status={status.status} />}
+        {isHr && (
+          <Link
+            to={`/employees/${identity.code}/edit/photo`}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            Edit photo
+          </Link>
+        )}
       </div>
 
       <Section title="Work" edit={isHr && link("work")}>
@@ -444,7 +452,7 @@ function Record({ record }: { record: EmployeeRecord }) {
             {record.hrNotes.map(({ id, note, author, writtenAt }) => (
               <li key={id} className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <PersonName name={author} />
+                  <PersonName name={author} code={null} />
                   <span className="text-xs text-muted-foreground">
                     {formatDay(writtenAt)}
                   </span>
