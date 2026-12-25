@@ -1,7 +1,14 @@
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm"
 
-import { leaveEntries, leaveRequests, leaveTypes, requests } from "../db/schema"
-import { workingDates, yearOf } from "../shared/leave-days"
+import {
+  holidays,
+  leaveEntries,
+  leaveRequests,
+  leaveTypes,
+  officeSettings,
+  requests,
+} from "../db/schema"
+import { leaveDaysByYear, workingDates, yearOf } from "../shared/leave-days"
 import type { Actor } from "./actor"
 import type { Database } from "./database"
 import { emailLeaveDaysChanged } from "./emails"
@@ -9,15 +16,18 @@ import { emailLeaveDaysChanged } from "./emails"
 /**
  * Holidays can be announced or moved after people asked for leave. Leave that
  * was already sent then uses fewer or more days, and approved leave also gives
- * the difference back or takes it off. Call it in the same transaction.
+ * the difference back or takes it off. Call it after the change, in the same
+ * transaction.
  */
 export async function recountLeave(
   db: Database,
   actor: Actor,
   today: string,
-  change: { isHoliday: boolean; name: string; dates: string[] },
-  weekend: number[]
+  change: { isHoliday: boolean; name: string; dates: string[] }
 ): Promise<void> {
+  const [{ weekend }] = await db
+    .select({ weekend: officeSettings.weekend })
+    .from(officeSettings)
   // A holiday on a weekend changes nothing.
   const dates = change.dates
     .filter(
@@ -68,6 +78,15 @@ export async function recountLeave(
       )
     )
 
+  const office = {
+    weekend,
+    holidays: new Set(
+      (await db.select({ date: holidays.date }).from(holidays)).map(
+        ({ date }) => date
+      )
+    ),
+  }
+
   for (const leave of leaves) {
     const before = leave.daysByYear
     const daysByYear = { ...before }
@@ -77,6 +96,15 @@ export async function recountLeave(
       const day = leave.halfDay ? 0.5 : 1
       const days = daysByYear[year] ?? 0
       daysByYear[year] = change.isHoliday ? Math.max(0, days - day) : days + day
+    }
+    // The weekend may have changed since the leave was counted. Then some of
+    // these days were never counted, or are counted already.
+    const now = leaveDaysByYear(leave, false, office)
+    for (const [year, days] of Object.entries(daysByYear)) {
+      const [old, exact] = [before[year] ?? 0, now[year] ?? 0]
+      daysByYear[year] = change.isHoliday
+        ? Math.min(old, Math.max(days, exact))
+        : Math.max(old, Math.min(days, exact))
     }
     const entries = Object.entries(daysByYear).flatMap(([year, days]) => {
       const difference = (before[year] ?? 0) - days

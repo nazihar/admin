@@ -173,13 +173,6 @@ function datesBetween(first: string, last: string, limit: number): string[] {
   return dates
 }
 
-async function getWeekend(db: Database): Promise<number[]> {
-  const [{ weekend }] = await db
-    .select({ weekend: officeSettings.weekend })
-    .from(officeSettings)
-  return weekend
-}
-
 /** A holiday of several days is saved as one row for each day. */
 export async function addHoliday(
   db: Database,
@@ -199,13 +192,11 @@ export async function addHoliday(
     if (added.length < dates.length) {
       throw new Refusal("date_conflict", ["startsOn"])
     }
-    await recountLeave(
-      tx,
-      actor,
-      officeToday(),
-      { isHoliday: true, name, dates },
-      await getWeekend(tx)
-    )
+    await recountLeave(tx, actor, officeToday(), {
+      isHoliday: true,
+      name,
+      dates,
+    })
     await tx.insert(activityLog).values({
       actorId: actor.userId,
       action: "holiday.added",
@@ -228,13 +219,11 @@ export async function removeHoliday(
       .where(eq(holidays.date, date))
       .returning()
     if (!holiday) throw new Refusal("not_found")
-    await recountLeave(
-      tx,
-      actor,
-      officeToday(),
-      { isHoliday: false, name: holiday.name, dates: [date] },
-      await getWeekend(tx)
-    )
+    await recountLeave(tx, actor, officeToday(), {
+      isHoliday: false,
+      name: holiday.name,
+      dates: [date],
+    })
     await tx.insert(activityLog).values({
       actorId: actor.userId,
       action: "holiday.removed",

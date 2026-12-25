@@ -436,3 +436,23 @@ it("recounts leave when a holiday is added or removed later", async () => {
   await cancel(teamMember, halfDay, on)
   expect((await casual(teamMember, on)).left).toBe(halfBefore + 0.5)
 })
+
+it("gives back only days that were taken, also after the weekend changed", async () => {
+  const on = "2028-01-02"
+  const { left } = await casual(teamMember, on)
+  // Thursday to Sunday, with a weekend inside.
+  const id = await ask(teamMember, "2028-02-17", "2028-02-20", { on })
+  await decide(manager, id, on)
+  await decide(hr, id, on)
+  expect((await casual(teamMember, on)).left).toBe(left! - 2)
+
+  const saturday = "2028-02-19"
+  await db.update(officeSettings).set({ weekend: [5] })
+  await addHoliday(db, await actor(hr), {
+    name: "Sample Saturday",
+    startsOn: saturday,
+    endsOn: saturday,
+  })
+  expect((await casual(teamMember, on)).left).toBe(left! - 2)
+  await db.update(officeSettings).set({ weekend: [5, 6] })
+})
