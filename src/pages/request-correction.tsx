@@ -15,6 +15,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import { buttonVariants } from "@/components/ui/button"
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -26,6 +28,7 @@ import {
 import { fieldProblem, meQuery, Refused, useRequestCorrection } from "@/lib/api"
 import { correctionLabels } from "@/lib/labels"
 import { readText } from "@/lib/record-form"
+import { cn } from "@/lib/utils"
 import { daysToCorrect, daysToEnter } from "../../shared/attendance"
 import { addDays } from "../../shared/leave-days"
 import type { CorrectionKind } from "../../shared/requests"
@@ -92,6 +95,7 @@ function CorrectionForm({ code }: { code?: string }) {
   const { mutate, error, isPending, reset } = useRequestCorrection(code)
   const [kind, setKind] = useState<CorrectionKind>("times")
   const today = officeToday()
+  const date = address.get("date")
   const daysBack = code ? daysToEnter : daysToCorrect
   const isWaiting = error instanceof Refused && error.code === "already_pending"
 
@@ -123,6 +127,29 @@ function CorrectionForm({ code }: { code?: string }) {
         if (error) reset()
       }}
     >
+      {date && date <= today && (
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle>
+              {code ? "Were they on leave?" : "Were you on leave?"}
+            </CardTitle>
+            <CardAction>
+              <Link
+                to={
+                  code
+                    ? `/employees/${code}/leave/new?date=${date}`
+                    : `/leave/new?date=${date}`
+                }
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" })
+                )}
+              >
+                {code ? "Enter leave" : "Request leave"}
+              </Link>
+            </CardAction>
+          </CardHeader>
+        </Card>
+      )}
       <FormSection title="Change">
         <FormField id="kind" label="What should change?">
           <Select
@@ -168,7 +195,7 @@ function CorrectionForm({ code }: { code?: string }) {
             type="date"
             min={addDays(today, -daysBack)}
             max={kind === "times" ? today : addDays(today, daysToCorrect)}
-            defaultValue={address.get("date") ?? undefined}
+            defaultValue={date ?? undefined}
             required
           />
         </FormField>

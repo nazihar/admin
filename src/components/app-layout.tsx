@@ -22,6 +22,7 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -34,39 +35,36 @@ import {
 import { meQuery, Refused } from "@/lib/api"
 import type { Me } from "../../shared/employees"
 
-function linksFor({ roles, employee }: Me) {
+/** The pages of the menu, in groups. Most people see only the first. */
+function menuFor({ roles, employee }: Me) {
   const isHr = roles.includes("hr")
-  const links = [
+  const everyone = [
     { to: "/", label: "Home", icon: HouseIcon },
     {
       to: "/employees",
       label: isHr ? "Employees" : "Directory",
       icon: UsersIcon,
     },
-    isHr && { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
     employee && { to: "/leave", label: "Leave", icon: CalendarDaysIcon },
     employee && { to: "/attendance", label: "Attendance", icon: ClockIcon },
     { to: "/requests", label: "Requests", icon: InboxIcon },
-    isHr && { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
-    roles.includes("admin") && {
-      to: "/users",
-      label: "Users",
-      icon: KeyRoundIcon,
-    },
-    roles.includes("admin") && {
-      to: "/activity",
-      label: "Activity",
-      icon: HistoryIcon,
-    },
-    roles.includes("admin") && {
-      to: "/usage",
-      label: "Limits and backups",
-      icon: GaugeIcon,
-    },
-    isHr && { to: "/equipment", label: "Equipment", icon: LaptopIcon },
-    isHr && { to: "/settings", label: "Settings", icon: SettingsIcon },
+  ].filter((link) => link !== null)
+  const hr = [
+    { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
+    { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
+    { to: "/equipment", label: "Equipment", icon: LaptopIcon },
+    { to: "/settings", label: "Settings", icon: SettingsIcon },
   ]
-  return links.filter((link) => link !== false && link !== null)
+  const admin = [
+    { to: "/users", label: "Users", icon: KeyRoundIcon },
+    { to: "/activity", label: "Activity", icon: HistoryIcon },
+    { to: "/usage", label: "Limits and backups", icon: GaugeIcon },
+  ]
+  return [
+    { label: null, links: everyone },
+    ...(isHr ? [{ label: "HR", links: hr }] : []),
+    ...(roles.includes("admin") ? [{ label: "Admin", links: admin }] : []),
+  ]
 }
 
 /** For pages that are not in the menu, by how their address starts. */
@@ -92,7 +90,7 @@ const otherTitles = [
   ["/employees/", "Employee details"],
 ]
 
-function AppMenu({ links }: { links: ReturnType<typeof linksFor> }) {
+function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
 
@@ -102,25 +100,30 @@ function AppMenu({ links }: { links: ReturnType<typeof linksFor> }) {
         Admin
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {links.map(({ to, label, icon: Icon }) => (
-                <SidebarMenuItem key={to}>
-                  <SidebarMenuButton
-                    isActive={pathname === to}
-                    render={
-                      <Link to={to} onClick={() => setOpenMobile(false)} />
-                    }
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {groups.map((group) => (
+          <SidebarGroup key={group.label}>
+            {group.label && (
+              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            )}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.links.map(({ to, label, icon: Icon }) => (
+                  <SidebarMenuItem key={to}>
+                    <SidebarMenuButton
+                      isActive={pathname === to}
+                      render={
+                        <Link to={to} onClick={() => setOpenMobile(false)} />
+                      }
+                    >
+                      <Icon />
+                      <span>{label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
     </Sidebar>
   )
@@ -136,14 +139,14 @@ export function AppLayout() {
   if (error) return <LoadProblem error={error} retry={refetch} />
   if (!me) return null
 
-  const links = linksFor(me)
+  const groups = menuFor(me)
   const title =
-    links.find((link) => link.to === pathname)?.label ??
-    otherTitles.find(([start]) => pathname.startsWith(start))?.[1]
+    groups.flatMap(({ links }) => links).find((link) => link.to === pathname)
+      ?.label ?? otherTitles.find(([start]) => pathname.startsWith(start))?.[1]
 
   return (
     <SidebarProvider>
-      <AppMenu links={links} />
+      <AppMenu groups={groups} />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3 print:hidden">
           <SidebarTrigger />

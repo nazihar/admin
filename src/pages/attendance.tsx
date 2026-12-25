@@ -127,7 +127,7 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
       ) : data ? (
         <>
           <Totals {...data} />
-          <Days {...data} changePath={changePath} />
+          <Days {...data} changePath={changePath} isOwn={isOwn} />
         </>
       ) : (
         <Skeleton className="h-64" aria-label="Loading" />
@@ -173,9 +173,11 @@ function Days({
   waiting,
   canCorrect,
   changePath,
+  isOwn,
 }: Pick<AttendanceMonth, "days" | "waiting" | "canCorrect"> & {
   /** The form to change a day, for whoever may use it. */
   changePath: string | null
+  isOwn: boolean
 }) {
   const daysBack = canCorrect ? daysToEnter : daysToCorrect
   const firstToChange = addDays(officeToday(), -daysBack)
@@ -208,6 +210,11 @@ function Days({
                 <ItemDescription>
                   {describeDay(day)}
                   {waiting[day.date] && ". A change is waiting for an answer"}
+                  {isOwn &&
+                    day.result === "absent" &&
+                    to &&
+                    !waiting[day.date] &&
+                    ". Correct it or request leave"}
                 </ItemDescription>
               </ItemContent>
               <ItemActions>

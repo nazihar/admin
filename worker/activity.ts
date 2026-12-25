@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt } from "drizzle-orm"
+import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
@@ -9,6 +9,8 @@ import {
   type ActivityAction,
   type ActivityPage,
 } from "../shared/activity"
+import { addDays } from "../shared/leave-days"
+import { officeTimeZone } from "../shared/today"
 import { requireAdmin, type Actor } from "./actor"
 import type { Database } from "./database"
 import { parseInput } from "./input"
@@ -19,6 +21,10 @@ const pageSize = 50
 const query = z.object({
   before: z.coerce.number().int().positive().optional(),
   kind: z.array(z.enum(activityKinds)).default([]),
+  /** Employee IDs, for what they did and what was done with their record. */
+  person: z.array(z.string().max(20)).max(100).default([]),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
 })
 
 /**
@@ -34,6 +40,10 @@ function aboutOf(details: unknown): string[] {
   return names.filter((name) => typeof name === "string")
 }
 
+/** The first moment of a day in the office. */
+const startOf = (date: string) =>
+  sql`${date}::timestamp at time zone ${officeTimeZone}`
+
 /** Newest first. */
 export async function getActivity(
   db: Database,
@@ -41,7 +51,7 @@ export async function getActivity(
   input: unknown
 ): Promise<ActivityPage> {
   requireAdmin(actor)
-  const { before, kind } = parseInput(query, input)
+  const { before, kind, person, from, to } = parseInput(query, input)
   const known = Object.keys(activityActions) as ActivityAction[]
   const actions = known.filter(
     (action) => kind.length === 0 || kind.includes(activityActions[action])
@@ -65,7 +75,12 @@ export async function getActivity(
     .where(
       and(
         inArray(activityLog.action, actions),
-        before ? lt(activityLog.id, before) : undefined
+        before ? lt(activityLog.id, before) : undefined,
+        person.length > 0
+          ? or(inArray(doer.code, person), inArray(employees.code, person))
+          : undefined,
+        from ? sql`${activityLog.at} >= ${startOf(from)}` : undefined,
+        to ? sql`${activityLog.at} < ${startOf(addDays(to, 1))}` : undefined
       )
     )
     .orderBy(desc(activityLog.id))

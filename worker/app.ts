@@ -505,7 +505,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   })
 
   app.get("/employees/:code/leave", async (c) =>
-    c.json(await getEmployeeLeave(editing(c)))
+    c.json(await getEmployeeLeave(editing(c), { year: c.req.query("year") }))
   )
 
   app.post("/employees/:code/leave", async (c) => {
@@ -824,6 +824,9 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
       await getActivity(c.var.db, c.var.actor, {
         before: c.req.query("before"),
         kind: c.req.queries("kind"),
+        person: c.req.queries("person"),
+        from: c.req.query("from"),
+        to: c.req.query("to"),
       })
     )
   )

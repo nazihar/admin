@@ -14,13 +14,27 @@ import { getLeaveSettings } from "./leave-settings"
 import { Refusal } from "./refusal"
 import { canDecideAsHr } from "./requests"
 
+const leaveQuery = z.strictObject({ year: z.coerce.number().int().optional() })
+
+/** This year's balances, or those of a year that leave can fall in. */
 export async function getEmployeeLeave(
-  context: Context
+  context: Context,
+  input: unknown = {}
 ): Promise<EmployeeLeave> {
+  const thisYear = yearOf(context.today)
+  const { year = thisYear } = parseInput(leaveQuery, input)
+  if (Math.abs(year - thisYear) > 1) throw new Refusal("invalid", ["year"])
+
   return context.db.transaction(async (tx) => {
     const person = await openRecord(tx, context, ["leave"], canView)
     const settings = await getLeaveSettings(tx)
-    const entries = await bringUpToDate(tx, person, settings, context.today)
+    const entries = await bringUpToDate(
+      tx,
+      person,
+      settings,
+      context.today,
+      Math.max(thisYear, year)
+    )
     const open = await findOpenLeave(tx, person.id)
     const leaves = await tx
       .select({
@@ -31,7 +45,6 @@ export async function getEmployeeLeave(
       .from(leaveRequests)
       .innerJoin(requests, eq(requests.id, leaveRequests.requestId))
       .where(eq(requests.employeeId, person.id))
-    const year = yearOf(context.today)
 
     return {
       code: person.code,
