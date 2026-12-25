@@ -1,6 +1,8 @@
 // The one place that decides which color a status has. Badges and the buttons
 // that lead to a status use the same tone, so they always match.
 
+import type { RequestSummary } from "../../shared/requests"
+
 export type Tone = "green" | "amber" | "blue" | "red" | "gray"
 
 export const badgeTones: Record<Tone, string> = {
@@ -25,6 +27,8 @@ export const statuses = {
   notice: { label: "On notice", tone: "blue" },
   left: { label: "Left", tone: "gray" },
   pending: { label: "Waiting", tone: "amber" },
+  waitingManager: { label: "Waiting for manager", tone: "amber" },
+  waitingHr: { label: "Waiting for HR", tone: "amber" },
   approved: { label: "Approved", tone: "green" },
   refused: { label: "Refused", tone: "red" },
   active: { label: "Active", tone: "green" },
@@ -56,3 +60,11 @@ export const statuses = {
 } as const satisfies Record<string, { label: string; tone: Tone }>
 
 export type Status = keyof typeof statuses
+
+/** Says whose answer it is when both the manager and HR have to give one. */
+export const requestStatus = (request: RequestSummary): Status =>
+  request.kind === "profile_change" || !request.waitingFor
+    ? request.status
+    : request.waitingFor === "hr"
+      ? "waitingHr"
+      : "waitingManager"

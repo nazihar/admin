@@ -25,13 +25,18 @@ import type { Actor } from "./actor"
 import { approversOf, canDecideForTeam } from "./approvers"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
-import { emailAnswer, emailNewRequest } from "./emails"
+import { emailNewRequest } from "./emails"
 import { log } from "./editing"
 import { parseInput } from "./input"
 import { balanceOf, bringUpToDate } from "./leave-entries"
 import { getLeaveSettings } from "./leave-settings"
 import { Refusal } from "./refusal"
 import { canDecideAsHr, type Decision } from "./requests"
+import {
+  answerTeamRequest,
+  decisionDetails,
+  waitingState,
+} from "./team-requests"
 
 /** Leave can be asked for afterwards, such as after an illness. */
 const daysBack = 30
@@ -215,47 +220,35 @@ export async function decideLeave(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const { request, leave } = await lockLeave(tx, requestId)
-    const { employeeId } = request
-    if (!(await canDecideForTeam(tx, actor, employeeId, today))) {
-      throw new Refusal("not_allowed")
-    }
-    if (request.status !== "pending") throw new Refusal("already_decided")
-    const reason = decision.approve ? null : decision.reason.trim()
-    if (reason === "") throw new Refusal("reason_needed")
-
-    if (decision.approve) {
-      const person = await lockEmployee(tx, employeeId)
-      const settings = await getLeaveSettings(tx)
-      const type = settings.types.find(({ id }) => id === leave.typeId)!
-      // HR may have corrected the balance after the request was sent.
-      await requireBalance(
-        tx,
-        person,
-        type,
-        settings,
-        leave.daysByYear,
-        [],
-        today
-      )
-      await addEntries(tx, actor, request, leave, "used")
-    }
-    await tx
-      .update(requests)
-      .set({
-        status: decision.approve ? "approved" : "refused",
-        decidedBy: actor.userId,
-        decidedAt: new Date(),
-        reason,
-      })
-      .where(eq(requests.id, requestId))
-    await log(
+    const [found] = await findLeaveRequests(
+      tx,
+      today,
+      eq(requests.id, requestId)
+    )
+    const isApproved = await answerTeamRequest(
       tx,
       actor,
-      employeeId,
-      decision.approve ? "request.approved" : "request.refused",
-      { requestId, part: "leave" }
+      found,
+      "leave",
+      decision,
+      today,
+      async () => {
+        const person = await lockEmployee(tx, request.employeeId)
+        const settings = await getLeaveSettings(tx)
+        const type = settings.types.find(({ id }) => id === leave.typeId)!
+        // HR may have corrected the balance after the request was sent.
+        await requireBalance(
+          tx,
+          person,
+          type,
+          settings,
+          leave.daysByYear,
+          [],
+          today
+        )
+      }
     )
-    await emailAnswer(tx, today, actor, requestId)
+    if (isApproved) await addEntries(tx, actor, request, leave, "used")
   })
 }
 
@@ -349,6 +342,7 @@ export async function findLeaveRequests(
       endsOn: leaveRequests.endsOn,
       halfDay: leaveRequests.halfDay,
       daysByYear: leaveRequests.daysByYear,
+      managerApprovedBy: requests.managerApprovedBy,
       managerId: approvers.managerId,
       canManagerAnswer: approvers.canManagerAnswer,
     })
@@ -377,13 +371,17 @@ export async function findLeaveRequests(
         endsOn,
         halfDay,
         days: sumDays(daysByYear),
-        dueOn: answerDueOn(officeToday(sentAt), startsOn),
+        ...waitingState(
+          { ...row, sentAt },
+          answerDueOn(officeToday(sentAt), startsOn),
+          today
+        ),
       }
       return {
         summary,
+        employeeId: row.employeeId,
         managerId: row.managerId,
-        /** HR answers when the manager can't, or didn't in time. */
-        needsHr: !row.canManagerAnswer || summary.dueOn <= today,
+        managerApprovedBy: row.managerApprovedBy,
       }
     }
   )
@@ -439,7 +437,7 @@ export async function getLeaveDetails(
     // Say "not found" so that nobody learns about other people's requests.
     if (!isMine && !mayDecide) throw new Refusal("not_found")
 
-    const [{ summary }] = await findLeaveRequests(
+    const [found] = await findLeaveRequests(
       tx,
       today,
       eq(requests.id, requestId)
@@ -469,14 +467,14 @@ export async function getLeaveDetails(
       : undefined
 
     return {
-      ...summary,
+      ...found.summary,
       ...(team && { alsoAway: team }),
       note: leave.note,
       left: type.grant === "none" ? null : balanceOf(entries, type, year),
       reason: request.reason,
       decidedByUser: request.decidedBy,
       isMine,
-      canDecide: request.status === "pending" && mayDecide,
+      ...(await decisionDetails(tx, actor, found, request, today)),
       canCancel: await canCancel(tx, actor, request, leave.startsOn, today),
     }
   })

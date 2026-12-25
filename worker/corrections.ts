@@ -16,10 +16,15 @@ import { approversOf, canDecideForTeam } from "./approvers"
 import { findDays } from "./attendance"
 import { getAttendanceSettings } from "./attendance-settings"
 import type { Database } from "./database"
-import { emailAnswer, emailNewRequest } from "./emails"
+import { emailNewRequest } from "./emails"
 import { log } from "./editing"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
+import {
+  answerTeamRequest,
+  decisionDetails,
+  waitingState,
+} from "./team-requests"
 import type { Decision } from "./requests"
 
 /** HR steps in when the manager hasn't answered for this long. */
@@ -130,32 +135,9 @@ export async function decideCorrection(
     if (request?.kind !== "attendance_correction") {
       throw new Refusal("not_found")
     }
-    const { employeeId } = request
-    if (!(await canDecideForTeam(tx, actor, employeeId, today))) {
-      throw new Refusal("not_allowed")
-    }
-    if (request.status !== "pending") throw new Refusal("already_decided")
-    const reason = decision.approve ? null : decision.reason.trim()
-    if (reason === "") throw new Refusal("reason_needed")
-
     // Days are worked out from the approved requests, so nothing else changes.
-    await tx
-      .update(requests)
-      .set({
-        status: decision.approve ? "approved" : "refused",
-        decidedBy: actor.userId,
-        decidedAt: new Date(),
-        reason,
-      })
-      .where(eq(requests.id, requestId))
-    await log(
-      tx,
-      actor,
-      employeeId,
-      decision.approve ? "request.approved" : "request.refused",
-      { requestId, part: "attendance" }
-    )
-    await emailAnswer(tx, today, actor, requestId)
+    const [found] = await findCorrections(tx, today, eq(requests.id, requestId))
+    await answerTeamRequest(tx, actor, found, "attendance", decision, today)
   })
 }
 
@@ -177,6 +159,8 @@ export async function findCorrections(
       decidedAt: requests.decidedAt,
       correction: attendanceCorrections.kind,
       date: attendanceCorrections.date,
+      employeeId: requests.employeeId,
+      managerApprovedBy: requests.managerApprovedBy,
       managerId: approvers.managerId,
       canManagerAnswer: approvers.canManagerAnswer,
     })
@@ -192,7 +176,7 @@ export async function findCorrections(
     .$dynamic()
   const rows = await (limit ? query.limit(limit) : query)
 
-  return rows.map(({ managerId, canManagerAnswer, ...row }) => {
+  return rows.map((row) => {
     const summary: CorrectionSummary = {
       id: row.id,
       kind: "attendance_correction",
@@ -202,13 +186,17 @@ export async function findCorrections(
       decidedAt: row.decidedAt?.toISOString() ?? null,
       correction: row.correction,
       date: row.date,
+      ...waitingState(
+        row,
+        addDays(officeToday(row.sentAt), daysToAnswer),
+        today
+      ),
     }
-    const dueOn = addDays(officeToday(row.sentAt), daysToAnswer)
     return {
       summary,
-      managerId,
-      /** HR answers when the manager can't, or didn't in time. */
-      needsHr: !canManagerAnswer || dueOn <= today,
+      employeeId: row.employeeId,
+      managerId: row.managerId,
+      managerApprovedBy: row.managerApprovedBy,
     }
   })
 }
@@ -236,11 +224,7 @@ export async function getCorrectionDetails(
   // Say "not found" so that nobody learns about other people's requests.
   if (!isMine && !mayDecide) throw new Refusal("not_found")
 
-  const [{ summary }] = await findCorrections(
-    db,
-    today,
-    eq(requests.id, requestId)
-  )
+  const [found] = await findCorrections(db, today, eq(requests.id, requestId))
   const days = await findDays(
     db,
     [row.employees],
@@ -258,7 +242,7 @@ export async function getCorrectionDetails(
     })
   }
   return {
-    ...summary,
+    ...found.summary,
     startedAt: correction.startedAt?.slice(0, 5) ?? null,
     endedAt: correction.endedAt?.slice(0, 5) ?? null,
     note: correction.note,
@@ -266,6 +250,6 @@ export async function getCorrectionDetails(
     reason: request.reason,
     decidedByUser: request.decidedBy,
     isMine,
-    canDecide: request.status === "pending" && mayDecide,
+    ...(await decisionDetails(db, actor, found, request, today)),
   }
 }

@@ -84,7 +84,7 @@ it("shows a request to its sender and HR, and to nobody else", async () => {
   for (const person of [colleague, manager, admin]) {
     expect(await lists(person)).toMatchObject({
       toDecide: [],
-      waitingForManager: [],
+      waitingForOthers: [],
       mine: [],
       decided: [],
     })

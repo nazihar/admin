@@ -52,7 +52,7 @@ import {
 } from "@/lib/labels"
 import { recordForms } from "@/lib/record-fields"
 import { formatClock } from "@/lib/shifts"
-import { buttonTones, statuses } from "@/lib/status"
+import { buttonTones, requestStatus, statuses } from "@/lib/status"
 import type {
   CorrectionDetails,
   LeaveDetails,
@@ -217,6 +217,7 @@ function CorrectionInfo({
   note,
   day,
   status,
+  dueOn,
 }: CorrectionDetails) {
   const rows = [
     ["Day", `${weekdays[new Date(date).getUTCDay()]}, ${formatDate(date)}`],
@@ -232,6 +233,7 @@ function CorrectionInfo({
         day &&
         `${statuses[statusOf(day)].label}. ${describeDay(day)}`,
     ],
+    ["Answer by", status === "pending" && formatDate(dueOn)],
     ["Reason given", note],
   ]
   return (
@@ -257,6 +259,9 @@ function RequestCard({ request }: { request: RequestDetails }) {
   const recordChanged =
     request.kind === "profile_change" &&
     request.changes.some((change) => change.now !== undefined)
+  const managerApproval =
+    request.kind === "profile_change" ? null : request.managerApproval
+  const goesToHr = request.kind !== "profile_change" && request.goesToHr
   const canCancel = request.kind === "leave" && request.canCancel
 
   return (
@@ -271,7 +276,7 @@ function RequestCard({ request }: { request: RequestDetails }) {
           {titleOf(request)}, sent {formatDay(request.sentAt)}
         </CardDescription>
         <CardAction>
-          <StatusBadge status={status} />
+          <StatusBadge status={requestStatus(request)} />
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -286,6 +291,19 @@ function RequestCard({ request }: { request: RequestDetails }) {
           <p className="text-sm text-destructive">
             The record changed after this was sent. Approving replaces what is
             there now.
+          </p>
+        )}
+        {managerApproval && (
+          <div className="flex flex-col gap-1 text-sm">
+            <span className="text-xs text-muted-foreground">
+              Approved by the manager on {formatDay(managerApproval.at)}
+            </span>
+            <PersonName {...managerApproval.by} />
+          </div>
+        )}
+        {goesToHr && (
+          <p className="text-sm text-muted-foreground">
+            If you approve, it goes to HR for the final answer.
           </p>
         )}
         {decidedAt && (

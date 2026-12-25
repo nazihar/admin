@@ -39,6 +39,10 @@ const decide = async (id: string, person = lead, approve = true) =>
     approve ? { approve } : { approve, reason: "No" },
     today
   )
+const approveFully = async (id: string) => {
+  await decide(id)
+  await decide(id, hr)
+}
 const month = async () =>
   getAttendanceMonth(
     { db, actor: await actor(asker), code: "NZ-0003", today },
@@ -72,6 +76,8 @@ it("changes the day only once it is approved", async () => {
   expect((await month()).waiting).toEqual({ [day]: id })
 
   await decide(id)
+  expect(await dayNow()).toMatchObject({ result: "missing" })
+  await decide(id, hr)
   expect(await dayNow()).toMatchObject({
     result: "present",
     firstAt: "09:00",
@@ -82,7 +88,7 @@ it("changes the day only once it is approved", async () => {
   expect((await month()).waiting).toEqual({})
 
   // A later correction counts instead of the first one.
-  await decide(await send({ ...times, endedAt: "12:00" }))
+  await approveFully(await send({ ...times, endedAt: "12:00" }))
   expect(await dayNow()).toMatchObject({ result: "half", lastAt: "12:00" })
 })
 
@@ -94,7 +100,7 @@ it("changes nothing after a refusal or a withdrawal", async () => {
 
 it("counts approved work from home, also on a day still to come", async () => {
   const home = { kind: "home", date: day, note: "Waiting for a repair" }
-  await decide(await send(home))
+  await approveFully(await send(home))
   expect(await dayNow()).toMatchObject({ result: "home" })
   await send({ ...home, date: addDays(today, 30) })
   await expect(
@@ -119,13 +125,13 @@ it("refuses wrong days and times, and a second request for a day", async () => {
   await expect(send()).rejects.toMatchObject({ code: "already_pending" })
 })
 
-it("goes to the manager, and only they or HR can open and answer it", async () => {
+it("goes to the manager, and then to HR, and nobody else can open it", async () => {
   const id = await send()
   const lists = async (person: number) =>
     listRequests(db, await actor(person), today)
   const ids = (list: { id: string }[]) => list.map((request) => request.id)
   expect(ids((await lists(lead)).toDecide)).toEqual([id])
-  expect(ids((await lists(hr)).waitingForManager)).toEqual([id])
+  expect(ids((await lists(hr)).waitingForOthers)).toEqual([id])
   expect(ids((await lists(asker)).mine)).toEqual([id])
 
   for (const person of [stranger, admin]) {
@@ -145,6 +151,9 @@ it("goes to the manager, and only they or HR can open and answer it", async () =
     canDecide: true,
   })
 
+  await expect(decide(id, hr)).rejects.toMatchObject({ code: "not_allowed" })
+  await decide(id)
+  expect(ids((await lists(hr)).toDecide)).toEqual([id])
   await decide(id, hr)
   await expect(decide(id)).rejects.toMatchObject({ code: "already_decided" })
   expect(ids((await lists(lead)).decided)).toEqual([id])

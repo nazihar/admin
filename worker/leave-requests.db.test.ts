@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
@@ -8,6 +8,7 @@ import {
   leaveTypes,
   officeSettings,
   requests,
+  userRoles,
   users,
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
@@ -65,6 +66,11 @@ const ask = async (
 }
 const decide = async (person: number, id: string, on = today) =>
   decideLeave(db, await actor(person, on), id, approve, on)
+/** Both answers that the manager's team needs. */
+const approveFully = async (id: string) => {
+  await decide(manager, id)
+  await decide(hr, id)
+}
 const cancel = async (person: number, id: string, on = today) =>
   cancelLeave(db, await actor(person, on), id, on)
 const codeOf = (work: Promise<unknown>) =>
@@ -102,18 +108,21 @@ it("counts only working days, and takes them off when approved", async () => {
   expect(await casual(teamMember)).toEqual({ left: 10, waiting: 3 })
 
   await decide(manager, id)
+  expect(await casual(teamMember)).toEqual({ left: 10, waiting: 3 })
+  await decide(hr, id)
   expect(await casual(teamMember)).toEqual({ left: 7, waiting: 0 })
   expect(await codeOf(decide(manager, id))).toBe("already_decided")
 })
 
-it("goes to the manager, while HR looks on", async () => {
+it("goes to the manager first, while HR looks on", async () => {
   const id = await ask(teamMember, "2027-04-04")
   expect(ids((await lists(manager)).toDecide)).toEqual([id])
   expect(ids((await lists(hr)).toDecide)).toEqual([])
-  expect(ids((await lists(hr)).waitingForManager)).toEqual([id])
+  expect(ids((await lists(hr)).waitingForOthers)).toEqual([id])
+  expect(await codeOf(decide(hr, id))).toBe("not_allowed")
   for (const person of [colleague, admin]) {
-    const { toDecide, waitingForManager, decided } = await lists(person)
-    expect([...toDecide, ...waitingForManager, ...decided]).toEqual([])
+    const { toDecide, waitingForOthers, decided } = await lists(person)
+    expect([...toDecide, ...waitingForOthers, ...decided]).toEqual([])
     expect(await codeOf(decide(person, id))).toBe("not_allowed")
     expect(await codeOf(getRequest(db, await actor(person), id, today))).toBe(
       "not_found"
@@ -124,13 +133,75 @@ it("goes to the manager, while HR looks on", async () => {
   expect(ids((await lists(manager)).toDecide)).toEqual([])
 })
 
+it("goes to HR after the manager, and only HR can finish it", async () => {
+  const id = await ask(teamMember, "2027-04-05")
+  const details = async (person: number) =>
+    getLeaveDetails(db, await actor(person), id, today)
+  expect(await details(manager)).toMatchObject({
+    canDecide: true,
+    goesToHr: true,
+    waitingFor: "manager",
+    dueOn: addDays(today, 4),
+  })
+  await decide(manager, id)
+
+  expect(ids((await lists(manager)).toDecide)).toEqual([])
+  expect(ids((await lists(manager)).waitingForOthers)).toEqual([id])
+  expect(ids((await lists(hr)).toDecide)).toEqual([id])
+  expect(await codeOf(decide(manager, id))).toBe("already_decided")
+  expect(await details(teamMember)).toMatchObject({
+    status: "pending",
+    waitingFor: "hr",
+    managerApproval: { by: { code: "NZ-0005" } },
+    canDecide: false,
+    dueOn: addDays(today, 7),
+  })
+
+  const refusal = { approve: false, reason: "Too many away" } as const
+  await decideLeave(db, await actor(hr), id, refusal, today)
+  expect(await details(teamMember)).toMatchObject({
+    status: "refused",
+    waitingFor: null,
+    managerApproval: { by: { code: "NZ-0005" } },
+  })
+})
+
+it("ends when the manager refuses", async () => {
+  const id = await ask(teamMember, "2027-04-05")
+  const refusal = { approve: false, reason: "Too busy" } as const
+  await decideLeave(db, await actor(manager), id, refusal, today)
+  expect(ids((await lists(hr)).toDecide)).toEqual([])
+  expect(await codeOf(decide(hr, id))).toBe("already_decided")
+})
+
+it("needs another HR person when the manager is in HR", async () => {
+  // Person 1 leads person 2. Alone in HR, their answer is the only one.
+  const { userId } = await actor(admin)
+  const id = await ask(colleague, "2027-04-05")
+  const goesToHr = async () =>
+    (await getLeaveDetails(db, await actor(hr), id, today)).goesToHr
+  expect(await goesToHr()).toBe(false)
+
+  await db.insert(userRoles).values({ userId, role: "hr" })
+  expect(await goesToHr()).toBe(true)
+  await decide(hr, id)
+  expect(await codeOf(decide(hr, id))).toBe("already_decided")
+  await decide(admin, id)
+  const details = await getLeaveDetails(db, await actor(hr), id, today)
+  expect(details.status).toBe("approved")
+  await cancel(colleague, id)
+  await db
+    .delete(userRoles)
+    .where(and(eq(userRoles.userId, userId), eq(userRoles.role, "hr")))
+})
+
 it("comes to HR when the manager is late, away or has no login", async () => {
   const id = await ask(teamMember, "2027-05-02")
   const waitsForHr = async (on: string) =>
     ids((await lists(hr, on)).toDecide).includes(id)
   const after = (days: number) => addDays(today, days)
-  expect(await waitsForHr(after(1))).toBe(false)
-  expect(await waitsForHr(after(7))).toBe(true)
+  expect(await waitsForHr(after(3))).toBe(false)
+  expect(await waitsForHr(after(4))).toBe(true)
 
   const managersLeave = await ask(manager, after(2), undefined, {
     type: "Maternity leave",
@@ -224,7 +295,7 @@ it("gives the days back when leave is cancelled", async () => {
   const start = "2027-08-01"
   const before = await casual(admin)
   const id = await ask(admin, start, "2027-08-02")
-  await decide(manager, id)
+  await approveFully(id)
   const canCancel = async (person: number, on: string) =>
     (await getLeaveDetails(db, await actor(person, on), id, on)).canCancel
 
@@ -250,7 +321,7 @@ it("shows who is away to the team, and the type only to some", async () => {
       typeName,
       isWaiting,
     ])
-  await decide(manager, await ask(teamMember, "2027-10-03", "2027-10-04"))
+  await approveFully(await ask(teamMember, "2027-10-03", "2027-10-04"))
   const second = await ask(admin, "2027-10-04")
 
   const all = [

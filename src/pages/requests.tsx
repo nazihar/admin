@@ -24,9 +24,9 @@ export function RequestsPage() {
           ))}
         </ListCard>
       )}
-      {lists.waitingForManager.length > 0 && (
-        <ListCard title="Waiting for a manager" empty="">
-          {lists.waitingForManager.map((request) => (
+      {lists.waitingForOthers.length > 0 && (
+        <ListCard title="Waiting for someone else" empty="">
+          {lists.waitingForOthers.map((request) => (
             <RequestItem key={request.id} request={request} />
           ))}
         </ListCard>

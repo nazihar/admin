@@ -27,10 +27,10 @@ import type {
   RequestSummary,
 } from "../shared/requests"
 import type { SuggestedValue } from "../shared/suggestions"
-import type { UserName } from "../shared/users"
 import type { Actor } from "./actor"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
+import { emailHrInstead } from "./emails"
 import { parseInput } from "./input"
 import { findCorrections, getCorrectionDetails } from "./corrections"
 import { findLeaveRequests, getLeaveDetails } from "./leave-requests"
@@ -42,7 +42,8 @@ import {
   kindOfRequest,
 } from "./requests"
 import { isSameValue } from "./same-value"
-import { nameOrNull, userName } from "./user-name"
+import { answersAs } from "./team-requests"
+import { nameOfUser, nameOrNull, userName } from "./user-name"
 
 const shownHistory = 50
 
@@ -112,6 +113,9 @@ const newestFirst = (
     .sort((one, other) => (of(other) ?? "").localeCompare(of(one) ?? ""))
     .slice(0, shownHistory)
 
+const oldestFirst = (one: RequestSummary, other: RequestSummary) =>
+  one.sentAt.localeCompare(other.sentAt)
+
 export async function listRequests(
   db: Database,
   actor: Actor,
@@ -131,13 +135,11 @@ export async function listRequests(
       .$dynamic()
     return (await (limit ? query.limit(limit) : query)).map(toSummary)
   }
-  /** Leave and corrections, which the person's own manager answers. */
-  const findForManagers = async (where: SQL | undefined, limit?: number) => [
-    ...(await findLeaveRequests(db, today, where, limit)),
-    ...(await findCorrections(db, today, where, limit)),
-  ]
   const findTeamHistory = async (where: SQL | undefined) =>
-    (await findForManagers(where, shownHistory)).map(({ summary }) => summary)
+    [
+      ...(await findLeaveRequests(db, today, where, shownHistory)),
+      ...(await findCorrections(db, today, where, shownHistory)),
+    ].map(({ summary }) => summary)
 
   const isPending = eq(requests.status, "pending")
   const isDecided = sql`${requests.status} in ('approved', 'refused', 'cancelled')`
@@ -150,24 +152,33 @@ export async function listRequests(
   const waitingChanges = others
     ? await findChanges(and(others, isPending), asc(requests.createdAt))
     : []
-  const waitingForTeam = reachable
-    ? await findForManagers(and(reachable, isPending))
-    : []
-  const isForMe = ({ managerId, needsHr }: (typeof waitingForTeam)[number]) =>
-    needsHr || managerId === actor.employeeId
+  const forMe: RequestSummary[] = []
+  const forOthers: RequestSummary[] = []
+  if (reachable) {
+    const waiting = and(reachable, isPending)
+    const rows = await db
+      .select({ id: requests.id })
+      .from(requests)
+      .where(and(others ?? sql`false`, isPending))
+    const decidesAsHr = new Set(rows.map(({ id }) => id))
+    for (const request of [
+      ...(await findLeaveRequests(db, today, waiting)),
+      ...(await findCorrections(db, today, waiting)),
+    ]) {
+      const { summary } = request
+      const asHr = decidesAsHr.has(summary.id)
+      const answer = await answersAs(db, actor, request, asHr, today)
+      ;(answer ? forMe : forOthers).push(summary)
+    }
+  }
 
   const mine = actor.employeeId
     ? eq(requests.employeeId, actor.employeeId)
     : undefined
   return {
     decides: reachable !== undefined,
-    toDecide: [
-      ...waitingChanges,
-      ...waitingForTeam.filter(isForMe).map(({ summary }) => summary),
-    ].sort((one, other) => one.sentAt.localeCompare(other.sentAt)),
-    waitingForManager: waitingForTeam
-      .filter((request) => !isForMe(request))
-      .map(({ summary }) => summary),
+    toDecide: [...waitingChanges, ...forMe].sort(oldestFirst),
+    waitingForOthers: forOthers.sort(oldestFirst),
     mine: mine
       ? newestFirst(
           ({ sentAt }) => sentAt,
@@ -286,11 +297,18 @@ export async function getRequest(
   }
 }
 
-async function nameOfUser(db: Database, userId: string): Promise<UserName> {
-  const [user] = await db
-    .select(userName(employees))
-    .from(users)
-    .leftJoin(employees, eq(employees.id, users.employeeId))
-    .where(eq(users.id, userId))
-  return user
+/** Tells HR about requests the manager didn't answer in time, once for each. */
+export async function emailLateRequests(
+  db: Database,
+  today: string
+): Promise<void> {
+  const isPending = eq(requests.status, "pending")
+  for (const { summary, managerId, managerApprovedBy } of [
+    ...(await findLeaveRequests(db, today, isPending)),
+    ...(await findCorrections(db, today, isPending)),
+  ]) {
+    if (summary.waitingFor === "hr" && !managerApprovedBy) {
+      await emailHrInstead(db, today, summary.id, managerId)
+    }
+  }
 }

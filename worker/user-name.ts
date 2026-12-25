@@ -1,7 +1,8 @@
-import { sql, type AnyColumn } from "drizzle-orm"
+import { eq, sql, type AnyColumn } from "drizzle-orm"
 
-import { users } from "../db/schema"
+import { employees, users } from "../db/schema"
 import type { UserName } from "../shared/users"
+import type { Database } from "./database"
 
 /**
  * The columns that name the person behind a login. An admin who is not an
@@ -14,3 +15,15 @@ export const userName = (person: { fullName: AnyColumn; code: AnyColumn }) => ({
 
 export const nameOrNull = (user: UserName): UserName | null =>
   user.name ? user : null
+
+export async function nameOfUser(
+  db: Database,
+  userId: string
+): Promise<UserName> {
+  const [user] = await db
+    .select(userName(employees))
+    .from(users)
+    .leftJoin(employees, eq(employees.id, users.employeeId))
+    .where(eq(users.id, userId))
+  return user
+}

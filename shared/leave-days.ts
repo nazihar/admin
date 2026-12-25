@@ -81,3 +81,13 @@ export function answerDueOn(sentOn: string, startsOn: string): string {
   const [soonest] = [addDays(sentOn, 7), addDays(startsOn, -2)].sort()
   return soonest < sentOn ? sentOn : soonest
 }
+
+/**
+ * The manager and HR both answer in that time, so the manager gets the first
+ * half, and at least the day it was sent, also for leave that starts at once.
+ * From this day HR can answer without them.
+ */
+export function managerDueOn(sentOn: string, dueOn: string): string {
+  const days = (Date.parse(dueOn) - Date.parse(sentOn)) / (24 * 3600 * 1000)
+  return addDays(sentOn, Math.max(1, Math.ceil(days / 2)))
+}

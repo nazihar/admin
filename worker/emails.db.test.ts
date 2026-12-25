@@ -16,6 +16,7 @@ import {
   emails,
   leaveTypes,
   officeSettings,
+  requests,
   usageReadings,
   users,
 } from "../db/schema"
@@ -25,6 +26,7 @@ import { editPart } from "./editing"
 import { emailWarnings } from "./emails"
 import { contentOf, forgetOldEmails, sendWaitingEmails } from "./email-sender"
 import { decideLeave, requestLeave } from "./leave-requests"
+import { emailLateRequests } from "./request-lists"
 import { decideProfileChange, suggestChange } from "./requests"
 import { giveLogin } from "./users"
 
@@ -73,20 +75,29 @@ const suggest = async (person: number) =>
     { primaryMobile: `01000 000${++mobile}` },
     today
   )
-let day = 7
+// A Saturday, so that the next five days are working days.
+let day = 13
+/** Requests are saved with the real time, which is not the day of the test. */
+const sentOn = (id: string, date: string) =>
+  db
+    .update(requests)
+    .set({ createdAt: new Date(`${date}T04:00:00Z`) })
+    .where(eq(requests.id, id))
 const askForLeave = async (person: number) => {
   const [{ id: typeId }] = await db
     .select()
     .from(leaveTypes)
     .where(eq(leaveTypes.name, "Sick leave"))
   const date = `2027-03-${String(++day).padStart(2, "0")}`
-  return requestLeave(db, await actor(person), today, {
+  const id = await requestLeave(db, await actor(person), today, {
     typeId,
     startsOn: date,
     endsOn: date,
     halfDay: null,
     note: "Made-up illness",
   })
+  await sentOn(id, today)
+  return id
 }
 
 describe("who gets an email", () => {
@@ -110,6 +121,28 @@ describe("who gets an email", () => {
         subject: "Your leave request was refused",
       },
     ])
+  })
+
+  it("HR after the manager approves, or doesn't answer in time", async () => {
+    const id = await askForLeave(teamMember)
+    await emailLateRequests(db, today)
+    expect((await waiting()).map(({ to }) => to)).toEqual([address(manager)])
+    await db.delete(emails)
+    await decideLeave(db, await actor(manager), id, { approve: true }, today)
+    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+    await emailLateRequests(db, today)
+    expect(await waiting()).toHaveLength(1)
+    await db.delete(emails)
+    await decideLeave(db, await actor(hr), id, { approve: true }, today)
+    expect(await waiting()).toMatchObject([
+      { to: address(teamMember), subject: "Your leave request was approved" },
+    ])
+
+    await sentOn(await askForLeave(teamMember), "2027-03-01")
+    await db.delete(emails)
+    await emailLateRequests(db, today)
+    await emailLateRequests(db, today)
+    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
   })
 
   it("HR for leave when the manager can't sign in", async () => {

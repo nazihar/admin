@@ -669,6 +669,9 @@ export const requests = pgTable(
     section: text(),
     before: jsonb().$type<Record<string, unknown>>().notNull(),
     after: jsonb().$type<Record<string, unknown>>().notNull(),
+    /** Leave and attendance need this first, and then HR's answer below. */
+    managerApprovedBy: uuid("manager_approved_by").references(() => users.id),
+    managerApprovedAt: timestamp("manager_approved_at", { withTimezone: true }),
     decidedBy: uuid("decided_by").references(() => users.id),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     reason: text(),
@@ -685,6 +688,10 @@ export const requests = pgTable(
     check(
       "requests_profile_change_section",
       sql`(${table.kind} = 'profile_change') = (${table.section} is not null)`
+    ),
+    check(
+      "requests_manager_approval_recorded",
+      sql`(${table.managerApprovedBy} is null) = (${table.managerApprovedAt} is null)`
     ),
     check(
       "requests_decision_recorded",

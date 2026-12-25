@@ -25,19 +25,24 @@ export type ProfileChangeSummary = AnyRequest & {
   kind: "profile_change"
   section: SuggestSection
 }
-export type LeaveSummary = AnyRequest & {
+/** What the person's own manager answers first, and then HR. */
+export type TeamRequest = AnyRequest & {
+  /** Who has to answer now. Empty once it is decided. */
+  waitingFor: "manager" | "hr" | null
+  /** The last day for whoever has to answer now. */
+  dueOn: string
+}
+export type LeaveSummary = TeamRequest & {
   kind: "leave"
   typeName: string
   startsOn: string
   endsOn: string
   halfDay: HalfDay | null
   days: number
-  /** The last day to answer, by law. */
-  dueOn: string
 }
 /** "times" says when someone worked, and "home" that they worked from home. */
 export type CorrectionKind = "times" | "home"
-export type CorrectionSummary = AnyRequest & {
+export type CorrectionSummary = TeamRequest & {
   kind: "attendance_correction"
   correction: CorrectionKind
   date: string
@@ -50,8 +55,8 @@ export type RequestLists = {
   decides: boolean
   /** Waiting for this person's decision, oldest first. */
   toDecide: RequestSummary[]
-  /** Requests that wait for the person's own manager, so HR only looks on. */
-  waitingForManager: RequestSummary[]
+  /** Requests this person can see, but someone else has to answer now. */
+  waitingForOthers: RequestSummary[]
   /** Sent by this person, newest first. */
   mine: RequestSummary[]
   /** Other people's decided requests, newest first. */
@@ -66,6 +71,12 @@ type Decision = {
   canDecide: boolean
 }
 
+type TeamDecision = Decision & {
+  managerApproval: { by: UserName; at: string } | null
+  /** Whether HR still has to answer after this person approves. */
+  goesToHr: boolean
+}
+
 export type ProfileChangeDetails = ProfileChangeSummary &
   Decision & {
     changes: {
@@ -77,7 +88,7 @@ export type ProfileChangeDetails = ProfileChangeSummary &
     }[]
   }
 export type LeaveDetails = LeaveSummary &
-  Decision & {
+  TeamDecision & {
     note: string | null
     /** What is left now. Empty for a type without a balance. */
     left: number | null
@@ -86,7 +97,7 @@ export type LeaveDetails = LeaveSummary &
     alsoAway?: PersonLink[]
   }
 export type CorrectionDetails = CorrectionSummary &
-  Decision & {
+  TeamDecision & {
     /** Such as "09:00". Only for "times". */
     startedAt: string | null
     endedAt: string | null
