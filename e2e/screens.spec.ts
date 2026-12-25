@@ -770,11 +770,17 @@ test("an admin switches a login off and on, and gives a role", async ({
   await page.reload()
   await expect(page.getByRole("checkbox", { name: "Admin" })).toBeChecked()
 
-  const email = `moved-${testInfo.project.name}@example.com`
-  await page.getByLabel("Company email").fill(email)
-  await page.getByRole("button", { name: "Change email" }).click()
-  await expect(page.getByText("Invited", { exact: true })).toBeVisible()
-  await expect(page.getByText(email)).toBeVisible()
+  // Not really sent, because the person signs in again in other tests.
+  await page.route("**/api/users/*/email", (route) =>
+    route.fulfill({ status: 204 })
+  )
+  const sent = page.waitForRequest("**/api/users/*/email")
+  const email = page.getByLabel("Company email")
+  const save = page.getByRole("button", { name: "Change email" })
+  await expect(save).toBeDisabled()
+  await email.fill("moved@example.com")
+  await save.click()
+  expect((await sent).postDataJSON()).toEqual({ email: "moved@example.com" })
   await expectNoSidewaysScroll(page)
 
   await page.goto("/activity")
