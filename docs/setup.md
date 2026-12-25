@@ -12,7 +12,6 @@ Never paste a key or a connection string into a chat, an issue or a pull request
 4. Name it `github-admin`. Start from scratch with an **Account policy**, and allow only:
    - **Workers Scripts**: read and write
    - **Workers KV Storage**: read and write
-   - **Account Analytics**: read
 5. Create the token and copy it. It is shown once.
 
 ## 2. Neon
