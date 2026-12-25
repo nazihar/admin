@@ -42,6 +42,7 @@ import { getLetters } from "./letters"
 import { getLists } from "./lists"
 import { savedOfficialIds } from "./official-ids"
 import { Refusal } from "./refusal"
+import { giveNewEmployeeLogin } from "./users"
 
 /** Opening these on someone else's record is written to the activity log. */
 const loggedSections = ["personalContact", "personal", "background"] as const
@@ -318,6 +319,7 @@ export async function getNewEmployeeOptions(
 export async function addEmployee(
   db: Database,
   actor: Actor,
+  today: string,
   input: unknown
 ): Promise<{ code: string }> {
   requireHr(actor)
@@ -360,6 +362,15 @@ export async function addEmployee(
         action: "employee.added",
         employeeId,
       })
+      if (values.giveLogin) {
+        await giveNewEmployeeLogin(
+          tx,
+          actor,
+          today,
+          employeeId,
+          values.companyEmail
+        )
+      }
       return { code: employee.code }
     })
   )

@@ -13,6 +13,7 @@ import {
   employees,
   jobHistory,
   statusHistory,
+  userRoles,
   users,
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
@@ -336,6 +337,64 @@ describe("adding an employee", () => {
       error: "invalid",
       fields: ["managerId"],
     })
+  })
+
+  const loginsOf = async (email: string) =>
+    db.select().from(users).where(eq(users.email, email))
+
+  it("gives an ordinary login only when asked", async () => {
+    expect(await loginsOf("imran@example.com")).toEqual([])
+
+    const companyEmail = "with-login@example.com"
+    const added = await send(
+      hr,
+      await form({ number: 130, companyEmail, giveLogin: true })
+    )
+    expect(added.status).toBe(201)
+    const [login] = await loginsOf(companyEmail)
+    expect(login).toMatchObject({
+      employeeId: await employeeId(130),
+      authUserId: null,
+      disabledAt: null,
+    })
+    expect(
+      await db.select().from(userRoles).where(eq(userRoles.userId, login.id))
+    ).toEqual([])
+    const log = await db
+      .select({ action: activityLog.action })
+      .from(activityLog)
+      .where(eq(activityLog.employeeId, await employeeId(130)))
+      .orderBy(activityLog.id)
+    expect(log.map(({ action }) => action)).toEqual([
+      "employee.added",
+      "user.invited",
+    ])
+  })
+
+  it("doesn't let HR choose roles", async () => {
+    const body = await form({ number: 131, giveLogin: true, roles: ["admin"] })
+    expect((await send(hr, body)).status).toBe(422)
+  })
+
+  it("leaves a login that already exists to an admin", async () => {
+    const [owner] = await db
+      .insert(users)
+      .values({ email: "outside-owner@example.com" })
+      .returning()
+    await db.insert(userRoles).values({ userId: owner.id, role: "admin" })
+
+    const person = { number: 132, companyEmail: "Outside-Owner@example.com" }
+    const refused = await send(hr, await form({ ...person, giveLogin: true }))
+    expect(refused.status).toBe(409)
+    expect(await refused.json()).toEqual({
+      error: "login_exists",
+      fields: ["companyEmail"],
+    })
+    // Nothing of a refused record is kept.
+    expect((await as(hr, "/employees/NZ-0132")).status).toBe(404)
+
+    expect((await send(hr, await form(person))).status).toBe(201)
+    expect(await loginsOf(owner.email)).toEqual([owner])
   })
 
   it("refuses a form sent from another website", async () => {

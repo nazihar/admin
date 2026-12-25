@@ -24,6 +24,7 @@ import { freshDatabase } from "../db/test-database"
 import { findActor } from "./actor"
 import { editPart } from "./editing"
 import { emailWarnings } from "./emails"
+import { addEmployee, getNewEmployeeOptions } from "./employees"
 import { contentOf, forgetOldEmails, sendWaitingEmails } from "./email-sender"
 import { decideLeave, requestLeave } from "./leave-requests"
 import { emailLateRequests } from "./request-lists"
@@ -189,6 +190,32 @@ describe("who gets an email", () => {
     )
     expect(await waiting()).toMatchObject([
       { to: address(colleague), kind: "invitation" },
+    ])
+  })
+
+  it("someone HR adds with a login", async () => {
+    const { departments, designations } = await getNewEmployeeOptions(
+      db,
+      await actor(hr)
+    )
+    const add = async (number: number, giveLogin: boolean) =>
+      addEmployee(db, await actor(hr), today, {
+        number,
+        fullName: "Made-up Newcomer",
+        companyEmail: address(number),
+        primaryMobile: "01000 000900",
+        joiningDate: today,
+        departmentId: departments[0].id,
+        designationId: designations[0].id,
+        employmentType: "permanent",
+        status: "probation",
+        giveLogin,
+      })
+    await add(900, false)
+    expect(await waiting()).toEqual([])
+    await add(901, true)
+    expect(await waiting()).toMatchObject([
+      { to: address(901), kind: "invitation" },
     ])
   })
 
