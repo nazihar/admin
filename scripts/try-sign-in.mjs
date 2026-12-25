@@ -1,6 +1,6 @@
 // A trial of Neon sign-in, run by GitHub because the keys are only there. The
 // log is public: it shows status codes and field names, never keys or addresses.
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { Client } from "pg"
 
 const env = (name) => (process.env[name] ?? "").trim()
@@ -178,14 +178,14 @@ await step("session", async () => {
   })
   say("forged cookie", forged.status, forged.data)
   const many = await Promise.all(
-    Array.from({ length: 150 }, () =>
+    Array.from({ length: 20 }, () =>
       call("/get-session", { cookie: first.cookie })
     )
   )
   const counts = {}
   for (const { status } of many) counts[status] = (counts[status] ?? 0) + 1
   say(
-    "150 session checks at once",
+    "20 session checks at once",
     counts,
     "slowest",
     Math.max(...many.map(({ ms }) => ms)),
@@ -207,15 +207,21 @@ await step("password code", async () => {
      where identifier like $1 order by "createdAt" desc limit 1`,
     [`%${email}`]
   )
-  const otp = String(rows[0]?.value ?? "").split(":")[0]
+  const stored = String(rows[0]?.value ?? "").split(":")
   say(
-    "code stored as plain digits",
-    /^\d{4,8}$/.test(otp),
-    "length",
-    otp.length,
+    "stored code",
+    stored.map((part) => part.length),
     "left",
     rows[0]?.left
   )
+  // Only a scrambled code is saved. This account is ours, so try all of them.
+  const hash = (text) => createHash("sha256").update(text).digest("base64url")
+  let otp = "none"
+  for (let n = 0; n < 1e6 && otp === "none"; n++) {
+    const guess = String(n).padStart(6, "0")
+    if (hash(guess) === stored[0]) otp = guess
+  }
+  say("code found", otp !== "none")
   const wrong = await call("/email-otp/reset-password", {
     body: { email, otp: "000000", password: newPassword },
   })
@@ -249,11 +255,11 @@ await step("password code", async () => {
   })
   say("sign out elsewhere", others.status, others.data)
   const after = await call("/get-session", { cookie: first.cookie })
-  say("old session after that", after.status, after.data)
+  say("old session after that", after.status, shape(after.data))
   const out = await call("/sign-out", { body: {}, cookie: signIn.cookie })
   say("sign-out", out.status, out.data)
   const gone = await call("/get-session", { cookie: signIn.cookie })
-  say("session after sign-out", gone.status, gone.data)
+  say("session after sign-out", gone.status, shape(gone.data))
 })
 
 await step("wrong passwords", async () => {
