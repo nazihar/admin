@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { XIcon } from "lucide-react"
-import { Link } from "react-router"
+import { Link, useSearchParams } from "react-router"
 
 import { FacetedFilter } from "@/components/faceted-filter"
 import { ListCard } from "@/components/list-card"
@@ -31,7 +31,8 @@ import { officeToday } from "../../shared/today"
 export function AttendanceTeamPage() {
   const isHr = useIsHr()
   const today = officeToday()
-  const [date, setDate] = useState(today)
+  const [address] = useSearchParams()
+  const [date, setDate] = useState(address.get("date") || today)
   const [selected, setSelected] = useState<string[]>([])
   const { data, error, refetch } = useQuery(attendanceTeamQuery(date))
 
@@ -60,12 +61,20 @@ export function AttendanceTeamPage() {
           </BreadcrumbList>
         </Breadcrumb>
         {isHr && (
-          <Link
-            to="/attendance/report"
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Monthly report
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/attendance/report"
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              Monthly report
+            </Link>
+            <Link
+              to={`/attendance/team/correct?date=${date}`}
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              Correct this day
+            </Link>
+          </div>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
