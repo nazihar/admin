@@ -46,7 +46,7 @@ const newCorrection = z.discriminatedUnion("kind", [
     .refine(({ startedAt, endedAt }) => startedAt < endedAt, {
       path: ["endedAt"],
     }),
-  z.strictObject({ kind: z.literal("home"), ...shared }),
+  z.strictObject({ kind: z.enum(["home", "visit"]), ...shared }),
 ])
 
 /** Pending requests of one person for days between two dates, by date. */
@@ -93,7 +93,7 @@ export async function requestCorrection(
       .for("update")
     const { startsOn } = await getAttendanceSettings(tx)
     const [, first] = [startsOn, person.joiningDate].sort()
-    const last = kind === "home" ? addDays(today, daysToCorrect) : today
+    const last = kind === "times" ? today : addDays(today, daysToCorrect)
     if (date < addDays(today, -daysToCorrect) || date < first || date > last) {
       throw new Refusal("invalid", ["date"])
     }

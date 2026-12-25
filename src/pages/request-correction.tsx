@@ -30,6 +30,13 @@ import { addDays } from "../../shared/leave-days"
 import type { CorrectionKind } from "../../shared/requests"
 import { officeToday } from "../../shared/today"
 
+/** An example of a reason, for each kind. */
+const reasonExamples: Record<CorrectionKind, string> = {
+  times: "Such as: Forgot to punch out",
+  home: "Such as: Waiting for a repair at home",
+  visit: "Such as: Meeting at a client's office",
+}
+
 const kindItems = Object.entries(correctionLabels).map(([value, label]) => ({
   value: value as CorrectionKind,
   label,
@@ -81,14 +88,14 @@ function CorrectionForm() {
       note: readText(form, "note"),
     }
     mutate(
-      kind === "home"
-        ? { kind, ...shared }
-        : {
+      kind === "times"
+        ? {
             kind,
             startedAt: readText(form, "startedAt"),
             endedAt: readText(form, "endedAt"),
             ...shared,
-          },
+          }
+        : { kind, ...shared },
       { onSuccess: ({ id }) => void navigate(`/requests/${id}`) }
     )
   }
@@ -124,9 +131,9 @@ function CorrectionForm() {
           id="date"
           label="Day"
           help={
-            kind === "home"
-              ? `Up to ${daysToCorrect} days from now.`
-              : `From the last ${daysToCorrect} days.`
+            kind === "times"
+              ? `From the last ${daysToCorrect} days.`
+              : `Up to ${daysToCorrect} days from now.`
           }
           problem={
             isWaiting
@@ -143,7 +150,7 @@ function CorrectionForm() {
             name="date"
             type="date"
             min={addDays(today, -daysToCorrect)}
-            max={kind === "home" ? addDays(today, daysToCorrect) : today}
+            max={kind === "times" ? today : addDays(today, daysToCorrect)}
             defaultValue={address.get("date") ?? undefined}
             required
           />
@@ -176,7 +183,7 @@ function CorrectionForm() {
             <Input
               id="note"
               name="note"
-              placeholder="Such as: Forgot to punch out"
+              placeholder={reasonExamples[kind]}
               maxLength={500}
               autoComplete="off"
               required

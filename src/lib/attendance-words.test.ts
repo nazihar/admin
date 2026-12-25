@@ -26,9 +26,12 @@ it("describes a day in words", () => {
       leave: { typeName: "Casual leave", halfDay: "morning" },
     })
   ).toBe("Casual leave, morning")
-  expect(describeDay({ ...day, firstAt: null, lateMinutes: null })).toBe(
-    "No punches"
-  )
+  const noPunches = { ...day, firstAt: null, lateMinutes: null }
+  expect(describeDay(noPunches)).toBe("No punches")
+  for (const result of ["home", "visit"] as const) {
+    const correctedBy = "a request"
+    expect(describeDay({ ...noPunches, result, correctedBy })).toBe("Approved")
+  }
 })
 
 it("shows late only on a day that is otherwise fine", () => {

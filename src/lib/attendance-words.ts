@@ -18,7 +18,8 @@ export function formatMinutes(minutes: number): string {
 /** Such as "9:05 am to 5:35 pm, 8 h 30 min". */
 export function describeDay(day: AttendanceDay): string {
   const { firstAt, lastAt, minutes, lateMinutes, leave, holiday } = day
-  const isCorrected = day.correctedBy !== null && day.result !== "home"
+  const isElsewhere = day.result === "home" || day.result === "visit"
+  const isCorrected = day.correctedBy !== null && !isElsewhere
   const times =
     firstAt &&
     (lastAt && minutes !== null
@@ -31,5 +32,5 @@ export function describeDay(day: AttendanceDay): string {
     lateMinutes !== null && `${formatMinutes(lateMinutes)} late`,
     isCorrected && "Corrected",
   ].filter(Boolean)
-  return parts.join(". ") || (day.result === "home" ? "Approved" : "No punches")
+  return parts.join(". ") || (isElsewhere ? "Approved" : "No punches")
 }

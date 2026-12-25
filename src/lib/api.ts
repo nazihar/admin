@@ -67,7 +67,11 @@ import {
   type UnknownNumbers,
 } from "../../shared/punches"
 import type { Photos } from "../../shared/photos"
-import type { RequestDetails, RequestLists } from "../../shared/requests"
+import type {
+  RequestDetails,
+  RequestLists,
+  WorkPlace,
+} from "../../shared/requests"
 import type { SuggestSection } from "../../shared/suggestions"
 import type {
   Checklist,
@@ -284,7 +288,9 @@ export function useRequestLeave() {
 type NewCorrection = {
   date: string
   note: string
-} & ({ kind: "times"; startedAt: string; endedAt: string } | { kind: "home" })
+} & (
+  { kind: "times"; startedAt: string; endedAt: string } | { kind: WorkPlace }
+)
 
 export function useRequestCorrection() {
   const queryClient = useQueryClient()

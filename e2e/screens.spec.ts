@@ -970,6 +970,35 @@ test("asking to correct a day, and the manager deciding", async ({
   await expect(page).toHaveURL(/\/requests\//)
 })
 
+test("asking for a day at a client's office", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  // Each width uses another person, because both share the database.
+  const number = testInfo.project.name === "phone" ? 2 : 4
+  await page
+    .context()
+    .addCookies([
+      { name: "sample-person", value: `sample-${number}`, url: baseURL },
+    ])
+  await page.goto("/attendance/change")
+  await page.getByLabel("What should change?").click()
+  await page.getByRole("option", { name: "Office visit or field work" }).click()
+  await expect(page.getByLabel("Started at")).toHaveCount(0)
+  await page.getByLabel("Day", { exact: true }).fill(addDays(officeToday(), 3))
+  await page.getByLabel("Reason").fill("Meeting at a client's office")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Send request" }).click()
+  await expect(page).toHaveURL(/\/requests\/.+/)
+  await expect(
+    page.getByText("Office visit or field work").first()
+  ).toBeVisible()
+  await expect(
+    page.getByText("Waiting for manager", { exact: true })
+  ).toBeVisible()
+  await expectNoSidewaysScroll(page)
+})
+
 test("the monthly attendance report", async ({ page }) => {
   await page.goto("/attendance/team")
   await page.getByRole("link", { name: "Monthly report" }).click()

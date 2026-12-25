@@ -474,11 +474,15 @@ export const deviceNumbers = pgTable("device_numbers", {
   deviceNumber: text("device_number").notNull().unique(),
 })
 
-export const correctionKindEnum = pgEnum("correction_kind", ["times", "home"])
+export const correctionKindEnum = pgEnum("correction_kind", [
+  "times",
+  "home",
+  "visit",
+])
 
 /**
- * What a person says about a day, such as a forgotten punch or a day of work
- * from home. It counts once it is approved, and the punches stay as they are.
+ * What a person says about a day, such as a forgotten punch, a day of work from
+ * home or a visit to a client. It counts once it is approved, and the punches stay as they are.
  */
 export const attendanceCorrections = pgTable(
   "attendance_corrections",
