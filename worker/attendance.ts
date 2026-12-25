@@ -41,6 +41,7 @@ import {
   type AttendanceSettings,
 } from "../shared/attendance-settings"
 import { addDays } from "../shared/leave-days"
+import type { CorrectionKind } from "../shared/requests"
 import { officeTimeZone } from "../shared/today"
 import { requireHr, type Actor } from "./actor"
 import { getAttendanceSettings } from "./attendance-settings"
@@ -240,8 +241,8 @@ export async function findDays(
             holiday: daysOff.get(date) ?? null,
             isWeekend: weekend.includes(new Date(date).getUTCDay()),
             isOpen: date >= openFrom && !corrected.has(date),
+            workedAt: placeOf(corrected.get(date)?.kind),
             usesDevice: entryOn(uses.get(id) ?? [], date)?.usesDevice ?? true,
-            isHome: corrected.get(date)?.kind === "home",
             correctedBy: corrected.get(date)?.requestId ?? null,
           })
         })
@@ -249,6 +250,9 @@ export async function findDays(
     })
   )
 }
+
+const placeOf = (kind: CorrectionKind | undefined) =>
+  kind === undefined || kind === "times" ? null : kind
 
 /** Approved times take the place of the punches. */
 function hoursOf(

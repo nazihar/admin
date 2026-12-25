@@ -31,6 +31,13 @@ import { addDays } from "../../shared/leave-days"
 import type { CorrectionKind } from "../../shared/requests"
 import { officeToday } from "../../shared/today"
 
+/** An example of a reason, for each kind. */
+const reasonExamples: Record<CorrectionKind, string> = {
+  times: "Such as: Forgot to punch out",
+  home: "Such as: Waiting for a repair at home",
+  visit: "Such as: Meeting at a client's office",
+}
+
 const kindItems = Object.entries(correctionLabels).map(([value, label]) => ({
   value: value as CorrectionKind,
   label,
@@ -96,14 +103,14 @@ function CorrectionForm({ code }: { code?: string }) {
       note: readText(form, "note"),
     }
     mutate(
-      kind === "home"
-        ? { kind, ...shared }
-        : {
+      kind === "times"
+        ? {
             kind,
             startedAt: readText(form, "startedAt"),
             endedAt: readText(form, "endedAt"),
             ...shared,
-          },
+          }
+        : { kind, ...shared },
       { onSuccess: ({ id }) => void navigate(`/requests/${id}`) }
     )
   }
@@ -139,9 +146,9 @@ function CorrectionForm({ code }: { code?: string }) {
           id="date"
           label="Day"
           help={
-            kind === "home"
-              ? `Up to ${daysToCorrect} days from now.`
-              : `From the last ${daysBack} days.`
+            kind === "times"
+              ? `From the last ${daysBack} days.`
+              : `Up to ${daysToCorrect} days from now.`
           }
           problem={
             isWaiting
@@ -160,7 +167,7 @@ function CorrectionForm({ code }: { code?: string }) {
             name="date"
             type="date"
             min={addDays(today, -daysBack)}
-            max={kind === "home" ? addDays(today, daysToCorrect) : today}
+            max={kind === "times" ? today : addDays(today, daysToCorrect)}
             defaultValue={address.get("date") ?? undefined}
             required
           />
@@ -198,9 +205,9 @@ function CorrectionForm({ code }: { code?: string }) {
               id="note"
               name="note"
               placeholder={
-                code
+                code && kind === "times"
                   ? "Such as: The device was off"
-                  : "Such as: Forgot to punch out"
+                  : reasonExamples[kind]
               }
               maxLength={500}
               autoComplete="off"

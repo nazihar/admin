@@ -29,6 +29,10 @@ it("describes a day in words", () => {
   const noPunches = { ...day, firstAt: null, lateMinutes: null }
   expect(describeDay({ ...noPunches, result: "absent" })).toBe("No punches")
   expect(describeDay(noPunches)).toBe("Doesn't use the attendance device")
+  for (const result of ["home", "visit"] as const) {
+    const correctedBy = "a request"
+    expect(describeDay({ ...noPunches, result, correctedBy })).toBe("Approved")
+  }
 })
 
 it("shows late only on a day that is otherwise fine", () => {

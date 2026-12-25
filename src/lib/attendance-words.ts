@@ -18,7 +18,8 @@ export function formatMinutes(minutes: number): string {
 /** Such as "9:05 am to 5:35 pm, 8 h 30 min". */
 export function describeDay(day: AttendanceDay): string {
   const { firstAt, lastAt, minutes, lateMinutes, leave, holiday } = day
-  const isCorrected = day.correctedBy !== null && day.result !== "home"
+  const isElsewhere = day.result === "home" || day.result === "visit"
+  const isCorrected = day.correctedBy !== null && !isElsewhere
   const times =
     firstAt &&
     (lastAt && minutes !== null
@@ -32,7 +33,7 @@ export function describeDay(day: AttendanceDay): string {
     isCorrected && "Corrected",
   ].filter(Boolean)
   if (parts.length > 0) return parts.join(". ")
-  if (day.result === "home") return "Approved"
+  if (isElsewhere) return "Approved"
   // Only someone who doesn't have to punch is present without it.
   return day.result === "present"
     ? "Doesn't use the attendance device"
