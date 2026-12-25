@@ -50,7 +50,9 @@ export function ActivityPage() {
         />
         {(["from", "to"] as const).map((end) => (
           <label key={end} className="flex items-center gap-2 text-sm">
-            {end === "from" ? "From" : "To"}
+            <span className="w-9 sm:w-auto">
+              {end === "from" ? "From" : "To"}
+            </span>
             <Input
               type="date"
               className="w-36"
