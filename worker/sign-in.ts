@@ -22,8 +22,15 @@ import { Refusal } from "./refusal"
 type Context = { db: Database; auth: AuthService; today: string }
 
 const hour = 60 * 60
-/** How long a sign-in lasts, in seconds. Admins have the stricter login. */
-const longestSession = { admin: 12 * hour, everyone: 7 * 24 * hour }
+/**
+ * How long a sign-in lasts, in seconds. Admins have the stricter login, and HR
+ * can open everyone's record.
+ */
+const longestSession = {
+  admin: 12 * hour,
+  hr: 7 * 24 * hour,
+  everyone: 30 * 24 * hour,
+}
 
 const cookieName = "session"
 const cookieOptions = {
@@ -45,9 +52,10 @@ export const forgetSession = (c: HonoContext) =>
   deleteCookie(c, cookieName, cookieOptions)
 
 export function isTooOld(actor: Actor, { signedInAt }: Identity): boolean {
-  const limit = actor.roles.includes("admin")
-    ? longestSession.admin
-    : longestSession.everyone
+  const [role] = (["admin", "hr"] as const).filter((role) =>
+    actor.roles.includes(role)
+  )
+  const limit = longestSession[role ?? "everyone"]
   return Date.now() - signedInAt.getTime() > limit * 1000
 }
 
@@ -199,10 +207,13 @@ export async function setPassword(
   await auth.signOutElsewhere(signedIn.token)
 
   await db.transaction(async (tx) => {
-    await tx
+    // An admin may have moved the login to another address meanwhile.
+    const linked = await tx
       .update(users)
       .set({ authUserId: signedIn.person.id })
-      .where(eq(users.id, login.id))
+      .where(and(eq(users.id, login.id), eq(users.email, login.email)))
+      .returning({ id: users.id })
+    if (linked.length === 0) throw new Refusal("wrong_code")
     await tx.delete(signInTries).where(eq(signInTries.userId, login.id))
     await tx.insert(activityLog).values({
       actorId: login.id,

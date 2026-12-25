@@ -1,13 +1,19 @@
 import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
-import { activityLog, employees, userRoles, users } from "../db/schema"
+import {
+  activityLog,
+  employees,
+  signInTries,
+  userRoles,
+  users,
+} from "../db/schema"
 import type { LoginState, UserEntry } from "../shared/users"
 import { roles } from "../shared/users"
 import { requireAdmin, requireHr, type Actor } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
-import { emailInvitations } from "./emails"
+import { emailInvitations, emailNewAddress } from "./emails"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 
@@ -60,6 +66,7 @@ export async function listUsers({
       id,
       name: employee?.fullName ?? email,
       email,
+      companyEmail: employee?.companyEmail ?? null,
       code: employee?.code ?? null,
       login: loginState(user),
       roles: roleRows
@@ -175,9 +182,69 @@ const userChange = z
   .strictObject({ disabled: z.boolean(), roles: z.array(z.enum(roles)).max(2) })
   .partial()
 
+/**
+ * The login with an ID from listUsers. Admins can't touch their own, so that
+ * they can't give themselves HR's access, or lock everyone out.
+ */
+async function lockUser(tx: Database, actor: Actor, id: string) {
+  const [user] = await tx
+    .select()
+    .from(users)
+    .where(or(eq(users.employeeId, id), eq(users.id, id)))
+    .for("update")
+  if (!user) throw new Refusal("not_found")
+  if (user.id === actor.userId) throw new Refusal("not_allowed")
+  return user
+}
+
+const newEmail = z.strictObject({
+  email: z.string().trim().pipe(z.email().max(254)),
+})
+
+/**
+ * Moves a login to another address. It works again once its owner has set a
+ * password with a code that is sent there, so a wrong address gives nobody
+ * access, and whoever was signed in is out at once.
+ */
+export async function changeLoginEmail(
+  { db, actor, today }: Context,
+  id: string,
+  input: unknown
+): Promise<void> {
+  requireAdmin(actor)
+  const { email } = parseInput(newEmail, input)
+
+  await explainRefusals(
+    db.transaction(async (tx) => {
+      const user = await lockUser(tx, actor, id)
+      if (user.email.toLowerCase() === email.toLowerCase()) {
+        throw new Refusal("nothing_changed", ["email"])
+      }
+      await tx
+        .update(users)
+        .set({ email, authUserId: null })
+        .where(eq(users.id, user.id))
+      if (user.employeeId) {
+        await tx
+          .update(employees)
+          .set({ companyEmail: email, updatedAt: new Date() })
+          .where(eq(employees.id, user.employeeId))
+      }
+      await tx.delete(signInTries).where(eq(signInTries.userId, user.id))
+      await tx.insert(activityLog).values({
+        actorId: actor.userId,
+        action: "user.email_changed",
+        employeeId: user.employeeId,
+        details: { userId: user.id },
+      })
+      await emailNewAddress(tx, today, user.id)
+    })
+  )
+}
+
 /** The ID is the one from listUsers. */
 export async function changeUser(
-  { db, actor }: Context,
+  { db, actor, today }: Context,
   id: string,
   input: unknown
 ): Promise<void> {
@@ -185,14 +252,7 @@ export async function changeUser(
   const change = parseInput(userChange, input)
 
   await db.transaction(async (tx) => {
-    const [user] = await tx
-      .select()
-      .from(users)
-      .where(or(eq(users.employeeId, id), eq(users.id, id)))
-      .for("update")
-    if (!user) throw new Refusal("not_found")
-    // So an admin can't give themselves HR's access, or lock everyone out.
-    if (user.id === actor.userId) throw new Refusal("not_allowed")
+    const user = await lockUser(tx, actor, id)
 
     const log = (action: string, details: Record<string, unknown> = {}) =>
       tx.insert(activityLog).values({
@@ -211,6 +271,10 @@ export async function changeUser(
         .set({ disabledAt: change.disabled ? new Date() : null })
         .where(eq(users.id, user.id))
       await log(change.disabled ? "user.disabled" : "user.enabled")
+      // Nobody is told about an address while the login is off.
+      if (!change.disabled && !user.authUserId && user.employeeId) {
+        await emailInvitations(tx, today, [user.employeeId])
+      }
     }
 
     if (change.roles) {

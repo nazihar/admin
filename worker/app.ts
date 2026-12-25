@@ -141,7 +141,7 @@ import {
   signIn,
 } from "./sign-in"
 import { getUsage } from "./usage"
-import { changeUser, giveLogin, listUsers } from "./users"
+import { changeLoginEmail, changeUser, giveLogin, listUsers } from "./users"
 import { addUsualTask, changeUsualTask, listUsualTasks } from "./usual-tasks"
 import { officeToday } from "../shared/today"
 
@@ -843,9 +843,17 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.body(null, 204)
   })
 
+  app.put("/users/:id/email", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await changeLoginEmail(c.var, id, await input(c))
+    sendEmails(c)
+    return c.body(null, 204)
+  })
+
   app.patch("/users/:id", async (c) => {
     const id = parseInput(z.uuid(), c.req.param("id"))
     await changeUser(c.var, id, await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 

@@ -2,10 +2,18 @@ import { and, desc, eq } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
 
 import { addSampleData } from "../db/sample-data"
-import { activityLog, signInTries, users, emails } from "../db/schema"
+import {
+  activityLog,
+  emails,
+  employees,
+  signInTries,
+  users,
+} from "../db/schema"
 import { freshDatabase } from "../db/test-database"
+import { officeToday } from "../shared/today"
 import { createApp } from "./app"
 import type { AuthService, SignedIn } from "./auth-service"
+import { changeLoginEmail } from "./users"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
@@ -205,6 +213,60 @@ it("asks admins for a longer password and a new sign-in after 12 hours", async (
   for (const session of sessions.values()) session.signedInAt = thirteenHoursAgo
   expect((await send("/me", undefined, cookie)).error).toBe("not_signed_in")
   expect((await send("/me", undefined, colleague)).status).toBe(200)
+})
+
+it("keeps employees signed in for 30 days, and HR for 7", async () => {
+  const status = async (cookie: string, days: number) => {
+    const then = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+    for (const session of sessions.values()) session.signedInAt = then
+    return (await send("/me", undefined, cookie)).status
+  }
+  const { cookie } = await signIn(employee)
+  expect(await status(cookie, 29)).toBe(200)
+  expect(await status(cookie, 31)).toBe(401)
+
+  await send("/sign-in/code", { email: emailOf(1) })
+  const { cookie: hr } = await setPassword(1)
+  expect(await status(hr, 6)).toBe(200)
+  expect(await status(hr, 8)).toBe(401)
+})
+
+it("moves a login to a new address, which needs its own code", async () => {
+  const person = 4
+  const email = "new-address@example.com"
+  await send("/sign-in/code", { email: emailOf(person) })
+  const { cookie } = await setPassword(person)
+  const { id, employeeId } = await userOf(person)
+  const actor = { userId: (await userOf(admin)).id, employeeId: null }
+  const context = {
+    db,
+    today: officeToday(),
+    actor: { ...actor, roles: ["admin" as const] },
+  }
+  const change = (address: string) =>
+    changeLoginEmail(context, employeeId!, { email: address })
+  await expect(change(emailOf(employee))).rejects.toMatchObject({
+    code: "email_taken",
+  })
+  await expect(change(" Person4@example.com")).rejects.toMatchObject({
+    code: "nothing_changed",
+  })
+  await change(email)
+
+  expect((await send("/me", undefined, cookie)).error).toBe("not_signed_in")
+  expect((await signIn(person)).error).toBe("wrong_password")
+  expect((await signIn(person, { email })).error).toBe("wrong_password")
+  await send("/sign-in/code", { email })
+  expect(codes.at(-1)).toBe(email)
+  const moved = await setPassword(person, { email })
+  expect((await send("/me", undefined, moved.cookie)).status).toBe(200)
+  const [user] = await db.select().from(users).where(eq(users.id, id))
+  expect(user).toMatchObject({ email, authUserId: `account-${email}` })
+  const [record] = await db
+    .select()
+    .from(employees)
+    .where(eq(employees.id, employeeId!))
+  expect(record.companyEmail).toBe(email)
 })
 
 it("needs the emailed code", async () => {

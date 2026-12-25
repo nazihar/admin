@@ -16,6 +16,8 @@ export type UserEntry = {
   name: string
   /** What they sign in with. */
   email: string
+  /** On their record. HR can change it there without changing the login. */
+  companyEmail: string | null
   code: string | null
   login: LoginState
   roles: Role[]

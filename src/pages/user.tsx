@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { FormField } from "@/components/form-field"
 import {
   Field,
   FieldContent,
@@ -30,8 +31,9 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Refused, useChangeUser, usersQuery } from "@/lib/api"
+import { fieldProblem, Refused, useChangeUser, usersQuery } from "@/lib/api"
 import { roleLabels } from "@/lib/labels"
 import { buttonTones, statuses } from "@/lib/status"
 import type { Role } from "../../shared/access"
@@ -75,6 +77,9 @@ export function UserPage() {
       ) : user ? (
         <>
           <LoginCard user={user} />
+          {user.login !== "none" && !user.isMe && (
+            <EmailCard key={user.email} user={user} />
+          )}
           {user.login !== "none" && (
             <RolesCard key={user.roles.join()} user={user} />
           )}
@@ -156,6 +161,62 @@ function LoginCard({ user }: { user: UserEntry }) {
         </Footer>
       )}
     </Card>
+  )
+}
+
+/** For a new company address, or one that was given wrongly. */
+function EmailCard({ user }: { user: UserEntry }) {
+  const { mutate, error, isPending } = useChangeUser(user.id)
+  const known = user.companyEmail ?? user.email
+  const [email, setEmail] = useState(known)
+  const isTaken = error instanceof Refused && error.code === "email_taken"
+  const problem = isTaken
+    ? "Someone else already uses this address."
+    : fieldProblem(error, "email", "Enter an email address.")
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    mutate({ type: "changeEmail", email: email.trim() })
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <Card role="group" aria-label="Login email">
+        <CardHeader className="border-b">
+          <CardTitle>Login email</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <FormField
+            id="email"
+            label="Company email"
+            help="After a change they are signed out, and choose a new password with a code sent to the new address."
+            problem={problem}
+          >
+            <Input
+              id="email"
+              type="email"
+              placeholder="name@company.com"
+              autoComplete="off"
+              maxLength={254}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </FormField>
+        </CardContent>
+        <Footer error={problem ? null : error}>
+          <Button
+            type="submit"
+            disabled={
+              isPending ||
+              email.trim().toLowerCase() === user.email.toLowerCase()
+            }
+          >
+            Change email
+          </Button>
+        </Footer>
+      </Card>
+    </form>
   )
 }
 

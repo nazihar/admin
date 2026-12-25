@@ -105,6 +105,10 @@ it("is for admins only", async () => {
     expect((await send(person, "GET", "/users")).status).toBe(403)
     expect((await send(person, "POST", `/users/${id}`)).status).toBe(403)
     expect(await change("NZ-0002", { roles: ["hr"] }, person)).toBe(403)
+    const email = { email: "other@example.com" }
+    expect(
+      (await send(person, "PUT", `/users/${id}/email`, email)).status
+    ).toBe(403)
   }
 })
 
@@ -161,6 +165,11 @@ it("changes roles and writes down both sets", async () => {
 it("refuses changes to one's own login", async () => {
   expect(await change("NZ-0006", { roles: ["admin", "hr"] })).toBe(403)
   expect(await change("NZ-0006", { disabled: true })).toBe(403)
+  const { id } = await entry("NZ-0006")
+  const email = { email: "other@example.com" }
+  expect((await send(admin, "PUT", `/users/${id}/email`, email)).status).toBe(
+    403
+  )
 
   const [me] = await db
     .select()

@@ -81,6 +81,21 @@ export async function emailInvitations(
   })
 }
 
+/** The login moved to this address, which needs a password of its own. */
+export async function emailNewAddress(
+  db: Database,
+  today: string,
+  userId: string
+): Promise<void> {
+  await saveFor(db, today, eq(users.id, userId), {
+    kind: "invitation",
+    subject: "Your sign-in address for Admin changed",
+    text: "From now on you sign in to Admin with this email address. Choose a password to continue. You will get a code by email to confirm the address.",
+    button: "Choose a password",
+    path: "/set-password",
+  })
+}
+
 const sentWords: Record<RequestKind, string> = {
   profile_change: "suggested a change to their record",
   leave: "asked for leave",
