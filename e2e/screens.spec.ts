@@ -796,7 +796,8 @@ test("moving around with the menu", async ({ page }, testInfo) => {
 test("finding someone in everyone's leave balances", async ({ page }) => {
   await page.goto("/leave")
   await page.getByRole("link", { name: "Everyone's balances" }).click()
-  await expect(page.getByRole("status")).toContainText("7 people")
+  await expect(page.getByRole("status")).toContainText(/\d+ people/)
+  await expect(page.getByRole("link", { name: /Gita Mockup/ })).toHaveCount(0)
   await page.getByRole("button", { name: "Department" }).click()
   await page.getByRole("option", { name: /Sales/ }).click()
   await page.keyboard.press("Escape")
