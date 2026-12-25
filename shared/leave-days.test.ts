@@ -3,6 +3,7 @@ import { expect, it } from "vitest"
 import {
   addYears,
   answerDueOn,
+  managerDueOn,
   earnedDays,
   leaveDaysByYear,
   workingDates,
@@ -59,4 +60,10 @@ it("gives the last day to answer", () => {
   expect(answerDueOn("2027-01-01", "2027-02-01")).toBe("2027-01-08")
   expect(answerDueOn("2027-01-01", "2027-01-06")).toBe("2027-01-04")
   expect(answerDueOn("2027-01-01", "2026-12-30")).toBe("2027-01-01")
+})
+
+it("leaves HR half of the time to answer", () => {
+  expect(managerDueOn("2027-01-01", "2027-01-08")).toBe("2027-01-05")
+  expect(managerDueOn("2027-01-01", "2027-01-02")).toBe("2027-01-02")
+  expect(managerDueOn("2027-01-01", "2027-01-01")).toBe("2027-01-02")
 })

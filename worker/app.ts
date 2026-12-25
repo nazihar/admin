@@ -113,7 +113,7 @@ import {
 } from "./photos"
 import { addPunches, getUnknownNumbers } from "./punches"
 import { Refusal } from "./refusal"
-import { getRequest, listRequests } from "./request-lists"
+import { emailLateRequests, getRequest, listRequests } from "./request-lists"
 import {
   decideProfileChange,
   kindOfRequest,
@@ -199,6 +199,7 @@ export const runDaily = (
   inBackground(env, openDatabase, async (db) => {
     await forgetOldEmails(db)
     await emailWarnings(db, officeToday())
+    await emailLateRequests(db, officeToday())
     const settings = emailSettings(env)
     if (settings) await sendWaitingEmails(db, settings)
   })

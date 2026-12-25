@@ -1,17 +1,6 @@
-import {
-  and,
-  eq,
-  exists,
-  gte,
-  isNull,
-  ne,
-  notLike,
-  or,
-  type SQL,
-} from "drizzle-orm"
+import { and, eq, gte, isNull, ne, notLike, or, type SQL } from "drizzle-orm"
 
-import { emails, employees, requests, userRoles, users } from "../db/schema"
-import type { Role } from "../shared/access"
+import { emails, employees, requests, users } from "../db/schema"
 import {
   limitConsequences,
   limitLabels,
@@ -23,6 +12,7 @@ import type { Actor } from "./actor"
 import { approversOf } from "./approvers"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
+import { hasRole } from "./has-role"
 import { isOverdue, readUsage } from "./usage"
 import { userName } from "./user-name"
 
@@ -66,14 +56,6 @@ async function saveFor(
   return people.length
 }
 
-export const hasRole = (db: Database, role: Role) =>
-  exists(
-    db
-      .select({ id: userRoles.userId })
-      .from(userRoles)
-      .where(and(eq(userRoles.userId, users.id), eq(userRoles.role, role)))
-  )
-
 export async function emailInvitation(
   db: Database,
   today: string,
@@ -94,12 +76,11 @@ const sentWords: Record<RequestKind, string> = {
   attendance_correction: "asked to correct their attendance",
 }
 
-/** Tells whoever answers it: the same people as in worker/approvers.ts. */
-export async function emailNewRequest(
+async function requestEmail(
   db: Database,
-  today: string,
-  requestId: string
-): Promise<void> {
+  requestId: string,
+  extra = ""
+): Promise<{ kind: RequestKind; employeeId: string; email: Email }> {
   const [request] = await db
     .select({
       kind: requests.kind,
@@ -110,13 +91,26 @@ export async function emailNewRequest(
     .innerJoin(employees, eq(employees.id, requests.employeeId))
     .where(eq(requests.id, requestId))
   const { kind, employeeId, name } = request
-  const email: Email = {
-    kind: "request_sent",
-    subject: `${name} is waiting for your answer`,
-    text: `${name} ${sentWords[kind]}. Open the request to see the details and answer it.`,
-    button: "Open the request",
-    path: `/requests/${requestId}`,
+  return {
+    kind,
+    employeeId,
+    email: {
+      kind: "request_sent",
+      subject: `${name} is waiting for your answer`,
+      text: `${name} ${sentWords[kind]}${extra}. Open the request to see the details and answer it.`,
+      button: "Open the request",
+      path: `/requests/${requestId}`,
+    },
   }
+}
+
+/** Tells whoever answers it: the same people as in worker/approvers.ts. */
+export async function emailNewRequest(
+  db: Database,
+  today: string,
+  requestId: string
+): Promise<void> {
+  const { kind, employeeId, email } = await requestEmail(db, requestId)
 
   if (kind !== "profile_change") {
     const approvers = approversOf(db, today)
@@ -132,10 +126,64 @@ export async function emailNewRequest(
       return
     }
   }
+  await saveForHr(db, today, employeeId, email)
+}
 
-  const isSomeoneElse = or(
-    isNull(users.employeeId),
-    ne(users.employeeId, employeeId)
+/** Leave and attendance need HR's answer too, from another person. */
+export async function emailHrAfterManager(
+  db: Database,
+  today: string,
+  manager: Actor,
+  requestId: string
+): Promise<void> {
+  const { employeeId, email } = await requestEmail(
+    db,
+    requestId,
+    ", and their manager approved it"
+  )
+  await saveForHr(db, today, employeeId, email, ne(users.id, manager.userId))
+}
+
+/** Tells HR once when the manager didn't answer in time. */
+export async function emailHrInstead(
+  db: Database,
+  today: string,
+  requestId: string,
+  managerId: string | null
+): Promise<void> {
+  const { employeeId, email } = await requestEmail(
+    db,
+    requestId,
+    ", and their manager hasn't answered"
+  )
+  const isNotManager = managerId
+    ? or(isNull(users.employeeId), ne(users.employeeId, managerId))
+    : undefined
+  const [earlier] = await db
+    .select({ id: emails.id })
+    .from(emails)
+    .innerJoin(users, eq(users.id, emails.userId))
+    .where(
+      and(
+        eq(emails.path, email.path),
+        eq(emails.kind, "request_sent"),
+        isNotManager
+      )
+    )
+    .limit(1)
+  if (!earlier) await saveForHr(db, today, employeeId, email, isNotManager)
+}
+
+async function saveForHr(
+  db: Database,
+  today: string,
+  employeeId: string,
+  email: Email,
+  who?: SQL
+): Promise<void> {
+  const isSomeoneElse = and(
+    or(isNull(users.employeeId), ne(users.employeeId, employeeId)),
+    who
   )
   const saved = await saveFor(
     db,

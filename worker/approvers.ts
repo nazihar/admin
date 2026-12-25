@@ -1,9 +1,10 @@
-import { eq, sql } from "drizzle-orm"
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm"
 
 import { users } from "../db/schema"
 import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
+import { hasRole } from "./has-role"
 import { canDecideAsHr } from "./requests"
 
 /** Who answers the leave and attendance requests of each person. */
@@ -31,6 +32,41 @@ export function approversOf(db: Database, today: string) {
     .leftJoin(users, eq(users.employeeId, jobs.managerId))
     .leftJoin(statuses, eq(statuses.employeeId, jobs.managerId))
     .as("approvers")
+}
+
+/**
+ * Whether anyone besides this user can answer for HR. In an office with one
+ * HR person who is also the manager, a second answer could never come.
+ */
+export async function hasOtherHr(
+  db: Database,
+  employeeId: string,
+  userId: string,
+  today: string
+): Promise<boolean> {
+  const statuses = currentStatuses(db, today)
+  const [ownHrRole] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.employeeId, employeeId), hasRole(db, "hr")))
+  const [other] = await db
+    .select({ id: users.id })
+    .from(users)
+    .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
+    .where(
+      and(
+        ne(users.id, userId),
+        or(isNull(users.employeeId), ne(users.employeeId, employeeId)),
+        isNull(users.disabledAt),
+        or(isNull(statuses.status), ne(statuses.status, "left")),
+        // An admin answers only for people in HR.
+        ownHrRole
+          ? or(hasRole(db, "hr"), hasRole(db, "admin"))
+          : hasRole(db, "hr")
+      )
+    )
+    .limit(1)
+  return other !== undefined
 }
 
 /** The person's own manager decides, and HR steps in when needed. */

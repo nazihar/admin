@@ -55,6 +55,7 @@ const actionWords: Record<ActivityAction, string> = {
   "request.sent": "Sent a request",
   "request.withdrawn": "Withdrew a request",
   "leave.cancelled": "Cancelled approved leave",
+  "request.manager_approved": "Approved a request as the manager",
   "request.approved": "Approved a request",
   "request.refused": "Refused a request",
   "user.invited": "Gave a login",

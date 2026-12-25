@@ -93,13 +93,9 @@ it("fills days with approved leave only", async () => {
   const resultOf = async () =>
     (await month(3, "NZ-0003")).days.find(({ date }) => date === "2026-03-04")
   expect(await resultOf()).toMatchObject({ result: "absent", leave: null })
-  await decideLeave(
-    db,
-    await actor(lead),
-    id,
-    { approve: true, evenIfRecordChanged: false },
-    today
-  )
+  for (const person of [lead, 1]) {
+    await decideLeave(db, await actor(person), id, { approve: true }, today)
+  }
   expect(await resultOf()).toMatchObject({
     result: "leave",
     leave: { typeName: "Casual leave", halfDay: null },

@@ -490,7 +490,9 @@ test("requesting leave, and the manager deciding", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Send request" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
-  await expect(page.getByText("Waiting", { exact: true })).toBeVisible()
+  await expect(
+    page.getByText("Waiting for manager", { exact: true })
+  ).toBeVisible()
   const address = page.url()
 
   await signInAs(5)
@@ -499,6 +501,15 @@ test("requesting leave, and the manager deciding", async ({
   await page.goto(address)
   await expect(page.getByText("Sample note")).toBeVisible()
   await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Approve" }).click()
+  await expect(page.getByText("Waiting for HR", { exact: true })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await signInAs(1)
+  await page.goto("/requests")
+  await expectNoSidewaysScroll(page)
+  await page.goto(address)
+  await expect(page.getByText(/^Approved by the manager on/)).toBeVisible()
   await page.getByRole("button", { name: "Approve" }).click()
   await expect(page.getByText("Approved", { exact: true })).toBeVisible()
 
@@ -926,6 +937,10 @@ test("asking to correct a day, and the manager deciding", async ({
   await page.goto(request)
   await expect(page.getByText("This day now")).toBeVisible()
   await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Approve" }).click()
+  await expect(page.getByText("Waiting for HR", { exact: true })).toBeVisible()
+  await signInAs(1)
+  await page.goto(request)
   await page.getByRole("button", { name: "Approve" }).click()
   await expect(page.getByText("Approved", { exact: true })).toBeVisible()
 
