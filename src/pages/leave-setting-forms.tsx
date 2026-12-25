@@ -122,6 +122,9 @@ function LeaveTypeForm({ type }: { type?: LeaveType }) {
   const [countsDaysOff, setCountsDaysOff] = useState(
     type?.countsDaysOff ?? false
   )
+  const [partFirstYear, setPartFirstYear] = useState(
+    type?.partFirstYear ?? false
+  )
   const [active, setActive] = useState(type?.active ?? true)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -135,6 +138,7 @@ function LeaveTypeForm({ type }: { type?: LeaveType }) {
       workDaysPerDay: number("workDaysPerDay"),
       mostDays: number("mostDays"),
       countsDaysOff,
+      partFirstYear: grant === "yearly" && partFirstYear,
       instructions: readText(form, "instructions").trim() || null,
     }
     save(
@@ -248,6 +252,15 @@ function LeaveTypeForm({ type }: { type?: LeaveType }) {
           checked={countsDaysOff}
           onChange={setCountsDaysOff}
         />
+        {grant === "yearly" && (
+          <CheckField
+            id="partFirstYear"
+            label="New people get a part of the year"
+            help="In the year they join, they get days for the months left."
+            checked={partFirstYear}
+            onChange={setPartFirstYear}
+          />
+        )}
         {type && (
           <CheckField
             id="active"

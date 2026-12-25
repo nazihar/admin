@@ -62,6 +62,7 @@ const study = {
   workDaysPerDay: null,
   mostDays: null,
   countsDaysOff: false,
+  partFirstYear: true,
   instructions: " ",
 }
 
@@ -79,7 +80,11 @@ it("starts with the legal minimums and a Friday and Saturday weekend", async () 
     ["Sick leave", 14, null, null],
     ["Annual leave", null, 18, 60],
     ["Maternity leave", null, null, null],
+    ["Leave without pay", null, null, null],
   ])
+  expect(
+    types.filter(({ partFirstYear }) => partFirstYear).map(({ name }) => name)
+  ).toEqual(["Casual leave"])
   expect(weekend).toEqual([5, 6])
   expect(holidays).toEqual([])
 })
@@ -117,6 +122,13 @@ it("adds a type once, with the numbers its kind needs", async () => {
   ).toEqual({ error: "name_taken", fields: ["name"] })
   expect(
     (await send(hr, "POST", "/leave-types", { ...study, grant: "earned" })).body
+  ).toEqual({
+    error: "invalid",
+    fields: ["partFirstYear"],
+  })
+  const whole = { ...study, partFirstYear: false }
+  expect(
+    (await send(hr, "POST", "/leave-types", { ...whole, grant: "earned" })).body
   ).toEqual({
     error: "invalid",
     fields: ["daysPerYear", "workDaysPerDay", "mostDays"],

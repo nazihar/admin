@@ -32,6 +32,7 @@ import type { Database } from "./database"
 import { emailInvitations } from "./emails"
 import { isInHr } from "./has-role"
 import { explainRefusals, parseInput } from "./input"
+import { adjustForJoiningDate } from "./leave-entries"
 import { Refusal } from "./refusal"
 
 type Values = Record<string, unknown>
@@ -115,6 +116,12 @@ export async function editPart(
       )
       if (typeof changes.joiningDate === "string") {
         await moveJoiningDate(tx, employee, changes.joiningDate)
+        await adjustForJoiningDate(
+          tx,
+          employee,
+          changes.joiningDate,
+          context.actor.userId
+        )
       }
       await save(tx, known, employee.id, changes, context.today)
       await log(tx, context.actor, employee.id, "employee.edited", {

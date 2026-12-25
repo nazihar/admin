@@ -41,6 +41,23 @@ export function workingDates(
 export const earnedDays = (worked: number, workDaysPerDay: number) =>
   Math.ceil((worked / workDaysPerDay) * 2) / 2
 
+/**
+ * What a yearly type gives someone in a year. In the year of joining it can be
+ * a part, for the months left including the first, rounded up to the next half.
+ */
+export function yearlyDays(
+  type: { daysPerYear: number; partFirstYear: boolean },
+  joiningDate: string,
+  year: number
+): number {
+  if (year < yearOf(joiningDate)) return 0
+  if (!type.partFirstYear || year > yearOf(joiningDate)) return type.daysPerYear
+  return Math.ceil((type.daysPerYear * 2 * monthsLeft(joiningDate)) / 12) / 2
+}
+
+/** The months left in the year of a date, including its own. */
+export const monthsLeft = (date: string) => 13 - Number(date.slice(5, 7))
+
 export const halfDays = ["morning", "afternoon"] as const
 export type HalfDay = (typeof halfDays)[number]
 
