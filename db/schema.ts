@@ -559,6 +559,22 @@ export const users = pgTable(
   (table) => [uniqueIndex("users_email_key").on(sql`lower(${table.email})`)]
 )
 
+/** Counts wrong passwords and codes, to slow down someone who is guessing. */
+export const signInTries = pgTable(
+  "sign_in_tries",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    kind: text().notNull(),
+    count: integer().notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.kind] })]
+)
+
 export const userRoles = pgTable(
   "user_roles",
   {

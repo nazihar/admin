@@ -1,4 +1,4 @@
-import { and, asc, eq, gt } from "drizzle-orm"
+import { and, asc, eq, gt, isNull, notExists } from "drizzle-orm"
 
 import {
   activityLog,
@@ -9,6 +9,8 @@ import {
   personalContacts,
   personalDetails,
   statusHistory,
+  userRoles,
+  users,
 } from "../db/schema"
 import {
   canEdit,
@@ -144,6 +146,29 @@ async function valuesOf(
   return row ?? {}
 }
 
+/**
+ * An invitation follows a corrected company email. A login that is in use, or
+ * has a role, stays with its address, so HR can't take over someone's login.
+ */
+async function correctUnusedLogin(
+  tx: Database,
+  employeeId: string,
+  email: string
+) {
+  await tx
+    .update(users)
+    .set({ email })
+    .where(
+      and(
+        eq(users.employeeId, employeeId),
+        isNull(users.authUserId),
+        notExists(
+          tx.select().from(userRoles).where(eq(userRoles.userId, users.id))
+        )
+      )
+    )
+}
+
 async function save(
   tx: Database,
   part: EditablePart,
@@ -154,6 +179,9 @@ async function save(
 
   if (part === "work") {
     await tx.update(employees).set(changes).where(eq(employees.id, employeeId))
+    if (typeof fields.companyEmail === "string") {
+      await correctUnusedLogin(tx, employeeId, fields.companyEmail)
+    }
   } else if (part === "personalContact") {
     // This row is created with the employee, because a mobile is required.
     await tx

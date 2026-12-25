@@ -1,11 +1,14 @@
 import { createApp } from "./app"
 import { connect } from "./database"
+import { neonAuth } from "./neon-auth"
 
 export default createApp({
-  // Sign-in is not connected yet, so nobody gets past this point.
-  identify: () => Promise.resolve(null),
-  openDatabase: (env) => {
-    if (!env.DATABASE_URL) throw new Error("DATABASE_URL is missing")
-    return connect(env.DATABASE_URL)
+  connectAuth: ({ NEON_AUTH_URL: url, AUTH_ORIGIN: origin }) => {
+    if (!url || !origin) throw new Error("NEON_AUTH_URL is missing")
+    return neonAuth(url, origin)
+  },
+  openDatabase: ({ DATABASE_URL: url }) => {
+    if (!url) throw new Error("DATABASE_URL is missing")
+    return connect(url)
   },
 })

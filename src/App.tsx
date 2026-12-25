@@ -58,6 +58,7 @@ import { RequestLeavePage } from "@/pages/request-leave"
 import { RequestPage } from "@/pages/request"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsPage } from "@/pages/settings"
+import { SetPasswordPage } from "@/pages/set-password"
 import { SignInPage } from "@/pages/sign-in"
 import { TaskPage } from "@/pages/task"
 import { UserPage } from "@/pages/user"
@@ -71,6 +72,7 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/sign-in" element={<SignInPage />} />
+          <Route path="/set-password" element={<SetPasswordPage />} />
           <Route element={<AppLayout />}>
             <Route index element={<HomePage />} />
             <Route path="/employees" element={<EmployeesPage />} />

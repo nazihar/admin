@@ -35,6 +35,7 @@ import {
   listCustomFields,
   saveCustomAnswers,
 } from "./custom-fields"
+import type { AuthService, Identity } from "./auth-service"
 import type { Database, OpenDatabase } from "./database"
 import {
   cancelPlannedChange,
@@ -110,6 +111,15 @@ import {
   suggestChange,
   withdrawRequest,
 } from "./requests"
+import {
+  forgetSession,
+  isTooOld,
+  readSession,
+  saveSession,
+  sendCode,
+  setPassword,
+  signIn,
+} from "./sign-in"
 import { changeUser, giveLogin, listUsers } from "./users"
 import { addUsualTask, changeUsualTask, listUsualTasks } from "./usual-tasks"
 import { officeToday } from "../shared/today"
@@ -120,6 +130,10 @@ export type Bindings = {
   DATABASE_URL?: string
   /** Also a secret. See worker/encryption.ts. */
   ID_ENCRYPTION_KEY?: string
+  /** Also a secret, so that nobody can go around our own checks. */
+  NEON_AUTH_URL?: string
+  /** An address that Neon sign-in accepts calls from. */
+  AUTH_ORIGIN?: string
 }
 
 type AppEnv = {
@@ -129,12 +143,13 @@ type AppEnv = {
 type AppContext = Context<AppEnv>
 
 type Services = {
-  /** The sign-in service's ID for whoever sent this request, once confirmed. */
-  identify: (request: Request, env: Bindings) => Promise<string | null>
+  connectAuth: (env: Bindings) => AuthService
+  /** Instead of the session cookie. For tests and the local app only. */
+  identify?: (request: Request) => Promise<Identity | null>
   openDatabase: (env: Bindings) => Promise<OpenDatabase>
 }
 
-export function createApp({ identify, openDatabase }: Services) {
+export function createApp({ connectAuth, identify, openDatabase }: Services) {
   const app = new Hono<AppEnv>().basePath("/api")
 
   app.use(
@@ -154,16 +169,65 @@ export function createApp({ identify, openDatabase }: Services) {
 
   app.get("/health", (c) => c.json({ ok: true, environment: c.env.APP_ENV }))
 
+  const input = (c: AppContext): Promise<unknown> =>
+    c.req.json<unknown>().catch(() => null)
+
+  /** For the few things someone can do before they are signed in. */
+  async function signingIn<T>(
+    c: AppContext,
+    work: (
+      context: { db: Database; auth: AuthService; today: string },
+      input: unknown
+    ) => Promise<T>
+  ): Promise<T> {
+    const body = await input(c)
+    const { db, close } = await openDatabase(c.env)
+    try {
+      const auth = connectAuth(c.env)
+      return await work({ db, auth, today: officeToday() }, body)
+    } finally {
+      await close()
+    }
+  }
+
+  app.post("/sign-in", async (c) => {
+    saveSession(c, await signingIn(c, signIn))
+    return c.body(null, 204)
+  })
+
+  app.post("/sign-in/code", async (c) => {
+    await signingIn(c, sendCode)
+    return c.body(null, 204)
+  })
+
+  app.post("/sign-in/password", async (c) => {
+    saveSession(c, await signingIn(c, setPassword))
+    return c.body(null, 204)
+  })
+
+  app.post("/sign-out", async (c) => {
+    const token = readSession(c)
+    forgetSession(c)
+    if (token) await connectAuth(c.env).signOut(token)
+    return c.body(null, 204)
+  })
+
   // Everything below needs a signed-in person whom HR has invited.
   app.use(async (c, next) => {
-    const authUserId = await identify(c.req.raw, c.env)
-    if (authUserId === null) throw new Refusal("not_signed_in")
+    const token = readSession(c)
+    const identity = identify
+      ? await identify(c.req.raw)
+      : token
+        ? await connectAuth(c.env).find(token)
+        : null
+    if (!identity) throw new Refusal("not_signed_in")
 
     const { db, close } = await openDatabase(c.env)
     try {
       const today = officeToday()
-      const actor = await findActor(db, authUserId, today)
-      if (!actor) throw new Refusal("not_signed_in")
+      const actor = await findActor(db, identity.id, today)
+      if (!actor || isTooOld(actor, identity))
+        throw new Refusal("not_signed_in")
 
       c.set("db", db)
       c.set("today", today)
@@ -174,8 +238,6 @@ export function createApp({ identify, openDatabase }: Services) {
     }
   })
 
-  const input = (c: AppContext): Promise<unknown> =>
-    c.req.json<unknown>().catch(() => null)
   const editing = (c: AppContext) => ({
     db: c.var.db,
     actor: c.var.actor,

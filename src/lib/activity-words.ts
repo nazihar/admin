@@ -58,6 +58,8 @@ const actionWords: Record<ActivityAction, string> = {
   "request.approved": "Approved a request",
   "request.refused": "Refused a request",
   "user.invited": "Gave a login",
+  "user.password_set": "Set their password",
+  "user.sign_in_blocked": "Login paused after too many wrong tries",
   "user.disabled": "Switched off the login",
   "user.enabled": "Switched on the login",
   "user.roles_changed": "Changed the roles",

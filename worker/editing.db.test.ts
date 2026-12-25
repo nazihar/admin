@@ -1,8 +1,13 @@
 import { desc, eq } from "drizzle-orm"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-import { addSampleData, sampleSignIn } from "../db/sample-data"
-import { activityLog, employees, jobHistory } from "../db/schema"
+import {
+  addSampleData,
+  sampleSignIn,
+  noAuth,
+  testIdentify,
+} from "../db/sample-data"
+import { activityLog, employees, jobHistory, users } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import type { EmployeeRecord } from "../shared/employees"
 import { createApp } from "./app"
@@ -12,7 +17,8 @@ afterAll(close)
 beforeAll(() => addSampleData(db))
 
 const app = createApp({
-  identify: (request) => Promise.resolve(request.headers.get("Test-Sign-In")),
+  connectAuth: noAuth,
+  identify: testIdentify,
   openDatabase: () => Promise.resolve({ db, close: () => Promise.resolve() }),
 })
 
@@ -121,6 +127,37 @@ describe("editing details", () => {
     await send(hr, "PATCH", "NZ-0002/personal", { gender: "Changed" })
     const entry = await lastLog(2)
     expect(entry.details).toEqual({ part: "personal", fields: ["gender"] })
+  })
+
+  it("moves an unused invitation with the company email, not a used login", async () => {
+    const loginOf = async (number: number) => {
+      const [user] = await db
+        .select()
+        .from(users)
+        .where(eq(users.employeeId, (await row(number)).id))
+      return user
+    }
+    const correct = (number: number, companyEmail: string) =>
+      send(hr, "PATCH", `NZ-000${number}/work`, { companyEmail })
+    const used = await loginOf(4)
+    await correct(4, "new4@example.com")
+    expect((await loginOf(4)).email).toBe(used.email)
+
+    const inviteOnly = async (number: number) =>
+      db
+        .update(users)
+        .set({ authUserId: null })
+        .where(eq(users.id, (await loginOf(number)).id))
+    await inviteOnly(4)
+    await correct(4, "newer4@example.com")
+    expect((await loginOf(4)).email).toBe("newer4@example.com")
+
+    // An admin's invitation stays where it was sent.
+    const { authUserId, email } = await loginOf(admin)
+    await inviteOnly(admin)
+    await correct(admin, "new6@example.com")
+    expect((await loginOf(admin)).email).toBe(email)
+    await db.update(users).set({ authUserId }).where(eq(users.email, email))
   })
 
   it("creates the employment dates when they are first filled in", async () => {

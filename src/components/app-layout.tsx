@@ -121,11 +121,11 @@ function AppMenu({ links }: { links: ReturnType<typeof linksFor> }) {
 }
 
 export function AppLayout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const { data: me, error, refetch } = useQuery(meQuery)
 
   if (error instanceof Refused && error.code === "not_signed_in") {
-    return <Navigate to="/sign-in" replace />
+    return <Navigate to="/sign-in" replace state={pathname + search} />
   }
   if (error) return <LoadProblem error={error} retry={refetch} />
   if (!me) return null

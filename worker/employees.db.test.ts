@@ -1,7 +1,12 @@
 import { eq } from "drizzle-orm"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-import { addSampleData, sampleSignIn } from "../db/sample-data"
+import {
+  addSampleData,
+  sampleSignIn,
+  noAuth,
+  testIdentify,
+} from "../db/sample-data"
 import {
   activityLog,
   departments,
@@ -24,7 +29,8 @@ afterAll(close)
 beforeAll(() => addSampleData(db))
 
 const app = createApp({
-  identify: (request) => Promise.resolve(request.headers.get("Test-Sign-In")),
+  connectAuth: noAuth,
+  identify: testIdentify,
   openDatabase: () => Promise.resolve({ db, close: () => Promise.resolve() }),
 })
 

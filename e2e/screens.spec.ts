@@ -75,6 +75,7 @@ for (const path of [
   "/settings/leave/holidays/new",
   "/settings/leave/week",
   "/sign-in",
+  "/set-password",
 ]) {
   test(`${path} fits the screen`, async ({ page }) => {
     await page.goto(path)
@@ -1127,4 +1128,31 @@ test("writing a letter from a template", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Remove letter" }).click()
   await expect(page).toHaveURL(new RegExp(`${code}$`))
   await expect(page.getByText("No letters written yet.")).toBeVisible()
+})
+
+test("signing in, with a first or forgotten password", async ({ page }) => {
+  await page.goto("/sign-in")
+  await page
+    .getByRole("link", { name: "First time here, or forgot your password?" })
+    .click()
+  // Both pages have an email field, so wait until the first one is gone.
+  await expect(page.getByLabel("Password")).toHaveCount(0)
+  await page.getByLabel("Company email").fill("person2@example.com")
+  await page.getByRole("button", { name: "Email me a code" }).click()
+  await page.getByLabel("Code").fill("123456")
+  await page.getByLabel("New password").fill("made-up password")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Save and sign in" }).click()
+  await expect(page).toHaveURL("/")
+
+  await page.getByRole("button", { name: "Your account" }).click()
+  await expect(page.getByRole("menu")).toContainText("Babul Example")
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(page).toHaveURL("/sign-in")
+
+  await page.getByLabel("Company email").fill("person5@example.com")
+  await page.getByLabel("Password").fill("made-up password")
+  await page.getByRole("button", { name: "Sign in" }).click()
+  await page.getByRole("button", { name: "Your account" }).click()
+  await expect(page.getByRole("menu")).toContainText("Esha Demo")
 })

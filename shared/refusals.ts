@@ -16,6 +16,9 @@ export const refusalStatus = {
   not_enough_days: 409,
   already_away: 409,
   no_working_days: 422,
+  wrong_password: 401,
+  wrong_code: 422,
+  too_many_tries: 429,
 } as const
 export type RefusalCode = keyof typeof refusalStatus
 

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { BellIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 
 import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
@@ -30,7 +30,12 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { homeQuery, requestsQuery, waitingTasksQuery } from "@/lib/api"
+import {
+  homeQuery,
+  requestsQuery,
+  useSignOut,
+  waitingTasksQuery,
+} from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import type { Me } from "../../shared/employees"
 import { officeToday } from "../../shared/today"
@@ -164,6 +169,8 @@ function Notifications() {
 
 function UserMenu({ me }: { me: Me }) {
   const name = me.employee?.fullName ?? me.email
+  const navigate = useNavigate()
+  const { mutate: signOut } = useSignOut()
 
   return (
     <DropdownMenu>
@@ -201,7 +208,11 @@ function UserMenu({ me }: { me: Me }) {
               My profile
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem render={<Link to="/sign-in" />}>
+          <DropdownMenuItem
+            onClick={() =>
+              signOut(undefined, { onSuccess: () => navigate("/sign-in") })
+            }
+          >
             <LogOutIcon />
             Sign out
           </DropdownMenuItem>

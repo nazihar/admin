@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, expect, it } from "vitest"
 
-import { addSampleData, sampleSignIn } from "../db/sample-data"
+import {
+  addSampleData,
+  sampleSignIn,
+  noAuth,
+  testIdentify,
+} from "../db/sample-data"
 import { freshDatabase } from "../db/test-database"
 import type { UsualTask } from "../shared/checklists"
 import { createApp } from "./app"
@@ -10,7 +15,8 @@ afterAll(close)
 beforeAll(() => addSampleData(db))
 
 const app = createApp({
-  identify: (request) => Promise.resolve(request.headers.get("Test-Sign-In")),
+  connectAuth: noAuth,
+  identify: testIdentify,
   openDatabase: () => Promise.resolve({ db, close: () => Promise.resolve() }),
 })
 
