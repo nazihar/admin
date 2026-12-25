@@ -24,6 +24,7 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
   const savedNumber = setup?.deviceNumber ?? ""
   const [number, setNumber] = useState(savedNumber)
   const [keepPunches, setKeepPunches] = useState(true)
+  const [doesntPunch, setDoesntPunch] = useState<boolean | null>(null)
   const [needsDate, setNeedsDate] = useState(false)
 
   if (settings.error) {
@@ -37,6 +38,13 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
   const { joiningDate } = record.job
   const firstDay = joiningDate > today ? joiningDate : today
   const currentShift = entryOn(setup.shifts, firstDay)?.shiftId ?? usualShiftId
+  const didntPunch = !(entryOn(setup.deviceUse, firstDay)?.usesDevice ?? true)
+  const isUseChanged = doesntPunch !== null && doesntPunch !== didntPunch
+  // Someone who never used the device shouldn't be absent on earlier days.
+  const useFrom =
+    didntPunch || settings.data.startsOn < joiningDate
+      ? firstDay
+      : settings.data.startsOn
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -52,6 +60,12 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
       setup: {
         deviceNumber: number.trim() || null,
         keepPunches,
+        ...(isUseChanged && {
+          deviceUse: {
+            usesDevice: !doesntPunch,
+            effectiveFrom: readText(form, "deviceUseFrom"),
+          },
+        }),
         ...(effectiveFrom && { shift: { id, effectiveFrom } }),
       },
     })
@@ -95,6 +109,33 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
             checked={keepPunches}
             onChange={setKeepPunches}
           />
+        )}
+        <CheckField
+          id="doesntPunch"
+          label="Doesn't use the attendance device"
+          help="Working days then count as present, unless they are on leave."
+          checked={doesntPunch ?? didntPunch}
+          onChange={setDoesntPunch}
+        />
+        {isUseChanged && (
+          <FormField
+            id="deviceUseFrom"
+            label={doesntPunch ? "Doesn't use it from" : "Uses it from"}
+            problem={fieldProblem(
+              error,
+              "deviceUseFrom",
+              "Choose a date after they joined."
+            )}
+          >
+            <Input
+              id="deviceUseFrom"
+              name="deviceUseFrom"
+              type="date"
+              min={joiningDate}
+              defaultValue={useFrom}
+              required
+            />
+          </FormField>
         )}
       </FormSection>
       <FormSection title="Shift">

@@ -20,6 +20,7 @@ const judge = (day: Partial<Parameters<typeof judgeDay>[0]>) =>
     isWeekend: false,
     isOpen: false,
     isHome: false,
+    usesDevice: true,
     correctedBy: null,
     ...day,
   })
@@ -45,6 +46,27 @@ describe("a day", () => {
     [
       "present with the morning off",
       { ...at("14:00", "18:00"), leave: morning },
+      null,
+    ],
+    ["present without using the device", { usesDevice: false }, null],
+    [
+      "present on a day that is still open, without using the device",
+      { usesDevice: false, isOpen: true },
+      null,
+    ],
+    [
+      "present when someone uses the device but doesn't have to",
+      { ...at("11:00"), usesDevice: false },
+      null,
+    ],
+    [
+      "leave without using the device",
+      { usesDevice: false, leave: fullLeave },
+      null,
+    ],
+    [
+      "weekend without using the device",
+      { usesDevice: false, isWeekend: true },
       null,
     ],
     ["absent with the morning off", { leave: morning }, null],

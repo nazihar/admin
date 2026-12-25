@@ -466,6 +466,20 @@ export const employeeShifts = pgTable(
   (table) => [primaryKey({ columns: [table.employeeId, table.effectiveFrom] })]
 )
 
+/**
+ * Only for people who don't use the attendance device, or didn't. Without an
+ * entry, someone uses it.
+ */
+export const deviceUse = pgTable(
+  "device_use",
+  {
+    employeeId: employeeId(),
+    effectiveFrom: date("effective_from").notNull(),
+    usesDevice: boolean("uses_device").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.employeeId, table.effectiveFrom] })]
+)
+
 /** The number each person has on the attendance device. */
 export const deviceNumbers = pgTable("device_numbers", {
   employeeId: uuid("employee_id")

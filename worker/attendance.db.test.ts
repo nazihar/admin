@@ -122,6 +122,36 @@ it("uses the shift the person had on each day", async () => {
   })
 })
 
+it("counts days as present for someone who doesn't use the device", async () => {
+  const results = async () =>
+    Object.fromEntries(
+      (await month(2, "NZ-0002")).days.map(({ date, result }) => [
+        date.slice(8),
+        result,
+      ])
+    )
+  expect(await results()).toMatchObject({ "03": "absent", "10": "open" })
+
+  const use = (usesDevice: boolean, effectiveFrom: string) =>
+    setup("NZ-0002", {
+      deviceNumber: null,
+      deviceUse: { usesDevice, effectiveFrom },
+    })
+  await use(false, "2026-03-03")
+  await use(true, "2026-03-08")
+  expect(await results()).toMatchObject({
+    "02": "absent",
+    "03": "present",
+    "05": "holiday",
+    "06": "weekend",
+    "08": "absent",
+    "10": "open",
+  })
+  await expect(use(false, "2020-01-01")).rejects.toMatchObject({
+    code: "date_conflict",
+  })
+})
+
 it("leaves out days before joining and after leaving", async () => {
   // Number 7 left on 1 July.
   const july = await getAttendanceMonth(

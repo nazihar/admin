@@ -889,6 +889,19 @@ test("setting up shifts", async ({ page }, testInfo) => {
   await expect(page).toHaveURL(`/employees/${code}`)
   await expect(page.getByText(name)).toBeVisible()
   await expectNoSidewaysScroll(page)
+
+  await page.goto(`/employees/${code}/edit/attendance`)
+  await page
+    .getByRole("checkbox", { name: "Doesn't use the attendance device" })
+    .click()
+  await expect(page.getByLabel("Doesn't use it from")).not.toHaveValue("")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByText("Doesn't use it from")).toBeVisible()
+  await page.goto(`/employees/${code}/attendance`)
+  await expect(
+    page.getByText("Doesn't use the attendance device").first()
+  ).toBeVisible()
 })
 
 test("importing punches and matching a number", async ({ page }, testInfo) => {

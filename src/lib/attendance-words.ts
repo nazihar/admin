@@ -31,5 +31,10 @@ export function describeDay(day: AttendanceDay): string {
     lateMinutes !== null && `${formatMinutes(lateMinutes)} late`,
     isCorrected && "Corrected",
   ].filter(Boolean)
-  return parts.join(". ") || (day.result === "home" ? "Approved" : "No punches")
+  if (parts.length > 0) return parts.join(". ")
+  if (day.result === "home") return "Approved"
+  // Only someone who doesn't have to punch is present without it.
+  return day.result === "present"
+    ? "Doesn't use the attendance device"
+    : "No punches"
 }
