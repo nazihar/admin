@@ -76,7 +76,7 @@ const suggest = async (person: number) =>
     { primaryMobile: `01000 000${++mobile}` },
     today
   )
-// A Saturday, so that the next five days are working days.
+// A Saturday, so the next five days are working days, and so on.
 let day = 13
 /** Requests are saved with the real time, which is not the day of the test. */
 const sentOn = (id: string, date: string) =>
@@ -89,7 +89,8 @@ const askForLeave = async (person: number) => {
     .select()
     .from(leaveTypes)
     .where(eq(leaveTypes.name, "Sick leave"))
-  const date = `2027-03-${String(++day).padStart(2, "0")}`
+  day += day % 7 === 4 ? 3 : 1
+  const date = `2027-03-${String(day).padStart(2, "0")}`
   const id = await requestLeave(db, await actor(person), today, {
     typeId,
     startsOn: date,
@@ -100,6 +101,8 @@ const askForLeave = async (person: number) => {
   await sentOn(id, today)
   return id
 }
+
+const approval = { approve: true } as const
 
 describe("who gets an email", () => {
   it("the manager for leave, and then the person who asked", async () => {
@@ -152,6 +155,47 @@ describe("who gets an email", () => {
     await askForLeave(teamMember)
     await db.update(users).set({ disabledAt: null }).where(login)
     expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+  })
+
+  it("an admin while HR is away, once for each request", async () => {
+    const before = await askForLeave(teamMember)
+    await decideLeave(db, await actor(manager), before, approval, today)
+    const [{ id: typeId }] = await db
+      .select()
+      .from(leaveTypes)
+      .where(eq(leaveTypes.name, "Casual leave"))
+    const hrLeave = await requestLeave(db, await actor(hr), today, {
+      typeId,
+      startsOn: today,
+      endsOn: today,
+      halfDay: null,
+      note: null,
+    })
+    await decideLeave(db, await actor(admin), hrLeave, approval, today)
+    await db.delete(emails)
+
+    await emailLateRequests(db, today)
+    const first = await waiting()
+    expect(new Set(first.map(({ to }) => to))).toEqual(
+      new Set([address(admin)])
+    )
+    await emailLateRequests(db, today)
+    expect(await waiting()).toEqual(first)
+    await db.delete(emails)
+
+    const id = await askForLeave(teamMember)
+    await db.delete(emails)
+    await decideLeave(db, await actor(manager), id, approval, today)
+    expect((await waiting()).map(({ to }) => to)).toEqual([address(admin)])
+    await db.delete(emails)
+    // Changes to a record can be private, so they wait for HR.
+    await suggest(4)
+    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+
+    await db
+      .update(requests)
+      .set({ status: "cancelled" })
+      .where(eq(requests.id, hrLeave))
   })
 
   it("HR for a changed record, and an admin when HR asks", async () => {

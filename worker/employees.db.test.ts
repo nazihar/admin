@@ -269,7 +269,9 @@ describe("adding an employee", () => {
     const body = await form()
     for (const person of [colleague, manager, admin]) {
       expect((await send(person, body)).status).toBe(403)
-      expect((await as(person, "/employees/new")).status).toBe(403)
+      // An admin needs the lists to change the job of someone in HR.
+      const expected = person === admin ? 200 : 403
+      expect((await as(person, "/employees/new")).status).toBe(expected)
     }
   })
 

@@ -27,10 +27,11 @@ import {
   type LetterTemplate,
   type LetterText,
 } from "../shared/letters"
-import { requireHr, type Actor } from "./actor"
+import { requireHr, requireHrOrAdmin, type Actor } from "./actor"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
+import { isHrPerson } from "./has-role"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 import { userName } from "./user-name"
@@ -50,7 +51,7 @@ export async function listLetterTemplates(
   db: Database,
   actor: Actor
 ): Promise<LetterTemplate[]> {
-  requireHr(actor)
+  requireHrOrAdmin(actor)
   return db
     .select({
       id: letterTemplates.id,
@@ -240,18 +241,20 @@ export async function getLetters(
   }))
 }
 
-/** HR staff don't open letters about themselves here. */
-const mayOpen = (actor: Actor, id: string) =>
-  and(
+/** Nobody opens letters about themselves here. An admin opens HR's only. */
+function mayOpen(db: Database, actor: Actor, id: string) {
+  requireHrOrAdmin(actor)
+  return and(
     eq(letters.id, id),
-    actor.employeeId ? ne(letters.employeeId, actor.employeeId) : undefined
+    actor.employeeId ? ne(letters.employeeId, actor.employeeId) : undefined,
+    actor.roles.includes("hr") ? undefined : isHrPerson(db, letters.employeeId)
   )
+}
 
 export async function getLetter(
   { db, actor }: Pick<Context, "db" | "actor">,
   id: string
 ): Promise<LetterDetails> {
-  requireHr(actor)
   const writer = alias(employees, "writer")
   const [row] = await db
     .select({
@@ -267,7 +270,7 @@ export async function getLetter(
     .innerJoin(employees, eq(employees.id, letters.employeeId))
     .innerJoin(users, eq(users.id, letters.writtenBy))
     .leftJoin(writer, eq(writer.id, users.employeeId))
-    .where(mayOpen(actor, id))
+    .where(mayOpen(db, actor, id))
   if (!row) throw new Refusal("not_found")
 
   const { createdAt, employeeId, ...letter } = row
@@ -282,11 +285,10 @@ export async function removeLetter(
   { db, actor }: Pick<Context, "db" | "actor">,
   id: string
 ): Promise<void> {
-  requireHr(actor)
   await db.transaction(async (tx) => {
     const [letter] = await tx
       .delete(letters)
-      .where(mayOpen(actor, id))
+      .where(mayOpen(tx, actor, id))
       .returning({ employeeId: letters.employeeId })
     if (!letter) throw new Refusal("not_found")
     await log(tx, actor, letter.employeeId, "letter.removed", { letterId: id })

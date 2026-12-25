@@ -66,7 +66,12 @@ it("is for HR only", async () => {
         active: false,
       }),
     ]
-    expect(results.map(({ status }) => status)).toEqual([403, 403, 403])
+    expect(results.map(({ status }) => status)).toEqual([
+      // An admin needs the lists for the record of someone in HR.
+      person === 6 ? 200 : 403,
+      403,
+      403,
+    ])
   }
 })
 

@@ -5,6 +5,7 @@ import {
   inArray,
   isNull,
   ne,
+  notExists,
   notLike,
   or,
   type SQL,
@@ -19,10 +20,10 @@ import {
   usageLevels,
 } from "../shared/limits"
 import type { Actor } from "./actor"
-import { approversOf } from "./approvers"
+import { approversOf, isHrAway } from "./approvers"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
-import { hasRole } from "./has-role"
+import { hasRole, isInHr, isStandIn } from "./has-role"
 import { isOverdue, readUsage } from "./usage"
 import { userName } from "./user-name"
 
@@ -136,7 +137,8 @@ export async function emailNewRequest(
       return
     }
   }
-  await saveForHr(db, today, employeeId, email)
+  const hasStandIn = kind !== "profile_change"
+  await saveForHr(db, today, employeeId, email, undefined, hasStandIn)
 }
 
 /** Leave and attendance need HR's answer too, from another person. */
@@ -184,17 +186,61 @@ export async function emailHrInstead(
   if (!earlier) await saveForHr(db, today, employeeId, email, isNotManager)
 }
 
+/**
+ * Tells admins about a request that waits while HR is away, unless they got an
+ * email about it before.
+ */
+export async function emailStandIns(
+  db: Database,
+  today: string,
+  requestId: string
+): Promise<void> {
+  const { employeeId, email } = await requestEmail(
+    db,
+    requestId,
+    ", and HR is away"
+  )
+  await saveFor(
+    db,
+    today,
+    and(
+      isStandIn(db),
+      or(isNull(users.employeeId), ne(users.employeeId, employeeId)),
+      notExists(
+        db
+          .select({ id: emails.id })
+          .from(emails)
+          .where(
+            and(
+              eq(emails.userId, users.id),
+              eq(emails.path, email.path),
+              eq(emails.kind, "request_sent")
+            )
+          )
+      )
+    ),
+    email
+  )
+}
+
 async function saveForHr(
   db: Database,
   today: string,
   employeeId: string,
   email: Email,
-  who?: SQL
+  who?: SQL,
+  /** An admin answers these while HR is away. */
+  hasStandIn = true
 ): Promise<void> {
   const isSomeoneElse = and(
     or(isNull(users.employeeId), ne(users.employeeId, employeeId)),
     who
   )
+  const isForAdmins = await isInHr(db, employeeId)
+  if (hasStandIn && !isForAdmins && (await isHrAway(db, today))) {
+    const admins = and(isSomeoneElse, isStandIn(db))
+    if ((await saveFor(db, today, admins, email)) > 0) return
+  }
   const saved = await saveFor(
     db,
     today,
@@ -203,12 +249,7 @@ async function saveForHr(
   )
   if (saved > 0) return
 
-  // An admin answers only for people in HR.
-  const [ownHrRole] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(and(eq(users.employeeId, employeeId), hasRole(db, "hr")))
-  if (ownHrRole) {
+  if (isForAdmins) {
     await saveFor(db, today, and(isSomeoneElse, hasRole(db, "admin")), email)
   }
 }

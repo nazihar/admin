@@ -44,6 +44,11 @@ export function requireHr(actor: Actor): void {
   if (!actor.roles.includes("hr")) throw new Refusal("not_allowed")
 }
 
+/** For settings without personal details that a form about a person needs. */
+export function requireHrOrAdmin(actor: Actor): void {
+  if (!actor.roles.includes("admin")) requireHr(actor)
+}
+
 export function requireAdmin(actor: Actor): void {
   if (!actor.roles.includes("admin")) throw new Refusal("not_allowed")
 }

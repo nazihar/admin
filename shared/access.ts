@@ -38,6 +38,8 @@ export type Subject = {
   employeeId: string
   /** The current reporting manager, if there is one. */
   managerId: string | null
+  /** Whether this person has the HR role. */
+  isInHr: boolean
 }
 
 const levels: Record<Section, Record<Relation, Level>> = {
@@ -80,11 +82,13 @@ const hiddenFields: Partial<
 
 /**
  * A person's own record comes first, so HR staff can't change their own record
- * or read HR's notes about themselves. Being an admin gives no extra access.
+ * or read HR's notes about themselves. An admin does HR's work for the people
+ * in HR, because there may be no one else. Otherwise it gives no extra access.
  */
 export function relationTo(viewer: Viewer, subject: Subject): Relation {
   if (viewer.employeeId === subject.employeeId) return "self"
   if (viewer.roles.includes("hr")) return "hr"
+  if (viewer.roles.includes("admin") && subject.isInHr) return "hr"
   if (viewer.employeeId !== null && viewer.employeeId === subject.managerId) {
     return "manager"
   }
