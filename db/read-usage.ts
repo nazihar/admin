@@ -71,7 +71,7 @@ async function readUsage() {
       const level = share >= usageLevels.warn ? "::warning::" : ""
       const { most, unit } = freeLimits[name as LimitName]
       console.log(
-        `${level}${name}: ${(share * 100).toFixed(1)}% of ${most} ${unit}`
+        `${level}${name}: ${(share * 100).toFixed(2)}% of ${most} ${unit}`
       )
     }
     if (env("RECORD") === "true") {
