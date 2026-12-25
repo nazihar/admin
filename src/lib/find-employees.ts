@@ -8,7 +8,13 @@ export type Filters = {
   statuses: string[]
 }
 
-export function findEmployees(people: EmployeeSummary[], filters: Filters) {
+type Findable = Pick<EmployeeSummary, "code" | "fullName" | "department"> &
+  Partial<Pick<EmployeeSummary, "designation" | "status">>
+
+export function findEmployees<Person extends Findable>(
+  people: Person[],
+  filters: Filters
+): Person[] {
   const words = filters.search.toLowerCase().split(/\s+/).filter(Boolean)
   const allows = (chosen: string[], value: string | null | undefined) =>
     chosen.length === 0 || (value != null && chosen.includes(value))

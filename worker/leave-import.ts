@@ -1,7 +1,7 @@
 import { asc, eq, ne } from "drizzle-orm"
 import { z } from "zod"
 
-import { activityLog, employees, leaveEntries } from "../db/schema"
+import { activityLog, departments, employees, leaveEntries } from "../db/schema"
 import { mostImported } from "../shared/import-result"
 import { yearOf } from "../shared/leave-days"
 import type {
@@ -10,7 +10,7 @@ import type {
   LeaveImportResult,
 } from "../shared/leave-import"
 import { requireHr, type Actor } from "./actor"
-import { currentStatuses } from "./current"
+import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { parseInput } from "./input"
 import { balanceOf, bringAllUpToDate } from "./leave-entries"
@@ -22,12 +22,17 @@ const note = "Balance from Excel"
 async function loadBalances(db: Database, today: string) {
   const settings = await getLeaveSettings(db)
   const statuses = currentStatuses(db, today)
+  const jobs = currentJobs(db, today)
   const working = await db
-    .select({ id: employees.id })
+    .select({ id: employees.id, department: departments.name })
     .from(employees)
     .innerJoin(statuses, eq(statuses.employeeId, employees.id))
+    .leftJoin(jobs, eq(jobs.employeeId, employees.id))
+    .leftJoin(departments, eq(departments.id, jobs.departmentId))
     .where(ne(statuses.status, "left"))
-  const workingIds = new Set(working.map(({ id }) => id))
+  const departmentOf = new Map(
+    working.map(({ id, department }) => [id, department])
+  )
   const locked = await db
     .select({
       id: employees.id,
@@ -38,7 +43,7 @@ async function loadBalances(db: Database, today: string) {
     .from(employees)
     .orderBy(asc(employees.number))
     .for("update")
-  const people = locked.filter(({ id }) => workingIds.has(id))
+  const people = locked.filter(({ id }) => departmentOf.has(id))
 
   const entries = await bringAllUpToDate(db, people, settings, today)
   const types = settings.types.filter(
@@ -51,6 +56,7 @@ async function loadBalances(db: Database, today: string) {
       id,
       number,
       fullName,
+      department: departmentOf.get(id) ?? null,
       left: Object.fromEntries(
         types.map((type) => [type.id, balanceOf(entries.get(id)!, type, year)])
       ),
@@ -69,9 +75,10 @@ export async function getBalanceSheet(
   )
   return {
     types: types.map(({ id, name }) => ({ id, name })),
-    people: people.map(({ number, fullName, left }) => ({
+    people: people.map(({ number, fullName, department, left }) => ({
       number,
       fullName,
+      department,
       left,
     })),
   }

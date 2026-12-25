@@ -70,6 +70,7 @@ for (const path of [
   "/leave",
   "/leave/new",
   "/leave/calendar",
+  "/leave/balances",
   "/requests",
   "/settings",
   "/settings/fields/new",
@@ -790,6 +791,24 @@ test("moving around with the menu", async ({ page }, testInfo) => {
   ).toBeVisible()
   await expect(page.getByLabel("Full name")).toBeVisible()
   await expect(page.getByRole("dialog")).toHaveCount(0)
+})
+
+test("finding someone in everyone's leave balances", async ({ page }) => {
+  await page.goto("/leave")
+  await page.getByRole("link", { name: "Everyone's balances" }).click()
+  await expect(page.getByRole("status")).toContainText("7 people")
+  await page.getByRole("button", { name: "Department" }).click()
+  await page.getByRole("option", { name: /Sales/ }).click()
+  await page.keyboard.press("Escape")
+  await page.getByLabel("Search employees").fill("hasan")
+  await expect(page.getByRole("status")).toContainText("1 person")
+  await expectNoSidewaysScroll(page)
+
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Export to Excel" }).click()
+  expect((await download).suggestedFilename()).toBe("leave-balances.xlsx")
+  await page.getByRole("link", { name: /Hasan/ }).click()
+  await expect(page).toHaveURL("/employees/NZ-0008/leave")
 })
 
 test("importing leave balances from Excel", async ({ page }, testInfo) => {

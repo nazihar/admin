@@ -31,6 +31,7 @@ it("lists everyone who works here, with the types that have a balance", async ()
   // Number 7 has left.
   expect(people.map(({ number }) => number)).toEqual([1, 2, 3, 4, 5, 6, 8])
   expect(people[1].left[types[0].id]).toBe(10)
+  expect(people[1].department).toBe("Accounts")
 })
 
 it("is for HR only", async () => {
