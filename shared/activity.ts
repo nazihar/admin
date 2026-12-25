@@ -1,3 +1,4 @@
+import type { UserName } from "./users"
 import type { PersonLink } from "./employees"
 
 /** The groups that the activity log can be filtered by. */
@@ -77,7 +78,7 @@ export type ActivityEntry = {
   id: number
   at: string
   /** Empty for work the system did by itself. */
-  actor: string | null
+  actor: UserName | null
   action: ActivityAction
   /** Whose record or login it was. */
   employee: PersonLink | null

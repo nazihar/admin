@@ -215,7 +215,7 @@ it("checks the balance again when it is approved", async () => {
   expect(details).toMatchObject({
     status: "refused",
     reason: "No days left",
-    decidedBy: "Ayesha Sample",
+    decidedBy: { name: "Ayesha Sample", code: "NZ-0001" },
     canCancel: false,
   })
 })

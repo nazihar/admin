@@ -452,7 +452,7 @@ function Record({ record }: { record: EmployeeRecord }) {
             {record.hrNotes.map(({ id, note, author, writtenAt }) => (
               <li key={id} className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <PersonName name={author} code={null} />
+                  <PersonName {...author} />
                   <span className="text-xs text-muted-foreground">
                     {formatDay(writtenAt)}
                   </span>

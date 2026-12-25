@@ -143,7 +143,7 @@ it("warns admins when someone shows many ID numbers within an hour", async () =>
 
   await show(5, "nid")
   expect((await homeOf(admin)).manyReveals).toMatchObject([
-    { userId: hrUser, count: 10 },
+    { person: { code: "NZ-0001" }, count: 10 },
   ])
   expect(await homeOf(hr)).not.toHaveProperty("manyReveals")
 })

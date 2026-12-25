@@ -12,6 +12,7 @@ import {
 import { requireAdmin, type Actor } from "./actor"
 import type { Database } from "./database"
 import { parseInput } from "./input"
+import { nameOrNull, userName } from "./user-name"
 
 const pageSize = 50
 
@@ -53,8 +54,7 @@ export async function getActivity(
       at: activityLog.at,
       action: activityLog.action,
       details: activityLog.details,
-      actorName: doer.fullName,
-      actorEmail: users.email,
+      actor: userName(doer),
       code: employees.code,
       fullName: employees.fullName,
     })
@@ -76,7 +76,7 @@ export async function getActivity(
     entries: shown.map((row) => ({
       id: row.id,
       at: row.at.toISOString(),
-      actor: row.actorName ?? row.actorEmail,
+      actor: nameOrNull(row.actor),
       action: row.action as ActivityAction,
       employee:
         row.code !== null && row.fullName !== null

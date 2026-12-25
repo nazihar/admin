@@ -83,13 +83,13 @@ function Entry({ entry }: { entry: ActivityEntry }) {
   return (
     <li className="flex flex-col gap-1 text-sm">
       <div className="flex flex-wrap items-center gap-x-2">
-        {actor ? <PersonName name={actor} code={null} /> : "The system"}
+        {actor ? <PersonName {...actor} /> : "The system"}
         <time dateTime={at} className="text-xs text-muted-foreground">
           {formatMoment(at)}
         </time>
       </div>
       <p className="break-words">{describeActivity(entry)}</p>
-      {employee && employee.fullName !== actor && (
+      {employee && employee.code !== actor?.code && (
         <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           For
           <Link

@@ -1,3 +1,4 @@
+import type { UserName } from "./users"
 import type { AttendanceDay } from "./attendance"
 import type { PersonLink } from "./employees"
 import type { HalfDay } from "./leave-days"
@@ -60,7 +61,7 @@ export type RequestLists = {
 type Decision = {
   reason: string | null
   /** The decider's name, or their email if they are not an employee. */
-  decidedBy: string | null
+  decidedBy: UserName | null
   isMine: boolean
   canDecide: boolean
 }

@@ -129,11 +129,10 @@ function Notifications() {
             className="max-h-80 gap-2 overflow-y-auto"
             onClick={() => setOpen(false)}
           >
-            {manyReveals.map(({ userId, name, count, at }) => (
+            {manyReveals.map(({ person, count, at }) => (
               <PersonItem
-                key={userId}
-                name={name}
-                code={null}
+                key={person.code ?? person.name}
+                {...person}
                 to="/activity"
                 description={`Saw ${count} ID numbers in an hour, ${formatDay(at)}`}
                 badge={<Badge variant="destructive">Check</Badge>}
@@ -145,11 +144,10 @@ function Notifications() {
             {dueTasks.map((task) => (
               <WaitingTaskItem key={task.id} task={task} />
             ))}
-            {exports.map(({ id, name, exportedAt }) => (
+            {exports.map(({ id, person, exportedAt }) => (
               <PersonItem
                 key={id}
-                name={name}
-                code={null}
+                {...person}
                 to="/activity"
                 description={`Exported employees, ${formatDay(exportedAt)}`}
               />

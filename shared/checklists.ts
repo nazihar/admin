@@ -1,3 +1,4 @@
+import type { UserName } from "./users"
 import type { PersonLink } from "./employees"
 import type { HeldEquipment } from "./equipment"
 
@@ -53,7 +54,7 @@ export type ChecklistTask = {
   assignee: PersonLink | null
   doneAt: string | null
   /** The name of whoever marked it as done. */
-  doneBy: string | null
+  doneBy: UserName | null
 }
 
 export type Checklist = ChecklistSummary & {

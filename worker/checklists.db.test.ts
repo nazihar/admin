@@ -173,7 +173,7 @@ it("finishes a task and opens it again", async () => {
   expect((await send(3, "POST", `/tasks/${taskId}/done`)).status).toBe(409)
   expect(await waitingFor(3)).toEqual([])
   const done = (await send(hr, "GET", `/tasks/${taskId}`)).body as TaskDetails
-  expect(done.doneBy).toBe("Champa Testwala")
+  expect(done.doneBy).toEqual({ name: "Champa Testwala", code: "NZ-0003" })
   expect(done.checklistId).toBe(id)
   // A finished task stays as it was.
   expect(
