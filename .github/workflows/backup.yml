@@ -9,9 +9,17 @@ on:
       restore:
         description: To restore instead, the name of a copy, such as daily-2026-12-25. Needs the RESTORE_DATABASE_URL secret.
         default: ""
+      site:
+        description: Which site's copy to restore
+        type: choice
+        options: [test, live]
   # Tries a change to the backup itself. Pull requests from forks get no keys.
   pull_request:
-    paths: [scripts/backup.sh, db/read-usage.ts, .github/workflows/backup.yml]
+    paths:
+      - scripts/backup.sh
+      - db/read-usage.ts
+      - .github/workflows/backup.yml
+      - .github/actions/backup/action.yml
 
 permissions:
   contents: read
@@ -36,32 +44,47 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/backup.sh make
-        env:
-          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-          BACKUP_KEY: ${{ secrets.TEST_ID_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          KV_NAME: admin-test-backups
-          CHECK_DATABASE_URL: postgres://postgres:local-only@localhost:5432/postgres
-          RECORD: ${{ github.event_name != 'pull_request' }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: always()
+      - uses: ./.github/actions/backup
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts && npx tsx db/read-usage.ts
-        if: always()
+          database-url: ${{ secrets.TEST_DATABASE_URL }}
+          key: ${{ secrets.TEST_ID_KEY }}
+          store: admin-test-backups
+          neon-api-key: ${{ secrets.TEST_NEON_API_KEY }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Idle until the repository variable LIVE is "true". See docs/releases.md.
+  live-site:
+    name: Copy the live database
+    if: ${{ !inputs.restore && github.event_name != 'pull_request' && vars.LIVE == 'true' }}
+    environment: production-nightly
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
         env:
-          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-          NEON_API_KEY: ${{ secrets.TEST_NEON_API_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          RECORD: ${{ github.event_name != 'pull_request' }}
+          POSTGRES_PASSWORD: local-only
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/backup
+        with:
+          database-url: ${{ secrets.DATABASE_URL }}
+          key: ${{ secrets.ID_KEY }}
+          store: admin-production-backups
+          neon-api-key: ${{ secrets.NEON_API_KEY }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   restore:
     name: Restore a copy into an empty database
     if: inputs.restore
+    # For the live site, the owner approves it first.
+    environment: ${{ inputs.site == 'live' && 'production' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -72,7 +95,7 @@ jobs:
         env:
           COPY: ${{ inputs.restore }}
           DATABASE_URL: ${{ secrets.RESTORE_DATABASE_URL }}
-          BACKUP_KEY: ${{ secrets.TEST_ID_KEY }}
+          BACKUP_KEY: ${{ inputs.site == 'live' && secrets.ID_KEY || secrets.TEST_ID_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          KV_NAME: admin-test-backups
+          KV_NAME: ${{ inputs.site == 'live' && 'admin-production-backups' || 'admin-test-backups' }}
