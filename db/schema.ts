@@ -568,6 +568,39 @@ export const users = pgTable(
   (table) => [uniqueIndex("users_email_key").on(sql`lower(${table.email})`)]
 )
 
+export const emailKindEnum = pgEnum("email_kind", [
+  "invitation",
+  "request_sent",
+  "request_answered",
+])
+
+/** Emails that wait to be sent, and those of the last month. */
+export const emails = pgTable(
+  "emails",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    kind: emailKindEnum().notNull(),
+    subject: text().notNull(),
+    text: text().notNull(),
+    button: text().notNull(),
+    /** Where the button leads, such as /requests/1. */
+    path: text().notNull(),
+    createdAt: createdAt(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    /** The email service refused it for good. */
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("emails_waiting_idx")
+      .on(table.createdAt)
+      .where(sql`${table.sentAt} is null and ${table.failedAt} is null`),
+    index("emails_sent_idx").on(table.sentAt),
+  ]
+)
+
 /** One row for each copy of this database that was stored and restored well. */
 export const backups = pgTable("backups", {
   id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),

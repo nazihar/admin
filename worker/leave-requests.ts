@@ -25,6 +25,7 @@ import type { Actor } from "./actor"
 import { approversOf, canDecideForTeam } from "./approvers"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
+import { emailAnswer, emailNewRequest } from "./emails"
 import { log } from "./editing"
 import { parseInput } from "./input"
 import { balanceOf, bringUpToDate } from "./leave-entries"
@@ -186,6 +187,7 @@ export async function requestLeave(
       requestId,
       part: "leave",
     })
+    await emailNewRequest(tx, today, requestId)
     return requestId
   })
 }
@@ -253,6 +255,7 @@ export async function decideLeave(
       decision.approve ? "request.approved" : "request.refused",
       { requestId, part: "leave" }
     )
+    await emailAnswer(tx, today, actor, requestId)
   })
 }
 

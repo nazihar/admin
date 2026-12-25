@@ -51,6 +51,7 @@ import {
   getNewEmployeeOptions,
   listEmployees,
 } from "./employees"
+import { forgetOldEmails, sendWaitingEmails } from "./email-sender"
 import {
   addEquipment,
   changeEquipment,
@@ -143,6 +144,10 @@ export type Bindings = {
   NEON_AUTH_URL?: string
   /** An address that Neon sign-in accepts calls from. */
   AUTH_ORIGIN?: string
+  /** A secret. Nothing is sent until this and the next two are set. */
+  RESEND_API_KEY?: string
+  EMAIL_FROM?: string
+  SITE_ADDRESS?: string
 }
 
 type AppEnv = {
@@ -157,6 +162,44 @@ type Services = {
   identify?: (request: Request) => Promise<Identity | null>
   openDatabase: (env: Bindings) => Promise<OpenDatabase>
 }
+
+const emailSettings = ({
+  RESEND_API_KEY: key,
+  EMAIL_FROM: from,
+  SITE_ADDRESS: site,
+}: Bindings) => (key && from && site ? { key, from, site } : null)
+
+/** Work that nobody waits for. Emails that fail stay for the next time. */
+async function inBackground(
+  env: Bindings,
+  openDatabase: Services["openDatabase"],
+  work: (db: Database) => Promise<void>
+): Promise<void> {
+  try {
+    const { db, close } = await openDatabase(env)
+    try {
+      await work(db)
+    } finally {
+      await close()
+    }
+  } catch (error) {
+    // Messages can contain personal data.
+    console.error("Work in the background failed", {
+      name: (error as Error).name,
+    })
+  }
+}
+
+/** Shortly after the free limit for emails starts again. See wrangler.jsonc. */
+export const runDaily = (
+  env: Bindings,
+  openDatabase: Services["openDatabase"]
+) =>
+  inBackground(env, openDatabase, async (db) => {
+    await forgetOldEmails(db)
+    const settings = emailSettings(env)
+    if (settings) await sendWaitingEmails(db, settings)
+  })
 
 export function createApp({ connectAuth, identify, openDatabase }: Services) {
   const app = new Hono<AppEnv>().basePath("/api")
@@ -182,6 +225,15 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   const input = (c: AppContext): Promise<unknown> =>
     c.req.json<unknown>().catch(() => null)
+
+  /** After the answer, on a connection of its own, so that nobody waits for it. */
+  const sendEmails = (c: AppContext) => {
+    const settings = emailSettings(c.env)
+    if (!settings) return
+    c.executionCtx.waitUntil(
+      inBackground(c.env, openDatabase, (db) => sendWaitingEmails(db, settings))
+    )
+  }
 
   /** For the few things someone can do before they are signed in. */
   async function signingIn<T>(
@@ -391,9 +443,13 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.body(null, 204)
   })
 
-  app.patch("/employees/:code/:part", async (c) =>
-    c.json(await editPart(editing(c), c.req.param("part"), await input(c)))
-  )
+  app.patch("/employees/:code/:part", async (c) => {
+    const part = c.req.param("part")
+    const saved = await editPart(editing(c), part, await input(c))
+    // A corrected address can move an invitation.
+    if (part === "work") sendEmails(c)
+    return c.json(saved)
+  })
 
   app.get("/lists", async (c) => c.json(await getLists(c.var.db, c.var.actor)))
 
@@ -658,7 +714,14 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.post("/requests/:section", async (c) => {
     const { db, actor } = c.var
     const section = c.req.param("section")
-    const id = await suggestChange(db, actor, section, await input(c))
+    const id = await suggestChange(
+      db,
+      actor,
+      section,
+      await input(c),
+      c.var.today
+    )
+    sendEmails(c)
     return c.json({ id }, 201)
   })
 
@@ -678,8 +741,9 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     } else if (kind === "attendance_correction") {
       await decideCorrection(db, actor, id, decision, today)
     } else {
-      await decideProfileChange(db, actor, id, decision)
+      await decideProfileChange(db, actor, id, decision, today)
     }
+    sendEmails(c)
     return c.body(null, 204)
   })
 
@@ -700,12 +764,14 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.post("/leave-requests", async (c) => {
     const { db, actor, today } = c.var
     const id = await requestLeave(db, actor, today, await input(c))
+    sendEmails(c)
     return c.json({ id }, 201)
   })
 
   app.post("/attendance-corrections", async (c) => {
     const { db, actor, today } = c.var
     const id = await requestCorrection(db, actor, today, await input(c))
+    sendEmails(c)
     return c.json({ id }, 201)
   })
 
@@ -736,6 +802,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.post("/users/:id", async (c) => {
     await giveLogin(c.var, parseInput(z.uuid(), c.req.param("id")))
+    sendEmails(c)
     return c.body(null, 204)
   })
 

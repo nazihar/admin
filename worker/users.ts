@@ -7,6 +7,7 @@ import { roles } from "../shared/users"
 import { requireAdmin, type Actor } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
+import { emailInvitation } from "./emails"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 
@@ -94,6 +95,7 @@ export async function giveLogin(
         action: "user.invited",
         employeeId,
       })
+      await emailInvitation(tx, today, employeeId)
     })
   )
 }

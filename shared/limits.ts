@@ -1,4 +1,4 @@
-export const limitUnits = ["hours", "bytes", "requests"] as const
+export const limitUnits = ["hours", "bytes", "requests", "emails"] as const
 
 /** What each free plan allows, read from its pages on 25 December 2026. */
 export const freeLimits = {
@@ -6,6 +6,8 @@ export const freeLimits = {
   neon_database: { unit: "bytes", most: 1024 ** 3, period: null },
   neon_transfer: { unit: "bytes", most: 5 * 1024 ** 3, period: "month" },
   cloudflare_requests: { unit: "requests", most: 100_000, period: "day" },
+  // Also 3,000 a month, which 100 a day hardly passes.
+  emails: { unit: "emails", most: 100, period: "day" },
   cloudflare_backups: { unit: "bytes", most: 1024 ** 3, period: null },
 } as const satisfies Record<
   string,

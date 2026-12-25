@@ -16,6 +16,7 @@ import { approversOf, canDecideForTeam } from "./approvers"
 import { findDays } from "./attendance"
 import { getAttendanceSettings } from "./attendance-settings"
 import type { Database } from "./database"
+import { emailAnswer, emailNewRequest } from "./emails"
 import { log } from "./editing"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
@@ -108,6 +109,7 @@ export async function requestCorrection(
       requestId,
       part: "attendance",
     })
+    await emailNewRequest(tx, today, requestId)
     return requestId
   })
 }
@@ -153,6 +155,7 @@ export async function decideCorrection(
       decision.approve ? "request.approved" : "request.refused",
       { requestId, part: "attendance" }
     )
+    await emailAnswer(tx, today, actor, requestId)
   })
 }
 

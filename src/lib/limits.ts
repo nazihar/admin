@@ -10,6 +10,7 @@ export const limitLabels: Record<LimitName, string> = {
   neon_database: "Database size",
   neon_transfer: "Data sent by the database",
   cloudflare_requests: "Requests to the site",
+  emails: "Emails sent",
   cloudflare_backups: "Stored backups",
 }
 
@@ -19,6 +20,7 @@ export const limitConsequences: Record<LimitName, string> = {
   neon_database: "At the limit, nothing new can be saved.",
   neon_transfer: "At the limit, the tool stops until next month.",
   cloudflare_requests: "At the limit, the tool stops until 6 AM.",
+  emails: "At the limit, emails wait until the next day.",
   cloudflare_backups: "At the limit, new backups fail.",
 }
 
