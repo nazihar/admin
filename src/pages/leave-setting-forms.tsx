@@ -351,6 +351,7 @@ function HolidayForm() {
         <FormField
           id="startsOn"
           label="First day"
+          help="People who are on leave then get the day back."
           problem={fieldProblem(
             error,
             "startsOn",

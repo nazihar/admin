@@ -746,7 +746,7 @@ export const leaveRequests = pgTable(
     startsOn: date("starts_on").notNull(),
     endsOn: date("ends_on").notNull(),
     halfDay: halfDayEnum("half_day"),
-    /** Counted when it was sent, such as { "2026": 3 }. */
+    /** Counted when it was sent, and again when a holiday changes. Such as { "2026": 3 }. */
     daysByYear: jsonb("days_by_year").$type<Record<string, number>>().notNull(),
     note: text(),
   },

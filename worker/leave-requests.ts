@@ -1,4 +1,14 @@
-import { and, desc, eq, gte, inArray, lte, ne, type SQL } from "drizzle-orm"
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -309,8 +319,11 @@ async function addEntries(
   { typeId, daysByYear }: typeof leaveRequests.$inferSelect,
   kind: "used" | "returned"
 ) {
+  // Holidays that were added later can leave a year without any.
+  const years = Object.entries(daysByYear).filter(([, days]) => days > 0)
+  if (years.length === 0) return
   await db.insert(leaveEntries).values(
-    Object.entries(daysByYear).map(([year, days]) => ({
+    years.map(([year, days]) => ({
       employeeId,
       typeId,
       kind,
@@ -391,6 +404,11 @@ export async function findLeaveRequests(
       endsOn: leaveRequests.endsOn,
       halfDay: leaveRequests.halfDay,
       daysByYear: leaveRequests.daysByYear,
+      // Only a changed holiday leaves a note. See worker/holiday-leave.ts.
+      daysChangedAt: sql<string | null>`(
+        select max(changed.created_at) from leave_entries as changed
+        where changed.request_id = ${requests.id} and changed.note is not null
+      )`,
       managerApprovedBy: requests.managerApprovedBy,
       managerId: approvers.managerId,
       canManagerAnswer: approvers.canManagerAnswer,
@@ -406,7 +424,15 @@ export async function findLeaveRequests(
   const rows = await (limit ? query.limit(limit) : query)
 
   return rows.map(
-    ({ code, fullName, sentAt, decidedAt, daysByYear, ...row }) => {
+    ({
+      code,
+      fullName,
+      sentAt,
+      decidedAt,
+      daysByYear,
+      daysChangedAt,
+      ...row
+    }) => {
       const { id, status, typeName, startsOn, endsOn, halfDay } = row
       const summary: LeaveSummary = {
         id,
@@ -420,6 +446,7 @@ export async function findLeaveRequests(
         endsOn,
         halfDay,
         days: sumDays(daysByYear),
+        daysChangedAt: daysChangedAt && new Date(daysChangedAt).toISOString(),
         ...waitingState(
           { ...row, sentAt },
           answerDueOn(officeToday(sentAt), startsOn),
