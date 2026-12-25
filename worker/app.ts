@@ -51,6 +51,7 @@ import {
   getNewEmployeeOptions,
   listEmployees,
 } from "./employees"
+import { emailWarnings } from "./emails"
 import { forgetOldEmails, sendWaitingEmails } from "./email-sender"
 import {
   addEquipment,
@@ -197,6 +198,7 @@ export const runDaily = (
 ) =>
   inBackground(env, openDatabase, async (db) => {
     await forgetOldEmails(db)
+    await emailWarnings(db, officeToday())
     const settings = emailSettings(env)
     if (settings) await sendWaitingEmails(db, settings)
   })

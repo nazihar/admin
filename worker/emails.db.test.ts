@@ -11,10 +11,18 @@ import {
 } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
-import { emails, leaveTypes, officeSettings, users } from "../db/schema"
+import {
+  backups,
+  emails,
+  leaveTypes,
+  officeSettings,
+  usageReadings,
+  users,
+} from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { findActor } from "./actor"
 import { editPart } from "./editing"
+import { emailWarnings } from "./emails"
 import { contentOf, forgetOldEmails, sendWaitingEmails } from "./email-sender"
 import { decideLeave, requestLeave } from "./leave-requests"
 import { decideProfileChange, suggestChange } from "./requests"
@@ -157,6 +165,37 @@ describe("who gets an email", () => {
     await decideLeave(db, await actor(manager), id, refusal, today)
     const saved = JSON.stringify(await db.select().from(emails))
     expect(saved).not.toMatch(/sick|illness|made-up reason/i)
+  })
+})
+
+describe("warnings for admins", () => {
+  it("come once for each level, and once for a missed backup", async () => {
+    const warn = async (used: number, readAt: Date) => {
+      await db.delete(usageReadings)
+      await db
+        .insert(usageReadings)
+        .values({ name: "neon_hours", used, readAt })
+      await emailWarnings(db, today)
+      return (await waiting()).map(({ to, subject }) => [to, subject])
+    }
+    const now = new Date()
+    expect(await warn(60, now)).toEqual([])
+
+    const near = [
+      address(admin),
+      "Database running time: over 70% of the free limit",
+    ]
+    expect(await warn(72, now)).toEqual([near])
+    expect(await warn(75, now)).toEqual([near])
+    expect(await warn(90, now)).toHaveLength(2)
+
+    const at = new Date(now.getTime() - 31 * 60 * 60 * 1000)
+    await db.insert(backups).values({ name: "daily-made-up", size: 1, at })
+    expect(await warn(90, now)).toHaveLength(3)
+    expect(await warn(90, now)).toContainEqual([
+      address(admin),
+      "A nightly backup is missing",
+    ])
   })
 })
 

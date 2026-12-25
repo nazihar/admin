@@ -13,14 +13,13 @@ import { Progress, ProgressLabel } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usageQuery } from "@/lib/api"
 import { formatMoment } from "@/lib/format"
+import { formatBytes, usageStatus, usedWords } from "@/lib/limits"
 import {
-  formatBytes,
   limitConsequences,
   limitLabels,
-  usageStatus,
-  usedWords,
-} from "@/lib/limits"
-import { shareUsed, type Usage } from "../../shared/limits"
+  shareUsed,
+  type Usage,
+} from "../../shared/limits"
 
 export function UsagePage() {
   const { data: usage, error, refetch } = useQuery(usageQuery)
