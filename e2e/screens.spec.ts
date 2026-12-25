@@ -56,6 +56,8 @@ for (const path of [
   "/employees/NZ-0008/edit/note",
   "/employees/NZ-0008/leave",
   "/employees/NZ-0008/leave/correct",
+  "/employees/NZ-0008/leave/new",
+  "/employees/NZ-0008/attendance/change",
   "/settings/letters",
   "/settings/letters/new",
   "/employees/NZ-0008/letters/new",
@@ -968,6 +970,41 @@ test("asking to correct a day, and the manager deciding", async ({
     .first()
     .click()
   await expect(page).toHaveURL(/\/requests\//)
+})
+
+test("HR enters leave and corrects a day for someone", async ({
+  page,
+}, testInfo) => {
+  // Each width has its own person, because both share the database.
+  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  const today = officeToday()
+  let date = addDays(today, 60)
+  while ([5, 6].includes(new Date(date).getUTCDay())) date = addDays(date, 1)
+
+  await page.goto(`/employees/${code}/leave`)
+  await page.getByRole("link", { name: "Enter leave" }).click()
+  await page.getByLabel("Leave type").click()
+  await page.getByRole("option", { name: "Casual leave" }).click()
+  await page.getByLabel("First day").fill(date)
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Enter leave" }).click()
+  await expect(page.getByText("Approved", { exact: true })).toBeVisible()
+  await expect(page.getByText(/^Entered on/)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Cancel this leave" }).click()
+  await page.getByRole("button", { name: "Cancel leave" }).click()
+  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible()
+
+  await page.goto(`/employees/${code}/attendance`)
+  await page.getByRole("link", { name: "Correct a day" }).click()
+  await page.getByLabel("Day", { exact: true }).fill(addDays(today, -2))
+  await page.getByLabel("Started at").fill("09:00")
+  await page.getByLabel("Finished at").fill("17:30")
+  await page.getByLabel("Reason").fill("The device was off")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Save correction" }).click()
+  await expect(page.getByText(/^Entered on/)).toBeVisible()
+  await expectNoSidewaysScroll(page)
 })
 
 test("the monthly attendance report", async ({ page }) => {

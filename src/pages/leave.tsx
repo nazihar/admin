@@ -58,12 +58,22 @@ export function EmployeeLeavePage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <PersonName name={data.fullName} code={data.code} />
           {data.canCorrect && (
-            <Link
-              to={`/employees/${code}/leave/correct`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Correct a balance
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to={`/employees/${code}/leave/correct`}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" })
+                )}
+              >
+                Correct a balance
+              </Link>
+              <Link
+                to={`/employees/${code}/leave/new`}
+                className={cn(buttonVariants({ size: "sm" }))}
+              >
+                Enter leave
+              </Link>
+            </div>
           )}
         </div>
       )}

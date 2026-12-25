@@ -45,6 +45,7 @@ export const activityActions = {
   "equipment.given": "records",
   "equipment.returned": "records",
   "request.sent": "requests",
+  "request.entered": "requests",
   "request.withdrawn": "requests",
   "leave.cancelled": "requests",
   "request.manager_approved": "requests",

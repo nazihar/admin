@@ -32,6 +32,7 @@ import { describeTimes } from "@/lib/shifts"
 import { cn } from "@/lib/utils"
 import {
   daysToCorrect,
+  daysToEnter,
   type AttendanceDay,
   type AttendanceMonth,
 } from "../../shared/attendance"
@@ -77,6 +78,11 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
   const thisMonth = officeToday().slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
   const { data, error, refetch } = useQuery(attendanceMonthQuery(code, month))
+  const changePath = isOwn
+    ? "/attendance/change"
+    : data?.canCorrect
+      ? `/employees/${code}/attendance/change`
+      : null
   const move = (days: number) => () =>
     setMonth(addDays(`${month}-01`, days).slice(0, 7))
 
@@ -107,13 +113,21 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
         {!isOwn && data && (
           <PersonName name={data.employee.fullName} code={data.employee.code} />
         )}
+        {changePath && !isOwn && (
+          <Link
+            to={changePath}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            Correct a day
+          </Link>
+        )}
       </div>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (
         <>
           <Totals {...data} />
-          <Days {...data} isOwn={isOwn} />
+          <Days {...data} changePath={changePath} />
         </>
       ) : (
         <Skeleton className="h-64" aria-label="Loading" />
@@ -157,16 +171,21 @@ function Totals({ totals, shift }: AttendanceMonth) {
 function Days({
   days,
   waiting,
-  isOwn,
-}: Pick<AttendanceMonth, "days" | "waiting"> & { isOwn: boolean }) {
-  const firstToChange = addDays(officeToday(), -daysToCorrect)
+  canCorrect,
+  changePath,
+}: Pick<AttendanceMonth, "days" | "waiting" | "canCorrect"> & {
+  /** The form to change a day, for whoever may use it. */
+  changePath: string | null
+}) {
+  const daysBack = canCorrect ? daysToEnter : daysToCorrect
+  const firstToChange = addDays(officeToday(), -daysBack)
 
   /** Opens the request about the day, or the form to send one. */
   function linkOf({ date, correctedBy }: AttendanceDay) {
     const requestId = waiting[date] ?? correctedBy
     if (requestId) return `/requests/${requestId}`
-    return isOwn && date >= firstToChange
-      ? `/attendance/change?date=${date}`
+    return changePath && date >= firstToChange
+      ? `${changePath}?date=${date}`
       : null
   }
 

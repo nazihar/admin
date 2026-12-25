@@ -26,7 +26,7 @@ import { editPart } from "./editing"
 import { emailWarnings } from "./emails"
 import { addEmployee, getNewEmployeeOptions } from "./employees"
 import { contentOf, forgetOldEmails, sendWaitingEmails } from "./email-sender"
-import { decideLeave, requestLeave } from "./leave-requests"
+import { decideLeave, enterLeave, requestLeave } from "./leave-requests"
 import { emailLateRequests } from "./request-lists"
 import { decideProfileChange, suggestChange } from "./requests"
 import { giveLogin } from "./users"
@@ -260,6 +260,29 @@ describe("who gets an email", () => {
     await add(901, true)
     expect(await waiting()).toMatchObject([
       { to: address(901), kind: "invitation" },
+    ])
+  })
+
+  it("tells the person and their manager what HR entered", async () => {
+    await db.delete(emails)
+    const [{ id: typeId }] = await db
+      .select({ id: leaveTypes.id })
+      .from(leaveTypes)
+      .where(eq(leaveTypes.name, "Casual leave"))
+    await enterLeave(
+      { db, actor: await actor(hr), code: "NZ-0003", today },
+      {
+        typeId,
+        startsOn: "2027-02-01",
+        endsOn: "2027-02-01",
+        halfDay: null,
+        note: "Private",
+      }
+    )
+    const saved = await waiting()
+    expect(saved.map(({ subject }) => subject).sort()).toEqual([
+      "Leave was entered for Champa Testwala",
+      "Leave was entered for you",
     ])
   })
 

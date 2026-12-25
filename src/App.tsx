@@ -53,8 +53,11 @@ import { ImportBalancesPage } from "@/pages/import-balances"
 import { LeaveSettingsPage } from "@/pages/leave-settings"
 import { NewLetterPage } from "@/pages/new-letter"
 import { NewEmployeePage } from "@/pages/new-employee"
-import { RequestCorrectionPage } from "@/pages/request-correction"
-import { RequestLeavePage } from "@/pages/request-leave"
+import {
+  EnterCorrectionPage,
+  RequestCorrectionPage,
+} from "@/pages/request-correction"
+import { EnterLeavePage, RequestLeavePage } from "@/pages/request-leave"
 import { RequestPage } from "@/pages/request"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsPage } from "@/pages/settings"
@@ -93,6 +96,14 @@ export function App() {
             <Route
               path="/employees/:code/attendance"
               element={<EmployeeAttendancePage />}
+            />
+            <Route
+              path="/employees/:code/attendance/change"
+              element={<EnterCorrectionPage />}
+            />
+            <Route
+              path="/employees/:code/leave/new"
+              element={<EnterLeavePage />}
             />
             <Route path="/checklists" element={<ChecklistsPage />} />
             <Route path="/checklists/new" element={<NewChecklistPage />} />

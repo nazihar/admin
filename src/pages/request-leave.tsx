@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
+import { PersonName } from "@/components/person"
+import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -33,6 +35,7 @@ import {
 import { formatDays } from "@/lib/format"
 import { halfDayLabels } from "@/lib/labels"
 import { readText } from "@/lib/record-form"
+import { daysToEnter } from "../../shared/attendance"
 import type { EmployeeLeave } from "../../shared/leave"
 import {
   halfDays,
@@ -81,9 +84,43 @@ export function RequestLeavePage() {
   )
 }
 
-function LeaveForm({ leave }: { leave: EmployeeLeave }) {
+/** Where HR writes down leave for someone else. */
+export function EnterLeavePage() {
+  const { code = "" } = useParams()
+  const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <RecordBreadcrumb code={code} form="Enter leave" />
+      {error || (data && !data.canCorrect) ? (
+        <LoadProblem
+          error={error ?? new Refused({ error: "not_allowed" })}
+          retry={refetch}
+        />
+      ) : data ? (
+        <>
+          <PersonName name={data.fullName} code={data.code} />
+          <LeaveForm leave={data} isForOther />
+        </>
+      ) : (
+        <Skeleton className="h-64" aria-label="Loading" />
+      )}
+    </div>
+  )
+}
+
+function LeaveForm({
+  leave,
+  isForOther = false,
+}: {
+  leave: EmployeeLeave
+  /** HR enters it, so it is approved at once. */
+  isForOther?: boolean
+}) {
   const navigate = useNavigate()
-  const { mutate, error, isPending, reset } = useRequestLeave()
+  const { mutate, error, isPending, reset } = useRequestLeave(
+    isForOther ? leave.code : undefined
+  )
   const balances = leave.balances.filter(({ type }) => type.active)
   const [typeId, setTypeId] = useState<string | null>(null)
   const [startsOn, setStartsOn] = useState("")
@@ -160,7 +197,7 @@ function LeaveForm({ leave }: { leave: EmployeeLeave }) {
           problem={fieldProblem(
             error,
             "startsOn",
-            "Choose a day from the last 30 days or later."
+            `Choose a day from the last ${isForOther ? daysToEnter : 30} days or later.`
           )}
         >
           <Input
@@ -209,7 +246,11 @@ function LeaveForm({ leave }: { leave: EmployeeLeave }) {
           <FormField
             id="note"
             label="Note (optional)"
-            help="Only your manager and HR can read this."
+            help={
+              isForOther
+                ? "This person, their manager and HR can read this."
+                : "Only your manager and HR can read this."
+            }
           >
             <Input
               id="note"
@@ -223,16 +264,21 @@ function LeaveForm({ leave }: { leave: EmployeeLeave }) {
         {days !== null && (
           <p className="text-sm font-medium sm:col-span-2" role="status">
             {days === 0
-              ? "These are all days off, so you don't need leave."
+              ? "These are all days off, so no leave is needed."
               : `This uses ${formatDays(days)}.`}
           </p>
         )}
       </FormSection>
+      {isForOther && (
+        <p className="text-sm text-muted-foreground">
+          This is approved at once. The person and their manager get an email.
+        </p>
+      )}
       <FormFooter
-        label="Send request"
+        label={isForOther ? "Enter leave" : "Send request"}
         error={error}
         isPending={isPending || !typeId || days === 0}
-        cancelTo="/leave"
+        cancelTo={isForOther ? `/employees/${leave.code}/leave` : "/leave"}
       />
     </form>
   )

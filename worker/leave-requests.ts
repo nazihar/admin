@@ -9,6 +9,7 @@ import {
   leaveTypes,
   requests,
 } from "../db/schema"
+import { daysToEnter } from "../shared/attendance"
 import {
   addDays,
   addYears,
@@ -25,8 +26,8 @@ import type { Actor } from "./actor"
 import { approversOf, canDecideForTeam } from "./approvers"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
-import { emailNewRequest } from "./emails"
-import { log } from "./editing"
+import { log, openRecord, type Context } from "./editing"
+import { emailEntered, emailNewRequest } from "./emails"
 import { parseInput } from "./input"
 import { balanceOf, bringUpToDate } from "./leave-entries"
 import { getLeaveSettings } from "./leave-settings"
@@ -35,6 +36,7 @@ import { canDecideAsHr, type Decision } from "./requests"
 import {
   answerTeamRequest,
   decisionDetails,
+  enteredBy,
   waitingState,
 } from "./team-requests"
 
@@ -152,42 +154,10 @@ export async function requestLeave(
 ): Promise<string> {
   const { employeeId } = actor
   if (employeeId === null) throw new Refusal("not_allowed")
-  const { typeId, note, ...dates } = parseInput(newLeave, input)
-  if (dates.startsOn < addDays(today, -daysBack)) {
-    throw new Refusal("invalid", ["startsOn"])
-  }
-  if (dates.endsOn > addYears(today, 1)) {
-    throw new Refusal("invalid", ["endsOn"])
-  }
 
   return db.transaction(async (tx) => {
     const person = await lockEmployee(tx, employeeId)
-    if (dates.startsOn < person.joiningDate) {
-      throw new Refusal("invalid", ["startsOn"])
-    }
-    const settings = await getLeaveSettings(tx)
-    const type = settings.types.find(({ id }) => id === typeId)
-    if (!type?.active) throw new Refusal("invalid", ["typeId"])
-
-    const daysByYear = leaveDaysByYear(dates, type.countsDaysOff, {
-      weekend: settings.weekend,
-      holidays: new Set(settings.holidays.map(({ date }) => date)),
-    })
-    if (sumDays(daysByYear) === 0) throw new Refusal("no_working_days")
-
-    const open = await findOpenLeave(tx, employeeId)
-    if (open.some((leave) => overlaps(leave, dates))) {
-      throw new Refusal("already_away")
-    }
-    await requireBalance(tx, person, type, settings, daysByYear, open, today)
-
-    const [{ id: requestId }] = await tx
-      .insert(requests)
-      .values({ kind: "leave", employeeId, before: {}, after: {} })
-      .returning({ id: requests.id })
-    await tx
-      .insert(leaveRequests)
-      .values({ requestId, typeId, note, daysByYear, ...dates })
+    const { requestId } = await saveLeave(tx, person, today, daysBack, input)
     await log(tx, actor, employeeId, "request.sent", {
       requestId,
       part: "leave",
@@ -195,6 +165,85 @@ export async function requestLeave(
     await emailNewRequest(tx, today, requestId)
     return requestId
   })
+}
+
+/** Leave that HR writes down for someone else. It needs no more answers. */
+export async function enterLeave(
+  context: Context,
+  input: unknown
+): Promise<string> {
+  const { db, actor, today } = context
+  return db.transaction(async (tx) => {
+    const person = await openRecord(tx, context, ["leave"])
+    const { requestId, leave } = await saveLeave(
+      tx,
+      person,
+      today,
+      daysToEnter,
+      input,
+      enteredBy(actor)
+    )
+    const request = { id: requestId, employeeId: person.id }
+    await addEntries(tx, actor, request, leave, "used")
+    await log(tx, actor, person.id, "request.entered", {
+      requestId,
+      part: "leave",
+    })
+    await emailEntered(tx, today, actor, requestId)
+    return requestId
+  })
+}
+
+/** Checks new leave of a person whose record is locked, and saves it. */
+async function saveLeave(
+  db: Database,
+  person: typeof employees.$inferSelect,
+  today: string,
+  daysBack: number,
+  input: unknown,
+  answer?: ReturnType<typeof enteredBy>
+) {
+  const { typeId, note, ...dates } = parseInput(newLeave, input)
+  if (
+    dates.startsOn < addDays(today, -daysBack) ||
+    dates.startsOn < person.joiningDate
+  ) {
+    throw new Refusal("invalid", ["startsOn"])
+  }
+  if (dates.endsOn > addYears(today, 1)) {
+    throw new Refusal("invalid", ["endsOn"])
+  }
+  const settings = await getLeaveSettings(db)
+  const type = settings.types.find(({ id }) => id === typeId)
+  if (!type?.active) throw new Refusal("invalid", ["typeId"])
+
+  const daysByYear = leaveDaysByYear(dates, type.countsDaysOff, {
+    weekend: settings.weekend,
+    holidays: new Set(settings.holidays.map(({ date }) => date)),
+  })
+  if (sumDays(daysByYear) === 0) throw new Refusal("no_working_days")
+
+  const open = await findOpenLeave(db, person.id)
+  if (open.some((leave) => overlaps(leave, dates))) {
+    throw new Refusal("already_away")
+  }
+  await requireBalance(db, person, type, settings, daysByYear, open, today)
+
+  const [{ id: requestId }] = await db
+    .insert(requests)
+    .values({
+      kind: "leave",
+      employeeId: person.id,
+      before: {},
+      after: {},
+      ...answer,
+    })
+    .returning({ id: requests.id })
+  const [leave] = await db
+    .insert(leaveRequests)
+    .values({ requestId, typeId, note, daysByYear, ...dates })
+    .returning()
+  return { requestId, leave }
 }
 
 async function lockLeave(db: Database, requestId: string) {
@@ -472,6 +521,7 @@ export async function getLeaveDetails(
       ...(team && { alsoAway: team }),
       note: leave.note,
       left: type.grant === "none" ? null : balanceOf(entries, type, year),
+      isEntered: request.isEntered,
       reason: request.reason,
       decidedByUser: request.decidedBy,
       isMine,

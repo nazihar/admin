@@ -80,9 +80,18 @@ import {
   saveAttendanceSetup,
   setShiftTimes,
 } from "./attendance-settings"
-import { decideCorrection, requestCorrection } from "./corrections"
+import {
+  decideCorrection,
+  enterCorrection,
+  requestCorrection,
+} from "./corrections"
 import { getLeaveMonth } from "./leave-calendar"
-import { cancelLeave, decideLeave, requestLeave } from "./leave-requests"
+import {
+  cancelLeave,
+  decideLeave,
+  enterLeave,
+  requestLeave,
+} from "./leave-requests"
 import { correctBalance, getEmployeeLeave } from "./leave"
 import {
   addHoliday,
@@ -502,6 +511,18 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.post("/employees/:code/leave", async (c) => {
     await correctBalance(editing(c), await input(c))
     return c.body(null, 204)
+  })
+
+  app.post("/employees/:code/leave-requests", async (c) => {
+    const id = await enterLeave(editing(c), await input(c))
+    sendEmails(c)
+    return c.json({ id }, 201)
+  })
+
+  app.post("/employees/:code/attendance-corrections", async (c) => {
+    const id = await enterCorrection(editing(c), await input(c))
+    sendEmails(c)
+    return c.json({ id }, 201)
   })
 
   app.get("/employees/:code/attendance", async (c) =>

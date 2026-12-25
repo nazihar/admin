@@ -21,6 +21,7 @@ import { correctBalance, getEmployeeLeave } from "./leave"
 import {
   cancelLeave,
   decideLeave,
+  enterLeave,
   getLeaveDetails,
   requestLeave,
 } from "./leave-requests"
@@ -446,4 +447,47 @@ it("shows who is away to the team, and the type only to some", async () => {
     { code: "NZ-0003", fullName: "Champa Testwala" },
   ])
   expect(await details(admin)).not.toHaveProperty("alsoAway")
+})
+
+it("lets HR enter leave for others, but nobody for themselves", async () => {
+  const enter = async (person: number, about: number, startsOn: string) =>
+    enterLeave(
+      { db, actor: await actor(person), code: `NZ-000${about}`, today },
+      {
+        typeId: await typeId("Casual leave"),
+        startsOn,
+        endsOn: startsOn,
+        halfDay: null,
+        note: "By phone",
+      }
+    )
+  const before = await casual(teamMember)
+  const id = await enter(hr, teamMember, "2027-02-03")
+  const { left } = (await casual(teamMember))!
+  expect(left).toBe(before!.left! - 1)
+  const details = await getLeaveDetails(db, await actor(manager), id, today)
+  expect(details).toMatchObject({
+    status: "approved",
+    isEntered: true,
+    managerApproval: null,
+    canDecide: false,
+  })
+
+  expect(await codeOf(enter(hr, teamMember, "2027-02-03"))).toBe("already_away")
+  expect(await codeOf(enter(hr, teamMember, addDays(today, -91)))).toBe(
+    "invalid"
+  )
+  for (const [person, about] of [
+    [hr, hr],
+    [manager, teamMember],
+    [teamMember, teamMember],
+    [admin, teamMember],
+  ]) {
+    expect(await codeOf(enter(person, about, "2027-02-04"))).toBe("not_allowed")
+  }
+  // An admin does it for someone in HR.
+  await cancel(admin, await enter(admin, hr, "2027-02-04"))
+  // HR takes back what was entered by mistake.
+  await cancel(hr, id)
+  expect((await casual(teamMember))!.left).toBe(before!.left)
 })

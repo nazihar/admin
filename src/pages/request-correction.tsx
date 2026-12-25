@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate, useSearchParams } from "react-router"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
+import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -25,7 +26,7 @@ import {
 import { fieldProblem, meQuery, Refused, useRequestCorrection } from "@/lib/api"
 import { correctionLabels } from "@/lib/labels"
 import { readText } from "@/lib/record-form"
-import { daysToCorrect } from "../../shared/attendance"
+import { daysToCorrect, daysToEnter } from "../../shared/attendance"
 import { addDays } from "../../shared/leave-days"
 import type { CorrectionKind } from "../../shared/requests"
 import { officeToday } from "../../shared/today"
@@ -65,12 +66,26 @@ export function RequestCorrectionPage() {
   )
 }
 
-function CorrectionForm() {
+/** Where HR corrects a day for someone else. */
+export function EnterCorrectionPage() {
+  const { code = "" } = useParams()
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <RecordBreadcrumb code={code} form="Correct a day" />
+      <CorrectionForm code={code} />
+    </div>
+  )
+}
+
+/** With a code, HR enters it for that person and it is approved at once. */
+function CorrectionForm({ code }: { code?: string }) {
   const navigate = useNavigate()
   const [address] = useSearchParams()
-  const { mutate, error, isPending, reset } = useRequestCorrection()
+  const { mutate, error, isPending, reset } = useRequestCorrection(code)
   const [kind, setKind] = useState<CorrectionKind>("times")
   const today = officeToday()
+  const daysBack = code ? daysToEnter : daysToCorrect
   const isWaiting = error instanceof Refused && error.code === "already_pending"
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -126,11 +141,13 @@ function CorrectionForm() {
           help={
             kind === "home"
               ? `Up to ${daysToCorrect} days from now.`
-              : `From the last ${daysToCorrect} days.`
+              : `From the last ${daysBack} days.`
           }
           problem={
             isWaiting
-              ? "You already asked for a change on this day."
+              ? code
+                ? "A request for this day waits for an answer. Open it from the attendance page."
+                : "You already asked for a change on this day."
               : fieldProblem(
                   error,
                   "date",
@@ -142,7 +159,7 @@ function CorrectionForm() {
             id="date"
             name="date"
             type="date"
-            min={addDays(today, -daysToCorrect)}
+            min={addDays(today, -daysBack)}
             max={kind === "home" ? addDays(today, daysToCorrect) : today}
             defaultValue={address.get("date") ?? undefined}
             required
@@ -170,13 +187,21 @@ function CorrectionForm() {
           <FormField
             id="note"
             label="Reason"
-            help="Only your manager and HR can read this."
+            help={
+              code
+                ? "This person, their manager and HR can read this."
+                : "Only your manager and HR can read this."
+            }
             problem={fieldProblem(error, "note", "Enter a reason.")}
           >
             <Input
               id="note"
               name="note"
-              placeholder="Such as: Forgot to punch out"
+              placeholder={
+                code
+                  ? "Such as: The device was off"
+                  : "Such as: Forgot to punch out"
+              }
               maxLength={500}
               autoComplete="off"
               required
@@ -184,11 +209,16 @@ function CorrectionForm() {
           </FormField>
         </div>
       </FormSection>
+      {code && (
+        <p className="text-sm text-muted-foreground">
+          This is approved at once. The person and their manager get an email.
+        </p>
+      )}
       <FormFooter
-        label="Send request"
+        label={code ? "Save correction" : "Send request"}
         error={isWaiting ? null : error}
         isPending={isPending}
-        cancelTo="/attendance"
+        cancelTo={code ? `/employees/${code}/attendance` : "/attendance"}
       />
     </form>
   )

@@ -74,6 +74,8 @@ type Decision = {
 }
 
 type TeamDecision = Decision & {
+  /** Written down by HR for the person, without a request. */
+  isEntered: boolean
   managerApproval: { by: UserName; at: string } | null
   /** Whether HR still has to answer after this person approves. */
   goesToHr: boolean
