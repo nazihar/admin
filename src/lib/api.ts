@@ -858,6 +858,7 @@ type AttendanceSetupChange = {
   deviceNumber: string | null
   keepPunches?: boolean
   shift?: { id: string; effectiveFrom: string }
+  deviceUse?: { usesDevice: boolean; effectiveFrom: string }
 }
 
 type RecordChange =

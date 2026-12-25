@@ -16,6 +16,7 @@ import { z } from "zod"
 import {
   employees,
   attendanceCorrections,
+  deviceUse,
   departments,
   employeeShifts,
   holidays,
@@ -129,6 +130,13 @@ export async function findDays(
       .where(inArray(employeeShifts.employeeId, ids))
       .orderBy(desc(employeeShifts.effectiveFrom))
   )
+  const uses = byPerson(
+    await db
+      .select()
+      .from(deviceUse)
+      .where(inArray(deviceUse.employeeId, ids))
+      .orderBy(desc(deviceUse.effectiveFrom))
+  )
   const statuses = byPerson(
     await db
       .select({
@@ -235,6 +243,7 @@ export async function findDays(
             isWeekend: weekend.includes(new Date(date).getUTCDay()),
             isOpen: date >= openFrom && !corrected.has(date),
             workedAt: placeOf(corrected.get(date)?.kind),
+            usesDevice: entryOn(uses.get(id) ?? [], date)?.usesDevice ?? true,
             correctedBy: corrected.get(date)?.requestId ?? null,
           })
         })

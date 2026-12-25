@@ -395,6 +395,19 @@ function Record({ record }: { record: EmployeeRecord }) {
           <Details
             rows={[
               ["Device number", record.attendanceSetup.deviceNumber],
+              ...(record.attendanceSetup.deviceUse.length > 0
+                ? [
+                    [
+                      "Attendance device",
+                      record.attendanceSetup.deviceUse
+                        .map(
+                          ({ usesDevice, effectiveFrom }) =>
+                            `${usesDevice ? "Uses it" : "Doesn't use it"} from ${formatDate(effectiveFrom)}`
+                        )
+                        .join(", "),
+                    ] as Row,
+                  ]
+                : []),
               ...(record.attendanceSetup.shifts.length === 0
                 ? [["Shift", record.attendanceSetup.usualShift] as Row]
                 : []),

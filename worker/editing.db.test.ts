@@ -250,6 +250,16 @@ describe("editing details", () => {
   })
 
   it("moves the first job and status with the joining date", async () => {
+    const { joiningDate } = (await record("NZ-0004")).job
+    await send(hr, "PUT", "NZ-0004/attendance-setup", {
+      deviceNumber: null,
+      deviceUse: { usesDevice: false, effectiveFrom: joiningDate },
+    })
+    await send(hr, "PATCH", "NZ-0004/work", { joiningDate: "2026-01-02" })
+    expect((await record("NZ-0004")).attendanceSetup?.deviceUse).toEqual([
+      { usesDevice: false, effectiveFrom: "2026-01-02" },
+    ])
+
     await send(hr, "PATCH", "NZ-0004/work", { joiningDate: "2026-02-01" })
     const { job, employmentDates } = await record("NZ-0004")
     expect(job.history?.at(-1)?.effectiveFrom).toBe("2026-02-01")

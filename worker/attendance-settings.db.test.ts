@@ -88,6 +88,7 @@ it("starts with common office hours for everyone", async () => {
     deviceNumber: null,
     shifts: [],
     usualShift: "Office hours",
+    deviceUse: [],
   })
 })
 

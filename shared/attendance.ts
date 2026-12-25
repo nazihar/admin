@@ -106,6 +106,7 @@ export function judgeDay({
   isWeekend,
   isOpen,
   workedAt,
+  usesDevice,
   correctedBy,
 }: Pick<
   AttendanceDay,
@@ -118,6 +119,8 @@ export function judgeDay({
   isOpen: boolean
   /** Approved work outside the office, where nobody can punch. */
   workedAt: WorkPlace | null
+  /** Otherwise every working day without leave counts as present. */
+  usesDevice: boolean
 }): AttendanceDay {
   const spent = firstAt && lastAt ? minutesOf(lastAt) - minutesOf(firstAt) : 0
   const minutes = spent >= samePunchMinutes ? spent : null
@@ -128,6 +131,7 @@ export function judgeDay({
   const late =
     firstAt &&
     !workedAt &&
+    usesDevice &&
     isWorkday &&
     !isFullLeave &&
     leave?.halfDay !== "morning"
@@ -139,6 +143,7 @@ export function judgeDay({
     if (holiday !== null) return "holiday"
     if (isWeekend) return "weekend"
     if (workedAt) return workedAt
+    if (!usesDevice) return "present"
     if (isOpen) return "open"
     if (firstAt === null) return "absent"
     if (minutes === null) return "missing"

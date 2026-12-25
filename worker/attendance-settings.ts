@@ -1,9 +1,10 @@
-import { and, asc, desc, eq } from "drizzle-orm"
+import { and, asc, desc, eq, gt } from "drizzle-orm"
 import { z } from "zod"
 
 import {
   activityLog,
   deviceNumbers,
+  deviceUse,
   employeeShifts,
   officeSettings,
   shifts,
@@ -270,6 +271,14 @@ export async function getAttendanceSetup(
       .where(eq(employeeShifts.employeeId, employeeId))
       .orderBy(desc(employeeShifts.effectiveFrom)),
     usualShift: usual.name,
+    deviceUse: await db
+      .select({
+        effectiveFrom: deviceUse.effectiveFrom,
+        usesDevice: deviceUse.usesDevice,
+      })
+      .from(deviceUse)
+      .where(eq(deviceUse.employeeId, employeeId))
+      .orderBy(desc(deviceUse.effectiveFrom)),
   }
 }
 
@@ -286,6 +295,10 @@ const setupChange = z.strictObject({
   shift: z
     .strictObject({ id: z.uuid(), effectiveFrom: z.iso.date() })
     .optional(),
+  /** Left out when this stays the same. */
+  deviceUse: z
+    .strictObject({ usesDevice: z.boolean(), effectiveFrom: z.iso.date() })
+    .optional(),
 })
 
 export async function saveAttendanceSetup(
@@ -295,10 +308,12 @@ export async function saveAttendanceSetup(
   await explainRefusals(
     context.db.transaction(async (tx) => {
       const employee = await openRecord(tx, context, ["hrOnly"])
-      const { deviceNumber, keepPunches, shift } = parseInput(
-        setupChange,
-        input
-      )
+      const {
+        deviceNumber,
+        keepPunches,
+        shift,
+        deviceUse: use,
+      } = parseInput(setupChange, input)
       const employeeId = employee.id
       const current = await getAttendanceSetup(tx, employeeId)
       const fields: string[] = []
@@ -332,6 +347,35 @@ export async function saveAttendanceSetup(
             .onConflictDoUpdate({
               target: [employeeShifts.employeeId, employeeShifts.effectiveFrom],
               set: { shiftId },
+            })
+        }
+      }
+      if (use) {
+        const { usesDevice, effectiveFrom } = use
+        if (effectiveFrom < employee.joiningDate) {
+          throw new Refusal("date_conflict", ["deviceUseFrom"])
+        }
+        const now = entryOn(current.deviceUse, effectiveFrom)
+        const hasLater = current.deviceUse.some(
+          (entry) => entry.effectiveFrom > effectiveFrom
+        )
+        if ((now?.usesDevice ?? true) !== usesDevice || hasLater) {
+          fields.push("deviceUse")
+          // The choice holds from this day on, so later ones end here.
+          await tx
+            .delete(deviceUse)
+            .where(
+              and(
+                eq(deviceUse.employeeId, employeeId),
+                gt(deviceUse.effectiveFrom, effectiveFrom)
+              )
+            )
+          await tx
+            .insert(deviceUse)
+            .values({ employeeId, effectiveFrom, usesDevice })
+            .onConflictDoUpdate({
+              target: [deviceUse.employeeId, deviceUse.effectiveFrom],
+              set: { usesDevice },
             })
         }
       }

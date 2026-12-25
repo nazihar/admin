@@ -33,6 +33,8 @@ export type AttendanceSetup = {
   /** Newest first. Empty for someone who always has the usual shift. */
   shifts: { effectiveFrom: string; shiftId: string; name: string }[]
   usualShift: string
+  /** Newest first. Without an entry on a day, they use the device. */
+  deviceUse: { effectiveFrom: string; usesDevice: boolean }[]
 }
 
 /** The entry that holds on a day, from a list with the newest first. */

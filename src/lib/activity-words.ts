@@ -100,6 +100,7 @@ const names: Record<string, string> = {
   customFields: "More details",
   leave: "Leave",
   deviceNumber: "Device number",
+  deviceUse: "Use of the attendance device",
   shift: "Shift",
   joining: "Joining",
   leaving: "Leaving",
