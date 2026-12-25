@@ -12,6 +12,7 @@ import { balanceOf, bringUpToDate, entriesOf } from "./leave-entries"
 import { findOpenLeave, waitingDays } from "./leave-requests"
 import { getLeaveSettings } from "./leave-settings"
 import { Refusal } from "./refusal"
+import { canDecideAsHr } from "./requests"
 
 export async function getEmployeeLeave(
   context: Context
@@ -36,8 +37,8 @@ export async function getEmployeeLeave(
       code: person.code,
       fullName: person.fullName,
       canCorrect:
-        context.actor.roles.includes("hr") &&
-        context.actor.employeeId !== person.id,
+        context.actor.employeeId !== person.id &&
+        (await canDecideAsHr(tx, context.actor, person.id)),
       balances: settings.types
         .map(({ id, name, grant, countsDaysOff, instructions, active }) => {
           const type = {

@@ -42,7 +42,7 @@ describe("access to each section", () => {
 })
 
 describe("relationTo", () => {
-  const subject = { employeeId: "worker", managerId: "boss" }
+  const subject = { employeeId: "worker", managerId: "boss", isInHr: false }
 
   it("recognises the person, their manager, HR and everyone else", () => {
     expect(relationTo({ employeeId: "worker", roles: [] }, subject)).toBe(
@@ -55,7 +55,18 @@ describe("relationTo", () => {
     expect(relationTo({ employeeId: "x", roles: [] }, subject)).toBe("other")
   })
 
-  it("gives an admin no extra access", () => {
+  it("lets an admin manage the records of people in HR, never their own", () => {
+    const inHr = { ...subject, isInHr: true }
+    expect(relationTo({ employeeId: "x", roles: ["admin"] }, inHr)).toBe("hr")
+    expect(relationTo({ employeeId: null, roles: ["admin"] }, inHr)).toBe("hr")
+    expect(
+      relationTo({ employeeId: "worker", roles: ["hr", "admin"] }, inHr)
+    ).toBe("self")
+    expect(relationTo({ employeeId: "boss", roles: [] }, inHr)).toBe("manager")
+    expect(relationTo({ employeeId: "x", roles: [] }, inHr)).toBe("other")
+  })
+
+  it("gives an admin no extra access otherwise", () => {
     expect(relationTo({ employeeId: "x", roles: ["admin"] }, subject)).toBe(
       "other"
     )
@@ -68,7 +79,7 @@ describe("relationTo", () => {
     expect(
       relationTo(
         { employeeId: null, roles: [] },
-        { employeeId: "worker", managerId: null }
+        { employeeId: "worker", managerId: null, isInHr: false }
       )
     ).toBe("other")
   })

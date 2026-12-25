@@ -104,7 +104,9 @@ it("is for HR only, and never for their own record", async () => {
       ["DELETE", `/shifts/${usualShiftId}/times/2030-01-01`],
       ["PUT", "/employees/NZ-0004/attendance-setup", setup],
     ] as const) {
-      expect((await send(person, method, path, body)).status).toBe(403)
+      // An admin needs the shifts for the record of someone in HR.
+      const expected = person === 6 && method === "GET" ? 200 : 403
+      expect((await send(person, method, path, body)).status).toBe(expected)
     }
     expect(await setupOf("NZ-0004", person)).toBeUndefined()
   }

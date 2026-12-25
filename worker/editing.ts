@@ -30,6 +30,7 @@ import type { Actor } from "./actor"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { emailInvitations } from "./emails"
+import { isInHr } from "./has-role"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
 
@@ -68,6 +69,7 @@ export async function openRecord(
   const relation = relationTo(actor, {
     employeeId: employee.id,
     managerId: job?.managerId ?? null,
+    isInHr: await isInHr(tx, employee.id),
   })
   if (!sections.every((section) => allows(relation, section))) {
     throw new Refusal("not_allowed")

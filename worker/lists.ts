@@ -9,7 +9,7 @@ import {
   locations,
 } from "../db/schema"
 import { listNames, type ListName, type Lists } from "../shared/lists"
-import { requireHr, type Actor } from "./actor"
+import { requireHr, requireHrOrAdmin, type Actor } from "./actor"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
@@ -35,7 +35,7 @@ function tableFor(list: string) {
 }
 
 export async function getLists(db: Database, actor: Actor): Promise<Lists> {
-  requireHr(actor)
+  requireHrOrAdmin(actor)
 
   const entries = (list: ListName) => {
     const table = tables[list]

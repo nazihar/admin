@@ -5,6 +5,7 @@ import { addSampleData, sampleSignIn } from "../db/sample-data"
 import {
   employees,
   holidays,
+  jobHistory,
   leaveTypes,
   officeSettings,
   requests,
@@ -235,6 +236,69 @@ it("needs only the manager for people in HR, or else an admin", async () => {
     .update(userRoles)
     .set({ userId: usualHr })
     .where(and(eq(userRoles.role, "hr"), eq(userRoles.userId, onlyHr)))
+})
+
+it("lets an admin answer for HR while everyone in HR is on leave", async () => {
+  const day = addDays(today, 2)
+  const id = await ask(teamMember, "2027-05-03")
+  await decide(manager, id)
+  const waiting = async (on: string) => ids((await lists(admin, on)).toDecide)
+  const open = async (person: number, on: string) =>
+    getLeaveDetails(db, await actor(person, on), id, on)
+  expect(await codeOf(decide(admin, id))).toBe("not_allowed")
+
+  const hrLeave = await ask(hr, day)
+  await decide(admin, hrLeave)
+  expect(await waiting(today)).toEqual([])
+  expect(await codeOf(open(admin, today))).toBe("not_found")
+  expect(await waiting(day)).toEqual([id])
+  expect(await codeOf(decide(colleague, id, day))).toBe("not_allowed")
+
+  // They don't follow what still waits for a manager, and never their own.
+  const early = await ask(4, "2027-05-04", undefined, { on: day })
+  const own = await ask(admin, "2027-05-04", undefined, { on: day })
+  await decide(manager, own, day)
+  expect(await waiting(day)).toEqual([id])
+  expect(ids((await lists(admin, day)).waitingForOthers)).toEqual([])
+  expect(await codeOf(decide(admin, early, day))).toBe("not_allowed")
+  expect(await codeOf(decide(admin, own, day))).toBe("not_allowed")
+
+  await decide(admin, id, day)
+  expect((await open(hr, day)).status).toBe("approved")
+  expect(await codeOf(cancel(admin, id, day))).toBe("not_allowed")
+
+  await cancel(teamMember, id)
+  await cancel(hr, hrLeave)
+  await withdrawRequest(db, await actor(4), early)
+  await withdrawRequest(db, await actor(admin), own)
+})
+
+it("lets the only admin left give both answers while HR is on leave", async () => {
+  // Person 1 is in HR and an admin too. Person 6 leads person 2 here.
+  const { userId } = await actor(hr)
+  await db.insert(userRoles).values({ userId, role: "admin" })
+  const { employeeId: adminId } = await actor(admin)
+  const { employeeId } = await actor(colleague)
+  const job = eq(jobHistory.employeeId, employeeId!)
+  const [{ managerId }] = await db.select().from(jobHistory).where(job)
+  await db.update(jobHistory).set({ managerId: adminId }).where(job)
+
+  const hrLeave = await ask(hr, today)
+  await decide(admin, hrLeave)
+  const id = await ask(colleague, "2027-05-03")
+  await decide(admin, id)
+  const details = await getLeaveDetails(db, await actor(hr), id, today)
+  expect(details.status).toBe("approved")
+
+  await cancel(colleague, id)
+  await db
+    .update(requests)
+    .set({ status: "cancelled" })
+    .where(eq(requests.id, hrLeave))
+  await db.update(jobHistory).set({ managerId }).where(job)
+  await db
+    .delete(userRoles)
+    .where(and(eq(userRoles.userId, userId), eq(userRoles.role, "admin")))
 })
 
 it("comes to HR when the manager is late, away or has no login", async () => {
