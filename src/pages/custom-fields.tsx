@@ -6,7 +6,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
 import { StatusBadge } from "@/components/status-badge"
-import { TableCard } from "@/components/table-card"
+import { TableSection } from "@/components/table-section"
 import { buttonVariants } from "@/components/ui/button"
 import { customFieldsQuery } from "@/lib/api"
 import { customFieldKindLabels } from "@/lib/labels"
@@ -45,7 +45,7 @@ export function CustomFieldsPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : (
-        <TableCard
+        <TableSection
           title="Fields"
           description="Extra details to keep on every employee's record. Don't use them for ID numbers, salary, bank or health details."
           empty="No custom fields yet"

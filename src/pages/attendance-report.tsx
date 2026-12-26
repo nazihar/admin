@@ -30,10 +30,21 @@ const columns: Column<Person>[] = [
   },
   { title: "Present", isNumber: true, cell: ({ totals }) => totals.present },
   { title: "Absent", isNumber: true, cell: ({ totals }) => totals.absent },
-  { title: "On leave", isNumber: true, cell: ({ totals }) => totals.leave },
-  { title: "Late", isNumber: true, cell: ({ totals }) => totals.late },
+  {
+    title: "On leave",
+    from: "medium",
+    isNumber: true,
+    cell: ({ totals }) => totals.leave,
+  },
+  {
+    title: "Late",
+    from: "medium",
+    isNumber: true,
+    cell: ({ totals }) => totals.late,
+  },
   {
     title: "Punch missing",
+    from: "large",
     isNumber: true,
     cell: ({ totals }) => totals.missing,
   },

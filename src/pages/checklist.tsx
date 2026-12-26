@@ -3,13 +3,13 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
 import { PageHeader } from "@/components/page-header"
-import { ListSkeleton, Loading } from "@/components/skeletons"
+import { Loading } from "@/components/skeletons"
 import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { RowCard } from "@/components/row-card"
 import { StatusBadge } from "@/components/status-badge"
-import { TableCard } from "@/components/table-card"
+import { TableSection } from "@/components/table-section"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Dialog,
@@ -56,7 +56,7 @@ export function ChecklistPage() {
         </>
       ) : (
         <Loading>
-          <ListSkeleton title="Tasks" rows={5} />
+          <Tasks checklist={undefined} />
         </Loading>
       )}
     </div>
@@ -65,14 +65,14 @@ export function ChecklistPage() {
 
 const equipmentColumns: Column<HeldEquipment>[] = [
   { title: "Name", isLink: true, cell: ({ name }) => name },
-  { title: "Type", cell: ({ type }) => type },
+  { title: "Type", from: "medium", cell: ({ type }) => type },
   { title: "Sticker number", cell: ({ tag }) => tag },
   { title: "Has it since", cell: ({ givenOn }) => formatDate(givenOn) },
 ]
 
 function EquipmentToReturn({ equipment }: { equipment: HeldEquipment[] }) {
   return (
-    <TableCard
+    <TableSection
       title="Equipment to give back"
       empty=""
       columns={equipmentColumns}
@@ -99,8 +99,8 @@ function EquipmentToReturn({ equipment }: { equipment: HeldEquipment[] }) {
 const Doer = ({ task: { assignee } }: { task: ChecklistTask }) =>
   assignee ? <PersonName name={assignee.fullName} code={assignee.code} /> : "HR"
 
-function Tasks({ checklist }: { checklist: Checklist }) {
-  const { id, isCancelled, tasks } = checklist
+function Tasks({ checklist }: { checklist: Checklist | undefined }) {
+  const { id, isCancelled, tasks } = checklist ?? {}
   const pathOf = (task: ChecklistTask) => `/checklists/${id}/tasks/${task.id}`
   const badgeOf = (task: ChecklistTask) => {
     const status = taskStatus(task, officeToday())
@@ -110,10 +110,11 @@ function Tasks({ checklist }: { checklist: Checklist }) {
   }
 
   return (
-    <TableCard
+    <TableSection
       title="Tasks"
       empty="No tasks"
       action={
+        checklist &&
         !isCancelled && (
           <Link
             to={`/checklists/${id}/tasks/new`}
@@ -130,7 +131,11 @@ function Tasks({ checklist }: { checklist: Checklist }) {
           isLong: true,
           cell: ({ title }) => title,
         },
-        { title: "Who does it", cell: (task) => <Doer task={task} /> },
+        {
+          title: "Who does it",
+          from: "medium",
+          cell: (task) => <Doer task={task} />,
+        },
         { title: "Do it by", cell: ({ dueOn }) => formatDate(dueOn) },
         { title: "Status", cell: badgeOf },
       ]}

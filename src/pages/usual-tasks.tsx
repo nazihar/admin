@@ -7,7 +7,7 @@ import { PersonName } from "@/components/person"
 import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
 import { StatusBadge } from "@/components/status-badge"
-import { TableCard } from "@/components/table-card"
+import { TableSection } from "@/components/table-section"
 import { buttonVariants } from "@/components/ui/button"
 import { usualTasksQuery } from "@/lib/api"
 import { describeDays, taskDoerLabels } from "@/lib/checklist-words"
@@ -32,7 +32,7 @@ const Doer = ({ task: { person, doer } }: { task: UsualTask }) =>
 
 const columns: Column<UsualTask>[] = [
   { title: "Task", isLink: true, isLong: true, cell: ({ title }) => title },
-  { title: "When", cell: describeDays },
+  { title: "When", from: "medium", cell: describeDays },
   { title: "Who does it", cell: (task) => <Doer task={task} /> },
   {
     title: "Status",
@@ -50,7 +50,7 @@ export function UsualTasksPage() {
         <LoadProblem error={error} retry={refetch} />
       ) : (
         checklistKinds.map((kind) => (
-          <TableCard
+          <TableSection
             key={kind}
             title={titles[kind]}
             empty="No tasks yet"

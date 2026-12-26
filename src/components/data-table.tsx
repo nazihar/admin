@@ -25,28 +25,25 @@ export type Column<T> = {
   isNumber?: boolean
   /** For a text that can be long, so it takes more than one line. */
   isLong?: boolean
+  /** For names next to a long text, so they leave it room. */
+  isShort?: boolean
+  /** Left out of a narrower table, so what matters most fits. */
+  from?: keyof typeof shownFrom
 }
 
 const rowsLoading = 6
 
-const usualSizes = { cards: "md:hidden", table: "hidden md:block" }
-const wideSizes = { cards: "@4xl:hidden", table: "hidden @4xl:block" }
-/** Fills the card, whose edge is the edge of the table then. */
-const cardSizes = {
-  cards: "@2xl:hidden",
-  table:
-    "hidden @2xl:block -m-(--card-spacing) rounded-none border-0 [&_:is(th,td):first-child]:pl-(--card-spacing) [&_:is(th,td):last-child]:pr-(--card-spacing)",
-}
+/** The one width where every list changes, as the menu does. */
+const onPhone = "md:hidden"
+const onComputer = "hidden md:block"
 
-type Fit = {
-  /** Has buttons at the end, so it stays cards until they all fit. */
-  isWide?: boolean
-  /** Stands in a TableCard. */
-  isInCard?: boolean
-}
+/** The same box for every table. The page never shows through it. */
+const box = "@container overflow-hidden rounded-lg border bg-card"
 
-const sizesFor = ({ isWide, isInCard }: Fit) =>
-  isInCard ? cardSizes : isWide ? wideSizes : usualSizes
+const shownFrom = {
+  medium: "hidden @2xl:table-cell",
+  large: "hidden @4xl:table-cell",
+}
 
 /**
  * A list that is a table on a computer and short cards on a phone. Without
@@ -60,8 +57,6 @@ export function DataTable<T>({
   linkTo,
   card,
   empty,
-  isWide,
-  isInCard,
 }: {
   label: string
   columns: Column<T>[]
@@ -72,15 +67,13 @@ export function DataTable<T>({
   /** The row on a phone. It is a list item. */
   card: (row: T) => ReactNode
   empty: EmptyWords
-} & Fit) {
-  const sizes = sizesFor({ isWide, isInCard })
+}) {
   if (rows?.length === 0) return <EmptyState {...empty} />
-  if (!rows)
-    return <TableSkeleton columns={columns} {...{ isWide, isInCard }} />
+  if (!rows) return <TableSkeleton columns={columns} />
 
   return (
     <>
-      <ItemGroup aria-label={label} className={cn("gap-2", sizes.cards)}>
+      <ItemGroup aria-label={label} className={cn("gap-2", onPhone)}>
         {rows.map((row) => (
           <div key={keyOf(row)} className="contents">
             {card(row)}
@@ -88,7 +81,7 @@ export function DataTable<T>({
         ))}
       </ItemGroup>
 
-      <div className={cn("rounded-lg border", sizes.table)}>
+      <div className={cn(box, onComputer)}>
         <Table aria-label={label}>
           <Titles columns={columns} />
           <TableBody>
@@ -107,16 +100,23 @@ export function DataTable<T>({
   )
 }
 
-type Title = Pick<Column<unknown>, "title" | "head" | "isLink" | "isNumber">
+type Title = Pick<
+  Column<unknown>,
+  "title" | "head" | "isLink" | "isNumber" | "from"
+>
 
 function Titles({ columns }: { columns: Title[] }) {
   return (
-    <TableHeader>
-      <TableRow>
-        {columns.map(({ title, head, isNumber }) => (
+    <TableHeader className="bg-muted">
+      <TableRow className="hover:bg-transparent">
+        {columns.map(({ title, head, isNumber, from }) => (
           <TableHead
             key={title}
-            className={isNumber ? "text-right" : undefined}
+            className={cn(
+              "font-semibold whitespace-normal",
+              isNumber && "text-right",
+              from && shownFrom[from]
+            )}
           >
             {head ?? title}
           </TableHead>
@@ -130,30 +130,27 @@ const shapeOf = ({ isLink, isNumber }: Title) =>
   isNumber ? "ml-auto h-5 w-8" : isLink ? "h-5 w-40" : "h-5 w-24"
 
 /** The table while it loads, with its real titles. */
-export function TableSkeleton({
-  columns,
-  ...fit
-}: {
-  columns: Title[]
-} & Fit) {
-  const sizes = sizesFor(fit)
+export function TableSkeleton({ columns }: { columns: Title[] }) {
   const rows = Array.from({ length: rowsLoading }, (_, index) => index)
 
   return (
     <Loading>
-      <div className={cn("flex flex-col gap-2", sizes.cards)}>
+      <div className={cn("flex flex-col gap-2", onPhone)}>
         {rows.map((row) => (
           <Skeleton key={row} className="h-15 rounded-lg" />
         ))}
       </div>
-      <div className={cn("rounded-lg border", sizes.table)}>
+      <div className={cn(box, onComputer)}>
         <Table>
           <Titles columns={columns} />
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row}>
                 {columns.map((column) => (
-                  <TableCell key={column.title}>
+                  <TableCell
+                    key={column.title}
+                    className={column.from && shownFrom[column.from]}
+                  >
                     <Skeleton className={shapeOf(column)} />
                   </TableCell>
                 ))}
@@ -166,14 +163,20 @@ export function TableSkeleton({
   )
 }
 
-const cellClasses = <T,>({ isLink, isNumber, isLong }: Column<T>) =>
-  [
-    isLink && "font-medium",
+const cellClasses = <T,>({
+  isLink,
+  isNumber,
+  isLong,
+  isShort,
+  from,
+}: Column<T>) =>
+  cn(
+    isLink && "min-w-32 font-medium whitespace-normal",
     isNumber && "text-right tabular-nums",
-    isLong && "min-w-60 whitespace-normal",
-  ]
-    .filter(Boolean)
-    .join(" ")
+    isLong && "min-w-24 whitespace-normal @2xl:min-w-60",
+    isShort && "min-w-20 whitespace-normal",
+    from && shownFrom[from]
+  )
 
 function DataRow<T>({
   row,

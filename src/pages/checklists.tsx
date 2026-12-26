@@ -68,7 +68,7 @@ const columns: Column<Row>[] = [
     cell: ({ kind }) => checklistKindLabels[kind],
   },
   { title: "Date", cell: ({ date }) => formatDate(date) },
-  { title: "Tasks done", cell: ({ progress }) => progress },
+  { title: "Tasks done", from: "medium", cell: ({ progress }) => progress },
   { title: "Status", cell: ({ status }) => <StatusBadge status={status} /> },
 ]
 

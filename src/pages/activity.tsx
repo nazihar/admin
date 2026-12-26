@@ -28,15 +28,18 @@ const isAboutSomeoneElse = ({ actor, employee }: ActivityEntry) =>
 const columns: Column<ActivityEntry>[] = [
   {
     title: "When",
+    isShort: true,
     cell: ({ at }) => <time dateTime={at}>{formatMoment(at)}</time>,
   },
   {
     title: "Who",
+    isShort: true,
     cell: ({ actor }) => (actor ? <PersonName {...actor} /> : "The system"),
   },
   { title: "What", isLong: true, cell: describeActivity },
   {
     title: "About",
+    isShort: true,
     cell: (entry) =>
       entry.employee &&
       isAboutSomeoneElse(entry) && (

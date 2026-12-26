@@ -48,15 +48,15 @@ export function EmployeesPage() {
 }
 
 const columns: Column<EmployeeSummary>[] = [
-  { title: "ID", cell: ({ code }) => code },
+  { title: "ID", from: "medium", cell: ({ code }) => code },
   {
     title: "Name",
     isLink: true,
     cell: ({ fullName, code }) => <PersonName name={fullName} code={code} />,
   },
   { title: "Designation", cell: ({ designation }) => designation },
-  { title: "Department", cell: ({ department }) => department },
-  { title: "Email", cell: ({ companyEmail }) => companyEmail },
+  { title: "Department", from: "medium", cell: ({ department }) => department },
+  { title: "Email", from: "large", cell: ({ companyEmail }) => companyEmail },
 ]
 const statusColumn: Column<EmployeeSummary> = {
   title: "Status",

@@ -45,8 +45,8 @@ const columns: Column<UserEntry>[] = [
     isLink: true,
     cell: ({ name, code }) => <PersonName name={name} code={code} />,
   },
-  { title: "ID", cell: ({ code }) => code },
-  { title: "Email", cell: ({ email }) => email },
+  { title: "ID", from: "medium", cell: ({ code }) => code },
+  { title: "Email", from: "large", cell: ({ email }) => email },
   { title: "Roles", cell: rolesOf },
   { title: "Login", cell: ({ login }) => <StatusBadge status={login} /> },
 ]
