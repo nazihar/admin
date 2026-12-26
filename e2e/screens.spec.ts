@@ -360,7 +360,7 @@ test("suggesting a change, and HR deciding", async ({
 }, testInfo) => {
   // Each screen size uses a different person, and gets a different answer.
   const isPhone = testInfo.project.name === "phone"
-  const number = isPhone ? 5 : 8
+  const number = isPhone ? 5 : 2
   const signInAs = (person: number) =>
     page
       .context()
@@ -466,7 +466,7 @@ test("suggesting education, and HR approving", async ({
   page,
   baseURL,
 }, testInfo) => {
-  const number = testInfo.project.name === "phone" ? 5 : 8
+  const number = testInfo.project.name === "phone" ? 5 : 6
   const signInAs = (person: number) =>
     page
       .context()
@@ -846,8 +846,9 @@ test("an admin switches a login off and on, and gives a role", async ({
   await page.goto("/users")
   await expect(listRow(page, "Dipu")).toBeVisible()
   await expectNoSidewaysScroll(page)
-  await page.getByLabel("Search users").fill(isPhone ? "babul" : "dipu")
-  await listRow(page, isPhone ? "Babul" : "Dipu")
+  // No other test signs in as these two, because their login goes off here.
+  await page.getByLabel("Search users").fill(isPhone ? "hasan" : "dipu")
+  await listRow(page, isPhone ? "Hasan" : "Dipu")
     .getByRole("link")
     .click()
 
@@ -1257,7 +1258,7 @@ test("asking for a day at a client's office", async ({
   baseURL,
 }, testInfo) => {
   // Each width uses another person, because both share the database.
-  const number = testInfo.project.name === "phone" ? 2 : 4
+  const number = testInfo.project.name === "phone" ? 2 : 6
   await page
     .context()
     .addCookies([
