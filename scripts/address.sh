@@ -52,9 +52,13 @@ connect)
   } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
   ;;
 publish)
-  rm -rf address/site
-  cp -r dist/client address/site
-  npx wrangler pages deploy --cwd address --branch master --commit-dirty
+  # Outside the repository, where the build left settings for the Worker that
+  # Wrangler would mix with these.
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  cp -r address/. "$work"
+  cp -r dist/client "$work/site"
+  node_modules/.bin/wrangler pages deploy --cwd "$work" --branch master --commit-dirty
   ;;
 undo)
   now=$(cloudflare GET "/$project" | jq -r .canonical_deployment.id)

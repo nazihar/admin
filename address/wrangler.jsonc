@@ -4,7 +4,7 @@
   // only a Pages project can have such an address. It serves the screens and
   // passes /api on to the Worker. See docs/releases.md.
   "name": "naziharitsolution-admin",
-  // A copy of dist/client, made by scripts/address.sh.
+  // A copy of dist/client, which scripts/address.sh adds.
   "pages_build_output_dir": "./site",
   "compatibility_date": "2026-12-24",
   "services": [{ "binding": "APP", "service": "admin-production" }],

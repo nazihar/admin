@@ -10,7 +10,6 @@ lerna-debug.log*
 node_modules
 dist
 dist-local
-address/site
 *.local
 
 # Editor directories and files
