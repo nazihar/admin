@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
         local
           ? {
               configPath: "wrangler.local.jsonc",
+              // Every run starts without an attendance device.
+              persistState: false,
               config: {
                 vars: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "" },
               },

@@ -1,10 +1,29 @@
-import { and, asc, count, desc, eq, isNull, max, ne, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  isNull,
+  max,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm"
 import { z } from "zod"
 
-import { activityLog, deviceNumbers, employees, punches } from "../db/schema"
 import {
+  activityLog,
+  deviceNumbers,
+  employees,
+  officeSettings,
+  punches,
+} from "../db/schema"
+import {
+  isRealTime,
   mostPunches,
   plainDeviceNumber,
+  type Punch,
   type PunchesAdded,
   type UnknownNumbers,
 } from "../shared/punches"
@@ -14,23 +33,11 @@ import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { parseInput } from "./input"
 
-/** Refuses dates that don't exist, such as 31 February. */
-function isRealTime(at: string) {
-  const moment = new Date(`${at.replace(" ", "T")}Z`)
-  return (
-    !Number.isNaN(moment.getTime()) &&
-    moment.toISOString().slice(0, 19).replace("T", " ") === at
-  )
-}
-
 const punchList = z.strictObject({
   punches: z
     .array(
       z.tuple([
-        z
-          .string()
-          .regex(/^[0-9A-Za-z]{1,24}$/)
-          .transform(plainDeviceNumber),
+        z.string().regex(/^[0-9A-Za-z]{1,24}$/),
         z
           .string()
           .regex(/^20\d{2}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
@@ -41,36 +48,48 @@ const punchList = z.strictObject({
     .max(mostPunches),
 })
 
-/** Saves what a device wrote. Punches that are saved already stay as they are. */
+/** Adds the punches that are not saved yet. Answers how many these were. */
+async function insertPunches(
+  db: Database,
+  list: readonly Punch[],
+  condition?: SQL
+): Promise<number> {
+  const rows = list.map(([deviceNumber, at]) => ({
+    number: plainDeviceNumber(deviceNumber),
+    at,
+  }))
+  // The database does the work, because a request may use little time here.
+  const saved = await db
+    .insert(punches)
+    .select(
+      sql`
+        select sent.number, sent.at at time zone ${officeTimeZone},
+          ${employees.id}, now()
+        from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+          as sent(number text, at timestamp)
+        left join ${deviceNumbers}
+          on ${deviceNumbers.deviceNumber} = sent.number
+        left join ${employees}
+          on ${employees.id} = ${deviceNumbers.employeeId}
+          and ${employees.joiningDate} <= sent.at::date
+        where ${condition ?? sql`true`}`
+    )
+    .onConflictDoNothing()
+    .returning({ number: punches.deviceNumber })
+  return saved.length
+}
+
+/** Saves the punches of a device's file, which HR imports. */
 export async function addPunches(
   db: Database,
   actor: Actor,
   input: unknown
 ): Promise<PunchesAdded> {
   requireHr(actor)
-  const list = parseInput(punchList, input).punches.map(
-    ([deviceNumber, at]) => ({ number: deviceNumber, at })
-  )
+  const list = parseInput(punchList, input).punches
 
   return db.transaction(async (tx) => {
-    // The database does the work, because a request may use little time here.
-    const saved = await tx
-      .insert(punches)
-      .select(
-        sql`
-          select sent.number, sent.at at time zone ${officeTimeZone},
-            ${employees.id}, now()
-          from jsonb_to_recordset(${JSON.stringify(list)}::jsonb)
-            as sent(number text, at timestamp)
-          left join ${deviceNumbers}
-            on ${deviceNumbers.deviceNumber} = sent.number
-          left join ${employees}
-            on ${employees.id} = ${deviceNumbers.employeeId}
-            and ${employees.joiningDate} <= sent.at::date`
-      )
-      .onConflictDoNothing()
-      .returning({ number: punches.deviceNumber })
-    const added = saved.length
+    const added = await insertPunches(tx, list)
     if (added > 0) {
       await tx.insert(activityLog).values({
         actorId: actor.userId,
@@ -81,6 +100,17 @@ export async function addPunches(
     return { added }
   })
 }
+
+/**
+ * Saves the punches that a device sent by itself. A new device sends all it
+ * remembers, so days before attendance is counted are left out.
+ */
+export const addDevicePunches = (db: Database, list: readonly Punch[]) =>
+  insertPunches(
+    db,
+    list,
+    sql`sent.at::date >= (select ${officeSettings.attendanceStartsOn} from ${officeSettings})`
+  )
 
 /** Gives someone the punches with their number that nobody has yet. */
 export async function claimPunches(

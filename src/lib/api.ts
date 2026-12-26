@@ -37,6 +37,7 @@ import type {
   Shift,
   ShiftTimes,
 } from "../../shared/attendance-settings"
+import type { DeviceConnection } from "../../shared/attendance-device"
 import type { ImportResult } from "../../shared/import-result"
 import type { EmployeeLeave } from "../../shared/leave"
 import type { LeaveMonth } from "../../shared/leave-calendar"
@@ -857,6 +858,19 @@ export const unknownNumbersQuery = queryOptions({
   queryKey: ["punches", "unknown"],
   queryFn: () => request<UnknownNumbers>("/punches/unknown"),
 })
+
+export const deviceQuery = queryOptions({
+  queryKey: ["attendance-device"],
+  queryFn: () => request<DeviceConnection>("/attendance-device"),
+})
+
+export function useReplaceDeviceAddress() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<void>("/attendance-device/address", "POST"),
+    onSuccess: () => queryClient.invalidateQueries(deviceQuery),
+  })
+}
 
 /** Sends a long list in parts, one after the other. Answers how many are new. */
 export async function importPunches(

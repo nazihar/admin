@@ -30,8 +30,8 @@ import {
   unknownNumbersQuery,
 } from "@/lib/api"
 import { formatCount, formatDate } from "@/lib/format"
-import { readPunches } from "@/lib/punch-file"
 import { addDays } from "../../shared/leave-days"
+import { readPunches } from "../../shared/punch-file"
 import type { UnknownNumbers } from "../../shared/punches"
 import { officeToday } from "../../shared/today"
 

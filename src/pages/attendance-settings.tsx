@@ -3,9 +3,11 @@ import { Link } from "react-router"
 
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
+import { DeviceStatus } from "@/components/device-status"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { StatusBadge } from "@/components/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import {
@@ -22,8 +24,8 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
-import { attendanceSettingsQuery } from "@/lib/api"
-import { formatDate } from "@/lib/format"
+import { attendanceSettingsQuery, deviceQuery } from "@/lib/api"
+import { formatDate, formatMoment } from "@/lib/format"
 import { formatClock } from "@/lib/shifts"
 import { cn } from "@/lib/utils"
 import { timesOn, type Shift } from "../../shared/attendance-settings"
@@ -43,6 +45,7 @@ export function AttendanceSettingsPage() {
         <CardColumns>
           <Shifts shifts={data.shifts} />
           <div className="flex min-w-0 flex-col gap-4">
+            <Device />
             <Punches />
             <Office
               usualShift={
@@ -101,6 +104,38 @@ function Shifts({ shifts }: { shifts: Shift[] }) {
   )
 }
 
+function Device() {
+  const { data } = useQuery(deviceQuery)
+  const device = data?.devices[0]
+  return (
+    <Card role="group" aria-label="Attendance device">
+      <CardHeader className="border-b">
+        <CardTitle>Attendance device</CardTitle>
+        <CardAction>
+          <Link to="/settings/attendance/device" className={cardButton}>
+            {data?.key ? "Open" : "Set up"}
+          </Link>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-2 text-sm">
+        {device ? (
+          <>
+            <DeviceStatus device={device} />
+            Last contact {formatMoment(device.seenAt)}
+          </>
+        ) : (
+          data && (
+            <>
+              <StatusBadge status={data.key ? "waitingDevice" : "notSetUp"} />
+              It can send its punches by itself.
+            </>
+          )
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function Punches() {
   return (
     <Card role="group" aria-label="Punches">
@@ -113,8 +148,7 @@ function Punches() {
         </CardAction>
       </CardHeader>
       <CardContent className="text-sm text-muted-foreground">
-        Bring in the file from the attendance device, and match its numbers to
-        people.
+        Match the device's numbers to people, or bring in its file.
       </CardContent>
     </Card>
   )

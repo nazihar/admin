@@ -6,18 +6,27 @@
   "compatibility_date": "2026-12-24",
   "assets": {
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    // The attendance device calls the last two.
+    "run_worker_first": ["/api/*", "/d/*", "/iclock/*"],
   },
   // Next to the database, because one request asks it several questions.
   "placement": { "region": "aws:ap-southeast-1" },
   // 6:10 AM in Dhaka, just after the email service starts a new day.
   "triggers": { "crons": ["10 0 * * *"] },
+  // Punches wait here until they are copied to the database.
+  "durable_objects": {
+    "bindings": [{ "name": "DEVICE_INBOX", "class_name": "DeviceInbox" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DeviceInbox"] }],
   // Neon trusts localhost on the test database. Production gets its own address.
   "vars": { "APP_ENV": "test", "AUTH_ORIGIN": "http://localhost:5173" },
   "env": {
     "production": {
       "name": "admin-production",
       "vars": { "APP_ENV": "production" },
+      "durable_objects": {
+        "bindings": [{ "name": "DEVICE_INBOX", "class_name": "DeviceInbox" }],
+      },
     },
   },
 }

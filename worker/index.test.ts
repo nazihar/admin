@@ -1,10 +1,17 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import worker from "./index"
 
+// Exists only at Cloudflare. The browser tests run the real one.
+vi.mock("cloudflare:workers", () => ({ DurableObject: class {} }))
+
 const env = { APP_ENV: "test" } as Env
 const get = (path: string) =>
-  worker.fetch(new Request(`http://localhost${path}`), env)
+  worker.fetch(
+    new Request(`http://localhost${path}`),
+    env,
+    {} as ExecutionContext
+  )
 
 describe("API", () => {
   it("reports its health and environment", async () => {

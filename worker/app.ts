@@ -68,6 +68,12 @@ import { importEmployees } from "./import"
 import { parseInput } from "./input"
 import { getBalanceSheet, importBalances } from "./leave-import"
 import {
+  deviceInbox,
+  getDeviceConnection,
+  replaceDeviceAddress,
+  type Inboxes,
+} from "./attendance-device"
+import {
   getAttendanceMonth,
   getAttendanceReport,
   getAttendanceTeam,
@@ -145,6 +151,7 @@ import {
 import { getUsage } from "./usage"
 import { changeLoginEmail, changeUser, giveLogin, listUsers } from "./users"
 import { addUsualTask, changeUsualTask, listUsualTasks } from "./usual-tasks"
+import { moveWaiting } from "./waiting-punches"
 import { officeToday } from "../shared/today"
 
 export type Bindings = {
@@ -161,6 +168,8 @@ export type Bindings = {
   RESEND_API_KEY?: string
   EMAIL_FROM?: string
   SITE_ADDRESS?: string
+  /** Where the attendance device's punches wait. Not there in tests. */
+  DEVICE_INBOX?: Inboxes
 }
 
 type AppEnv = {
@@ -332,6 +341,21 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
       await close()
     }
   })
+
+  /**
+   * Before a page that shows punches. The database is awake for it anyway. If
+   * it fails, the page shows what is there, and the punches keep waiting.
+   */
+  const bringPunches = async (c: AppContext) => {
+    try {
+      const inbox = deviceInbox(c.env)
+      if (inbox) await moveWaiting(inbox, c.var.db, 1)
+    } catch (error) {
+      console.error("Punches could not be copied", {
+        name: (error as Error).name,
+      })
+    }
+  }
 
   const editing = (c: AppContext) => ({
     db: c.var.db,
@@ -533,11 +557,13 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.json({ id }, 201)
   })
 
-  app.get("/employees/:code/attendance", async (c) =>
-    c.json(await getAttendanceMonth(editing(c), c.req.query()))
-  )
+  app.get("/employees/:code/attendance", async (c) => {
+    await bringPunches(c)
+    return c.json(await getAttendanceMonth(editing(c), c.req.query()))
+  })
 
   app.get("/attendance", async (c) => {
+    await bringPunches(c)
     const { db, actor, today } = c.var
     return c.json(await getAttendanceTeam(db, actor, today, c.req.query()))
   })
@@ -550,6 +576,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   // Not a GET, because opening it is written to the activity log.
   app.post("/attendance/report", async (c) => {
+    await bringPunches(c)
     const { db, actor, today } = c.var
     return c.json(await getAttendanceReport(db, actor, today, await input(c)))
   })
@@ -599,9 +626,19 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     c.json(await addPunches(c.var.db, c.var.actor, await input(c)))
   )
 
-  app.get("/punches/unknown", async (c) =>
-    c.json(await getUnknownNumbers(c.var.db, c.var.actor, c.var.today))
+  app.get("/punches/unknown", async (c) => {
+    await bringPunches(c)
+    return c.json(await getUnknownNumbers(c.var.db, c.var.actor, c.var.today))
+  })
+
+  app.get("/attendance-device", async (c) =>
+    c.json(await getDeviceConnection(c.var.actor, deviceInbox(c.env)))
   )
+
+  app.post("/attendance-device/address", async (c) => {
+    await replaceDeviceAddress(c.var.db, c.var.actor, deviceInbox(c.env))
+    return c.body(null, 204)
+  })
 
   app.post("/shifts", async (c) => {
     const { db, actor, today } = c.var

@@ -31,6 +31,7 @@ export const activityActions = {
   "leave.corrected": "records",
   "attendance.setup_changed": "records",
   "punches.imported": "records",
+  "device.address_changed": "settings",
   "checklist.started": "records",
   "checklist.moved": "records",
   "checklist.cancelled": "records",

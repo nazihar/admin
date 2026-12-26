@@ -58,6 +58,10 @@ export const statuses = {
   almost: { label: "Almost full", tone: "red" },
   unknown: { label: "Not read yet", tone: "gray" },
   done: { label: "Done", tone: "green" },
+  connected: { label: "Connected", tone: "green" },
+  silent: { label: "Not connected", tone: "red" },
+  waitingDevice: { label: "Waiting for the device", tone: "amber" },
+  notSetUp: { label: "Not set up", tone: "gray" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 
 export type Status = keyof typeof statuses

@@ -16,6 +16,7 @@ import {
   NewShiftPage,
   ShiftTimesPage,
 } from "@/pages/attendance-setting-forms"
+import { DevicePage, ReplaceDevicePage } from "@/pages/attendance-device"
 import { AttendanceSettingsPage } from "@/pages/attendance-settings"
 import { ShiftPage } from "@/pages/shift"
 import { AttendancePage, EmployeeAttendancePage } from "@/pages/attendance"
@@ -293,6 +294,8 @@ export function App() {
                 }
               >
                 <Route path="office" element={<AttendanceOfficePage />} />
+                <Route path="device" element={<DevicePage />} />
+                <Route path="device/replace" element={<ReplaceDevicePage />} />
                 <Route path="shifts/new" element={<NewShiftPage />} />
                 <Route path="shifts/:id" element={<ShiftPage />} />
                 <Route path="shifts/:id/edit" element={<EditShiftPage />} />
