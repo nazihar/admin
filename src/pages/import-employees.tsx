@@ -2,6 +2,8 @@ import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router"
 
+import { DetailsSkeleton, FormSkeleton, Loading } from "@/components/skeletons"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { CheckField } from "@/components/check-field"
 import { ImportProblems, ImportSteps } from "@/components/import-steps"
 import { LoadProblem } from "@/components/load-problem"
@@ -14,7 +16,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import { customFieldsQuery, importEmployees, Refused, useIsHr } from "@/lib/api"
 import { downloadTemplate, readExcel } from "@/lib/excel"
 import { columnsWith, describeProblem, readPeople } from "@/lib/import-file"
@@ -51,6 +52,18 @@ async function check(file: File, columns: Columns): Promise<Checked | string> {
 }
 
 export function ImportEmployeesPage() {
+  return (
+    <>
+      <Breadcrumbs
+        parents={[{ to: "/employees", label: "Employees" }]}
+        page="Import"
+      />
+      <Import />
+    </>
+  )
+}
+
+function Import() {
   const isHr = useIsHr()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -74,7 +87,12 @@ export function ImportEmployeesPage() {
     )
   }
   if (!customFields.data) {
-    return <Skeleton className="h-64 max-w-3xl" aria-label="Loading" />
+    return (
+      <Loading>
+        <DetailsSkeleton title="1. Fill in the template" rows={1} />
+        <FormSkeleton title="2. Choose your file" fields={1} />
+      </Loading>
+    )
   }
   const columns = columnsWith(customFields.data)
 
@@ -112,7 +130,7 @@ export function ImportEmployeesPage() {
     })
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <ImportSteps
         template="One row for each person. The second sheet explains the columns."
         file="It is checked first. Nobody is added until you choose Import."

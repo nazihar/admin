@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
+import { ListSkeleton, Loading } from "@/components/skeletons"
+import { CardColumns } from "@/components/card-columns"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
@@ -14,7 +16,6 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
 import { usualTasksQuery } from "@/lib/api"
 import { describeDays, taskDoerLabels } from "@/lib/checklist-words"
 import { cn } from "@/lib/utils"
@@ -33,36 +34,42 @@ export function UsualTasksPage() {
   const { data: tasks, error, refetch } = useQuery(usualTasksQuery)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <SettingsBreadcrumb page="Joining and leaving" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : tasks ? (
-        checklistKinds.map((kind) => (
-          <ListCard
-            key={kind}
-            title={titles[kind]}
-            empty="No tasks yet."
-            action={
-              <Link
-                to={`/settings/checklists/new/${kind}`}
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" })
-                )}
-              >
-                Add task
-              </Link>
-            }
-          >
-            {tasks
-              .filter((task) => task.kind === kind)
-              .map((task) => (
-                <TaskItem key={task.id} task={task} />
-              ))}
-          </ListCard>
-        ))
+        <CardColumns>
+          {checklistKinds.map((kind) => (
+            <ListCard
+              key={kind}
+              title={titles[kind]}
+              empty="No tasks yet."
+              action={
+                <Link
+                  to={`/settings/checklists/new/${kind}`}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" })
+                  )}
+                >
+                  Add task
+                </Link>
+              }
+            >
+              {tasks
+                .filter((task) => task.kind === kind)
+                .map((task) => (
+                  <TaskItem key={task.id} task={task} />
+                ))}
+            </ListCard>
+          ))}
+        </CardColumns>
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+          {checklistKinds.map((kind) => (
+            <ListSkeleton key={kind} title={titles[kind]} rows={5} />
+          ))}
+        </Loading>
       )}
     </div>
   )

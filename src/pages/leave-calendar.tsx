@@ -1,21 +1,13 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "react-router"
 
+import { ListSkeleton, Loading } from "@/components/skeletons"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { AwayItem } from "@/components/away-item"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import { leaveMonthQuery, useIsHr } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { officeToday } from "../../shared/today"
@@ -43,18 +35,11 @@ export function LeaveCalendarPage() {
   const holiday = holidayOn(date)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/leave" />}>Leave</BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>Who is away</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs
+        parents={[{ to: "/leave", label: "Leave" }]}
+        page="Who is away"
+      />
       <p className="text-sm text-muted-foreground">
         {isHr ? "Everyone's leave." : "Your team's leave."} A dot marks a day
         when someone is away, and holidays are red.
@@ -104,7 +89,9 @@ export function LeaveCalendarPage() {
             ))}
           </ListCard>
         ) : (
-          <Skeleton className="h-32" aria-label="Loading" />
+          <Loading>
+            <ListSkeleton title={formatDate(date)} rows={2} withAvatar />
+          </Loading>
         )}
       </div>
     </div>

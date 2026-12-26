@@ -3,6 +3,12 @@ import { useQuery } from "@tanstack/react-query"
 import { CalendarDaysIcon, ClockIcon } from "lucide-react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
+import {
+  DetailsSkeleton,
+  Loading,
+  PersonSkeleton,
+} from "@/components/skeletons"
+import { CardColumns } from "@/components/card-columns"
 import { BackgroundList } from "@/components/background-lists"
 import { EquipmentItems } from "@/components/equipment-items"
 import { History } from "@/components/history"
@@ -35,7 +41,6 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   employeeQuery,
@@ -258,7 +263,7 @@ function Record({ record }: { record: EmployeeRecord }) {
     job: (
       <>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-destructive lg:col-span-2">
             The change wasn't cancelled. Reload the page, then try again.
           </p>
         )}
@@ -525,7 +530,7 @@ function Record({ record }: { record: EmployeeRecord }) {
       )}
 
       {tabs.length === 1 ? (
-        contents.profile
+        <CardColumns>{contents.profile}</CardColumns>
       ) : (
         <Tabs value={tab} onValueChange={openTab} className="gap-4">
           <TabsList>
@@ -536,12 +541,8 @@ function Record({ record }: { record: EmployeeRecord }) {
             ))}
           </TabsList>
           {tabs.map((name) => (
-            <TabsContent
-              key={name}
-              value={name}
-              className="flex flex-col gap-4"
-            >
-              {contents[name]}
+            <TabsContent key={name} value={name}>
+              <CardColumns>{contents[name]}</CardColumns>
             </TabsContent>
           ))}
         </Tabs>
@@ -605,12 +606,26 @@ function DeleteRecord({ record }: { record: EmployeeRecord }) {
   )
 }
 
+function RecordSkeleton() {
+  return (
+    <Loading>
+      <PersonSkeleton />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <DetailsSkeleton title="Work" rows={8} />
+        <DetailsSkeleton rows={5} />
+        <DetailsSkeleton rows={2} />
+        <DetailsSkeleton rows={6} />
+      </div>
+    </Loading>
+  )
+}
+
 export function EmployeePage() {
   const { code = "" } = useParams()
   const { data: record, error, refetch } = useQuery(employeeQuery(code))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <RecordBreadcrumb code={code} />
 
       {error ? (
@@ -618,7 +633,7 @@ export function EmployeePage() {
       ) : record ? (
         <Record record={record} />
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <RecordSkeleton />
       )}
     </div>
   )

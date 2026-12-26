@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { FormField } from "@/components/form-field"
 import { FormSection } from "@/components/form-section"
 import { ListCard } from "@/components/list-card"
@@ -23,7 +24,6 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   attendanceSettingsQuery,
   importPunches,
@@ -41,7 +41,7 @@ export function ImportPunchesPage() {
   const error = settings.error ?? unknown.error
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <SettingsBreadcrumb page="Import punches" parent="attendance" />
       {error ? (
         <LoadProblem
@@ -54,7 +54,9 @@ export function ImportPunchesPage() {
           <Unknown numbers={unknown.data.numbers} />
         </>
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={2} />
+        </Loading>
       )}
     </div>
   )

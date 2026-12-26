@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query"
 import { Trash2Icon } from "lucide-react"
 import { Link } from "react-router"
 
+import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
+import { CardColumns } from "@/components/card-columns"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
@@ -21,7 +23,6 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
 import { leaveSettingsQuery, useChangeLeaveSettings } from "@/lib/api"
 import { formatDate, weekdays } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -36,19 +37,24 @@ export function LeaveSettingsPage() {
   const { data, error, refetch } = useQuery(leaveSettingsQuery)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <SettingsBreadcrumb page="Leave" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (
-        <>
+        <CardColumns>
           <LeaveTypes types={data.types} />
-          <WorkingWeek {...data} />
-          <Holidays holidays={data.holidays} />
-          <Balances />
-        </>
+          <div className="flex min-w-0 flex-col gap-4">
+            <WorkingWeek {...data} />
+            <Holidays holidays={data.holidays} />
+            <Balances />
+          </div>
+        </CardColumns>
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+          <ListSkeleton title="Leave types" rows={5} />
+          <DetailsSkeleton title="Working week" rows={2} />
+        </Loading>
       )}
     </div>
   )

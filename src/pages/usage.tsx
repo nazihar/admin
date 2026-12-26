@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
 
+import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
+import { CardColumns } from "@/components/card-columns"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { LoadProblem } from "@/components/load-problem"
 import { StatusBadge } from "@/components/status-badge"
 import {
@@ -10,7 +13,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Progress, ProgressLabel } from "@/components/ui/progress"
-import { Skeleton } from "@/components/ui/skeleton"
 import { usageQuery } from "@/lib/api"
 import { formatMoment } from "@/lib/format"
 import { formatBytes, usageStatus, usedWords } from "@/lib/limits"
@@ -24,13 +26,27 @@ import {
 export function UsagePage() {
   const { data: usage, error, refetch } = useQuery(usageQuery)
 
-  if (error) return <LoadProblem error={error} retry={refetch} />
-  if (!usage)
-    return <Skeleton className="h-64 max-w-3xl" aria-label="Loading" />
+  return (
+    <>
+      <Breadcrumbs page="Limits and backups" />
+      {error ? (
+        <LoadProblem error={error} retry={refetch} />
+      ) : usage ? (
+        <UsageCards usage={usage} />
+      ) : (
+        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+          <ListSkeleton title="Free limits" rows={6} />
+          <DetailsSkeleton title="Last backup" rows={1} />
+        </Loading>
+      )}
+    </>
+  )
+}
 
+function UsageCards({ usage }: { usage: Usage }) {
   const { limits, lastBackup } = usage
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <CardColumns>
       <Card role="group" aria-label="Free limits">
         <CardHeader className="border-b">
           <CardTitle>Free limits</CardTitle>
@@ -54,7 +70,7 @@ export function UsagePage() {
             : "There isn't one yet. The first is made tonight."}
         </CardContent>
       </Card>
-    </div>
+    </CardColumns>
   )
 }
 

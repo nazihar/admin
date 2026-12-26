@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query"
 import { TriangleAlertIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { AwayItem } from "@/components/away-item"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
@@ -21,7 +23,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   employeeLeaveQuery,
   homeQuery,
@@ -51,6 +52,15 @@ const names = (missing: RecordDetail[]) =>
   missing.map((detail) => recordDetailLabels[detail]).join(", ")
 
 export function HomePage() {
+  return (
+    <>
+      <Breadcrumbs page="Home" />
+      <HomeCards />
+    </>
+  )
+}
+
+function HomeCards() {
   const { data: me } = useQuery(meQuery)
   const home = useQuery(homeQuery)
   const requests = useQuery(requestsQuery)
@@ -69,7 +79,12 @@ export function HomePage() {
     )
   }
   if (!me || !home.data || !requests.data || !tasks.data) {
-    return <Skeleton className="h-64 max-w-5xl" aria-label="Loading" />
+    return (
+      <Loading className="grid items-start gap-4 lg:grid-cols-2">
+        <DetailsSkeleton title="Your leave" rows={2} />
+        <ListSkeleton title="Away today" withAvatar />
+      </Loading>
+    )
   }
 
   const { decides, toDecide, mine } = requests.data
@@ -84,7 +99,7 @@ export function HomePage() {
   const waiting = mine.filter(({ status }) => status === "pending")
 
   return (
-    <div className="grid max-w-5xl items-start gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       {missedBackup && (
         <Alert variant="destructive" className="lg:col-span-2">
           <TriangleAlertIcon />
@@ -176,7 +191,13 @@ export function HomePage() {
 function YourLeave({ code }: { code: string }) {
   const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
   if (error) return <LoadProblem error={error} retry={refetch} />
-  if (!data) return <Skeleton className="h-32" aria-label="Loading" />
+  if (!data) {
+    return (
+      <Loading>
+        <DetailsSkeleton title="Your leave" rows={2} />
+      </Loading>
+    )
+  }
   const balances = data.balances.filter(
     ({ type, left }) => type.active && left !== null
   )

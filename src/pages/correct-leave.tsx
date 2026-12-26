@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -16,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   employeeLeaveQuery,
   fieldProblem,
@@ -33,8 +33,8 @@ export function CorrectLeavePage() {
   const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <RecordBreadcrumb code={code} form="Correct a leave balance" />
+    <div className="flex flex-col gap-4">
+      <RecordBreadcrumb code={code} page="Correct a leave balance" />
       {error || data?.canCorrect === false ? (
         <LoadProblem
           error={error ?? new Refused({ error: "not_allowed" })}
@@ -43,7 +43,9 @@ export function CorrectLeavePage() {
       ) : data ? (
         <CorrectionForm leave={data} />
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={3} />
+        </Loading>
       )}
     </div>
   )

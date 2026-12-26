@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -10,7 +11,6 @@ import { LoadProblem } from "@/components/load-problem"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import { SearchSelect } from "@/components/search-select"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import {
   fieldProblem,
@@ -33,12 +33,14 @@ export function NewLetterPage() {
   const [draft, setDraft] = useState<LetterText | null>(null)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <RecordBreadcrumb code={code} form="Write a letter" part="letters" />
+    <div className="flex flex-col gap-4">
+      <RecordBreadcrumb code={code} page="Write a letter" part="letters" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : !templates ? (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={1} />
+        </Loading>
       ) : draft ? (
         <LetterForm code={code} draft={draft} />
       ) : (

@@ -2,7 +2,9 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
-import { ListCard } from "@/components/list-card"
+import { Breadcrumbs } from "@/components/breadcrumbs"
+import { DataTable, TableSkeleton, type Column } from "@/components/data-table"
+import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
@@ -24,7 +26,6 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
 import { attendanceMonthQuery, meQuery } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
 import { formatCount, formatDate, formatDays, weekdays } from "@/lib/format"
@@ -44,9 +45,10 @@ export function AttendancePage() {
   const { data: me } = useQuery(meQuery)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs page="Attendance" />
       {!me ? (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <MonthSkeleton />
       ) : me.employee ? (
         <Month code={me.employee.code} isOwn />
       ) : (
@@ -67,8 +69,8 @@ export function EmployeeAttendancePage() {
   const { code = "" } = useParams()
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <RecordBreadcrumb code={code} form="Attendance" />
+    <div className="flex flex-col gap-4">
+      <RecordBreadcrumb code={code} page="Attendance" />
       <Month code={code} />
     </div>
   )
@@ -130,9 +132,24 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
           <Days {...data} changePath={changePath} isOwn={isOwn} />
         </>
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <MonthSkeleton />
       )}
     </>
+  )
+}
+
+function MonthSkeleton() {
+  return (
+    <Loading>
+      <DetailsSkeleton title="Summary" />
+      <TableSkeleton
+        columns={[
+          { title: "Day", isLink: true },
+          { title: "What happened" },
+          { title: "Status" },
+        ]}
+      />
+    </Loading>
   )
 }
 
@@ -168,6 +185,10 @@ function Totals({ totals, shift }: AttendanceMonth) {
   )
 }
 
+/** Such as "Sunday, 4 January". */
+const nameOf = ({ date }: AttendanceDay) =>
+  `${weekdays[new Date(date).getUTCDay()]}, ${formatDate(date).replace(/ \d+$/, "")}`
+
 function Days({
   days,
   waiting,
@@ -191,31 +212,45 @@ function Days({
       : null
   }
 
+  const wordsOf = (day: AttendanceDay) => {
+    const canAsk =
+      isOwn && day.result === "absent" && linkOf(day) && !waiting[day.date]
+    return [
+      describeDay(day),
+      waiting[day.date] && "A change is waiting for an answer",
+      canAsk && "Correct it or request leave",
+    ]
+      .filter(Boolean)
+      .join(". ")
+  }
+  const dayColumns: Column<AttendanceDay>[] = [
+    { title: "Day", isLink: true, cell: nameOf },
+    { title: "What happened", isLong: true, cell: wordsOf },
+    {
+      title: "Status",
+      cell: (day) => <StatusBadge status={statusOf(day)} />,
+    },
+  ]
+
   return (
-    <ListCard title="Days" empty="No days are counted in this month.">
-      {days.map((day) => {
+    <DataTable
+      label="Days"
+      columns={dayColumns}
+      rows={days}
+      keyOf={({ date }) => date}
+      linkTo={linkOf}
+      card={(day) => {
         const to = linkOf(day)
         return (
-          <div role="listitem" key={day.date}>
+          <div role="listitem">
             <Item
               variant="outline"
               size="sm"
               render={to ? <Link to={to} /> : undefined}
             >
               <ItemContent className="min-w-0">
-                <ItemTitle>
-                  {weekdays[new Date(day.date).getUTCDay()]},{" "}
-                  {formatDate(day.date).replace(/ \d+$/, "")}
-                </ItemTitle>
-                <ItemDescription>
-                  {describeDay(day)}
-                  {waiting[day.date] && ". A change is waiting for an answer"}
-                  {isOwn &&
-                    day.result === "absent" &&
-                    to &&
-                    !waiting[day.date] &&
-                    ". Correct it or request leave"}
-                </ItemDescription>
+                <ItemTitle>{nameOf(day)}</ItemTitle>
+                <ItemDescription>{wordsOf(day)}</ItemDescription>
               </ItemContent>
               <ItemActions>
                 <StatusBadge status={statusOf(day)} />
@@ -223,7 +258,8 @@ function Days({
             </Item>
           </div>
         )
-      })}
-    </ListCard>
+      }}
+      empty={{ title: "No days are counted in this month" }}
+    />
   )
 }

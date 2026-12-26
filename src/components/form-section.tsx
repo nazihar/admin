@@ -19,7 +19,7 @@ export function FormSection({
         <CardTitle id={titleId}>{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <FieldGroup className="grid gap-4 sm:grid-cols-2">
+        <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {children}
         </FieldGroup>
       </CardContent>

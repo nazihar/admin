@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query"
 import { CheckIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
+import { DetailsSkeleton, Loading } from "@/components/skeletons"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { BackgroundList } from "@/components/background-lists"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -10,14 +12,6 @@ import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { RefuseDialog } from "@/components/refuse-dialog"
 import { StatusBadge } from "@/components/status-badge"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -38,7 +32,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Refused, requestQuery, useAnswerRequest } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
 import {
@@ -70,28 +63,19 @@ export function RequestPage() {
   const { data: request, error, refetch } = useQuery(requestQuery(id))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/requests" />}>
-              Requests
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>
-              {request ? titleOf(request) : "Request"}
-            </BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs
+        parents={[{ to: "/requests", label: "Requests" }]}
+        page={request ? titleOf(request) : "Request"}
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : request ? (
         <RequestCard request={request} />
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <DetailsSkeleton />
+        </Loading>
       )}
     </div>
   )

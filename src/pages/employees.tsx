@@ -9,40 +9,20 @@ import {
 } from "lucide-react"
 import { Link } from "react-router"
 
+import { Breadcrumbs } from "@/components/breadcrumbs"
+import { DataTable, type Column } from "@/components/data-table"
+import { ListCount } from "@/components/list-count"
+import { PersonItem } from "@/components/person-item"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
-import { PersonAvatar, PersonName } from "@/components/person"
+import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { employeesQuery, useIsHr } from "@/lib/api"
 import { findEmployees, type Filters } from "@/lib/find-employees"
 import { cn } from "@/lib/utils"
@@ -53,14 +33,43 @@ import { employmentStatuses } from "../../shared/employment"
 const noFilters: Filters = { search: "", departments: [], statuses: [] }
 
 export function EmployeesPage() {
+  const isHr = useIsHr()
   const { data: everyone, error, refetch } = useQuery(employeesQuery)
 
-  if (error) return <LoadProblem error={error} retry={refetch} />
-  if (!everyone) return <Skeleton className="h-64" aria-label="Loading" />
-  return <EmployeeList everyone={everyone} />
+  return (
+    <>
+      <Breadcrumbs page={isHr ? "Employees" : "Directory"} />
+      {error ? (
+        <LoadProblem error={error} retry={refetch} />
+      ) : (
+        <EmployeeList everyone={everyone} />
+      )}
+    </>
+  )
 }
 
-function EmployeeList({ everyone }: { everyone: EmployeeSummary[] }) {
+const columns: Column<EmployeeSummary>[] = [
+  { title: "ID", cell: ({ code }) => code },
+  {
+    title: "Name",
+    isLink: true,
+    cell: ({ fullName, code }) => <PersonName name={fullName} code={code} />,
+  },
+  { title: "Designation", cell: ({ designation }) => designation },
+  { title: "Department", cell: ({ department }) => department },
+  { title: "Email", cell: ({ companyEmail }) => companyEmail },
+]
+const statusColumn: Column<EmployeeSummary> = {
+  title: "Status",
+  cell: ({ status }) => status && <StatusBadge status={status} />,
+}
+
+function EmployeeList({
+  everyone: loaded,
+}: {
+  everyone: EmployeeSummary[] | undefined
+}) {
+  const everyone = loaded ?? []
   const isHr = useIsHr()
   const [filters, setFilters] = useState(noFilters)
   const people = findEmployees(everyone, filters)
@@ -155,97 +164,38 @@ function EmployeeList({ everyone }: { everyone: EmployeeSummary[] }) {
         )}
       </div>
 
-      <p role="status" className="text-xs text-muted-foreground">
-        {people.length} {people.length === 1 ? "person" : "people"}
-      </p>
+      <ListCount count={loaded && people.length} one="person" many="people" />
 
-      {people.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>No one matches</EmptyTitle>
-            <EmptyDescription>
-              Try fewer words or reset the filters.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <>
-          <ItemGroup className="gap-2 md:hidden">
-            {people.map((person) => (
-              <div key={person.id} role="listitem">
-                <Item
-                  variant="outline"
-                  size="sm"
-                  render={<Link to={`/employees/${person.code}`} />}
-                >
-                  <ItemMedia>
-                    <PersonAvatar name={person.fullName} code={person.code} />
-                  </ItemMedia>
-                  <ItemContent className="min-w-0">
-                    <ItemTitle>{person.fullName}</ItemTitle>
-                    <ItemDescription>
-                      {[person.designation, person.department]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </ItemDescription>
-                    <span className="text-xs text-muted-foreground">
-                      {person.code}
-                    </span>
-                  </ItemContent>
-                  {isHr && person.status && (
-                    <ItemActions>
-                      <StatusBadge status={person.status} />
-                    </ItemActions>
-                  )}
-                </Item>
-              </div>
-            ))}
-          </ItemGroup>
-
-          <div className="hidden rounded-lg border md:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>ID</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Designation</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Email</TableHead>
-                  {isHr && <TableHead>Status</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {people.map((person) => (
-                  <TableRow key={person.id} className="relative">
-                    <TableCell className="tabular-nums">
-                      {person.code}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {/* The link is stretched over the whole row. */}
-                      <Link
-                        to={`/employees/${person.code}`}
-                        className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-                      >
-                        <PersonName name={person.fullName} code={person.code} />
-                      </Link>
-                    </TableCell>
-                    <TableCell>{person.designation}</TableCell>
-                    <TableCell>{person.department}</TableCell>
-                    <TableCell>{person.companyEmail}</TableCell>
-                    {isHr && (
-                      <TableCell>
-                        {person.status && (
-                          <StatusBadge status={person.status} />
-                        )}
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </>
-      )}
+      <DataTable
+        label="Employees"
+        columns={isHr ? [...columns, statusColumn] : columns}
+        rows={loaded && people}
+        keyOf={({ id }) => id}
+        linkTo={({ code }) => `/employees/${code}`}
+        card={(person) => (
+          <PersonItem
+            name={person.fullName}
+            code={person.code}
+            to={`/employees/${person.code}`}
+            description={
+              <>
+                {[person.designation, person.department]
+                  .filter(Boolean)
+                  .join(", ")}
+                <br />
+                <span className="text-xs">{person.code}</span>
+              </>
+            }
+            badge={
+              isHr && person.status && <StatusBadge status={person.status} />
+            }
+          />
+        )}
+        empty={{
+          title: "No one matches",
+          help: "Try fewer words or reset the filters.",
+        }}
+      />
     </>
   )
 }

@@ -4,6 +4,9 @@ Set by the owner on 24 and 25 December 2026.
 
 - **Components:** shadcn/ui in its compact Nova style, with its default behavior and transitions. Ask the owner before changing a component or building a custom one.
 - **Phones:** every screen works at 360 pixels wide without sideways scrolling. Tables become short cards.
+- **Width:** every page uses the full width. Lists are tables on a computer (`DataTable`), and cards stand in two columns (`CardColumns`), so nothing gets stretched. Only the text of a letter stays as wide as on paper.
+- **Breadcrumbs:** every page writes its own in the top bar with `Breadcrumbs`. They are also the page's title. A phone shows the page and an arrow back.
+- **Loading:** a page shows stand-ins with its own shape (`skeletons.tsx`), never one gray block. Titles, filters and column names that are known already are shown at once.
 - **Filters:** use `FacetedFilter`, which follows the filter in shadcn/ui's Tasks table example, with a Reset button. One or two choices show as badges, in the status's color for statuses. From the third on it says "3 selected", on phones too.
 - **Rows:** if a row has a details page, the whole row opens it. Stretch a real link over the row, so the keyboard and "open in new tab" work.
 - **Top right:** theme switcher, notifications and user menu, on every screen after sign-in.

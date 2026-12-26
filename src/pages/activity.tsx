@@ -3,13 +3,13 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { XIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { Breadcrumbs } from "@/components/breadcrumbs"
+import { DataTable, type Column } from "@/components/data-table"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import { activityKindLabels, describeActivity } from "@/lib/activity-words"
 import {
   activityPeopleQuery,
@@ -20,6 +20,37 @@ import { formatMoment } from "@/lib/format"
 import { activityKinds, type ActivityEntry } from "../../shared/activity"
 
 const noFilters: ActivityFilters = { kinds: [], people: [], from: "", to: "" }
+
+const isAboutSomeoneElse = ({ actor, employee }: ActivityEntry) =>
+  employee !== null && employee.code !== actor?.code
+
+const columns: Column<ActivityEntry>[] = [
+  {
+    title: "When",
+    cell: ({ at }) => <time dateTime={at}>{formatMoment(at)}</time>,
+  },
+  {
+    title: "Who",
+    cell: ({ actor }) => (actor ? <PersonName {...actor} /> : "The system"),
+  },
+  { title: "What", isLong: true, cell: describeActivity },
+  {
+    title: "About",
+    cell: (entry) =>
+      entry.employee &&
+      isAboutSomeoneElse(entry) && (
+        <Link
+          to={`/employees/${entry.employee.code}`}
+          className="hover:underline"
+        >
+          <PersonName
+            name={entry.employee.fullName}
+            code={entry.employee.code}
+          />
+        </Link>
+      ),
+  },
+]
 
 export function ActivityPage() {
   const [filters, setFilters] = useState(noFilters)
@@ -32,7 +63,8 @@ export function ActivityPage() {
   const entries = data?.pages.flatMap((page) => page.entries)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-3">
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs page="Activity" />
       <div className="flex flex-wrap items-center gap-2">
         <FacetedFilter
           title="Kind"
@@ -76,38 +108,35 @@ export function ActivityPage() {
 
       {error ? (
         <LoadProblem error={error} retry={refetch} />
-      ) : !entries ? (
-        <Skeleton className="h-64" aria-label="Loading" />
       ) : (
-        <Card>
-          <CardHeader className="border-b">
-            <CardTitle>Activity</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {entries.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                {isFiltered
-                  ? "Nothing recorded matches these filters."
-                  : "Nothing recorded here yet."}
-              </p>
-            )}
-            <ol className="flex flex-col gap-4">
-              {entries.map((entry) => (
-                <Entry key={entry.id} entry={entry} />
-              ))}
-            </ol>
-            {hasNextPage && (
-              <Button
-                variant="outline"
-                className="self-center"
-                disabled={isFetching}
-                onClick={() => void fetchNextPage()}
-              >
-                Show older
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <>
+          <DataTable
+            label="Activity"
+            columns={columns}
+            rows={entries}
+            keyOf={({ id }) => String(id)}
+            linkTo={() => null}
+            card={(entry) => <Entry entry={entry} />}
+            empty={
+              isFiltered
+                ? {
+                    title: "Nothing matches",
+                    help: "Nothing recorded matches these filters.",
+                  }
+                : { title: "Nothing recorded here yet" }
+            }
+          />
+          {hasNextPage && (
+            <Button
+              variant="outline"
+              className="self-center"
+              disabled={isFetching}
+              onClick={() => void fetchNextPage()}
+            >
+              Show older
+            </Button>
+          )}
+        </>
       )}
     </div>
   )
@@ -117,7 +146,10 @@ function Entry({ entry }: { entry: ActivityEntry }) {
   const { actor, employee, at } = entry
 
   return (
-    <li className="flex flex-col gap-1 text-sm">
+    <div
+      role="listitem"
+      className="flex flex-col gap-1 rounded-lg border px-3 py-2.5 text-sm"
+    >
       <div className="flex flex-wrap items-center gap-x-2">
         {actor ? <PersonName {...actor} /> : "The system"}
         <time dateTime={at} className="text-xs text-muted-foreground">
@@ -125,7 +157,7 @@ function Entry({ entry }: { entry: ActivityEntry }) {
         </time>
       </div>
       <p className="break-words">{describeActivity(entry)}</p>
-      {employee && employee.code !== actor?.code && (
+      {employee && isAboutSomeoneElse(entry) && (
         <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           For
           <Link
@@ -136,6 +168,6 @@ function Entry({ entry }: { entry: ActivityEntry }) {
           </Link>
         </p>
       )}
-    </li>
+    </div>
   )
 }

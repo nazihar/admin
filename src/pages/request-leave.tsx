@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router"
+import { useNavigate, useParams, useSearchParams } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -9,14 +11,6 @@ import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -26,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   employeeLeaveQuery,
   fieldProblem,
@@ -62,18 +55,11 @@ export function RequestLeavePage() {
   })
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/leave" />}>Leave</BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>Request leave</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs
+        parents={[{ to: "/leave", label: "Leave" }]}
+        page="Request leave"
+      />
       {error || (me && !me.employee) ? (
         <LoadProblem
           error={error ?? new Refused({ error: "not_allowed" })}
@@ -82,7 +68,9 @@ export function RequestLeavePage() {
       ) : data ? (
         <LeaveForm leave={data} />
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={4} />
+        </Loading>
       )}
     </div>
   )
@@ -94,8 +82,8 @@ export function EnterLeavePage() {
   const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <RecordBreadcrumb code={code} form="Enter leave" />
+    <div className="flex flex-col gap-4">
+      <RecordBreadcrumb code={code} page="Enter leave" />
       {error || (data && !data.canCorrect) ? (
         <LoadProblem
           error={error ?? new Refused({ error: "not_allowed" })}
@@ -107,7 +95,9 @@ export function EnterLeavePage() {
           <LeaveForm leave={data} isForOther />
         </>
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={4} />
+        </Loading>
       )}
     </div>
   )

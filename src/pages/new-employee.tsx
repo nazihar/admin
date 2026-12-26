@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -23,7 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   employeesQuery,
   newEmployeeOptionsQuery,
@@ -39,7 +40,7 @@ import {
 } from "../../shared/employee-code"
 import type {
   EmployeeSummary,
-  NewEmployee,
+  NewEmployee as Values,
   NewEmployeeOptions,
 } from "../../shared/employees"
 import type { RefusalCode } from "../../shared/refusals"
@@ -55,7 +56,18 @@ const emailProblems: Partial<Record<RefusalCode, string>> = {
     "This email already has a login. Untick Give a login, then ask an admin to check it in Users.",
 }
 
+const parents = [{ to: "/employees", label: "Employees" }]
+
 export function NewEmployeePage() {
+  return (
+    <>
+      <Breadcrumbs parents={parents} page="New employee" />
+      <NewEmployee />
+    </>
+  )
+}
+
+function NewEmployee() {
   const options = useQuery(newEmployeeOptionsQuery)
   const everyone = useQuery(employeesQuery)
 
@@ -69,7 +81,12 @@ export function NewEmployeePage() {
     )
   }
   if (!options.data || !everyone.data) {
-    return <Skeleton className="h-64 max-w-3xl" aria-label="Loading" />
+    return (
+      <Loading>
+        <FormSkeleton title="Person" />
+        <FormSkeleton title="Job" fields={7} />
+      </Loading>
+    )
   }
   return <NewEmployeeForm options={options.data} everyone={everyone.data} />
 }
@@ -89,7 +106,7 @@ function NewEmployeeForm({
   const [number, setNumber] = useState(suggestedNumber)
   const [giveLogin, setGiveLogin] = useState(true)
 
-  const refused = (field: keyof NewEmployee, problem: string) =>
+  const refused = (field: keyof Values, problem: string) =>
     fieldProblem(error, field, problem)
 
   function problemWithNumber() {
@@ -118,7 +135,7 @@ function NewEmployeeForm({
         primaryMobile: text("primaryMobile"),
         joiningDate: text("joiningDate"),
         ...readJobFields(form),
-        status: text("status") as NewEmployee["status"],
+        status: text("status") as Values["status"],
         giveLogin,
       },
       { onSuccess: ({ code }) => void navigate(`/employees/${code}`) }
@@ -127,7 +144,7 @@ function NewEmployeeForm({
 
   return (
     <Form
-      className="flex max-w-3xl flex-col gap-4"
+      className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => error && reset()}
     >
@@ -242,7 +259,12 @@ function NewEmployeeForm({
         />
       </FormSection>
 
-      <FormFooter label="Add employee" error={error} isPending={isPending} />
+      <FormFooter
+        label="Add employee"
+        error={error}
+        isPending={isPending}
+        cancelTo="/employees"
+      />
     </Form>
   )
 }

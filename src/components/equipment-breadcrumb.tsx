@@ -1,13 +1,4 @@
-import { Link } from "react-router"
-
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 
 /** The way back to all equipment, through the one it belongs to. */
 export function EquipmentBreadcrumb({
@@ -18,30 +9,14 @@ export function EquipmentBreadcrumb({
   equipment?: { id: string; name: string }
 }) {
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink render={<Link to="/equipment" />}>
-            Equipment
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        {equipment && (
-          <>
-            <BreadcrumbItem>
-              <BreadcrumbLink
-                render={<Link to={`/equipment/${equipment.id}`} />}
-              >
-                {equipment.name}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-          </>
-        )}
-        <BreadcrumbItem>
-          <BreadcrumbPage>{page}</BreadcrumbPage>
-        </BreadcrumbItem>
-      </BreadcrumbList>
-    </Breadcrumb>
+    <Breadcrumbs
+      parents={[
+        { to: "/equipment", label: "Equipment" },
+        ...(equipment
+          ? [{ to: `/equipment/${equipment.id}`, label: equipment.name }]
+          : []),
+      ]}
+      page={page}
+    />
   )
 }

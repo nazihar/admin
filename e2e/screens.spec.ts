@@ -32,6 +32,13 @@ const dayName = (day: Date) =>
     `${day.toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })} ${day.getUTCDate()}\\D`
   )
 
+/** A row of a list, which is a table on a computer and cards on a phone. */
+const listRow = (page: Page, text: string | RegExp) =>
+  page
+    .locator("tr, [role=listitem]")
+    .filter({ hasText: text })
+    .filter({ visible: true })
+
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth
@@ -89,6 +96,12 @@ for (const path of [
     await page.goto(path)
     await expect(page.getByRole("button").first()).toBeVisible()
     await expect(page.getByLabel("Loading")).toHaveCount(0)
+    if (!["/sign-in", "/set-password"].includes(path)) {
+      await expect(
+        page.getByRole("navigation", { name: "breadcrumb" })
+      ).toBeVisible()
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
+    }
     await expectNoSidewaysScroll(page)
   })
 }
@@ -131,7 +144,7 @@ test("opening a person from anywhere on their row", async ({
 
   await expect(page).toHaveURL("/employees/NZ-0003")
   await expect(
-    page.getByRole("heading", { name: "Champa Testwala" })
+    page.getByRole("heading", { name: "Champa Testwala", level: 1 })
   ).toBeVisible()
 })
 
@@ -199,7 +212,7 @@ test("adding an employee", async ({ page, baseURL }, testInfo) => {
 
   await expect(page).toHaveURL(`/employees/NZ-${number}`)
   await expect(
-    page.getByRole("heading", { name: "Jamal Tryout" })
+    page.getByRole("heading", { name: "Jamal Tryout", level: 1 })
   ).toBeVisible()
   await expect(page.getByText("Esha Demo")).toBeVisible()
   await expect(page.getByText("Contract", { exact: true })).toBeVisible()
@@ -210,9 +223,7 @@ test("adding an employee", async ({ page, baseURL }, testInfo) => {
     .addCookies([{ name: "sample-person", value: "sample-6", url: baseURL }])
   await page.goto("/users")
   await page.getByLabel("Search users").fill(number)
-  await expect(
-    page.getByRole("listitem").filter({ hasText: "Jamal Tryout" })
-  ).toContainText("Invited")
+  await expect(listRow(page, "Jamal Tryout")).toContainText("Invited")
 
   // Nothing happened to this person yet, so the record can go again.
   await page.context().clearCookies({ name: "sample-person" })
@@ -818,10 +829,12 @@ test("an admin switches a login off and on, and gives a role", async ({
     .context()
     .addCookies([{ name: "sample-person", value: "sample-6", url: baseURL }])
   await page.goto("/users")
-  await expect(page.getByRole("listitem").first()).toBeVisible()
+  await expect(listRow(page, "Dipu")).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByLabel("Search users").fill(isPhone ? "babul" : "dipu")
-  await page.getByRole("group", { name: "Users" }).getByRole("link").click()
+  await listRow(page, isPhone ? "Babul" : "Dipu")
+    .getByRole("link")
+    .click()
 
   await page.getByRole("button", { name: "Switch off login" }).click()
   await expect(page.getByText("Switched off")).toBeVisible()
@@ -849,7 +862,7 @@ test("an admin switches a login off and on, and gives a role", async ({
   await expectNoSidewaysScroll(page)
 
   await page.goto("/activity")
-  await expect(page.getByText("Changed the roles: Admin").first()).toBeVisible()
+  await expect(listRow(page, "Changed the roles: Admin").first()).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Kind" }).click()
   await page.getByRole("option", { name: "Settings" }).click()
@@ -863,7 +876,7 @@ test("an admin switches a login off and on, and gives a role", async ({
   await expect(page.getByText("Changed the roles: Admin")).toHaveCount(0)
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Reset" }).click()
-  await expect(page.getByText("Changed the roles: Admin").first()).toBeVisible()
+  await expect(listRow(page, "Changed the roles: Admin").first()).toBeVisible()
   await page.getByLabel("To", { exact: true }).fill("2026-01-01")
   await expect(page.getByText("matches these filters")).toBeVisible()
 })
@@ -1002,7 +1015,7 @@ test("setting up shifts", async ({ page }, testInfo) => {
   await expect(page.getByText("Doesn't use it from")).toBeVisible()
   await page.goto(`/employees/${code}/attendance`)
   await expect(
-    page.getByText("Doesn't use the attendance device").first()
+    listRow(page, "Doesn't use the attendance device").first()
   ).toBeVisible()
 })
 
@@ -1073,10 +1086,10 @@ test("seeing one's own days, and a manager the team's", async ({
   await signInAs(5)
   await page.goto("/attendance")
   await page.getByRole("link", { name: "Team" }).click()
-  await expect(page.getByRole("link", { name: /Farid Specimen/ })).toBeVisible()
-  await expect(page.getByRole("link", { name: /Babul Example/ })).toBeHidden()
+  await expect(listRow(page, "Farid Specimen")).toBeVisible()
+  await expect(listRow(page, "Babul Example")).toHaveCount(0)
   await page.getByRole("button", { name: "Previous day" }).click()
-  const row = page.getByRole("link", { name: /Farid Specimen/ })
+  const row = listRow(page, "Farid Specimen")
   await expect(row).toContainText("9:25 am to 6:05 pm")
   await expectNoSidewaysScroll(page)
 
@@ -1197,8 +1210,7 @@ test("asking to correct a day, and the manager deciding", async ({
   if (date.slice(0, 7) !== today.slice(0, 7)) {
     await page.getByRole("button", { name: "Previous month" }).click()
   }
-  await page
-    .getByRole("link", { name: /9:00 am to 5:30 pm.*Corrected/ })
+  await listRow(page, /9:00 am to 5:30 pm.*Corrected/)
     .first()
     .click()
   await expect(page).toHaveURL(/\/requests\//)
@@ -1295,12 +1307,10 @@ test("HR corrects a day for many people", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: /^Correct \d+ people$/ }).click()
 
   await expect(page).toHaveURL(/\/attendance\/team\?date=/)
-  await expect(
-    page.getByRole("link", { name: /9:00 am to 5:30 pm.*Corrected/ })
-  ).not.toHaveCount(0)
-  await expect(page.getByRole("link", { name: /Dipu.*Corrected/ })).toHaveCount(
+  await expect(listRow(page, /9:00 am to 5:30 pm.*Corrected/)).not.toHaveCount(
     0
   )
+  await expect(listRow(page, /Dipu.*Corrected/)).toHaveCount(0)
   await expectNoSidewaysScroll(page)
 })
 
@@ -1308,7 +1318,7 @@ test("the monthly attendance report", async ({ page }) => {
   await page.goto("/attendance/team")
   await page.getByRole("link", { name: "Monthly report" }).click()
   await page.getByRole("button", { name: "Previous month" }).click()
-  await expect(page.getByRole("link", { name: /Farid Specimen/ })).toBeVisible()
+  await expect(listRow(page, "Farid Specimen")).toBeVisible()
   await expectNoSidewaysScroll(page)
   const download = page.waitForEvent("download")
   await page.getByRole("button", { name: "Export to Excel" }).click()

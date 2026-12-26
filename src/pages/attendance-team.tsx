@@ -3,29 +3,39 @@ import { useQuery } from "@tanstack/react-query"
 import { XIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 
+import { DataTable, type Column } from "@/components/data-table"
+import { PersonName } from "@/components/person"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { FacetedFilter } from "@/components/faceted-filter"
-import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
 import { StepButtons } from "@/components/step-buttons"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { attendanceTeamQuery, useIsHr } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
 import { formatDate, weekdays } from "@/lib/format"
 import { badgeTones, statuses, type Status } from "@/lib/status"
 import { cn } from "@/lib/utils"
+import type { AttendanceTeam } from "../../shared/attendance"
 import { addDays } from "../../shared/leave-days"
 import { officeToday } from "../../shared/today"
+
+const columns: Column<AttendanceTeam["people"][number]>[] = [
+  {
+    title: "Name",
+    isLink: true,
+    cell: ({ employee }) => (
+      <PersonName name={employee.fullName} code={employee.code} />
+    ),
+  },
+  { title: "Department", cell: ({ department }) => department },
+  { title: "Day", isLong: true, cell: ({ day }) => describeDay(day) },
+  {
+    title: "Status",
+    cell: ({ day }) => <StatusBadge status={statusOf(day)} />,
+  },
+]
 
 /** One day of a manager's team, or of everyone for HR. */
 export function AttendanceTeamPage() {
@@ -45,42 +55,15 @@ export function AttendanceTeamPage() {
   )
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to="/attendance" />}>
-                Attendance
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{isHr ? "Everyone" : "Your team"}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        {isHr && (
-          <div className="flex flex-wrap gap-2">
-            <Link
-              to="/attendance/report"
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              Monthly report
-            </Link>
-            <Link
-              to={`/attendance/team/correct?date=${date}`}
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              Correct this day
-            </Link>
-          </div>
-        )}
-      </div>
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs
+        parents={[{ to: "/attendance", label: "Attendance" }]}
+        page={isHr ? "Everyone" : "Your team"}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <StepButtons
           unit="day"
-          label={formatDate(date)}
+          label={`${weekdays[new Date(date).getUTCDay()].slice(0, 3)}, ${formatDate(date)}`}
           onBack={() => setDate(addDays(date, -1))}
           onForward={date < today ? () => setDate(addDays(date, 1)) : undefined}
         />
@@ -101,31 +84,47 @@ export function AttendanceTeamPage() {
             <XIcon />
           </Button>
         )}
+        {isHr && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Link
+              to="/attendance/report"
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              Monthly report
+            </Link>
+            <Link
+              to={`/attendance/team/correct?date=${date}`}
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              Correct this day
+            </Link>
+          </div>
+        )}
       </div>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
-      ) : data ? (
-        <ListCard
-          title={weekdays[new Date(date).getUTCDay()]}
-          empty={
-            people.length > 0
-              ? "Nobody has this status."
-              : "Nobody's attendance is counted on this day."
-          }
-        >
-          {shown.map(({ employee, day }) => (
+      ) : (
+        <DataTable
+          label="Attendance"
+          columns={columns}
+          rows={data && shown}
+          keyOf={({ employee }) => employee.code}
+          linkTo={({ employee }) => `/employees/${employee.code}/attendance`}
+          card={({ employee, day }) => (
             <PersonItem
-              key={employee.code}
               name={employee.fullName}
               code={employee.code}
               to={`/employees/${employee.code}/attendance`}
               description={describeDay(day)}
               badge={<StatusBadge status={statusOf(day)} />}
             />
-          ))}
-        </ListCard>
-      ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+          )}
+          empty={
+            people.length > 0
+              ? { title: "Nobody has this status" }
+              : { title: "Nobody's attendance is counted on this day" }
+          }
+        />
       )}
     </div>
   )

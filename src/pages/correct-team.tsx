@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { XIcon } from "lucide-react"
-import { Link, useNavigate, useSearchParams } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 
+import { FormSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { CorrectionFields } from "@/components/correction-fields"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { Form } from "@/components/form"
@@ -10,14 +12,6 @@ import { FormFooter } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -53,22 +47,19 @@ export function CorrectTeamPage() {
   const { data: me, refetch } = useQuery(meQuery)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/attendance/team" />}>
-              Everyone
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>Correct a day</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs
+        parents={[
+          { to: "/attendance", label: "Attendance" },
+          { to: "/attendance/team", label: "Everyone" },
+        ]}
+        page="Correct a day"
+      />
       {!me ? (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton title="Change" />
+          <ListSkeleton title="People" withAvatar rows={6} />
+        </Loading>
       ) : isHr ? (
         <TeamForm ownCode={me.employee?.code} />
       ) : (
@@ -224,7 +215,11 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
           ) : loadError ? (
             <LoadProblem error={loadError} retry={refetch} />
           ) : !data ? (
-            <Skeleton className="h-32" aria-label="Loading" />
+            <Loading>
+              {[0, 1, 2, 3, 4].map((row) => (
+                <Skeleton key={row} className="h-6" />
+              ))}
+            </Loading>
           ) : shown.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {people.length > 0

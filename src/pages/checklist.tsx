@@ -2,6 +2,8 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
+import { CardColumns } from "@/components/card-columns"
 import { ChecklistBreadcrumb } from "@/components/checklist-breadcrumb"
 import { EquipmentItems } from "@/components/equipment-items"
 import { ListCard } from "@/components/list-card"
@@ -33,7 +35,6 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
 import { checklistQuery, useChangeChecklist } from "@/lib/api"
 import {
   checklistKindLabels,
@@ -51,23 +52,25 @@ export function ChecklistPage() {
   const { data: checklist, error, refetch } = useQuery(checklistQuery(id))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <ChecklistBreadcrumb page={checklist?.employee.fullName ?? "Checklist"} />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : checklist ? (
-        <>
-          <Summary checklist={checklist} />
-          {checklist.equipment.length > 0 && (
-            <Card>
-              <CardHeader className="border-b">
-                <CardTitle>Equipment to give back</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <EquipmentItems equipment={checklist.equipment} canOpen />
-              </CardContent>
-            </Card>
-          )}
+        <CardColumns>
+          <div className="flex min-w-0 flex-col gap-4">
+            <Summary checklist={checklist} />
+            {checklist.equipment.length > 0 && (
+              <Card>
+                <CardHeader className="border-b">
+                  <CardTitle>Equipment to give back</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <EquipmentItems equipment={checklist.equipment} canOpen />
+                </CardContent>
+              </Card>
+            )}
+          </div>
           <ListCard
             title="Tasks"
             empty="No tasks."
@@ -92,9 +95,12 @@ export function ChecklistPage() {
               />
             ))}
           </ListCard>
-        </>
+        </CardColumns>
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+          <DetailsSkeleton rows={2} />
+          <ListSkeleton title="Tasks" rows={5} />
+        </Loading>
       )}
     </div>
   )
