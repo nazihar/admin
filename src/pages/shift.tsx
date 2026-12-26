@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link, useParams } from "react-router"
+import { Link, Outlet, useParams } from "react-router"
 
 import { Modal } from "@/components/modal"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
@@ -31,7 +31,11 @@ export function ShiftPage() {
   const shift = data?.shifts.find((shift) => shift.id === id)
 
   return (
-    <Modal title={shift?.name ?? "Shift"} parent="/settings/attendance">
+    <Modal
+      title={shift?.name ?? "Shift"}
+      parent="/settings/attendance"
+      isDetails
+    >
       {shift ? (
         <ShiftDetails shift={shift} isUsual={shift.id === data?.usualShiftId} />
       ) : error || data ? (
@@ -45,6 +49,7 @@ export function ShiftPage() {
           <DetailsSkeleton title="Working hours" rows={2} />
         </Loading>
       )}
+      <Outlet />
     </Modal>
   )
 }
