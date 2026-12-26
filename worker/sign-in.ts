@@ -28,7 +28,7 @@ const hour = 60 * 60
  */
 const longestSession = {
   admin: 24 * hour,
-  hr: 24 * hour,
+  hr: 7 * 24 * hour,
   everyone: 30 * 24 * hour,
 }
 
