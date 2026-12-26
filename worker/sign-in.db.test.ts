@@ -220,7 +220,7 @@ it("asks admins for a longer password and a new sign-in after 24 hours", async (
   expect((await send("/me", undefined, colleague)).status).toBe(200)
 })
 
-it("keeps employees signed in for 30 days, and HR for 24 hours", async () => {
+it("keeps employees signed in for 30 days, and HR for 7", async () => {
   const status = async (cookie: string, days: number) => {
     const then = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
     for (const session of sessions.values()) session.signedInAt = then
@@ -232,8 +232,8 @@ it("keeps employees signed in for 30 days, and HR for 24 hours", async () => {
 
   await send("/sign-in/code", { email: emailOf(1) })
   const { cookie: hr } = await setPassword(1)
-  expect(await status(hr, 23 / 24)).toBe(200)
-  expect(await status(hr, 25 / 24)).toBe(401)
+  expect(await status(hr, 6)).toBe(200)
+  expect(await status(hr, 8)).toBe(401)
 })
 
 it("moves a login to a new address, which needs its own code", async () => {
