@@ -14,6 +14,7 @@ import { Link, Navigate, Outlet, useLocation } from "react-router"
 
 import { BreadcrumbPlace } from "@/components/breadcrumbs"
 import { LoadProblem } from "@/components/load-problem"
+import { LogoMark } from "@/components/logo"
 import { TopActions } from "@/components/top-actions"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -32,6 +33,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { meQuery, Refused } from "@/lib/api"
+import { appName } from "../../shared/brand"
 import type { Me } from "../../shared/employees"
 
 /** The pages of the menu, in groups. Most people see only the first. */
@@ -83,8 +85,9 @@ function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
 
   return (
     <Sidebar>
-      <SidebarHeader className="px-4 py-3 text-sm font-medium">
-        Admin
+      <SidebarHeader className="flex-row items-center px-4 py-3 text-sm font-medium">
+        <LogoMark className="h-6 shrink-0" />
+        {appName}
       </SidebarHeader>
       <SidebarContent>
         {groups.map((group) => (

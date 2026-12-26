@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { FieldError, FieldGroup } from "@/components/ui/field"
+import { Logo } from "@/components/logo"
 import { Refused } from "@/lib/api"
 import type { RefusalCode } from "../../shared/refusals"
 
@@ -44,7 +45,8 @@ export function SignInCard({
       "This didn't work. Check your connection, then try again.")
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
+    <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-4">
+      <Logo className="h-28 w-auto dark:brightness-0 dark:invert" />
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>{title}</CardTitle>

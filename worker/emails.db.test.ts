@@ -382,7 +382,7 @@ describe("warnings for admins", () => {
 describe("sending", () => {
   const settings = {
     key: "made-up",
-    from: "Admin <admin@office.test>",
+    from: "Nazihar Group <admin@office.test>",
     site: "https://office.test/",
   }
   const answers = vi.fn<(body: { to: string }) => number>()

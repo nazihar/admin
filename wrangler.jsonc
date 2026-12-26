@@ -23,7 +23,7 @@
     "APP_ENV": "test",
     "AUTH_ORIGIN": "http://localhost:5173",
     "SITE_ADDRESS": "https://admin-test.licence-7e7.workers.dev",
-    "EMAIL_FROM": "Admin test site <no-reply@naziharitsolution.com>",
+    "EMAIL_FROM": "Nazihar Group test site <no-reply@naziharitsolution.com>",
   },
   "env": {
     "production": {
@@ -35,7 +35,7 @@
         "APP_ENV": "production",
         "AUTH_ORIGIN": "https://admin.naziharitsolution.com",
         "SITE_ADDRESS": "https://admin.naziharitsolution.com",
-        "EMAIL_FROM": "Admin <no-reply@naziharitsolution.com>",
+        "EMAIL_FROM": "Nazihar Group <no-reply@naziharitsolution.com>",
       },
       "durable_objects": {
         "bindings": [{ "name": "DEVICE_INBOX", "class_name": "DeviceInbox" }],
