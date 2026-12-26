@@ -94,6 +94,7 @@ for (const path of [
   "/settings/checklists/new/leaving",
   "/leave",
   "/leave/new",
+  "/leave/holidays",
   "/leave/team",
   "/leave/team/calendar",
   "/away",
@@ -566,7 +567,7 @@ test("a custom field appears on the record", async ({ page }, testInfo) => {
   await expect(page.getByText("Large", { exact: true })).toBeVisible()
 })
 
-test("setting up leave", async ({ page }, testInfo) => {
+test("setting up leave", async ({ page, baseURL }, testInfo) => {
   const isPhone = testInfo.project.name === "phone"
   const name = isPhone ? "Study leave" : "Travel leave"
   await openSettings(page, "Leave")
@@ -594,6 +595,29 @@ test("setting up leave", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Add holiday" }).click()
   await expect(page).toHaveURL("/settings/leave")
   await expect(listRow(page, `2 March ${year}`)).toBeVisible()
+
+  // Everyone sees both days as one holiday.
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-3", url: baseURL }])
+  await page.goto("/leave")
+  await page.getByRole("link", { name: "Holidays" }).click()
+  await page.getByRole("combobox", { name: "Year" }).click()
+  await page.getByRole("option", { name: String(year) }).click()
+  await expect(listRow(page, "Sample feast")).toContainText(
+    `1 to 2 March ${year}`
+  )
+  await expect(page.getByRole("status")).toHaveText("2 days")
+  await expect(page.getByRole("link", { name: "Change holidays" })).toHaveCount(
+    0
+  )
+  await expectNoSidewaysScroll(page)
+
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-1", url: baseURL }])
+  await page.goto("/leave/holidays")
+  await page.getByRole("link", { name: "Change holidays" }).click()
   await page
     .getByRole("button", { name: `Remove Sample feast, 1 March ${year}` })
     .click()

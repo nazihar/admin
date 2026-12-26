@@ -46,7 +46,11 @@ import type {
   LeaveBalanceSheet,
   LeaveImportResult,
 } from "../../shared/leave-import"
-import type { LeaveSettings, LeaveType } from "../../shared/leave-settings"
+import type {
+  Holiday,
+  LeaveSettings,
+  LeaveType,
+} from "../../shared/leave-settings"
 import type {
   EquipmentDetails,
   EquipmentSummary,
@@ -484,6 +488,11 @@ export const leaveMonthQuery = (month: string) =>
     queryKey: ["leave", "month", month],
     queryFn: () => request<LeaveMonth>(`/leave-calendar?month=${month}`),
   })
+
+export const holidaysQuery = queryOptions({
+  queryKey: ["leave", "holidays"],
+  queryFn: () => request<Holiday[]>("/holidays"),
+})
 
 export const getBalanceSheet = () =>
   request<LeaveBalanceSheet>("/leave-balances")

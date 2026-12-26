@@ -2,7 +2,11 @@ import { asc, eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { activityLog, holidays, leaveTypes, officeSettings } from "../db/schema"
-import { leaveGrants, type LeaveSettings } from "../shared/leave-settings"
+import {
+  leaveGrants,
+  type Holiday,
+  type LeaveSettings,
+} from "../shared/leave-settings"
 import { officeToday } from "../shared/today"
 import { requireHr, type Actor } from "./actor"
 import type { Database } from "./database"
@@ -65,6 +69,10 @@ function requireNumbers(
   if (wrong.length > 0) throw new Refusal("invalid", wrong)
 }
 
+/** Oldest first. */
+export const getHolidays = (db: Database): Promise<Holiday[]> =>
+  db.select().from(holidays).orderBy(asc(holidays.date))
+
 export async function getLeaveSettings(db: Database): Promise<LeaveSettings> {
   const types = await db
     .select({
@@ -84,7 +92,7 @@ export async function getLeaveSettings(db: Database): Promise<LeaveSettings> {
   const [office] = await db.select().from(officeSettings)
   return {
     types,
-    holidays: await db.select().from(holidays).orderBy(asc(holidays.date)),
+    holidays: await getHolidays(db),
     weekend: office.weekend,
     startsOn: office.leaveStartsOn,
   }

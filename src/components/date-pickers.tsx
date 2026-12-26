@@ -146,15 +146,59 @@ export function MonthPicker({
   )
 }
 
-/** Goes one day or month back or forward, around the way to choose one. */
+/** Any year from the first to the last. */
+export function YearPicker({
+  year,
+  first,
+  last,
+  onChange,
+}: {
+  year: number
+  first: number
+  last: number
+  onChange: (year: number) => void
+}) {
+  const years = Array.from({ length: last - first + 1 }, (_, index) =>
+    String(last - index)
+  )
+
+  return (
+    <StepButtons
+      unit="year"
+      onBack={year > first ? () => onChange(year - 1) : undefined}
+      onForward={year < last ? () => onChange(year + 1) : undefined}
+    >
+      <Select
+        value={String(year)}
+        onValueChange={(chosen) => chosen && onChange(Number(chosen))}
+      >
+        <SelectTrigger aria-label="Year">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {years.map((one) => (
+              <SelectItem key={one} value={one}>
+                {one}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </StepButtons>
+  )
+}
+
+/** Goes one day, month or year back or forward, around the way to choose one. */
 function StepButtons({
   unit,
   onBack,
   onForward,
   children,
 }: {
-  unit: "day" | "month"
-  onBack: () => void
+  unit: "day" | "month" | "year"
+  /** Left out when there is nothing earlier to see. */
+  onBack?: () => void
   /** Left out when there is nothing later to see. */
   onForward?: () => void
   children: ReactNode
@@ -165,6 +209,7 @@ function StepButtons({
         variant="outline"
         size="icon"
         aria-label={`Previous ${unit}`}
+        disabled={!onBack}
         onClick={onBack}
       >
         <ChevronLeftIcon />

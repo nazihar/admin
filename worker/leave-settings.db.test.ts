@@ -181,6 +181,20 @@ it("saves a holiday of several days as one row for each day", async () => {
   expect((await settings()).holidays).toHaveLength(2)
 })
 
+it("shows the holidays to everyone who can sign in", async () => {
+  for (const person of [hr, ...others]) {
+    expect(await send(person, "GET", "/holidays")).toEqual({
+      status: 200,
+      body: [
+        { date: "2027-02-27", name: "Sample feast" },
+        { date: "2027-03-01", name: "Sample feast" },
+      ],
+    })
+  }
+  const signedOut = await app.request("/api/holidays", {}, { APP_ENV: "test" })
+  expect(signedOut.status).toBe(401)
+})
+
 it("changes the weekend, but keeps at least one working day", async () => {
   const change = (body: unknown) => send(hr, "PATCH", "/working-week", body)
   expect((await change({ weekend: [5, 5] })).status).toBe(204)
