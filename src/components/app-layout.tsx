@@ -22,7 +22,6 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -36,11 +35,12 @@ import { meQuery, Refused } from "@/lib/api"
 import { appName } from "../../shared/brand"
 import type { Me } from "../../shared/employees"
 
-/** The pages of the menu, in groups. Most people see only the first. */
+/** The pages of the menu. Each link shows only to those it is for. */
 function menuFor({ roles, employee }: Me) {
   const isHr = roles.includes("hr")
-  const everyone = [
+  return [
     { to: "/", label: "Home", icon: HouseIcon },
+    { to: "/requests", label: "Requests", icon: InboxIcon },
     {
       to: "/employees",
       label: isHr ? "Employees" : "Directory",
@@ -48,20 +48,14 @@ function menuFor({ roles, employee }: Me) {
     },
     employee && { to: "/leave", label: "Leave", icon: CalendarDaysIcon },
     employee && { to: "/attendance", label: "Attendance", icon: ClockIcon },
-    { to: "/requests", label: "Requests", icon: InboxIcon },
-  ].filter((link) => link !== null)
-  const hr = [
-    { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
-    { to: "/equipment", label: "Equipment", icon: LaptopIcon },
-  ]
-  const settings = [{ to: "/settings", label: "Settings", icon: SettingsIcon }]
-  return [
-    { label: null, links: everyone },
-    ...(isHr ? [{ label: "HR", links: hr }] : []),
-    ...(isHr || roles.includes("admin")
-      ? [{ label: "System", links: settings }]
-      : []),
-  ]
+    isHr && { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
+    isHr && { to: "/equipment", label: "Equipment", icon: LaptopIcon },
+    (isHr || roles.includes("admin")) && {
+      to: "/settings",
+      label: "Settings",
+      icon: SettingsIcon,
+    },
+  ].filter((link) => !!link)
 }
 
 /** These are parts of the settings with an address of their own. */
@@ -70,15 +64,15 @@ const inSettings = ["/users", "/activity", "/usage"]
 const isWithin = (pathname: string, to: string) =>
   pathname === to || pathname.startsWith(`${to}/`)
 
-function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
+function AppMenu({ links }: { links: ReturnType<typeof menuFor> }) {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
   const shown = inSettings.some((to) => isWithin(pathname, to))
     ? "/settings"
     : pathname
   // A page that is not in the menu belongs to the link its address starts with.
-  const openLink = groups
-    .flatMap(({ links }) => links.map(({ to }) => to))
+  const openLink = links
+    .map(({ to }) => to)
     .filter((to) => isWithin(shown, to))
     .sort((one, other) => other.length - one.length)
     .at(0)
@@ -90,30 +84,25 @@ function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
         {appName}
       </SidebarHeader>
       <SidebarContent>
-        {groups.map((group) => (
-          <SidebarGroup key={group.links[0].to}>
-            {group.label && (
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-            )}
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.links.map(({ to, label, icon: Icon }) => (
-                  <SidebarMenuItem key={to}>
-                    <SidebarMenuButton
-                      isActive={to === openLink}
-                      render={
-                        <Link to={to} onClick={() => setOpenMobile(false)} />
-                      }
-                    >
-                      <Icon />
-                      <span>{label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {links.map(({ to, label, icon: Icon }) => (
+                <SidebarMenuItem key={to}>
+                  <SidebarMenuButton
+                    isActive={to === openLink}
+                    render={
+                      <Link to={to} onClick={() => setOpenMobile(false)} />
+                    }
+                  >
+                    <Icon />
+                    <span>{label}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
     </Sidebar>
   )
@@ -132,7 +121,7 @@ export function AppLayout() {
 
   return (
     <SidebarProvider>
-      <AppMenu groups={menuFor(me)} />
+      <AppMenu links={menuFor(me)} />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3 print:hidden">
           <SidebarTrigger />

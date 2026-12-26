@@ -1721,9 +1721,10 @@ test("asking for leave from the home page, also for an absent day", async ({
   page,
   baseURL,
 }) => {
+  // Nobody changes this person's photo, which is on every page, meanwhile.
   await page
     .context()
-    .addCookies([{ name: "sample-person", value: "sample-2", url: baseURL }])
+    .addCookies([{ name: "sample-person", value: "sample-5", url: baseURL }])
   await page.goto("/")
   const leave = page.getByRole("group", { name: "Your leave" })
   await expect(leave).toContainText("Casual leave")
