@@ -1,17 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "react-router"
 
-import { DetailsSkeleton, Loading } from "@/components/skeletons"
-import { CardColumns } from "@/components/card-columns"
+import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { RowCard } from "@/components/row-card"
+import { Loading } from "@/components/skeletons"
+import { TableCard } from "@/components/table-card"
 import { employeeLeaveQuery } from "@/lib/api"
 import { formatDate, formatDays, formatLeave } from "@/lib/format"
 import { leaveEntryLabels } from "@/lib/labels"
@@ -23,87 +16,129 @@ export function LeaveBalances({ code }: { code: string }) {
 
   if (error) return <LoadProblem error={error} retry={refetch} />
   if (!data) return <BalancesSkeleton />
-  return (
-    <CardColumns>
-      {data.balances.map((balance) => (
-        <BalanceCard key={balance.type.id} {...balance} />
-      ))}
-    </CardColumns>
-  )
+  return <Tables balances={data.balances} />
 }
 
 export function BalancesSkeleton() {
   return (
-    <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
-      {[0, 1, 2, 3].map((index) => (
-        <DetailsSkeleton key={index} />
-      ))}
+    <Loading>
+      <Tables balances={undefined} />
     </Loading>
   )
 }
 
-function BalanceCard({ type, left, waiting, entries }: LeaveBalance) {
-  return (
-    <Card role="group" aria-label={type.name}>
-      <CardHeader className="border-b">
-        <CardTitle>{type.name}</CardTitle>
-        <CardDescription>
-          {left === null
-            ? "HR decides the number of days"
-            : type.grant === "earned"
-              ? "Unused days carry over"
-              : "For this calendar year"}
-          {waiting > 0 && `, ${formatDays(waiting)} waiting for an answer`}
-        </CardDescription>
-        {left !== null && (
-          <CardAction className="font-medium">
-            {formatDays(left)} left
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent>
-        {entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-3 text-sm">
-            {entries.map((entry) => (
-              <Entry key={entry.id} {...entry} />
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
+const rulesOf = ({ type, left }: LeaveBalance) =>
+  left === null
+    ? "HR decides the number of days"
+    : type.grant === "earned"
+      ? "Unused days carry over"
+      : "For this calendar year"
 
-function Entry({ kind, days, note, date, leave }: LeaveEntry) {
+const waitingOf = ({ waiting }: LeaveBalance) =>
+  waiting > 0 && formatDays(waiting)
+
+const balanceColumns: Column<LeaveBalance>[] = [
+  {
+    title: "Leave type",
+    cell: ({ type }) => <span className="font-medium">{type.name}</span>,
+  },
+  {
+    title: "Days left",
+    cell: ({ left }) => left !== null && formatDays(left),
+  },
+  { title: "Waiting for an answer", cell: waitingOf },
+  { title: "How it works", isLong: true, cell: rulesOf },
+]
+
+type HistoryRow = LeaveEntry & { typeName: string }
+
+const daysOf = ({ days }: LeaveEntry) => (days > 0 ? `+${days}` : days)
+const datesOf = ({ leave, date }: LeaveEntry) =>
+  leave ? formatLeave({ ...leave, halfDay: null }) : formatDate(date)
+const linkOf = ({ leave }: LeaveEntry) =>
+  leave && `/requests/${leave.requestId}`
+const firstDayOf = ({ leave, date }: LeaveEntry) => leave?.startsOn ?? date
+
+const historyColumns: Column<HistoryRow>[] = [
+  {
+    title: "What happened",
+    isLink: true,
+    cell: ({ kind }) => leaveEntryLabels[kind],
+  },
+  { title: "Leave type", cell: ({ typeName }) => typeName },
+  { title: "Date", cell: datesOf },
+  { title: "Note", isLong: true, cell: ({ note }) => note },
+  { title: "Days", isNumber: true, cell: daysOf },
+]
+
+function Tables({ balances }: { balances: LeaveBalance[] | undefined }) {
+  const history = balances
+    ?.flatMap(({ type, entries }) =>
+      entries.map((entry) => ({ ...entry, typeName: type.name }))
+    )
+    .sort((one, other) => firstDayOf(other).localeCompare(firstDayOf(one)))
+
   return (
-    <li className="flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        <p>
-          {leave ? (
-            <Link
-              to={`/requests/${leave.requestId}`}
-              className="underline underline-offset-4"
-            >
-              {leaveEntryLabels[kind]}
-            </Link>
-          ) : (
-            leaveEntryLabels[kind]
-          )}
-        </p>
-        <p className="text-xs break-words text-muted-foreground">
-          {[
-            leave ? formatLeave({ ...leave, halfDay: null }) : formatDate(date),
-            note,
-          ]
-            .filter(Boolean)
-            .join(", ")}
-        </p>
-      </div>
-      <span className="shrink-0 tabular-nums">
-        {days > 0 ? `+${days}` : days}
-      </span>
-    </li>
+    <>
+      <TableCard
+        title="Balances"
+        empty="No leave types yet."
+        columns={balanceColumns}
+        rows={balances}
+        keyOf={({ type }) => type.id}
+        linkTo={() => null}
+        card={(balance) => (
+          <RowCard
+            title={balance.type.name}
+            description={
+              <>
+                {rulesOf(balance)}
+                {balance.waiting > 0 && (
+                  <>
+                    <br />
+                    {waitingOf(balance)} waiting for an answer
+                  </>
+                )}
+              </>
+            }
+            badge={
+              balance.left !== null && (
+                <span className="text-sm font-medium">
+                  {formatDays(balance.left)}
+                </span>
+              )
+            }
+          />
+        )}
+      />
+      <TableCard
+        title="History"
+        empty="Nothing yet."
+        columns={historyColumns}
+        rows={history}
+        keyOf={({ id }) => id}
+        linkTo={linkOf}
+        card={(entry) => (
+          <RowCard
+            to={linkOf(entry)}
+            title={leaveEntryLabels[entry.kind]}
+            description={
+              <>
+                {entry.typeName}, {datesOf(entry)}
+                {entry.note && (
+                  <>
+                    <br />
+                    {entry.note}
+                  </>
+                )}
+              </>
+            }
+            badge={
+              <span className="text-sm tabular-nums">{daysOf(entry)}</span>
+            }
+          />
+        )}
+      />
+    </>
   )
 }

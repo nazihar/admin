@@ -36,6 +36,22 @@ const rowsLoading = 6
 
 const usualSizes = { cards: "md:hidden", table: "hidden md:block" }
 const wideSizes = { cards: "@4xl:hidden", table: "hidden @4xl:block" }
+/** Fills the card, whose edge is the edge of the table then. */
+const cardSizes = {
+  cards: "@2xl:hidden",
+  table:
+    "hidden @2xl:block -m-(--card-spacing) rounded-none border-0 [&_:is(th,td):first-child]:pl-(--card-spacing) [&_:is(th,td):last-child]:pr-(--card-spacing)",
+}
+
+type Fit = {
+  /** Has buttons at the end, so it stays cards until they all fit. */
+  isWide?: boolean
+  /** Stands in a TableCard. */
+  isInCard?: boolean
+}
+
+const sizesFor = ({ isWide, isInCard }: Fit) =>
+  isInCard ? cardSizes : isWide ? wideSizes : usualSizes
 
 /**
  * A list that is a table on a computer and short cards on a phone. Without
@@ -49,7 +65,8 @@ export function DataTable<T>({
   linkTo,
   card,
   empty,
-  isWide = false,
+  isWide,
+  isInCard,
 }: {
   label: string
   columns: Column<T>[]
@@ -60,11 +77,12 @@ export function DataTable<T>({
   /** The row on a phone. It is a list item. */
   card: (row: T) => ReactNode
   empty: { title: string; help?: string }
-  /** Has buttons at the end, so it stays cards until they all fit. */
-  isWide?: boolean
-}) {
-  const sizes = isWide ? wideSizes : usualSizes
+} & Fit) {
+  const sizes = sizesFor({ isWide, isInCard })
   if (rows?.length === 0) {
+    if (isInCard) {
+      return <p className="text-sm text-muted-foreground">{empty.title}</p>
+    }
     return (
       <Empty>
         <EmptyHeader>
@@ -75,7 +93,8 @@ export function DataTable<T>({
     )
   }
 
-  if (!rows) return <TableSkeleton columns={columns} isWide={isWide} />
+  if (!rows)
+    return <TableSkeleton columns={columns} {...{ isWide, isInCard }} />
 
   return (
     <>
@@ -131,12 +150,11 @@ const shapeOf = ({ isLink, isNumber }: Title) =>
 /** The table while it loads, with its real titles. */
 export function TableSkeleton({
   columns,
-  isWide = false,
+  ...fit
 }: {
   columns: Title[]
-  isWide?: boolean
-}) {
-  const sizes = isWide ? wideSizes : usualSizes
+} & Fit) {
+  const sizes = sizesFor(fit)
   const rows = Array.from({ length: rowsLoading }, (_, index) => index)
 
   return (

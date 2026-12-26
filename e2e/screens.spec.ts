@@ -545,7 +545,7 @@ test("a custom field appears on the record", async ({ page }, testInfo) => {
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Add custom field" }).click()
   await expect(page).toHaveURL("/settings/fields")
-  await expect(page.getByRole("link", { name })).toContainText("HR only")
+  await expect(listRow(page, name)).toContainText("HR only")
 
   await page.goto(record)
   await page.getByRole("link", { name: "Edit: More details" }).click()
@@ -561,7 +561,7 @@ test("setting up leave", async ({ page }, testInfo) => {
   const isPhone = testInfo.project.name === "phone"
   const name = isPhone ? "Study leave" : "Travel leave"
   await openSettings(page, "Leave")
-  await expect(page.getByText("14 days each calendar year")).toBeVisible()
+  await expect(listRow(page, "14 days each calendar year")).toBeVisible()
 
   await page.getByRole("link", { name: "Add type" }).click()
   await page.getByLabel("Name", { exact: true }).fill(name)
@@ -574,7 +574,7 @@ test("setting up leave", async ({ page }, testInfo) => {
   await page.getByRole("link", { name }).click()
   await page.getByRole("checkbox", { name: "In use" }).click()
   await page.getByRole("button", { name: "Save changes" }).click()
-  await expect(page.getByRole("link", { name })).toContainText("Off")
+  await expect(listRow(page, name)).toContainText("Off")
 
   const year = new Date().getFullYear() + (isPhone ? 1 : 2)
   await page.getByRole("link", { name: "Add holiday" }).click()
@@ -584,11 +584,11 @@ test("setting up leave", async ({ page }, testInfo) => {
   await page.getByLabel("Last day").fill(`${year}-03-02`)
   await page.getByRole("button", { name: "Add holiday" }).click()
   await expect(page).toHaveURL("/settings/leave")
-  await expect(page.getByText(`2 March ${year}`)).toBeVisible()
+  await expect(listRow(page, `2 March ${year}`)).toBeVisible()
   await page
     .getByRole("button", { name: `Remove Sample feast, 1 March ${year}` })
     .click()
-  await expect(page.getByText(`1 March ${year}`)).toHaveCount(0)
+  await expect(listRow(page, `1 March ${year}`)).toHaveCount(0)
   await expectNoSidewaysScroll(page)
 })
 
@@ -602,7 +602,9 @@ test("correcting a leave balance", async ({ page, baseURL }, testInfo) => {
   await page.getByLabel("Days left should be").fill("7.5")
   await page.getByLabel("Reason").fill("Balance from before this tool")
   await page.getByRole("button", { name: "Save balance" }).click()
-  await expect(page.getByText("7.5 days left")).toBeVisible()
+  await expect(
+    listRow(page, "Annual leave").filter({ hasText: "7.5 days" })
+  ).toBeVisible()
   await expectNoSidewaysScroll(page)
 
   await page
@@ -611,8 +613,12 @@ test("correcting a leave balance", async ({ page, baseURL }, testInfo) => {
       { name: "sample-person", value: `sample-${number}`, url: baseURL },
     ])
   await page.goto("/leave")
-  await expect(page.getByText("7.5 days left")).toBeVisible()
-  await expect(page.getByText(/Balance from before this tool/)).toBeVisible()
+  await expect(
+    listRow(page, "Annual leave").filter({ hasText: "7.5 days" })
+  ).toBeVisible()
+  await expect(
+    listRow(page, "Balance from before this tool").first()
+  ).toBeVisible()
   await expect(page.getByRole("link", { name: /Correct/ })).toHaveCount(0)
 })
 
@@ -996,7 +1002,7 @@ test("importing leave balances from Excel", async ({ page }, testInfo) => {
   await expect(page).toHaveURL("/settings/leave")
 
   await page.goto(`/employees/${number}/leave`)
-  await expect(page.getByText("Balance from Excel")).toBeVisible()
+  await expect(listRow(page, "Balance from Excel").first()).toBeVisible()
   await expectNoSidewaysScroll(page)
 })
 
@@ -1493,12 +1499,12 @@ test("changing the usual tasks for joining and leaving", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Add task" }).click()
 
-  const task = page.getByRole("link", { name: new RegExp(title) })
+  const task = listRow(page, title)
   await expect(task).toContainText("2 days before the last day")
   await expect(task).toContainText("Farid Specimen")
   await expectNoSidewaysScroll(page)
 
-  await task.click()
+  await task.getByRole("link").click()
   await page.getByRole("checkbox", { name: "In use" }).click()
   await page.getByRole("button", { name: "Save changes" }).click()
   await expect(task).toContainText("Off")
@@ -1599,7 +1605,7 @@ test("giving equipment to someone and taking it back", async ({
   await page.getByLabel("Note").fill("In good order")
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Take back" }).click()
-  await expect(page.getByText("In good order")).toBeVisible()
+  await expect(listRow(page, "In good order")).toBeVisible()
 
   await page.getByRole("link", { name: "Edit" }).click()
   await page.getByRole("checkbox", { name: "In use" }).click()

@@ -2,12 +2,13 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
 import { PageHeader } from "@/components/page-header"
-import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
-import { CardColumns } from "@/components/card-columns"
-import { ListCard } from "@/components/list-card"
+import { DetailsSkeleton, Loading } from "@/components/skeletons"
+import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
+import { PersonName } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
+import { TableCard } from "@/components/table-card"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { equipmentQuery } from "@/lib/api"
@@ -33,41 +34,68 @@ export function EquipmentPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : equipment ? (
-        <CardColumns>
+        <>
           <Details equipment={equipment} />
-          <ListCard title="Who had it" empty="Nobody has had it yet.">
-            {equipment.history.map(
-              ({ id, person, givenOn, returnedOn, note }) => (
-                <PersonItem
-                  key={id}
-                  name={person.fullName}
-                  code={person.code}
-                  to={`/employees/${person.code}`}
-                  description={
-                    <>
-                      {returnedOn
-                        ? `${formatDate(givenOn)} to ${formatDate(returnedOn)}`
-                        : `Since ${formatDate(givenOn)}`}
-                      {note && (
-                        <>
-                          <br />
-                          {note}
-                        </>
-                      )}
-                    </>
-                  }
-                />
-              )
-            )}
-          </ListCard>
-        </CardColumns>
+          <PastHolders history={equipment.history} />
+        </>
       ) : (
-        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
+        <Loading>
           <DetailsSkeleton title="Details" rows={3} />
-          <ListSkeleton title="Who had it" withAvatar />
+          <PastHolders history={undefined} />
         </Loading>
       )}
     </div>
+  )
+}
+
+type Holding = EquipmentDetails["history"][number]
+
+const holdingColumns: Column<Holding>[] = [
+  {
+    title: "Employee",
+    isLink: true,
+    cell: ({ person }) => (
+      <PersonName name={person.fullName} code={person.code} />
+    ),
+  },
+  { title: "From", cell: ({ givenOn }) => formatDate(givenOn) },
+  {
+    title: "Until",
+    cell: ({ returnedOn }) => (returnedOn ? formatDate(returnedOn) : "Now"),
+  },
+  { title: "Note", isLong: true, cell: ({ note }) => note },
+]
+
+function PastHolders({ history }: { history: Holding[] | undefined }) {
+  return (
+    <TableCard
+      title="Who had it"
+      empty="Nobody has had it yet."
+      columns={holdingColumns}
+      rows={history}
+      keyOf={({ id }) => id}
+      linkTo={({ person }) => `/employees/${person.code}`}
+      card={({ person, givenOn, returnedOn, note }) => (
+        <PersonItem
+          name={person.fullName}
+          code={person.code}
+          to={`/employees/${person.code}`}
+          description={
+            <>
+              {returnedOn
+                ? `${formatDate(givenOn)} to ${formatDate(returnedOn)}`
+                : `Since ${formatDate(givenOn)}`}
+              {note && (
+                <>
+                  <br />
+                  {note}
+                </>
+              )}
+            </>
+          }
+        />
+      )}
+    />
   )
 }
 
