@@ -2,8 +2,8 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
-import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
+import { PageHeader } from "@/components/page-header"
+import { ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
 import { EquipmentItems } from "@/components/equipment-items"
 import { ListCard } from "@/components/list-card"
@@ -11,15 +11,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -47,62 +39,39 @@ import { cn } from "@/lib/utils"
 import type { Checklist, ChecklistTask } from "../../shared/checklists"
 import { officeToday } from "../../shared/today"
 
+const parents = [{ to: "/checklists", label: "Checklists" }]
+
 export function ChecklistPage() {
   const { id = "" } = useParams()
   const { data: checklist, error, refetch } = useQuery(checklistQuery(id))
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs
-        parents={[{ to: "/checklists", label: "Checklists" }]}
-        page={checklist?.employee.fullName ?? "Checklist"}
-      />
+      {checklist && !error ? (
+        <ChecklistHeader checklist={checklist} />
+      ) : (
+        <PageHeader parents={parents} page="Checklist" isLoading={!error} />
+      )}
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : checklist ? (
-        <CardColumns>
-          <div className="flex min-w-0 flex-col gap-4">
-            <Summary checklist={checklist} />
-            {checklist.equipment.length > 0 && (
-              <Card>
-                <CardHeader className="border-b">
-                  <CardTitle>Equipment to give back</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <EquipmentItems equipment={checklist.equipment} canOpen />
-                </CardContent>
-              </Card>
-            )}
-          </div>
-          <ListCard
-            title="Tasks"
-            empty="No tasks."
-            action={
-              !checklist.isCancelled && (
-                <Link
-                  to={`/checklists/${id}/tasks/new`}
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "sm" })
-                  )}
-                >
-                  Add task
-                </Link>
-              )
-            }
-          >
-            {checklist.tasks.map((task) => (
-              <TaskItem
-                key={task.id}
-                checklistId={id}
-                task={task}
-                isCancelled={checklist.isCancelled}
-              />
-            ))}
-          </ListCard>
-        </CardColumns>
+        checklist.equipment.length > 0 ? (
+          <CardColumns>
+            <Card>
+              <CardHeader className="border-b">
+                <CardTitle>Equipment to give back</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <EquipmentItems equipment={checklist.equipment} canOpen />
+              </CardContent>
+            </Card>
+            <Tasks checklist={checklist} />
+          </CardColumns>
+        ) : (
+          <Tasks checklist={checklist} />
+        )
       ) : (
-        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
-          <DetailsSkeleton rows={2} />
+        <Loading>
           <ListSkeleton title="Tasks" rows={5} />
         </Loading>
       )}
@@ -110,43 +79,76 @@ export function ChecklistPage() {
   )
 }
 
-function Summary({ checklist }: { checklist: Checklist }) {
+function Tasks({ checklist }: { checklist: Checklist }) {
+  return (
+    <ListCard
+      title="Tasks"
+      empty="No tasks."
+      action={
+        !checklist.isCancelled && (
+          <Link
+            to={`/checklists/${checklist.id}/tasks/new`}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            Add task
+          </Link>
+        )
+      }
+    >
+      {checklist.tasks.map((task) => (
+        <TaskItem
+          key={task.id}
+          checklistId={checklist.id}
+          task={task}
+          isCancelled={checklist.isCancelled}
+        />
+      ))}
+    </ListCard>
+  )
+}
+
+function ChecklistHeader({ checklist }: { checklist: Checklist }) {
   const { id, employee, kind, date, done, total, isCancelled } = checklist
   const { mutate, error, isPending } = useChangeChecklist(id)
   const [isCancelling, setIsCancelling] = useState(false)
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <CardTitle>
-          <Link to={`/employees/${employee.code}`} className="hover:underline">
-            <PersonName name={employee.fullName} code={employee.code} />
-          </Link>
-        </CardTitle>
-        <CardDescription>
-          {checklistKindLabels[kind]}, {formatDate(date)}
-        </CardDescription>
-        <CardAction>
-          <StatusBadge status={checklistStatus(checklist)} />
-        </CardAction>
-      </CardHeader>
-      <CardContent className="text-sm">
-        {done} of {total} tasks done
-      </CardContent>
-      {!isCancelled && (
-        <CardFooter className="flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={() => setIsCancelling(true)}>
-            Cancel checklist
-          </Button>
-          <Link
-            to={`/checklists/${id}/date`}
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Change date
-          </Link>
-        </CardFooter>
-      )}
-
+    <>
+      <PageHeader
+        parents={parents}
+        page={employee.fullName}
+        person={{
+          name: employee.fullName,
+          code: employee.code,
+          to: `/employees/${employee.code}`,
+        }}
+        badge={<StatusBadge status={checklistStatus(checklist)} />}
+        about={
+          <>
+            <p>
+              {checklistKindLabels[kind]}, {formatDate(date)}
+            </p>
+            <p>
+              {done} of {total} tasks done
+            </p>
+          </>
+        }
+        actions={
+          !isCancelled && (
+            <>
+              <Button variant="outline" onClick={() => setIsCancelling(true)}>
+                Cancel checklist
+              </Button>
+              <Link
+                to={`/checklists/${id}/date`}
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                Change date
+              </Link>
+            </>
+          )
+        }
+      />
       <Dialog open={isCancelling} onOpenChange={setIsCancelling}>
         <DialogContent>
           <DialogHeader>
@@ -178,7 +180,7 @@ function Summary({ checklist }: { checklist: Checklist }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </>
   )
 }
 

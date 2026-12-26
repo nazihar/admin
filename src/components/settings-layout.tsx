@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import { Link, Navigate, Outlet, useLocation } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { LoadProblem } from "@/components/load-problem"
 import {
   Item,
@@ -168,7 +168,7 @@ export function SettingsPage() {
   if (groups.length === 0) {
     return (
       <>
-        <Breadcrumbs page="Settings" />
+        <PageHeader page="Settings" />
         <LoadProblem
           error={new Refused({ error: "not_allowed" })}
           retry={refetch}
@@ -180,7 +180,7 @@ export function SettingsPage() {
 
   return (
     <nav aria-label="Settings" className="flex flex-col gap-4">
-      <Breadcrumbs page="Settings" />
+      <PageHeader page="Settings" />
       {groups.map(({ label, parts }) => (
         <div key={label} className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">{label}</p>

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 
 import { FormSkeleton, Loading } from "@/components/skeletons"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -61,7 +61,7 @@ const parents = [{ to: "/employees", label: "Employees" }]
 export function NewEmployeePage() {
   return (
     <>
-      <Breadcrumbs parents={parents} page="New employee" />
+      <PageHeader parents={parents} page="New employee" />
       <NewEmployee />
     </>
   )

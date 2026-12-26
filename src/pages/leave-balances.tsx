@@ -4,7 +4,7 @@ import { DownloadIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { DataTable } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
@@ -21,23 +21,21 @@ import { downloadBalances } from "@/lib/leave-file"
 import { formatEmployeeCode } from "../../shared/employee-code"
 import type { LeaveBalanceSheet } from "../../shared/leave-import"
 
+const parents = [{ to: "/leave", label: "Leave" }]
+
 /** How many days everyone has left, for HR. */
 export function LeaveBalancesPage() {
   const { data, error, refetch } = useQuery(balanceSheetQuery)
 
-  return (
-    <div className="flex flex-col gap-4">
-      <Breadcrumbs
-        parents={[{ to: "/leave", label: "Leave" }]}
-        page="Everyone's balances"
-      />
-      {error ? (
+  if (error) {
+    return (
+      <>
+        <PageHeader parents={parents} page="Everyone's balances" />
         <LoadProblem error={error} retry={refetch} />
-      ) : (
-        <Balances sheet={data} />
-      )}
-    </div>
-  )
+      </>
+    )
+  }
+  return <Balances sheet={data} />
 }
 
 const nothing: LeaveBalanceSheet = { types: [], people: [] }
@@ -69,6 +67,28 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
 
   return (
     <>
+      <PageHeader
+        parents={parents}
+        page="Everyone's balances"
+        about={
+          <ListCount
+            count={loaded && people.length}
+            one="person"
+            many="people"
+            note="Days left today, without taking off requests that still wait."
+          />
+        }
+        actions={
+          <Button
+            variant="outline"
+            disabled={!loaded || file.isPending}
+            onClick={() => file.mutate()}
+          >
+            <DownloadIcon />
+            Export to Excel
+          </Button>
+        }
+      />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
@@ -101,27 +121,12 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
             </Button>
           )}
         </div>
-        <Button
-          variant="outline"
-          className="self-end sm:self-auto"
-          disabled={!loaded || file.isPending}
-          onClick={() => file.mutate()}
-        >
-          <DownloadIcon />
-          Export to Excel
-        </Button>
       </div>
       {file.error && (
         <p role="alert" className="text-sm text-destructive">
           The file wasn't made. Reload the page, then try again.
         </p>
       )}
-      <ListCount
-        count={loaded && people.length}
-        one="person"
-        many="people"
-        note="Days left today, without taking off requests that still wait."
-      />
 
       <DataTable
         label="Leave balances"

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { PlusIcon, SearchIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
 import { FacetedFilter } from "@/components/faceted-filter"
@@ -38,16 +38,15 @@ const noFilters: EquipmentFilters = { search: "", types: [], statuses: [] }
 export function EquipmentListPage() {
   const { data: everything, error, refetch } = useQuery(equipmentListQuery)
 
-  return (
-    <>
-      <Breadcrumbs page="Equipment" />
-      {error ? (
+  if (error) {
+    return (
+      <>
+        <PageHeader page="Equipment" />
         <LoadProblem error={error} retry={refetch} />
-      ) : (
-        <EquipmentList everything={everything} />
-      )}
-    </>
-  )
+      </>
+    )
+  }
+  return <EquipmentList everything={everything} />
 }
 
 const columns: Column<EquipmentSummary>[] = [
@@ -79,6 +78,18 @@ function EquipmentList({
 
   return (
     <>
+      <PageHeader
+        page="Equipment"
+        about={
+          <ListCount count={loaded && shown.length} one="item" many="items" />
+        }
+        actions={
+          <Link to="/equipment/new" className={cn(buttonVariants())}>
+            <PlusIcon />
+            Add equipment
+          </Link>
+        }
+      />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
@@ -127,15 +138,7 @@ function EquipmentList({
             </Button>
           )}
         </div>
-        <div className="flex justify-end">
-          <Link to="/equipment/new" className={cn(buttonVariants())}>
-            <PlusIcon />
-            Add equipment
-          </Link>
-        </div>
       </div>
-
-      <ListCount count={loaded && shown.length} one="item" many="items" />
 
       <DataTable
         label="Equipment"

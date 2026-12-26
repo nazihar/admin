@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { BalancesSkeleton, LeaveBalances } from "@/components/leave-balances"
-import { RecordBreadcrumb } from "@/components/record-breadcrumb"
-import { PersonName } from "@/components/person"
+import { RecordHeader } from "@/components/record-header"
 import { buttonVariants } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { employeeLeaveQuery, meQuery, useIsHr } from "@/lib/api"
@@ -17,32 +16,36 @@ export function LeavePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs page="Leave" />
+      <PageHeader
+        page="Leave"
+        actions={
+          me?.employee && (
+            <>
+              {isHr && (
+                <Link
+                  to="/leave/balances"
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  Everyone's balances
+                </Link>
+              )}
+              <Link
+                to="/leave/calendar"
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                Who is away
+              </Link>
+              <Link to="/leave/new" className={cn(buttonVariants())}>
+                Request leave
+              </Link>
+            </>
+          )
+        }
+      />
       {!me ? (
         <BalancesSkeleton />
       ) : me.employee ? (
-        <>
-          <div className="flex flex-wrap justify-end gap-2">
-            {isHr && (
-              <Link
-                to="/leave/balances"
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                Everyone's balances
-              </Link>
-            )}
-            <Link
-              to="/leave/calendar"
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              Who is away
-            </Link>
-            <Link to="/leave/new" className={cn(buttonVariants())}>
-              Request leave
-            </Link>
-          </div>
-          <LeaveBalances code={me.employee.code} />
-        </>
+        <LeaveBalances code={me.employee.code} />
       ) : (
         <Empty>
           <EmptyHeader>
@@ -63,30 +66,28 @@ export function EmployeeLeavePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <RecordBreadcrumb code={code} page="Leave" />
-      {data && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <PersonName name={data.fullName} code={data.code} />
-          {data.canCorrect && (
-            <div className="flex flex-wrap gap-2">
+      <RecordHeader
+        code={code}
+        page="Leave"
+        actions={
+          data?.canCorrect && (
+            <>
               <Link
                 to={`/employees/${code}/leave/correct`}
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" })
-                )}
+                className={cn(buttonVariants({ variant: "outline" }))}
               >
                 Correct a balance
               </Link>
               <Link
                 to={`/employees/${code}/leave/new`}
-                className={cn(buttonVariants({ size: "sm" }))}
+                className={cn(buttonVariants())}
               >
                 Enter leave
               </Link>
-            </div>
-          )}
-        </div>
-      )}
+            </>
+          )
+        }
+      />
       <LeaveBalances code={code} />
     </div>
   )

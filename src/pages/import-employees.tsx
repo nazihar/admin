@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router"
 
 import { DetailsSkeleton, FormSkeleton, Loading } from "@/components/skeletons"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { CheckField } from "@/components/check-field"
 import { ImportProblems, ImportSteps } from "@/components/import-steps"
 import { LoadProblem } from "@/components/load-problem"
@@ -54,9 +54,10 @@ async function check(file: File, columns: Columns): Promise<Checked | string> {
 export function ImportEmployeesPage() {
   return (
     <>
-      <Breadcrumbs
+      <PageHeader
         parents={[{ to: "/employees", label: "Employees" }]}
         page="Import"
+        title="Import employees"
       />
       <Import />
     </>

@@ -7,7 +7,7 @@ import { FormField } from "@/components/form-field"
 import { FormSection } from "@/components/form-section"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -42,7 +42,7 @@ export function ImportPunchesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page="Import punches" parent="attendance" />
+      <SettingsHeader page="Import punches" parent="attendance" />
       {error ? (
         <LoadProblem
           error={error}

@@ -4,7 +4,7 @@ import { Link } from "react-router"
 import { ListSkeleton, Loading } from "@/components/skeletons"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Item, ItemActions, ItemContent, ItemTitle } from "@/components/ui/item"
@@ -16,22 +16,20 @@ export function LetterTemplatesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page="Letters" />
+      <SettingsHeader
+        page="Letters"
+        actions={
+          !error && (
+            <Link to="/settings/letters/new" className={cn(buttonVariants())}>
+              Add template
+            </Link>
+          )
+        }
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : templates ? (
-        <ListCard
-          title="Templates"
-          empty="No templates yet."
-          action={
-            <Link
-              to="/settings/letters/new"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Add template
-            </Link>
-          }
-        >
+        <ListCard title="Templates" empty="No templates yet.">
           {templates.map(({ id, name, active }) => (
             <div role="listitem" key={id}>
               <Item

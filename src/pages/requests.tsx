@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { OwnRequestItem, RequestItem } from "@/components/request-item"
@@ -16,7 +16,7 @@ export function RequestsPage() {
 
   return (
     <>
-      <Breadcrumbs page="Requests" />
+      <PageHeader page="Requests" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : lists && me ? (

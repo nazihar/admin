@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { LoadProblem } from "@/components/load-problem"
 import { StatusBadge } from "@/components/status-badge"
 import {
@@ -26,8 +26,8 @@ export function UsagePage() {
   const { data: usage, error, refetch } = useQuery(usageQuery)
 
   return (
-    <>
-      <SettingsBreadcrumb page="Limits and backups" />
+    <div className="flex flex-col gap-4">
+      <SettingsHeader page="Limits and backups" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : usage ? (
@@ -38,7 +38,7 @@ export function UsagePage() {
           <DetailsSkeleton title="Last backup" rows={1} />
         </Loading>
       )}
-    </>
+    </div>
   )
 }
 

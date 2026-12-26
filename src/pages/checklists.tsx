@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { CardColumns } from "@/components/card-columns"
 import { ListSkeleton, Loading } from "@/components/skeletons"
 import { ListCard } from "@/components/list-card"
@@ -22,13 +22,17 @@ export function ChecklistsPage() {
 
   return (
     <>
-      <Breadcrumbs page="Checklists" />
-      <div className="flex justify-end">
-        <Link to="/checklists/new" className={cn(buttonVariants())}>
-          <PlusIcon />
-          Start checklist
-        </Link>
-      </div>
+      <PageHeader
+        page="Checklists"
+        actions={
+          !error && (
+            <Link to="/checklists/new" className={cn(buttonVariants())}>
+              <PlusIcon />
+              Start checklist
+            </Link>
+          )
+        }
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (

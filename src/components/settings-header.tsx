@@ -1,4 +1,4 @@
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader, type PageHeaderProps } from "@/components/page-header"
 
 const parts = {
   leave: "Leave",
@@ -7,23 +7,20 @@ const parts = {
   letters: "Letters",
 }
 
-/** The way back to the settings, through the part it belongs to. */
-export function SettingsBreadcrumb({
-  page,
+/** The top of a page in the settings, with the way back through its part. */
+export function SettingsHeader({
   parent,
-}: {
-  page: string
-  parent?: keyof typeof parts
-}) {
+  ...header
+}: Omit<PageHeaderProps, "parents"> & { parent?: keyof typeof parts }) {
   return (
-    <Breadcrumbs
+    <PageHeader
       parents={[
         { to: "/settings", label: "Settings" },
         ...(parent
           ? [{ to: `/settings/${parent}`, label: parts[parent] }]
           : []),
       ]}
-      page={page}
+      {...header}
     />
   )
 }

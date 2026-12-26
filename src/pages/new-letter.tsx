@@ -8,7 +8,7 @@ import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
-import { RecordBreadcrumb } from "@/components/record-breadcrumb"
+import { RecordHeader } from "@/components/record-header"
 import { SearchSelect } from "@/components/search-select"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -34,7 +34,7 @@ export function NewLetterPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <RecordBreadcrumb code={code} page="Write a letter" part="letters" />
+      <RecordHeader code={code} page="Write a letter" part="letters" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : !templates ? (

@@ -4,7 +4,7 @@ import { Link } from "react-router"
 import { ListSkeleton, Loading } from "@/components/skeletons"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import {
@@ -24,24 +24,27 @@ export function CustomFieldsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page="Custom fields" />
-      <p className="text-sm text-muted-foreground">
-        Extra details to keep on every employee's record. Don't use them for ID
-        numbers, salary, bank or health details.
-      </p>
+      <SettingsHeader
+        page="Custom fields"
+        actions={
+          !error && (
+            <Link to="/settings/fields/new" className={cn(buttonVariants())}>
+              Add custom field
+            </Link>
+          )
+        }
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : fields ? (
         <ListCard
-          title="Custom fields"
+          title="Fields"
           empty="Nothing here yet."
-          action={
-            <Link
-              to="/settings/fields/new"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Add custom field
-            </Link>
+          before={
+            <p className="text-sm text-muted-foreground">
+              Extra details to keep on every employee's record. Don't use them
+              for ID numbers, salary, bank or health details.
+            </p>
           }
         >
           {fields.map(({ id, name, kind, employeeCanSee, active }) => (
@@ -69,7 +72,7 @@ export function CustomFieldsPage() {
         </ListCard>
       ) : (
         <Loading>
-          <ListSkeleton title="Custom fields" />
+          <ListSkeleton title="Fields" />
         </Loading>
       )}
     </div>
