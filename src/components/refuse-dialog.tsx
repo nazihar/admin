@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
 import {
@@ -47,12 +48,11 @@ function RefuseForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (reason.trim() === "") return
     mutate({ type: "decide", approve: false, reason }, { onSuccess: close })
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+    <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
       <DialogHeader>
         <DialogTitle>Refuse this request</DialogTitle>
         <DialogDescription>
@@ -76,11 +76,11 @@ function RefuseForm({
         <Button
           type="submit"
           className={buttonTones[statuses.refused.tone]}
-          disabled={isPending || reason.trim() === ""}
+          disabled={isPending}
         >
           Refuse
         </Button>
       </DialogFooter>
-    </form>
+    </Form>
   )
 }

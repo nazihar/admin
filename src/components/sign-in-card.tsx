@@ -1,4 +1,5 @@
 import type { FormEvent, ReactNode } from "react"
+import { Form } from "@/components/form"
 
 import {
   Card,
@@ -50,12 +51,12 @@ export function SignInCard({
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit}>
+          <Form onSubmit={handleSubmit}>
             <FieldGroup>
               {children}
               {problem && <FieldError>{problem}</FieldError>}
             </FieldGroup>
-          </form>
+          </Form>
         </CardContent>
       </Card>
     </main>

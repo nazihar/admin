@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
 import { CheckField } from "@/components/check-field"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -228,7 +229,7 @@ function NewShiftForm() {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Shift">
         <NameField error={error} />
       </FormSection>
@@ -236,7 +237,7 @@ function NewShiftForm() {
         <TimesFields error={error} />
       </FormSection>
       <FormFooter label="Add shift" {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -263,7 +264,7 @@ function EditShiftForm({ shift }: { shift: Shift }) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Shift">
         <NameField error={error} value={shift.name} />
         <CheckField
@@ -284,7 +285,7 @@ function EditShiftForm({ shift }: { shift: Shift }) {
         {...footerProps}
         error={isUsual ? null : error}
       />
-    </form>
+    </Form>
   )
 }
 
@@ -310,7 +311,7 @@ function ShiftTimesForm({ shift }: { shift: Shift }) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title={shift.name}>
         <div className="sm:col-span-2">
           <FormField
@@ -330,7 +331,7 @@ function ShiftTimesForm({ shift }: { shift: Shift }) {
         <TimesFields error={error} times={timesOn(shift, officeToday())} />
       </FormSection>
       <FormFooter label="Save working hours" {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -358,7 +359,7 @@ function OfficeForm({ shifts, usualShiftId, startsOn }: AttendanceSettings) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Whole office">
         <FormField
           id="usualShiftId"
@@ -390,6 +391,6 @@ function OfficeForm({ shifts, usualShiftId, startsOn }: AttendanceSettings) {
         </FormField>
       </FormSection>
       <FormFooter label="Save changes" {...footerProps} />
-    </form>
+    </Form>
   )
 }

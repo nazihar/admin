@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 
 import { CheckField } from "@/components/check-field"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -125,7 +126,7 @@ function NewEmployeeForm({
   }
 
   return (
-    <form
+    <Form
       className="flex max-w-3xl flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => error && reset()}
@@ -148,7 +149,6 @@ function NewEmployeeForm({
               placeholder={suggestedNumber}
               value={number}
               onChange={(event) => setNumber(event.target.value)}
-              aria-invalid={numberProblem !== null}
               required
             />
           </InputGroup>
@@ -243,6 +243,6 @@ function NewEmployeeForm({
       </FormSection>
 
       <FormFooter label="Add employee" error={error} isPending={isPending} />
-    </form>
+    </Form>
   )
 }

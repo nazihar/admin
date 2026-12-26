@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams, useSearchParams } from "react-router"
 
 import { ChecklistBreadcrumb } from "@/components/checklist-breadcrumb"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -114,7 +115,7 @@ function NewChecklistForm({ people }: { people: EmployeeSummary[] }) {
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -177,10 +178,10 @@ function NewChecklistForm({ people }: { people: EmployeeSummary[] }) {
       <FormFooter
         label="Start checklist"
         error={isAlreadyStarted ? null : error}
-        isPending={isPending || !kind}
+        isPending={isPending}
         cancelTo="/checklists"
       />
-    </form>
+    </Form>
   )
 }
 
@@ -208,7 +209,7 @@ export function MoveChecklistPage() {
       query={query}
     >
       {({ kind, date }) => (
-        <form
+        <Form
           className="flex flex-col gap-4"
           onSubmit={handleSubmit}
           onChange={() => {
@@ -237,7 +238,7 @@ export function MoveChecklistPage() {
             isPending={isPending}
             cancelTo={backTo}
           />
-        </form>
+        </Form>
       )}
     </FormPage>
   )
@@ -356,7 +357,7 @@ function TaskForm({
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -410,6 +411,6 @@ function TaskForm({
         isPending={isPending}
         cancelTo={backTo}
       />
-    </form>
+    </Form>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -55,7 +56,7 @@ export function PhotoForm({ record }: { record: EmployeeRecord }) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Photo">
         <div className="flex items-center gap-4 sm:col-span-2">
           <Avatar className="size-24" aria-hidden="true">
@@ -95,6 +96,6 @@ export function PhotoForm({ record }: { record: EmployeeRecord }) {
         </div>
       </FormSection>
       <FormFooter label="Save changes" {...footerProps} />
-    </form>
+    </Form>
   )
 }

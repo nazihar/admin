@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { CorrectionFields } from "@/components/correction-fields"
+import { Form } from "@/components/form"
 import { FormFooter } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
@@ -85,7 +86,7 @@ function CorrectionForm({ code }: { code?: string }) {
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -148,6 +149,6 @@ function CorrectionForm({ code }: { code?: string }) {
         isPending={isPending}
         cancelTo={code ? `/employees/${code}/attendance` : "/attendance"}
       />
-    </form>
+    </Form>
   )
 }

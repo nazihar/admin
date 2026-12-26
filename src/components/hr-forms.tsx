@@ -1,5 +1,6 @@
 import type { FormEvent } from "react"
 
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -28,7 +29,7 @@ export function ConsentForm({ record }: FormProps) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Consent">
         <FormField
           id="givenOn"
@@ -61,7 +62,7 @@ export function ConsentForm({ record }: FormProps) {
         </div>
       </FormSection>
       <FormFooter label="Save consent" {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -88,7 +89,7 @@ export function WithdrawConsentForm({ record }: FormProps) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Withdraw consent">
         <p className="text-sm break-words whitespace-pre-line sm:col-span-2">
           {wording}
@@ -114,7 +115,7 @@ export function WithdrawConsentForm({ record }: FormProps) {
         </FormField>
       </FormSection>
       <FormFooter label="Withdraw consent" {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -128,7 +129,7 @@ export function HrNoteForm({ record }: FormProps) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="HR note">
         <div className="sm:col-span-2">
           <FormField
@@ -148,6 +149,6 @@ export function HrNoteForm({ record }: FormProps) {
         </div>
       </FormSection>
       <FormFooter label="Save note" {...footerProps} />
-    </form>
+    </Form>
   )
 }

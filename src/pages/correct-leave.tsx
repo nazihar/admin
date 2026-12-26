@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -73,7 +74,7 @@ function CorrectionForm({ leave }: { leave: EmployeeLeave }) {
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -145,9 +146,9 @@ function CorrectionForm({ leave }: { leave: EmployeeLeave }) {
       <FormFooter
         label="Save balance"
         error={isUnchanged ? null : error}
-        isPending={isPending || !typeId}
+        isPending={isPending}
         cancelTo={leavePath}
       />
-    </form>
+    </Form>
   )
 }
