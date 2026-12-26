@@ -11,6 +11,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import { appName } from "../../shared/brand"
 
 /** The place in the top bar where a page writes its breadcrumbs. */
 export const BreadcrumbPlace = createContext<HTMLElement | null>(null)
@@ -33,7 +34,7 @@ export function Breadcrumbs({
 
   return (
     <>
-      <title>{`${page} | Admin`}</title>
+      <title>{`${page} | ${appName}`}</title>
       {place &&
         createPortal(
           <Breadcrumb>

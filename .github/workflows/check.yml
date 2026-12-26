@@ -142,7 +142,7 @@ jobs:
           status=$(curl -s -o "$RUNNER_TEMP/answer.json" -w '%{http_code}' https://api.resend.com/emails \
             --config <(printf 'header = "Authorization: Bearer %s"' "$KEY") \
             -H "Content-Type: application/json" -H "Idempotency-Key: check-$(date -u +%F)" \
-            -d '{"from": "Admin test site <no-reply@naziharitsolution.com>", "to": "delivered@resend.dev", "subject": "Check", "text": "This checks that emails can be sent."}')
+            -d '{"from": "Nazihar Group test site <no-reply@naziharitsolution.com>", "to": "delivered@resend.dev", "subject": "Check", "text": "This checks that emails can be sent."}')
           if [ "$status" = 200 ]; then
             echo "Resend accepts emails."
           else

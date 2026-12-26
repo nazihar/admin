@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useSignIn } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { appName } from "../../shared/brand"
 
 export function SignInPage() {
   const navigate = useNavigate()
@@ -28,7 +29,7 @@ export function SignInPage() {
 
   return (
     <SignInCard
-      title="Sign in to Admin"
+      title={`Sign in to ${appName}`}
       description="Use your company email and your password for this tool."
       error={error}
       onSubmit={handleSubmit}

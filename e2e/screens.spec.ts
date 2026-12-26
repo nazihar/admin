@@ -1618,6 +1618,7 @@ test("writing a letter from a template", async ({ page }, testInfo) => {
 
 test("signing in, with a first or forgotten password", async ({ page }) => {
   await page.goto("/sign-in")
+  await expect(page.getByRole("img", { name: "Nazihar Group" })).toBeVisible()
   await page
     .getByRole("link", { name: "First time here, or forgot your password?" })
     .click()

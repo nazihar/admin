@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm"
 
 import { emails, employees, requests, users } from "../db/schema"
+import { appName } from "../shared/brand"
 import {
   limitConsequences,
   limitLabels,
@@ -74,8 +75,8 @@ export async function emailInvitations(
 ): Promise<void> {
   await saveFor(db, today, inArray(users.employeeId, employeeIds), {
     kind: "invitation",
-    subject: "You can now sign in to Admin",
-    text: "Your company gave you a login for Admin, where you can see your record and ask for leave. Start by choosing a password. You will get a code by email to confirm your address.",
+    subject: `You can now sign in to ${appName}`,
+    text: `${appName} gave you a login for its HR tool, where you can see your record and ask for leave. Start by choosing a password. You will get a code by email to confirm your address.`,
     button: "Choose a password",
     path: "/set-password",
   })
@@ -89,8 +90,8 @@ export async function emailNewAddress(
 ): Promise<void> {
   await saveFor(db, today, eq(users.id, userId), {
     kind: "invitation",
-    subject: "Your sign-in address for Admin changed",
-    text: "From now on you sign in to Admin with this email address. Choose a password to continue. You will get a code by email to confirm the address.",
+    subject: `Your sign-in address for ${appName} changed`,
+    text: `From now on you sign in to ${appName} with this email address. Choose a password to continue. You will get a code by email to confirm the address.`,
     button: "Choose a password",
     path: "/set-password",
   })

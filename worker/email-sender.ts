@@ -6,7 +6,7 @@ import type { Database } from "./database"
 
 export type EmailSettings = {
   key: string
-  /** Such as "Admin <admin@hr.company.com>". */
+  /** Such as "Nazihar Group <admin@hr.company.com>". */
   from: string
   /** Where the buttons lead, such as "https://hr.company.com". */
   site: string

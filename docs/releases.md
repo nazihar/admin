@@ -30,8 +30,8 @@ Do this only when the first release is ready. Everything fits the free plans.
 1. **Address:** give the Cloudflare key the **Pages** permission from [setup.md](setup.md#1-cloudflare). Run [Address](https://github.com/nazihar/admin/actions/workflows/address.yml), then add the CNAME record it shows at GoDaddy, where the DNS of `naziharitsolution.com` is. Always run it before adding the record. Run it again later: the state changes to `active`.
 2. **Resend:** `naziharitsolution.com` sends the emails. Create two keys that can only send: one for the tool, and one for Neon in the next step.
 3. **Neon:** create a second project named `admin-production` in **AWS Asia Pacific (Singapore)** and enable **Auth**. Under Auth, add `https://admin.naziharitsolution.com` as a trusted domain and turn off localhost. Neon counts the free limits for each project separately. In the project's **Settings**, **Better Auth**:
-   - Replace the shared email sender, which is only for testing, with a **custom SMTP provider**: host `smtp.resend.com`, port `465`, username `resend`, and Neon's Resend key as the password. Use `no-reply@naziharitsolution.com` as the sender, and `Admin` as its name. Then send a test email.
-   - Set the application name to `Admin`, because it shows in the emails with the codes.
+   - Replace the shared email sender, which is only for testing, with a **custom SMTP provider**: host `smtp.resend.com`, port `465`, username `resend`, and Neon's Resend key as the password. Use `no-reply@naziharitsolution.com` as the sender, and `Nazihar Group` as its name. Then send a test email.
+   - Set the application name to `Nazihar Group`, because it shows in the emails with the codes.
 4. **GitHub:** open [Environments](https://github.com/nazihar/admin/settings/environments) and create `production`:
    - **Required reviewers:** yourself. Without this the release refuses to run.
    - **Deployment branches:** only `master`.
