@@ -13,11 +13,24 @@
   // 6:10 AM in Dhaka, just after the email service starts a new day.
   "triggers": { "crons": ["10 0 * * *"] },
   // Neon trusts localhost on the test database. Production gets its own address.
-  "vars": { "APP_ENV": "test", "AUTH_ORIGIN": "http://localhost:5173" },
+  "vars": {
+    "APP_ENV": "test",
+    "AUTH_ORIGIN": "http://localhost:5173",
+    "SITE_ADDRESS": "https://admin-test.licence-7e7.workers.dev",
+    "EMAIL_FROM": "Admin test site <no-reply@naziharitsolution.com>",
+  },
   "env": {
     "production": {
       "name": "admin-production",
-      "vars": { "APP_ENV": "production" },
+      // People use only its own address, which passes requests on. See address/.
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": {
+        "APP_ENV": "production",
+        "AUTH_ORIGIN": "https://admin.naziharitsolution.com",
+        "SITE_ADDRESS": "https://admin.naziharitsolution.com",
+        "EMAIL_FROM": "Admin <no-reply@naziharitsolution.com>",
+      },
     },
   },
 }

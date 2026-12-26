@@ -9,6 +9,7 @@ export default defineConfig([
   globalIgnores([
     "dist",
     "dist-local",
+    "address/site",
     ".wrangler",
     "worker-configuration.d.ts",
   ]),
