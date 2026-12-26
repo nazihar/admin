@@ -1,15 +1,6 @@
-import { Link } from "react-router"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-
-const parents = {
+const parts = {
   leave: "Leave",
   attendance: "Attendance",
   checklists: "Joining and leaving",
@@ -22,31 +13,17 @@ export function SettingsBreadcrumb({
   parent,
 }: {
   page: string
-  parent?: keyof typeof parents
+  parent?: keyof typeof parts
 }) {
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink render={<Link to="/settings" />}>
-            Settings
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        {parent && (
-          <>
-            <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to={`/settings/${parent}`} />}>
-                {parents[parent]}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-          </>
-        )}
-        <BreadcrumbItem>
-          <BreadcrumbPage>{page}</BreadcrumbPage>
-        </BreadcrumbItem>
-      </BreadcrumbList>
-    </Breadcrumb>
+    <Breadcrumbs
+      parents={[
+        { to: "/settings", label: "Settings" },
+        ...(parent
+          ? [{ to: `/settings/${parent}`, label: parts[parent] }]
+          : []),
+      ]}
+      page={page}
+    />
   )
 }

@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
+import { DetailsSkeleton, Loading } from "@/components/skeletons"
+import { CardColumns } from "@/components/card-columns"
 import { LoadProblem } from "@/components/load-problem"
 import {
   Card,
@@ -10,7 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import { employeeLeaveQuery } from "@/lib/api"
 import { formatDate, formatDays, formatLeave } from "@/lib/format"
 import { leaveEntryLabels } from "@/lib/labels"
@@ -21,10 +22,24 @@ export function LeaveBalances({ code }: { code: string }) {
   const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
 
   if (error) return <LoadProblem error={error} retry={refetch} />
-  if (!data) return <Skeleton className="h-64" aria-label="Loading" />
-  return data.balances.map((balance) => (
-    <BalanceCard key={balance.type.id} {...balance} />
-  ))
+  if (!data) return <BalancesSkeleton />
+  return (
+    <CardColumns>
+      {data.balances.map((balance) => (
+        <BalanceCard key={balance.type.id} {...balance} />
+      ))}
+    </CardColumns>
+  )
+}
+
+export function BalancesSkeleton() {
+  return (
+    <Loading className="grid items-start gap-4 lg:grid-cols-2">
+      {[0, 1, 2, 3].map((index) => (
+        <DetailsSkeleton key={index} />
+      ))}
+    </Loading>
+  )
 }
 
 function BalanceCard({ type, left, waiting, entries }: LeaveBalance) {

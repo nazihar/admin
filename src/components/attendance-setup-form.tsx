@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -9,7 +10,6 @@ import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
 import { SearchSelect } from "@/components/search-select"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { attendanceSettingsQuery, fieldProblem } from "@/lib/api"
 import { shiftOptions } from "@/lib/shifts"
 import { readText, useRecordForm } from "@/lib/record-form"
@@ -32,7 +32,12 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
     return <LoadProblem error={settings.error} retry={settings.refetch} />
   }
   if (!settings.data || !setup) {
-    return <Skeleton className="h-64" aria-label="Loading" />
+    return (
+      <Loading>
+        <FormSkeleton title="Attendance device" fields={2} />
+        <FormSkeleton title="Shift" fields={2} />
+      </Loading>
+    )
   }
   const { shifts, usualShiftId } = settings.data
   const today = officeToday()

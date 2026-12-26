@@ -2,19 +2,12 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { CorrectionFields } from "@/components/correction-fields"
 import { Form } from "@/components/form"
 import { FormFooter } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
 import { RecordBreadcrumb } from "@/components/record-breadcrumb"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card"
 import { meQuery, Refused, useRequestCorrection } from "@/lib/api"
@@ -29,20 +22,11 @@ export function RequestCorrectionPage() {
   const { data: me, refetch } = useQuery(meQuery)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/attendance" />}>
-              Attendance
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>Ask for a change</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs
+        parents={[{ to: "/attendance", label: "Attendance" }]}
+        page="Ask for a change"
+      />
       {me && !me.employee ? (
         <LoadProblem
           error={new Refused({ error: "not_allowed" })}
@@ -60,8 +44,8 @@ export function EnterCorrectionPage() {
   const { code = "" } = useParams()
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <RecordBreadcrumb code={code} form="Correct a day" />
+    <div className="flex flex-col gap-4">
+      <RecordBreadcrumb code={code} page="Correct a day" />
       <CorrectionForm code={code} />
     </div>
   )

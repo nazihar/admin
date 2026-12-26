@@ -1,5 +1,6 @@
 import { DownloadIcon } from "lucide-react"
 
+import { CardColumns } from "@/components/card-columns"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,7 +32,7 @@ export function ImportSteps({
   onChoose: (file: File | undefined) => void
 }) {
   return (
-    <>
+    <CardColumns>
       <Card>
         <CardHeader>
           <CardTitle>1. Fill in the template</CardTitle>
@@ -64,7 +65,7 @@ export function ImportSteps({
           </FormField>
         </CardContent>
       </Card>
-    </>
+    </CardColumns>
   )
 }
 

@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
+import { CardColumns } from "@/components/card-columns"
 import { EquipmentBreadcrumb } from "@/components/equipment-breadcrumb"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
@@ -16,7 +18,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import { equipmentQuery } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { buttonTones, statuses } from "@/lib/status"
@@ -28,12 +29,12 @@ export function EquipmentPage() {
   const { data: equipment, error, refetch } = useQuery(equipmentQuery(id))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <EquipmentBreadcrumb page={equipment?.name ?? "Details"} />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : equipment ? (
-        <>
+        <CardColumns>
           <Details equipment={equipment} />
           <ListCard title="Who had it" empty="Nobody has had it yet.">
             {equipment.history.map(
@@ -60,9 +61,12 @@ export function EquipmentPage() {
               )
             )}
           </ListCard>
-        </>
+        </CardColumns>
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+          <DetailsSkeleton rows={3} />
+          <ListSkeleton title="Who had it" withAvatar />
+        </Loading>
       )}
     </div>
   )

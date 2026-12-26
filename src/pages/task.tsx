@@ -3,18 +3,12 @@ import { useQuery } from "@tanstack/react-query"
 import { CheckIcon } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router"
 
+import { DetailsSkeleton, Loading } from "@/components/skeletons"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { ChecklistBreadcrumb } from "@/components/checklist-breadcrumb"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -33,7 +27,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Refused, taskQuery, useChangeTask, useRemoveTask } from "@/lib/api"
 import { checklistKindLabels, taskStatus } from "@/lib/checklist-words"
 import { formatDate, formatDay } from "@/lib/format"
@@ -47,31 +40,26 @@ export function TaskPage() {
   const { data: task, error, refetch } = useQuery(taskQuery(id))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {task?.checklistId ? (
         <ChecklistBreadcrumb
           page={task.title}
           checklist={{ id: task.checklistId, name: task.employee.fullName }}
         />
       ) : (
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to="/" />}>Home</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{task?.title ?? "Task"}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
+        <Breadcrumbs
+          parents={[{ to: "/", label: "Home" }]}
+          page={task?.title ?? "Task"}
+        />
       )}
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : task ? (
         <TaskCard task={task} />
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <DetailsSkeleton />
+        </Loading>
       )}
     </div>
   )

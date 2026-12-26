@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
+import { ListSkeleton, Loading } from "@/components/skeletons"
 import { LoadProblem } from "@/components/load-problem"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
@@ -20,7 +21,6 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
 import { customFieldsQuery } from "@/lib/api"
 import { customFieldKindLabels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
@@ -30,7 +30,12 @@ export function CustomFieldsCard() {
   const { data: fields, error, refetch } = useQuery(customFieldsQuery)
 
   if (error) return <LoadProblem error={error} retry={refetch} />
-  if (!fields) return <Skeleton className="h-32" aria-label="Loading" />
+  if (!fields)
+    return (
+      <Loading>
+        <ListSkeleton title="Custom fields" />
+      </Loading>
+    )
 
   return (
     <Card role="group" aria-label="Custom fields">

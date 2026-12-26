@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { BackgroundFields, BackgroundForm } from "@/components/background-form"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -33,7 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   employeeQuery,
   employeesQuery,
@@ -110,7 +110,12 @@ export function EditRecordPage() {
   function content() {
     if (error) return <LoadProblem error={error} retry={refetch} />
     if (!title) return problem("not_found")
-    if (!record) return <Skeleton className="h-64" aria-label="Loading" />
+    if (!record)
+      return (
+        <Loading>
+          <FormSkeleton fields={6} />
+        </Loading>
+      )
 
     const mayEdit =
       record.relation === "hr" ||
@@ -128,8 +133,8 @@ export function EditRecordPage() {
   )
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <RecordBreadcrumb code={code} form={title ?? "Not found"} part={form} />
+    <div className="flex flex-col gap-4">
+      <RecordBreadcrumb code={code} page={title ?? "Not found"} part={form} />
       {content()}
     </div>
   )
@@ -179,7 +184,11 @@ function SuggestForm({
     )
   }
   if (!lists.data || (waitingId && !waiting.data)) {
-    return <Skeleton className="h-64" aria-label="Loading" />
+    return (
+      <Loading>
+        <FormSkeleton fields={6} />
+      </Loading>
+    )
   }
   const changes =
     waiting.data?.kind === "profile_change" ? waiting.data.changes : []
@@ -640,7 +649,11 @@ function JobForm({ record }: FormProps) {
     )
   }
   if (!options.data || !everyone.data) {
-    return <Skeleton className="h-64" aria-label="Loading" />
+    return (
+      <Loading>
+        <FormSkeleton fields={6} />
+      </Loading>
+    )
   }
 
   // Names are unique in each list, so they lead back to the right entry.

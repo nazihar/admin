@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { EquipmentBreadcrumb } from "@/components/equipment-breadcrumb"
 import { Form } from "@/components/form"
@@ -13,7 +14,6 @@ import { PersonName } from "@/components/person"
 import { SearchSelect } from "@/components/search-select"
 import { TaskPersonField } from "@/components/task-fields"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import {
   employeesQuery,
@@ -38,7 +38,7 @@ export function EquipmentFormPage() {
   const isLoaded = lists.data && (!id || equipment.data)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <EquipmentBreadcrumb
         page={id ? "Edit" : "New equipment"}
         equipment={id ? equipment.data : undefined}
@@ -56,7 +56,9 @@ export function EquipmentFormPage() {
           types={lists.data.equipmentTypes}
         />
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={5} />
+        </Loading>
       )}
     </div>
   )
@@ -206,14 +208,16 @@ function MovePage({
   const { data: equipment, error, refetch } = useQuery(equipmentQuery(id))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <EquipmentBreadcrumb page={title} equipment={equipment} />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : equipment ? (
         children(equipment)
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={5} />
+        </Loading>
       )}
     </div>
   )
@@ -272,7 +276,12 @@ function GiveForm({ equipment }: { equipment: EquipmentDetails }) {
     )
   }
 
-  if (!people || !me) return <Skeleton className="h-64" aria-label="Loading" />
+  if (!people || !me)
+    return (
+      <Loading>
+        <FormSkeleton fields={5} />
+      </Loading>
+    )
   return (
     <Form
       className="flex flex-col gap-4"

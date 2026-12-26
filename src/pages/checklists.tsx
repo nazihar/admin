@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query"
+import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { Breadcrumbs } from "@/components/breadcrumbs"
+import { CardColumns } from "@/components/card-columns"
+import { ListSkeleton, Loading } from "@/components/skeletons"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
 import { buttonVariants } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { checklistsQuery } from "@/lib/api"
 import { checklistKindLabels, checklistStatus } from "@/lib/checklist-words"
 import { formatDate } from "@/lib/format"
@@ -17,47 +20,55 @@ import type { ChecklistSummary } from "../../shared/checklists"
 export function ChecklistsPage() {
   const { data, error, refetch } = useQuery(checklistsQuery)
 
-  if (error) return <LoadProblem error={error} retry={refetch} />
-  if (!data) return <Skeleton className="h-64 max-w-3xl" aria-label="Loading" />
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <ListCard
-        title="In progress"
-        empty="Nobody is joining or leaving right now."
-        action={
-          <Link
-            to="/checklists/new"
-            className={cn(buttonVariants({ size: "sm" }))}
-          >
-            Start checklist
-          </Link>
-        }
-      >
-        {data.open.map((checklist) => (
-          <ChecklistItem key={checklist.id} checklist={checklist} />
-        ))}
-      </ListCard>
-      {data.notStarted.length > 0 && (
-        <ListCard title="Not started yet" empty="">
-          {data.notStarted.map(({ employee, kind, date }) => (
-            <PersonItem
-              key={`${employee.code} ${kind}`}
-              name={employee.fullName}
-              code={employee.code}
-              to={`/checklists/new?${new URLSearchParams({ person: employee.code, kind, date })}`}
-              description={`${checklistKindLabels[kind]}, ${formatDate(date)}`}
-            />
-          ))}
-        </ListCard>
+    <>
+      <Breadcrumbs page="Checklists" />
+      <div className="flex justify-end">
+        <Link to="/checklists/new" className={cn(buttonVariants())}>
+          <PlusIcon />
+          Start checklist
+        </Link>
+      </div>
+      {error ? (
+        <LoadProblem error={error} retry={refetch} />
+      ) : data ? (
+        <>
+          {data.notStarted.length > 0 && (
+            <ListCard title="Not started yet" empty="">
+              {data.notStarted.map(({ employee, kind, date }) => (
+                <PersonItem
+                  key={`${employee.code} ${kind}`}
+                  name={employee.fullName}
+                  code={employee.code}
+                  to={`/checklists/new?${new URLSearchParams({ person: employee.code, kind, date })}`}
+                  description={`${checklistKindLabels[kind]}, ${formatDate(date)}`}
+                />
+              ))}
+            </ListCard>
+          )}
+          <CardColumns>
+            <ListCard
+              title="In progress"
+              empty="Nobody is joining or leaving right now."
+            >
+              {data.open.map((checklist) => (
+                <ChecklistItem key={checklist.id} checklist={checklist} />
+              ))}
+            </ListCard>
+            <ListCard title="Finished" empty="Finished checklists appear here.">
+              {data.closed.map((checklist) => (
+                <ChecklistItem key={checklist.id} checklist={checklist} />
+              ))}
+            </ListCard>
+          </CardColumns>
+        </>
+      ) : (
+        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+          <ListSkeleton title="In progress" withAvatar />
+          <ListSkeleton title="Finished" withAvatar />
+        </Loading>
       )}
-      {data.closed.length > 0 && (
-        <ListCard title="Finished" empty="">
-          {data.closed.map((checklist) => (
-            <ChecklistItem key={checklist.id} checklist={checklist} />
-          ))}
-        </ListCard>
-      )}
-    </div>
+    </>
   )
 }
 

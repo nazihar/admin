@@ -3,17 +3,14 @@ import { useQuery } from "@tanstack/react-query"
 import { PlusIcon, SearchIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { Breadcrumbs } from "@/components/breadcrumbs"
+import { DataTable, type Column } from "@/components/data-table"
+import { ListCount } from "@/components/list-count"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import {
   InputGroup,
   InputGroupAddon,
@@ -24,18 +21,8 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemTitle,
 } from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { equipmentListQuery } from "@/lib/api"
 import { findEquipment, type EquipmentFilters } from "@/lib/find-equipment"
 import { badgeTones, statuses } from "@/lib/status"
@@ -51,12 +38,36 @@ const noFilters: EquipmentFilters = { search: "", types: [], statuses: [] }
 export function EquipmentListPage() {
   const { data: everything, error, refetch } = useQuery(equipmentListQuery)
 
-  if (error) return <LoadProblem error={error} retry={refetch} />
-  if (!everything) return <Skeleton className="h-64" aria-label="Loading" />
-  return <EquipmentList everything={everything} />
+  return (
+    <>
+      <Breadcrumbs page="Equipment" />
+      {error ? (
+        <LoadProblem error={error} retry={refetch} />
+      ) : (
+        <EquipmentList everything={everything} />
+      )}
+    </>
+  )
 }
 
-function EquipmentList({ everything }: { everything: EquipmentSummary[] }) {
+const columns: Column<EquipmentSummary>[] = [
+  { title: "Name", isLink: true, cell: ({ name }) => name },
+  { title: "Type", cell: ({ type }) => type },
+  { title: "Sticker number", cell: ({ tag }) => tag },
+  {
+    title: "Who has it",
+    cell: ({ holder }) =>
+      holder && <PersonName name={holder.fullName} code={holder.code} />,
+  },
+  { title: "Status", cell: ({ status }) => <StatusBadge status={status} /> },
+]
+
+function EquipmentList({
+  everything: loaded,
+}: {
+  everything: EquipmentSummary[] | undefined
+}) {
+  const everything = loaded ?? []
   const [filters, setFilters] = useState(noFilters)
   const shown = findEquipment(everything, filters)
   const change = (changes: Partial<EquipmentFilters>) =>
@@ -124,98 +135,53 @@ function EquipmentList({ everything }: { everything: EquipmentSummary[] }) {
         </div>
       </div>
 
-      <p role="status" className="text-xs text-muted-foreground">
-        {shown.length} {shown.length === 1 ? "item" : "items"}
-      </p>
+      <ListCount count={loaded && shown.length} one="item" many="items" />
 
-      {shown.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>
-              {everything.length === 0 ? "No equipment yet" : "Nothing matches"}
-            </EmptyTitle>
-            <EmptyDescription>
-              {everything.length === 0
-                ? "Add laptops, phones, ID cards and other things that people get."
-                : "Try fewer words or reset the filters."}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <>
-          <ItemGroup className="gap-2 md:hidden">
-            {shown.map((one) => (
-              <div key={one.id} role="listitem">
-                <Item
-                  variant="outline"
-                  size="sm"
-                  render={<Link to={`/equipment/${one.id}`} />}
-                >
-                  <ItemContent className="min-w-0">
-                    <ItemTitle>{one.name}</ItemTitle>
-                    <ItemDescription>
-                      {[one.type, one.tag].filter(Boolean).join(", ")}
-                    </ItemDescription>
-                    {one.holder && (
-                      <div className="text-sm text-muted-foreground">
-                        <PersonName
-                          name={one.holder.fullName}
-                          code={one.holder.code}
-                        />
-                      </div>
-                    )}
-                  </ItemContent>
-                  <ItemActions>
-                    <StatusBadge status={one.status} />
-                  </ItemActions>
-                </Item>
-              </div>
-            ))}
-          </ItemGroup>
-
-          <div className="hidden rounded-lg border md:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Sticker number</TableHead>
-                  <TableHead>Who has it</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shown.map((one) => (
-                  <TableRow key={one.id} className="relative">
-                    <TableCell className="font-medium">
-                      {/* The link is stretched over the whole row. */}
-                      <Link
-                        to={`/equipment/${one.id}`}
-                        className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-                      >
-                        {one.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{one.type}</TableCell>
-                    <TableCell>{one.tag}</TableCell>
-                    <TableCell>
-                      {one.holder && (
-                        <PersonName
-                          name={one.holder.fullName}
-                          code={one.holder.code}
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={one.status} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+      <DataTable
+        label="Equipment"
+        columns={columns}
+        rows={loaded && shown}
+        keyOf={({ id }) => id}
+        linkTo={({ id }) => `/equipment/${id}`}
+        card={(one) => (
+          <div role="listitem">
+            <Item
+              variant="outline"
+              size="sm"
+              render={<Link to={`/equipment/${one.id}`} />}
+            >
+              <ItemContent className="min-w-0">
+                <ItemTitle>{one.name}</ItemTitle>
+                <ItemDescription>
+                  {[one.type, one.tag].filter(Boolean).join(", ")}
+                </ItemDescription>
+                {one.holder && (
+                  <div className="text-sm text-muted-foreground">
+                    <PersonName
+                      name={one.holder.fullName}
+                      code={one.holder.code}
+                    />
+                  </div>
+                )}
+              </ItemContent>
+              <ItemActions>
+                <StatusBadge status={one.status} />
+              </ItemActions>
+            </Item>
           </div>
-        </>
-      )}
+        )}
+        empty={
+          everything.length === 0
+            ? {
+                title: "No equipment yet",
+                help: "Add laptops, phones, ID cards and other things that people get.",
+              }
+            : {
+                title: "Nothing matches",
+                help: "Try fewer words or reset the filters.",
+              }
+        }
+      />
     </>
   )
 }

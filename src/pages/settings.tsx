@@ -3,6 +3,9 @@ import { useQuery } from "@tanstack/react-query"
 import { ChevronRightIcon, EllipsisIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { ListSkeleton, Loading } from "@/components/skeletons"
+import { CardColumns } from "@/components/card-columns"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { CustomFieldsCard } from "@/components/custom-fields-card"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -39,7 +42,6 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
 import { fieldProblem, listsQuery, Refused, useChangeList } from "@/lib/api"
 import { listNames, type ListEntry, type ListName } from "../../shared/lists"
 
@@ -104,28 +106,39 @@ function problemWith(error: Error | null): string | null {
 export function SettingsPage() {
   const { data: lists, error, refetch } = useQuery(listsQuery)
 
-  if (error) return <LoadProblem error={error} retry={refetch} />
-  if (!lists) {
-    return <Skeleton className="h-64 max-w-3xl" aria-label="Loading" />
-  }
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      {parts.map(({ to, title, about }) => (
-        <Item key={to} variant="outline" render={<Link to={to} />}>
-          <ItemContent>
-            <ItemTitle>{title}</ItemTitle>
-            <ItemDescription>{about}</ItemDescription>
-          </ItemContent>
-          <ItemActions>
-            <ChevronRightIcon className="size-4" />
-          </ItemActions>
-        </Item>
-      ))}
-      {listNames.map((list) => (
-        <ListCard key={list} list={list} entries={lists[list]} />
-      ))}
-      <CustomFieldsCard />
-    </div>
+    <>
+      <Breadcrumbs page="Settings" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {parts.map(({ to, title, about }) => (
+          <Item key={to} variant="outline" render={<Link to={to} />}>
+            <ItemContent>
+              <ItemTitle>{title}</ItemTitle>
+              <ItemDescription>{about}</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <ChevronRightIcon className="size-4" />
+            </ItemActions>
+          </Item>
+        ))}
+      </div>
+      {error ? (
+        <LoadProblem error={error} retry={refetch} />
+      ) : lists ? (
+        <CardColumns>
+          {listNames.map((list) => (
+            <ListCard key={list} list={list} entries={lists[list]} />
+          ))}
+          <CustomFieldsCard />
+        </CardColumns>
+      ) : (
+        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+          {listNames.map((list) => (
+            <ListSkeleton key={list} title={words[list].title} />
+          ))}
+        </Loading>
+      )}
+    </>
   )
 }
 

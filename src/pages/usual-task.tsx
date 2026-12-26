@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -18,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   employeesQuery,
   fieldProblem,
@@ -59,7 +59,7 @@ export function UsualTaskPage() {
     (tasks.data && !kind ? new Refused({ error: "not_found" }) : null)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <SettingsBreadcrumb
         page={params.id ? (task?.title ?? "Task") : "New task"}
         parent="checklists"
@@ -72,7 +72,9 @@ export function UsualTaskPage() {
       ) : tasks.data && people.data && kind ? (
         <TaskForm kind={kind} task={task} people={people.data} />
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={5} />
+        </Loading>
       )}
     </div>
   )

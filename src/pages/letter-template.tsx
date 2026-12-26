@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -10,7 +11,6 @@ import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
 import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import {
   fieldProblem,
@@ -32,7 +32,7 @@ export function LetterTemplatePage() {
     (data && id && !template ? new Refused({ error: "not_found" }) : null)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <SettingsBreadcrumb
         page={id ? (template?.name ?? "Template") : "New template"}
         parent="letters"
@@ -42,7 +42,9 @@ export function LetterTemplatePage() {
       ) : data ? (
         <TemplateForm template={template} />
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={2} />
+        </Loading>
       )}
     </div>
   )

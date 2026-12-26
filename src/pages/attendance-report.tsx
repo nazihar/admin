@@ -1,22 +1,14 @@
 import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { DownloadIcon } from "lucide-react"
-import { Link } from "react-router"
 
-import { ListCard } from "@/components/list-card"
+import { DataTable, type Column } from "@/components/data-table"
+import { PersonName } from "@/components/person"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { StepButtons } from "@/components/step-buttons"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { attendanceReportQuery } from "@/lib/api"
 import { reportSheets, workedMinutes } from "@/lib/attendance-file"
 import { formatMinutes } from "@/lib/attendance-words"
@@ -27,6 +19,30 @@ import { addDays } from "../../shared/leave-days"
 import { officeToday } from "../../shared/today"
 
 type Person = AttendanceReportPart["people"][number]
+
+const columns: Column<Person>[] = [
+  {
+    title: "Name",
+    isLink: true,
+    cell: ({ employee }) => (
+      <PersonName name={employee.fullName} code={employee.code} />
+    ),
+  },
+  { title: "Present", isNumber: true, cell: ({ totals }) => totals.present },
+  { title: "Absent", isNumber: true, cell: ({ totals }) => totals.absent },
+  { title: "On leave", isNumber: true, cell: ({ totals }) => totals.leave },
+  { title: "Late", isNumber: true, cell: ({ totals }) => totals.late },
+  {
+    title: "Punch missing",
+    isNumber: true,
+    cell: ({ totals }) => totals.missing,
+  },
+  {
+    title: "Worked",
+    isNumber: true,
+    cell: (person) => formatMinutes(workedMinutes(person)),
+  },
+]
 
 /** Everyone's totals of a month, for HR. */
 export function AttendanceReportPage() {
@@ -44,20 +60,14 @@ export function AttendanceReportPage() {
     setMonth(addDays(`${month}-01`, days).slice(0, 7))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/attendance/team" />}>
-              Everyone
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>Monthly report</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs
+        parents={[
+          { to: "/attendance", label: "Attendance" },
+          { to: "/attendance/team", label: "Everyone" },
+        ]}
+        page="Monthly report"
+      />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <StepButtons
           unit="month"
@@ -80,20 +90,23 @@ export function AttendanceReportPage() {
       )}
       {error ? (
         <LoadProblem error={error} retry={refetch} />
-      ) : data ? (
-        <ListCard title="Totals" empty="No days are counted in this month.">
-          {data.map((person) => (
+      ) : (
+        <DataTable
+          label="Totals"
+          columns={columns}
+          rows={data}
+          keyOf={({ employee }) => employee.code}
+          linkTo={({ employee }) => `/employees/${employee.code}/attendance`}
+          card={(person) => (
             <PersonItem
-              key={person.employee.code}
               name={person.employee.fullName}
               code={person.employee.code}
               to={`/employees/${person.employee.code}/attendance`}
               description={describeTotals(person)}
             />
-          ))}
-        </ListCard>
-      ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+          )}
+          empty={{ title: "No days are counted in this month" }}
+        />
       )}
     </div>
   )

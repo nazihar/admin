@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { DownloadIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { LoadProblem } from "@/components/load-problem"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -51,6 +52,18 @@ const extraWords: Record<ExportExtra, { label: string; help: string }> = {
 }
 
 export function ExportEmployeesPage() {
+  return (
+    <>
+      <Breadcrumbs
+        parents={[{ to: "/employees", label: "Employees" }]}
+        page="Export"
+      />
+      <ExportForm />
+    </>
+  )
+}
+
+function ExportForm() {
   const isHr = useIsHr()
   const queryClient = useQueryClient()
   const [chosen, setChosen] = useState<ExportExtra[]>([])
@@ -85,7 +98,7 @@ export function ExportEmployeesPage() {
   }
 
   return (
-    <Form className="max-w-3xl" onSubmit={handleSubmit}>
+    <Form onSubmit={handleSubmit}>
       <Card>
         <CardHeader className="border-b">
           <CardTitle>What to include</CardTitle>

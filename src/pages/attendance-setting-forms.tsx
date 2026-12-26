@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -11,7 +12,6 @@ import { LoadProblem } from "@/components/load-problem"
 import { SearchSelect } from "@/components/search-select"
 import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   attendanceSettingsQuery,
   fieldProblem,
@@ -42,14 +42,16 @@ function FormPage({
   const { data, error, refetch } = useQuery(attendanceSettingsQuery)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <SettingsBreadcrumb page={title} parent="attendance" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (
         children(data)
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={4} />
+        </Loading>
       )}
     </div>
   )

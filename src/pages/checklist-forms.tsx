@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams, useSearchParams } from "react-router"
 
+import { FormSkeleton, Loading } from "@/components/skeletons"
 import { ChecklistBreadcrumb } from "@/components/checklist-breadcrumb"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -17,7 +18,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   checklistQuery,
   employeesQuery,
@@ -67,7 +67,7 @@ function FormPage<T>({
   const error = query.error ?? people.error
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {breadcrumb}
       {error ? (
         <LoadProblem
@@ -77,7 +77,9 @@ function FormPage<T>({
       ) : query.data && people.data ? (
         children(query.data)
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading>
+          <FormSkeleton fields={4} />
+        </Loading>
       )}
     </div>
   )

@@ -1,18 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { DetailsSkeleton, Loading } from "@/components/skeletons"
+import { CardColumns } from "@/components/card-columns"
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -33,7 +28,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { fieldProblem, Refused, useChangeUser, usersQuery } from "@/lib/api"
 import { roleLabels } from "@/lib/labels"
 import { buttonTones, statuses } from "@/lib/status"
@@ -59,24 +53,15 @@ export function UserPage() {
   const user = users?.find((entry) => entry.id === id)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/users" />}>Users</BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>
-              {user?.code ?? user?.name ?? "User"}
-            </BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <div className="flex flex-col gap-4">
+      <Breadcrumbs
+        parents={[{ to: "/users", label: "Users" }]}
+        page={user?.name ?? "User"}
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : user ? (
-        <>
+        <CardColumns>
           <LoginCard user={user} />
           {user.login !== "none" && !user.isMe && (
             <EmailCard key={user.email} user={user} />
@@ -89,14 +74,17 @@ export function UserPage() {
               This is you. Only another admin can change your login and roles.
             </p>
           )}
-        </>
+        </CardColumns>
       ) : users ? (
         <LoadProblem
           error={new Refused({ error: "not_found" })}
           retry={refetch}
         />
       ) : (
-        <Skeleton className="h-64" aria-label="Loading" />
+        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+          <DetailsSkeleton rows={2} />
+          <DetailsSkeleton title="Login email" rows={1} />
+        </Loading>
       )}
     </div>
   )
