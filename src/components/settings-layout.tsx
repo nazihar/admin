@@ -109,14 +109,17 @@ export function SettingsLayout() {
   const { data: me } = useQuery(meQuery)
 
   return (
-    // The sidebar touches the top bar and the app's own sidebar.
+    // The sidebar floats beside the app's own one, with the same gaps.
     <div className="-m-3 flex items-start md:-m-4">
       {me && (
         <nav
           aria-label="Settings"
-          className="sticky top-12 hidden h-[calc(100svh-3rem)] shrink-0 border-r lg:block"
+          className="sticky top-12 hidden h-[calc(100svh-3rem)] shrink-0 py-2 lg:block"
         >
-          <Sidebar collapsible="none" className="w-52">
+          <Sidebar
+            collapsible="none"
+            className="w-52 rounded-lg shadow-sm ring-1 ring-sidebar-border"
+          >
             <SidebarContent>
               {groupsFor(me).map(({ label, parts }) => (
                 <SidebarGroup key={label}>
