@@ -1,14 +1,29 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "react-router"
 
-import { ListSkeleton, Loading } from "@/components/skeletons"
-import { CardColumns } from "@/components/card-columns"
-import { PageHeader } from "@/components/page-header"
-import { ListCard } from "@/components/list-card"
+import {
+  AnswerBar,
+  AnswerButtons,
+  ChooseRequest,
+  RefuseFromList,
+} from "@/components/answer-requests"
+import { DataTable, type Column } from "@/components/data-table"
+import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
-import { RequestItem } from "@/components/request-item"
-import { WaitingRequests } from "@/components/waiting-requests"
+import { PageHeader } from "@/components/page-header"
+import { PersonName } from "@/components/person"
+import { RequestFilter } from "@/components/request-filter"
+import { RequestRowCard } from "@/components/request-row-card"
+import { StatusBadge } from "@/components/status-badge"
+import { buttonVariants } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { useAnswers } from "@/hooks/use-answers"
 import { Refused, requestsQuery } from "@/lib/api"
-import type { RequestLists } from "../../shared/requests"
+import { titleOf, wordsOf } from "@/lib/request-words"
+import { requestStatus } from "@/lib/status"
+import { cn } from "@/lib/utils"
+import type { RequestLists, RequestSummary } from "../../shared/requests"
 
 /** Other people's requests, for whoever answers them. */
 export function ApprovalsPage() {
@@ -17,41 +32,141 @@ export function ApprovalsPage() {
     error ??
     (lists && !lists.decides ? new Refused({ error: "not_allowed" }) : null)
 
-  return (
-    <>
-      <PageHeader page="Approvals" />
-      {problem ? (
+  if (problem) {
+    return (
+      <>
+        <PageHeader page="Approvals" />
         <LoadProblem error={problem} retry={refetch} />
-      ) : lists ? (
-        <Lists lists={lists} />
-      ) : (
-        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
-          <ListSkeleton title="Waiting for you" withAvatar />
-          <ListSkeleton title="Decided" withAvatar />
-        </Loading>
-      )}
-    </>
-  )
+      </>
+    )
+  }
+  return <ApprovalsTable lists={lists} />
 }
 
-function Lists({ lists }: { lists: RequestLists }) {
+/** What waits for this person comes first, and what is decided comes last. */
+function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
+  const [chosenStatuses, setChosenStatuses] = useState<string[]>([])
+  const isShown = (request: RequestSummary) =>
+    chosenStatuses.length === 0 ||
+    chosenStatuses.includes(requestStatus(request))
+  const everything = lists && [
+    ...lists.toDecide,
+    ...lists.waitingForOthers,
+    ...lists.decided,
+  ]
+  const toDecide = lists?.toDecide ?? []
+  // Only what is in sight can be chosen.
+  const answers = useAnswers(toDecide.filter(isShown))
+  const { quick, chosen, chooseAll } = answers
+
+  const actionsFor = (request: RequestSummary) =>
+    quick.includes(request) ? (
+      <AnswerButtons answers={answers} request={request} />
+    ) : toDecide.includes(request) ? (
+      <Link
+        to={`/approvals/${request.id}`}
+        aria-label={`Review ${request.employee.fullName}, ${titleOf(request)}`}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+      >
+        Review
+      </Link>
+    ) : null
+
+  const choice: Column<RequestSummary> = {
+    title: "Choose",
+    head: (
+      <Checkbox
+        aria-label="Choose all"
+        checked={chosen.length === quick.length}
+        onCheckedChange={chooseAll}
+      />
+    ),
+    cell: (request) => <ChooseRequest answers={answers} request={request} />,
+  }
+  const columns: Column<RequestSummary>[] = [
+    ...(quick.length > 1 ? [choice] : []),
+    {
+      title: "Employee",
+      isLink: true,
+      cell: ({ employee }) => (
+        <PersonName name={employee.fullName} code={employee.code} />
+      ),
+    },
+    {
+      title: "Request",
+      isLong: true,
+      cell: (request) => (
+        <>
+          <div>{titleOf(request)}</div>
+          <div className="text-muted-foreground">{wordsOf(request)}</div>
+        </>
+      ),
+    },
+    {
+      title: "Status",
+      cell: (request) => <StatusBadge status={requestStatus(request)} />,
+    },
+    {
+      title: "Actions",
+      cell: (request) => (
+        // Above the link that covers the row.
+        <div className="relative z-10 flex w-fit gap-2">
+          {actionsFor(request)}
+        </div>
+      ),
+    },
+  ]
+
   return (
-    <CardColumns>
-      <div className="flex min-w-0 flex-col gap-4">
-        <WaitingRequests requests={lists.toDecide} />
-        {lists.waitingForOthers.length > 0 && (
-          <ListCard title="Waiting for someone else" empty="">
-            {lists.waitingForOthers.map((request) => (
-              <RequestItem key={request.id} request={request} />
-            ))}
-          </ListCard>
+    <>
+      <PageHeader
+        page="Approvals"
+        about={
+          <ListCount
+            count={lists?.toDecide.length}
+            one="request waits for you"
+            many="requests wait for you"
+          />
+        }
+      />
+      <RequestFilter
+        requests={everything ?? []}
+        selected={chosenStatuses}
+        onChange={setChosenStatuses}
+      />
+      <AnswerBar answers={answers} chooseAllClassName="@4xl:hidden" />
+      <DataTable
+        label="Approvals"
+        isWide
+        columns={columns}
+        rows={everything?.filter(isShown)}
+        keyOf={({ id }) => id}
+        linkTo={({ id }) => `/approvals/${id}`}
+        card={(request) => (
+          <RequestRowCard
+            request={request}
+            to={`/approvals/${request.id}`}
+            title={
+              <PersonName
+                name={request.employee.fullName}
+                code={request.employee.code}
+              />
+            }
+            description={`${titleOf(request)}, ${wordsOf(request)}`}
+            before={<ChooseRequest answers={answers} request={request} />}
+            actions={actionsFor(request)}
+          />
         )}
-      </div>
-      <ListCard title="Decided" empty="Decided requests will appear here.">
-        {lists.decided.map((request) => (
-          <RequestItem key={request.id} request={request} />
-        ))}
-      </ListCard>
-    </CardColumns>
+        empty={
+          everything?.length === 0
+            ? {
+                title: "No requests yet",
+                help: "Requests that need your answer will appear here.",
+              }
+            : { title: "Nothing matches", help: "Reset the filter." }
+        }
+      />
+      <RefuseFromList answers={answers} />
+    </>
   )
 }

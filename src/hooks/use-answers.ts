@@ -1,0 +1,53 @@
+import { useState } from "react"
+
+import { useApproveRequests } from "@/lib/api"
+import type { RequestSummary } from "../../shared/requests"
+
+/** Which details of a record change has to be looked at before the answer. */
+const canAnswerInList = ({ kind }: RequestSummary) => kind !== "profile_change"
+
+/** Answers requests from a list: one at a time, or the chosen ones at once. */
+export function useAnswers(requests: RequestSummary[]) {
+  const { mutate, data, isPending, reset } = useApproveRequests()
+  const [chosenIds, setChosenIds] = useState<string[]>([])
+  const [refusing, setRefusing] = useState<RequestSummary | null>(null)
+  const [isRefusing, setIsRefusing] = useState(false)
+
+  const quick = requests.filter(canAnswerInList)
+  const chosen = quick.filter(({ id }) => chosenIds.includes(id))
+
+  return {
+    /** Those that need no closer look. */
+    quick,
+    chosen,
+    isPending,
+    failed: data ?? [],
+    choose: (id: string, isChosen: boolean) =>
+      setChosenIds((earlier) =>
+        isChosen ? [...earlier, id] : earlier.filter((one) => one !== id)
+      ),
+    chooseAll: (isChosen: boolean) =>
+      setChosenIds(isChosen ? quick.map(({ id }) => id) : []),
+    approve: (which: RequestSummary[]) =>
+      mutate(which, {
+        onSuccess: (failed) =>
+          setChosenIds((earlier) =>
+            earlier.filter(
+              (id) =>
+                failed.some(({ request }) => request.id === id) ||
+                !which.some((request) => request.id === id)
+            )
+          ),
+      }),
+    refuse: (request: RequestSummary) => {
+      reset()
+      setRefusing(request)
+      setIsRefusing(true)
+    },
+    refusing,
+    isRefusing,
+    setIsRefusing,
+  }
+}
+
+export type Answers = ReturnType<typeof useAnswers>

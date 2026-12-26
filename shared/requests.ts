@@ -24,6 +24,8 @@ type AnyRequest = {
 export type ProfileChangeSummary = AnyRequest & {
   kind: "profile_change"
   section: SuggestSection
+  /** The names of the fields it changes, without their values. */
+  fields: string[]
 }
 /** What the person's own manager answers first, and then HR. */
 export type TeamRequest = AnyRequest & {

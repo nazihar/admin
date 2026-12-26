@@ -62,7 +62,8 @@ import {
   RequestCorrectionPage,
 } from "@/pages/request-correction"
 import { EnterLeavePage, RequestLeavePage } from "@/pages/request-leave"
-import { RequestPage } from "@/pages/request"
+import { ApprovalPage } from "@/pages/approval"
+import { OwnRequestPage } from "@/pages/own-request"
 import { ApprovalsPage } from "@/pages/approvals"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsLayout, SettingsPage } from "@/components/settings-layout"
@@ -192,10 +193,26 @@ export function App() {
               path="/attendance/team/report"
               element={<AttendanceReportPage />}
             />
-            <Route path="/requests" element={<RequestsPage />} />
-            <Route path="/requests/:id" element={<RequestPage />} />
-            <Route path="/approvals" element={<ApprovalsPage />} />
-            <Route path="/approvals/:id" element={<RequestPage isApproval />} />
+            <Route
+              path="/requests"
+              element={
+                <Page>
+                  <RequestsPage />
+                </Page>
+              }
+            >
+              <Route path=":id" element={<OwnRequestPage />} />
+            </Route>
+            <Route
+              path="/approvals"
+              element={
+                <Page>
+                  <ApprovalsPage />
+                </Page>
+              }
+            >
+              <Route path=":id" element={<ApprovalPage />} />
+            </Route>
             <Route
               path="/checklists"
               element={

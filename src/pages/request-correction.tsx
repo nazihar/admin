@@ -59,7 +59,7 @@ function CorrectionForm({ code }: { code?: string }) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     mutate(readCorrection(new FormData(event.currentTarget), kind), {
-      onSuccess: ({ id }) => leave(`/requests/${id}`),
+      onSuccess: ({ id }) => leave(`/${code ? "approvals" : "requests"}/${id}`),
     })
   }
 

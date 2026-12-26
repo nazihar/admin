@@ -18,9 +18,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { cn } from "@/lib/utils"
 
 export type Column<T> = {
   title: string
+  /** Shown instead of the title, such as a checkbox for all rows. */
+  head?: ReactNode
   cell: (row: T) => ReactNode
   /** The cell whose link covers the whole row. */
   isLink?: boolean
@@ -30,6 +33,9 @@ export type Column<T> = {
 }
 
 const rowsLoading = 6
+
+const usualSizes = { cards: "md:hidden", table: "hidden md:block" }
+const wideSizes = { cards: "@4xl:hidden", table: "hidden @4xl:block" }
 
 /**
  * A list that is a table on a computer and short cards on a phone. Without
@@ -43,6 +49,7 @@ export function DataTable<T>({
   linkTo,
   card,
   empty,
+  isWide = false,
 }: {
   label: string
   columns: Column<T>[]
@@ -53,7 +60,10 @@ export function DataTable<T>({
   /** The row on a phone. It is a list item. */
   card: (row: T) => ReactNode
   empty: { title: string; help?: string }
+  /** Has buttons at the end, so it stays cards until they all fit. */
+  isWide?: boolean
 }) {
+  const sizes = isWide ? wideSizes : usualSizes
   if (rows?.length === 0) {
     return (
       <Empty>
@@ -65,11 +75,11 @@ export function DataTable<T>({
     )
   }
 
-  if (!rows) return <TableSkeleton columns={columns} />
+  if (!rows) return <TableSkeleton columns={columns} isWide={isWide} />
 
   return (
     <>
-      <ItemGroup aria-label={label} className="gap-2 md:hidden">
+      <ItemGroup aria-label={label} className={cn("gap-2", sizes.cards)}>
         {rows.map((row) => (
           <div key={keyOf(row)} className="contents">
             {card(row)}
@@ -77,7 +87,7 @@ export function DataTable<T>({
         ))}
       </ItemGroup>
 
-      <div className="hidden rounded-lg border md:block">
+      <div className={cn("rounded-lg border", sizes.table)}>
         <Table aria-label={label}>
           <Titles columns={columns} />
           <TableBody>
@@ -96,18 +106,18 @@ export function DataTable<T>({
   )
 }
 
-type Title = Pick<Column<unknown>, "title" | "isLink" | "isNumber">
+type Title = Pick<Column<unknown>, "title" | "head" | "isLink" | "isNumber">
 
 function Titles({ columns }: { columns: Title[] }) {
   return (
     <TableHeader>
       <TableRow>
-        {columns.map(({ title, isNumber }) => (
+        {columns.map(({ title, head, isNumber }) => (
           <TableHead
             key={title}
             className={isNumber ? "text-right" : undefined}
           >
-            {title}
+            {head ?? title}
           </TableHead>
         ))}
       </TableRow>
@@ -119,17 +129,24 @@ const shapeOf = ({ isLink, isNumber }: Title) =>
   isNumber ? "ml-auto h-5 w-8" : isLink ? "h-5 w-40" : "h-5 w-24"
 
 /** The table while it loads, with its real titles. */
-export function TableSkeleton({ columns }: { columns: Title[] }) {
+export function TableSkeleton({
+  columns,
+  isWide = false,
+}: {
+  columns: Title[]
+  isWide?: boolean
+}) {
+  const sizes = isWide ? wideSizes : usualSizes
   const rows = Array.from({ length: rowsLoading }, (_, index) => index)
 
   return (
     <Loading>
-      <div className="flex flex-col gap-2 md:hidden">
+      <div className={cn("flex flex-col gap-2", sizes.cards)}>
         {rows.map((row) => (
           <Skeleton key={row} className="h-15 rounded-lg" />
         ))}
       </div>
-      <div className="hidden rounded-lg border md:block">
+      <div className={cn("rounded-lg border", sizes.table)}>
         <Table>
           <Titles columns={columns} />
           <TableBody>
