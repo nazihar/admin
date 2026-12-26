@@ -1,12 +1,15 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
+  CalendarClockIcon,
   CalendarDaysIcon,
+  CalendarRangeIcon,
   ClockIcon,
   HouseIcon,
   InboxIcon,
   LaptopIcon,
   ListChecksIcon,
+  SendIcon,
   SettingsIcon,
   UsersIcon,
 } from "lucide-react"
@@ -22,6 +25,7 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -35,27 +39,68 @@ import { meQuery, Refused } from "@/lib/api"
 import { appName } from "../../shared/brand"
 import type { Me } from "../../shared/employees"
 
-/** The pages of the menu. Each link shows only to those it is for. */
-function menuFor({ roles, employee }: Me) {
+/**
+ * The pages of the menu. "My" pages hold only the person's own things. The
+ * groups under them are for looking after others, so most people have none.
+ */
+function menuFor({ roles, employee, isManager }: Me) {
   const isHr = roles.includes("hr")
-  return [
+  const isAdmin = roles.includes("admin")
+  const own = [
     { to: "/", label: "Home", icon: HouseIcon },
-    { to: "/requests", label: "Requests", icon: InboxIcon },
-    {
-      to: "/employees",
-      label: isHr ? "Employees" : "Directory",
-      icon: UsersIcon,
-    },
-    employee && { to: "/leave", label: "Leave", icon: CalendarDaysIcon },
-    employee && { to: "/attendance", label: "Attendance", icon: ClockIcon },
-    isHr && { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
-    isHr && { to: "/equipment", label: "Equipment", icon: LaptopIcon },
-    (isHr || roles.includes("admin")) && {
-      to: "/settings",
-      label: "Settings",
-      icon: SettingsIcon,
-    },
-  ].filter((link) => !!link)
+    ...(employee
+      ? [
+          { to: "/attendance", label: "My attendance", icon: ClockIcon },
+          { to: "/leave", label: "My leave", icon: CalendarDaysIcon },
+          { to: "/requests", label: "My requests", icon: SendIcon },
+        ]
+      : []),
+    { to: "/employees", label: "Employees", icon: UsersIcon },
+  ]
+  const approvals = { to: "/approvals", label: "Approvals", icon: InboxIcon }
+  const settings = { to: "/settings", label: "Settings", icon: SettingsIcon }
+  const groups = [{ label: "", links: own }]
+
+  if (isHr) {
+    groups.push({
+      label: "HR",
+      links: [
+        approvals,
+        {
+          to: "/attendance/team",
+          label: "Attendance",
+          icon: CalendarClockIcon,
+        },
+        { to: "/leave/team", label: "Leave", icon: CalendarRangeIcon },
+        { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
+        { to: "/equipment", label: "Equipment", icon: LaptopIcon },
+        settings,
+      ],
+    })
+    return groups
+  }
+  if (isManager) {
+    groups.push({
+      label: "My team",
+      links: [
+        approvals,
+        {
+          to: "/attendance/team",
+          label: "Team attendance",
+          icon: CalendarClockIcon,
+        },
+        { to: "/leave/team", label: "Team leave", icon: CalendarRangeIcon },
+      ],
+    })
+  }
+  if (isAdmin) {
+    // Requests of people in HR come to an admin, also to one without a team.
+    groups.push({
+      label: "Admin",
+      links: isManager ? [settings] : [approvals, settings],
+    })
+  }
+  return groups
 }
 
 /** These are parts of the settings with an address of their own. */
@@ -64,15 +109,18 @@ const inSettings = ["/users", "/activity", "/usage"]
 const isWithin = (pathname: string, to: string) =>
   pathname === to || pathname.startsWith(`${to}/`)
 
-function AppMenu({ links }: { links: ReturnType<typeof menuFor> }) {
+function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
   const shown = inSettings.some((to) => isWithin(pathname, to))
     ? "/settings"
-    : pathname
+    : // Opened from the home page by people who don't look after others.
+      pathname === "/away"
+      ? "/"
+      : pathname
   // A page that is not in the menu belongs to the link its address starts with.
-  const openLink = links
-    .map(({ to }) => to)
+  const openLink = groups
+    .flatMap(({ links }) => links.map(({ to }) => to))
     .filter((to) => isWithin(shown, to))
     .sort((one, other) => other.length - one.length)
     .at(0)
@@ -84,25 +132,28 @@ function AppMenu({ links }: { links: ReturnType<typeof menuFor> }) {
         {appName}
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {links.map(({ to, label, icon: Icon }) => (
-                <SidebarMenuItem key={to}>
-                  <SidebarMenuButton
-                    isActive={to === openLink}
-                    render={
-                      <Link to={to} onClick={() => setOpenMobile(false)} />
-                    }
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {groups.map(({ label, links }) => (
+          <SidebarGroup key={label}>
+            {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {links.map(({ to, label, icon: Icon }) => (
+                  <SidebarMenuItem key={to}>
+                    <SidebarMenuButton
+                      isActive={to === openLink}
+                      render={
+                        <Link to={to} onClick={() => setOpenMobile(false)} />
+                      }
+                    >
+                      <Icon />
+                      <span>{label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
     </Sidebar>
   )
@@ -121,7 +172,7 @@ export function AppLayout() {
 
   return (
     <SidebarProvider>
-      <AppMenu links={menuFor(me)} />
+      <AppMenu groups={menuFor(me)} />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3 print:hidden">
           <SidebarTrigger />

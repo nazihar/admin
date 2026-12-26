@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { DownloadIcon, SearchIcon, XIcon } from "lucide-react"
+import { Link } from "react-router"
 
 import { DataTable } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
@@ -9,28 +10,28 @@ import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { balanceSheetQuery } from "@/lib/api"
+import { balanceSheetQuery, useIsHr } from "@/lib/api"
 import { findEmployees } from "@/lib/find-employees"
 import { downloadBalances } from "@/lib/leave-file"
+import { cn } from "@/lib/utils"
 import { formatEmployeeCode } from "../../shared/employee-code"
 import type { LeaveBalanceSheet } from "../../shared/leave-import"
 
-const parents = [{ to: "/leave", label: "Leave" }]
-
-/** How many days everyone has left, for HR. */
-export function LeaveBalancesPage() {
+/** How many days people have left: a manager's team, or everyone for HR. */
+export function TeamLeavePage() {
+  const isHr = useIsHr()
   const { data, error, refetch } = useQuery(balanceSheetQuery)
 
   if (error) {
     return (
       <>
-        <PageHeader parents={parents} page="Everyone's balances" />
+        <PageHeader page={isHr ? "Leave" : "Team leave"} />
         <LoadProblem error={error} retry={refetch} />
       </>
     )
@@ -41,6 +42,7 @@ export function LeaveBalancesPage() {
 const nothing: LeaveBalanceSheet = { types: [], people: [] }
 
 function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
+  const isHr = useIsHr()
   const sheet = loaded ?? nothing
   const [search, setSearch] = useState("")
   const [chosen, setChosen] = useState<string[]>([])
@@ -68,8 +70,8 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
   return (
     <>
       <PageHeader
-        parents={parents}
-        page="Everyone's balances"
+        page={isHr ? "Leave" : "Team leave"}
+        title={isHr ? "Everyone's leave" : undefined}
         about={
           <ListCount
             count={loaded && people.length}
@@ -79,14 +81,24 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
           />
         }
         actions={
-          <Button
-            variant="outline"
-            disabled={!loaded || file.isPending}
-            onClick={() => file.mutate()}
-          >
-            <DownloadIcon />
-            Export to Excel
-          </Button>
+          <>
+            {isHr && (
+              <Button
+                variant="outline"
+                disabled={!loaded || file.isPending}
+                onClick={() => file.mutate()}
+              >
+                <DownloadIcon />
+                Export to Excel
+              </Button>
+            )}
+            <Link
+              to="/leave/team/calendar"
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              Who is away
+            </Link>
+          </>
         }
       />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">

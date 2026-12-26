@@ -62,10 +62,7 @@ export function AttendanceReportPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        parents={[
-          { to: "/attendance", label: "Attendance" },
-          { to: "/attendance/team", label: "Everyone" },
-        ]}
+        parents={[{ to: "/attendance/team", label: "Attendance" }]}
         page="Monthly report"
         actions={
           !error && (

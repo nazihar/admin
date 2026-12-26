@@ -33,13 +33,12 @@ import { employmentStatuses } from "../../shared/employment"
 const noFilters: Filters = { search: "", departments: [], statuses: [] }
 
 export function EmployeesPage() {
-  const isHr = useIsHr()
   const { data: everyone, error, refetch } = useQuery(employeesQuery)
 
   if (error) {
     return (
       <>
-        <PageHeader page={isHr ? "Employees" : "Directory"} />
+        <PageHeader page="Employees" />
         <LoadProblem error={error} retry={refetch} />
       </>
     )
@@ -89,7 +88,7 @@ function EmployeeList({
   return (
     <>
       <PageHeader
-        page={isHr ? "Employees" : "Directory"}
+        page="Employees"
         about={
           <ListCount
             count={loaded && people.length}

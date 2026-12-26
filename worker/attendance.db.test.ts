@@ -178,12 +178,6 @@ it("shows a month only to the person, their manager and HR", async () => {
   }
 })
 
-it("offers the team only to those who have one", async () => {
-  expect((await month(3, "NZ-0003")).hasTeam).toBe(false)
-  expect((await month(lead, "NZ-0005")).hasTeam).toBe(true)
-  expect((await month(hr, "NZ-0001")).hasTeam).toBe(true)
-})
-
 it("shows managers their own team, and HR everyone", async () => {
   const team = async (person: number, date = "2026-03-02") =>
     (

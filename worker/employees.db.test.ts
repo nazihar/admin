@@ -75,8 +75,14 @@ describe("signing in", () => {
     expect(await read<Me>(hr, "/me")).toEqual({
       email: "person1@example.com",
       roles: ["hr"],
+      isManager: true,
       employee: { code: "NZ-0001", fullName: "Ayesha Sample" },
     })
+  })
+
+  it("tells managers apart from people without a team", async () => {
+    expect((await read<Me>(5, "/me")).isManager).toBe(true)
+    expect((await read<Me>(3, "/me")).isManager).toBe(false)
   })
 
   it("gives nothing to a stranger or someone who has left", async () => {

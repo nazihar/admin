@@ -6,39 +6,22 @@ import { BalancesSkeleton, LeaveBalances } from "@/components/leave-balances"
 import { RecordHeader } from "@/components/record-header"
 import { buttonVariants } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
-import { employeeLeaveQuery, meQuery, useIsHr } from "@/lib/api"
+import { employeeLeaveQuery, meQuery } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 /** The signed-in person's own leave. */
 export function LeavePage() {
   const { data: me } = useQuery(meQuery)
-  const isHr = useIsHr()
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        page="Leave"
+        page="My leave"
         actions={
           me?.employee && (
-            <>
-              {isHr && (
-                <Link
-                  to="/leave/balances"
-                  className={cn(buttonVariants({ variant: "outline" }))}
-                >
-                  Everyone's balances
-                </Link>
-              )}
-              <Link
-                to="/leave/calendar"
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                Who is away
-              </Link>
-              <Link to="/leave/new" className={cn(buttonVariants())}>
-                Request leave
-              </Link>
-            </>
+            <Link to="/leave/new" className={cn(buttonVariants())}>
+              Request leave
+            </Link>
           )
         }
       />

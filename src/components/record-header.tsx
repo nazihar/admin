@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { PageHeader, type PageHeaderProps } from "@/components/page-header"
 import { PersonName } from "@/components/person"
-import { employeeQuery, useIsHr } from "@/lib/api"
+import { employeeQuery } from "@/lib/api"
 import { recordPath } from "@/lib/record-tabs"
 
 /** The top of a record, or of one of its pages, which says whose it is. */
@@ -19,7 +19,6 @@ export function RecordHeader({
   /** What the page is about, to go back to its tab. */
   part?: string
 }) {
-  const isHr = useIsHr()
   const { data: record } = useQuery({
     ...employeeQuery(code ?? ""),
     enabled: code !== undefined,
@@ -33,7 +32,7 @@ export function RecordHeader({
   return (
     <PageHeader
       parents={[
-        { to: "/employees", label: isHr ? "Employees" : "Directory" },
+        { to: "/employees", label: "Employees" },
         ...(page && code ? [{ to: recordPath(code, part), label: name }] : []),
       ]}
       page={page ?? name}

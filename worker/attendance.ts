@@ -318,7 +318,6 @@ export async function getAttendanceMonth(
       canCorrect:
         context.actor.employeeId !== person.id &&
         (await canDecideAsHr(tx, context.actor, person.id)),
-      hasTeam: await hasTeam(tx, context.actor, context.today),
     }
   })
 }
@@ -328,18 +327,6 @@ function monthEnds(month: string): [first: string, last: string] {
   const first = `${month}-01`
   const nextMonth = addDays(first, 31).slice(0, 7)
   return [first, addDays(`${nextMonth}-01`, -1)]
-}
-
-async function hasTeam(db: Database, actor: Actor, today: string) {
-  if (actor.roles.includes("hr")) return true
-  if (actor.employeeId === null) return false
-  const jobs = currentJobs(db, today)
-  const [report] = await db
-    .select({ employeeId: jobs.employeeId })
-    .from(jobs)
-    .where(eq(jobs.managerId, actor.employeeId))
-    .limit(1)
-  return report !== undefined
 }
 
 const dayQuery = z.object({ date: z.iso.date() })

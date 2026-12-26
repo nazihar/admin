@@ -42,6 +42,8 @@ export type Me = {
   employee: { code: string; fullName: string } | null
   email: string
   roles: readonly Role[]
+  /** Whether anyone reports to them now. */
+  isManager: boolean
 }
 
 export type EmployeeSummary = {

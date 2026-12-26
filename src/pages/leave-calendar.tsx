@@ -21,7 +21,20 @@ const toDate = (day: Date) =>
     String(day.getDate()).padStart(2, "0"),
   ].join("-")
 
-export function LeaveCalendarPage() {
+const parents = {
+  home: () => ({ to: "/", label: "Home" }),
+  leave: (isHr: boolean) => ({
+    to: "/leave/team",
+    label: isHr ? "Leave" : "Team leave",
+  }),
+}
+
+/** Who is away. Everyone sees their own team, and HR sees everyone. */
+export function LeaveCalendarPage({
+  parent,
+}: {
+  parent: keyof typeof parents
+}) {
   const isHr = useIsHr()
   const today = officeToday()
   const [date, setDate] = useState(today)
@@ -37,7 +50,7 @@ export function LeaveCalendarPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        parents={[{ to: "/leave", label: "Leave" }]}
+        parents={[parents[parent](isHr)]}
         page="Who is away"
         about={`${isHr ? "Everyone's leave." : "Your team's leave."} A dot marks a day when someone is away, and holidays are red.`}
       />

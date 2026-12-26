@@ -161,7 +161,11 @@ function HomeCards() {
         empty="Nobody is on leave today."
         action={
           <Link
-            to="/leave/calendar"
+            to={
+              me.isManager || me.roles.includes("hr")
+                ? "/leave/team/calendar"
+                : "/away"
+            }
             className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
             Calendar

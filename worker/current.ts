@@ -1,4 +1,4 @@
-import { desc, sql, type SQL } from "drizzle-orm"
+import { desc, eq, sql, type SQL } from "drizzle-orm"
 
 import { jobHistory, statusHistory } from "../db/schema"
 import type { Database } from "./database"
@@ -30,4 +30,20 @@ export function currentStatuses(db: Database, today: string) {
       ...nearest(statusHistory.effectiveFrom, today)
     )
     .as("current_statuses")
+}
+
+/** Whether anyone reports to this person now. */
+export async function managesSomeone(
+  db: Database,
+  employeeId: string | null,
+  today: string
+): Promise<boolean> {
+  if (employeeId === null) return false
+  const jobs = currentJobs(db, today)
+  const [report] = await db
+    .select({ employeeId: jobs.employeeId })
+    .from(jobs)
+    .where(eq(jobs.managerId, employeeId))
+    .limit(1)
+  return report !== undefined
 }

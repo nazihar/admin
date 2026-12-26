@@ -87,10 +87,12 @@ for (const path of [
   "/settings/checklists/new/leaving",
   "/leave",
   "/leave/new",
-  "/leave/calendar",
-  "/leave/balances",
+  "/leave/team",
+  "/leave/team/calendar",
+  "/away",
   "/attendance/team/correct",
   "/requests",
+  "/approvals",
   "/settings",
   "/settings/lists",
   "/settings/fields",
@@ -645,15 +647,17 @@ test("requesting leave, and the manager deciding", async ({
   await signInAs(5)
   await page.goto("/")
   await expect(page.getByText("Waiting for you")).toBeVisible()
+  // The link from the person's own list opens it among the approvals.
   await page.goto(address)
   await expect(page.getByText("Sample note")).toBeVisible()
+  await expect(page).toHaveURL(/\/approvals\/.+/)
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Approve" }).click()
   await expect(page.getByText("Waiting for HR", { exact: true })).toBeVisible()
   await expectNoSidewaysScroll(page)
 
   await signInAs(1)
-  await page.goto("/requests")
+  await page.goto("/approvals")
   await expectNoSidewaysScroll(page)
   await page.goto(address)
   await expect(page.getByText(/^Approved by the manager on/)).toBeVisible()
@@ -662,7 +666,7 @@ test("requesting leave, and the manager deciding", async ({
 
   await signInAs(isPhone ? 3 : 6)
   await page.goto(address)
-  await page.goto("/leave/calendar")
+  await page.goto("/away")
   const grid = page.getByRole("grid", { name: monthName(day) })
   if (!(await grid.isVisible())) {
     await page.getByRole("button", { name: /Next Month/ }).click()
@@ -703,7 +707,9 @@ test("a colleague sees the directory without private details", async ({
     .context()
     .addCookies([{ name: "sample-person", value: "sample-2", url: baseURL }])
   await page.goto("/employees")
-  await expect(page.getByRole("heading", { name: "Directory" })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Employees", level: 1 })
+  ).toBeVisible()
   await expect(page.getByRole("button", { name: "Status" })).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Add employee" })).toHaveCount(0)
 
@@ -915,8 +921,7 @@ test("moving around with the menu", async ({ page }, testInfo) => {
 })
 
 test("finding someone in everyone's leave balances", async ({ page }) => {
-  await page.goto("/leave")
-  await page.getByRole("link", { name: "Everyone's balances" }).click()
+  await page.goto("/leave/team")
   await expect(page.getByRole("status")).toContainText(/\d+ people/)
   await expect(page.getByRole("link", { name: /Gita Mockup/ })).toHaveCount(0)
   await page.getByRole("button", { name: "Department" }).click()
@@ -1183,14 +1188,12 @@ test("seeing one's own days, and a manager the team's", async ({
   await signInAs(6)
   await page.goto("/attendance")
   await expect(page.getByRole("group", { name: "Summary" })).toBeVisible()
-  await expect(page.getByRole("link", { name: "Team" })).toBeHidden()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Previous month" }).click()
   await expect(page.getByRole("button", { name: "Next month" })).toBeEnabled()
 
   await signInAs(5)
-  await page.goto("/attendance")
-  await page.getByRole("link", { name: "Team" }).click()
+  await page.goto("/attendance/team")
   await expect(listRow(page, "Farid Specimen")).toBeVisible()
   await expect(listRow(page, "Babul Example")).toHaveCount(0)
   await page.getByRole("button", { name: "Previous day" }).click()
@@ -1243,7 +1246,7 @@ test("answering several requests from the list", async ({
   })
 
   await signInAs(5)
-  await page.goto("/requests")
+  await page.goto("/approvals")
   await page.getByRole("checkbox", { name: `Choose ${one}` }).click()
   await page.getByRole("checkbox", { name: `Choose ${other}` }).click()
   await expectNoSidewaysScroll(page)
@@ -1252,7 +1255,7 @@ test("answering several requests from the list", async ({
   await expect(page.getByRole("button", { name: other })).toHaveCount(0)
 
   await signInAs(1)
-  await page.goto("/requests")
+  await page.goto("/approvals")
   await page.getByRole("button", { name: `Approve ${one}` }).click()
   await expect(page.getByRole("button", { name: one })).toHaveCount(0)
   await page.getByRole("button", { name: `Refuse ${other}` }).click()
@@ -1264,7 +1267,7 @@ test("answering several requests from the list", async ({
 
   await signInAs(3)
   await page.goto("/requests")
-  const mine = page.getByRole("group", { name: "Your requests" })
+  const mine = page.getByRole("group", { name: "Sent by you" })
   const rowOf = (words: string) =>
     mine.getByRole("link", { name: words.split(", ").at(-1) })
   await expect(rowOf(one)).toContainText("Approved")
@@ -1744,4 +1747,68 @@ test("asking for leave from the home page, also for an absent day", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("link", { name: "Request leave" }).click()
   await expect(page.getByLabel("First day")).toHaveValue(date)
+})
+
+test("the menu keeps one's own things apart from others'", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const own = ["Home", "My attendance", "My leave", "My requests", "Employees"]
+  const team = ["Approvals", "Team attendance", "Team leave"]
+  const hr = [
+    "Approvals",
+    "Attendance",
+    "Leave",
+    "Checklists",
+    "Equipment",
+    "Settings",
+  ]
+  for (const [person, links, heading] of [
+    [3, own, null],
+    [5, [...own, ...team], "My team"],
+    [1, [...own, ...hr], "HR"],
+    [6, [...own, "Approvals", "Settings"], "Admin"],
+  ] as const) {
+    await page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+    await page.goto("/requests")
+    if (testInfo.project.name === "phone") {
+      await page.getByRole("button", { name: "Toggle Sidebar" }).click()
+    }
+    const menu = page.locator('[data-sidebar="sidebar"]')
+    await expect(menu.getByRole("link")).toHaveText([...links])
+    await expect(menu.locator('[data-sidebar="group-label"]')).toHaveText(
+      heading ? [heading] : []
+    )
+    await expect(menu.locator("[data-active]")).toHaveText("My requests")
+  }
+})
+
+test("only those who answer requests can open the approvals", async ({
+  page,
+  baseURL,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-3", url: baseURL }])
+  await page.goto("/approvals")
+  await expect(page.getByText("Not available to you")).toBeVisible()
+})
+
+test("managers see their own team's leave", async ({ page, baseURL }) => {
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-5", url: baseURL }])
+  await page.goto("/leave/team")
+  await expect(page.getByRole("status")).toContainText("2 people")
+  await expect(listRow(page, "Farid Specimen")).toBeVisible()
+  await expect(page.getByRole("button", { name: /Export/ })).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("link", { name: "Who is away" }).click()
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Who is away"
+  )
 })

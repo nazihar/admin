@@ -57,14 +57,13 @@ export function AttendanceTeamPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        parents={[{ to: "/attendance", label: "Attendance" }]}
-        page={isHr ? "Everyone" : "Your team"}
-        title={isHr ? "Everyone's attendance" : "Your team's attendance"}
+        page={isHr ? "Attendance" : "Team attendance"}
+        title={isHr ? "Everyone's attendance" : undefined}
         actions={
           isHr && (
             <>
               <Link
-                to="/attendance/report"
+                to="/attendance/team/report"
                 className={cn(buttonVariants({ variant: "outline" }))}
               >
                 Monthly report

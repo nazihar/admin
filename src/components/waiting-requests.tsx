@@ -168,7 +168,7 @@ function WaitingItem({
         <ItemContent className="min-w-0">
           <ItemTitle>
             <Link
-              to={`/requests/${id}`}
+              to={`/approvals/${id}`}
               className="after:absolute after:inset-0"
             >
               {employee.fullName}
