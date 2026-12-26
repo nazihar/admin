@@ -230,7 +230,7 @@ function Notices({ notices }: { notices: Home["notices"] }) {
         </div>
       }
     >
-      {notices.slice(0, firstShown).map((notice) => (
+      {notices.map((notice) => (
         <NoticeItem key={notice.id} notice={notice} />
       ))}
     </ListCard>

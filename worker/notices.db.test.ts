@@ -123,6 +123,12 @@ it("leaves the home page after its last day, but stays in the list", async () =>
   // A mistake can be corrected without a new last day.
   const same = { ...notice, shownUntil: addDays(today, -1), title: "Eid" }
   expect((await send(hr, "PATCH", `/notices/${id}`, same)).status).toBe(204)
+  expect(
+    await send(hr, "PATCH", `/notices/${id}`, { tellAgain: true })
+  ).toEqual({
+    status: 422,
+    body: { error: "invalid", fields: ["shownUntil"] },
+  })
   const earlier = { shownUntil: addDays(today, -2) }
   expect(await send(hr, "PATCH", `/notices/${id}`, earlier)).toEqual({
     status: 422,

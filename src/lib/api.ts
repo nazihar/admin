@@ -715,7 +715,7 @@ export const noticeQuery = (id: string) =>
 export function useSaveNotice(id: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (values: NoticeValues) =>
+    mutationFn: (values: Partial<NoticeValues>) =>
       id
         ? request<void>(`/notices/${id}`, "PATCH", values)
         : request<void>("/notices", "POST", values),
@@ -750,7 +750,14 @@ export function useReadNotice() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => request<void>(`/notices/${id}/read`, "POST"),
-    onSuccess: (_, id) => {
+    onSuccess: async (_, id) => {
+      // An answer from before it was read must not arrive after this.
+      await Promise.allSettled(
+        [homeQuery, noticesQuery].map(
+          ({ queryKey }) =>
+            queryClient.getQueryCache().find({ queryKey, exact: true })?.promise
+        )
+      )
       const read = <T extends NoticeSummary>(notice: T): T =>
         notice.id === id ? { ...notice, isNew: false } : notice
       queryClient.setQueryData(

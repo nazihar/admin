@@ -147,8 +147,10 @@ export async function changeNotice(
         changes[field] !== undefined && changes[field] !== notice[field]
     )
     if (changed.length === 0 && !tellAgain) return
-    // A mistake in an old notice can be corrected without showing it again.
-    if (changed.includes("shownUntil") && changes.shownUntil! < today) {
+    // A mistake in an old notice can be corrected without showing it again,
+    // but nobody would see that an ended one is new.
+    const lastDay = changes.shownUntil ?? notice.shownUntil
+    if ((changed.includes("shownUntil") || tellAgain) && lastDay < today) {
       throw new Refusal("invalid", ["shownUntil"])
     }
 

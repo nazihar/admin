@@ -1962,6 +1962,26 @@ test("HR writes a notice, and everyone sees it until they read it", async ({
   await page.goto("/")
   await expect(row).toContainText("New")
 
+  // Opened by its address, while the bell is still loading.
+  await row.getByRole("link").click()
+  await expect(drawer).toBeVisible()
+  await signInAs(5)
+  await page.route("**/api/home", async (route) => {
+    const response = await route.fetch()
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.fulfill({ response })
+  })
+  await page.reload()
+  await expect(drawer).toContainText("It closes at 4 pm.")
+  await drawer.getByRole("button", { name: "Close" }).last().click()
+  await expect(drawer).toHaveCount(0)
+  await expect(bell).toHaveAccessibleName(/waiting for you|^Notifications$/)
+  await page.waitForLoadState("networkidle")
+  await bell.click()
+  await expect(page.getByRole("dialog")).toContainText("Notifications")
+  await expect(page.getByRole("dialog")).not.toContainText(title)
+  await page.unroute("**/api/home")
+
   await signInAs(1)
   await page.goto("/notices")
   await listRow(page, title).getByRole("link").first().click()

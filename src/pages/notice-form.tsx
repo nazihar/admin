@@ -57,15 +57,20 @@ function NoticeForm({ notice }: { notice: NoticeDetails | undefined }) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    mutate(
-      {
-        title: readText(form, "title"),
-        body: readText(form, "body"),
-        shownUntil: readText(form, "shownUntil"),
-        ...(notice && { tellAgain }),
-      },
-      { onSuccess: () => leave(backTo) }
+    const values = {
+      title: readText(form, "title").trim(),
+      body: readText(form, "body").trim().replaceAll("\r\n", "\n"),
+      shownUntil: readText(form, "shownUntil"),
+    }
+    // Only what changed, so that it doesn't undo someone else's change.
+    const changes = Object.fromEntries(
+      Object.entries(values).filter(
+        ([field, value]) => value !== notice?.[field as keyof typeof values]
+      )
     )
+    mutate(notice ? { ...changes, tellAgain } : values, {
+      onSuccess: () => leave(backTo),
+    })
   }
 
   return (
