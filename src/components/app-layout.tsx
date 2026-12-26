@@ -59,7 +59,7 @@ function menuFor({ roles, employee }: Me) {
     { label: null, links: everyone },
     ...(isHr ? [{ label: "HR", links: hr }] : []),
     ...(isHr || roles.includes("admin")
-      ? [{ label: null, links: settings }]
+      ? [{ label: "System", links: settings }]
       : []),
   ]
 }
