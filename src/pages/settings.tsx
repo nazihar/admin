@@ -4,6 +4,7 @@ import { ChevronRightIcon, EllipsisIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { CustomFieldsCard } from "@/components/custom-fields-card"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
 import { Badge } from "@/components/ui/badge"
@@ -199,7 +200,7 @@ function ListCard({ list, entries }: { list: ListName; entries: ListEntry[] }) {
         )}
       </CardContent>
       <CardFooter>
-        <form
+        <Form
           className="flex w-full items-end gap-2"
           onSubmit={handleSubmit}
           onChange={() => add.error && add.reset()}
@@ -210,7 +211,6 @@ function ListCard({ list, entries }: { list: ListName; entries: ListEntry[] }) {
               placeholder={example}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              aria-invalid={problem !== null}
               maxLength={100}
               autoComplete="off"
               required
@@ -219,7 +219,7 @@ function ListCard({ list, entries }: { list: ListName; entries: ListEntry[] }) {
           <Button type="submit" disabled={add.isPending}>
             Add
           </Button>
-        </form>
+        </Form>
       </CardFooter>
 
       <Dialog
@@ -261,7 +261,7 @@ function RenameForm({
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => error && reset()}
@@ -278,7 +278,6 @@ function RenameForm({
           name="name"
           placeholder={example}
           defaultValue={entry.name}
-          aria-invalid={problem !== null}
           maxLength={100}
           autoComplete="off"
           required
@@ -292,6 +291,6 @@ function RenameForm({
           Save name
         </Button>
       </DialogFooter>
-    </form>
+    </Form>
   )
 }

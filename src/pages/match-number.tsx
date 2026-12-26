@@ -2,6 +2,7 @@ import type { FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -47,7 +48,7 @@ function MatchForm({
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+    <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
       <FormSection title={`Number ${deviceNumber}`}>
         <div className="sm:col-span-2">
           <FormField
@@ -75,6 +76,6 @@ function MatchForm({
         isPending={isPending}
         cancelTo={backTo}
       />
-    </form>
+    </Form>
   )
 }

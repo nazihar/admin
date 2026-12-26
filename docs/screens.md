@@ -9,6 +9,7 @@ Set by the owner on 24 and 25 December 2026.
 - **Top right:** theme switcher, notifications and user menu, on every screen after sign-in.
 - **Statuses:** each status has its own color in `src/lib/status.ts`. Show it with `StatusBadge`. A button that leads to a status uses that status's color from `buttonTones`.
 - **Forms:** each section is a separate card (`FormSection`), and the submit button is at the bottom right. In a pair of buttons, the main one is on the right. The sign-in button is the exception and fills its card.
+- **Errors:** every form uses `Form`, which shows what is wrong in red under each field, never in the browser's own bubbles. The rules stay on the inputs, such as `required` and `max`. The submit button stays on, so people can find out what is missing.
 - **People:** show a person with their avatar next to the name, never the name alone. Use `PersonName`, or `PersonAvatar` where the name has its own place.
 - **Placeholders:** every input has one. Date inputs show the browser's own.
 - **Choices:** a list that is long or can grow uses `SearchSelect`. A short, fixed list uses shadcn/ui's Select.

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -65,7 +66,7 @@ function TemplateForm({
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+    <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
       <FormSection title="Template">
         <div className="sm:col-span-2">
           <FormField
@@ -91,7 +92,7 @@ function TemplateForm({
         isPending={isPending}
         cancelTo={recordPath(code, "letters")}
       />
-    </form>
+    </Form>
   )
 }
 
@@ -100,9 +101,16 @@ function LetterForm({ code, draft }: { code: string; draft: LetterText }) {
   const { mutate, error, isPending, reset } = useSaveLetter(code)
   const [body, setBody] = useState(draft.body)
   const blanks = openBlanks(body)
+  const [isSent, setIsSent] = useState(false)
+  const blankWords =
+    blanks.length > 0
+      ? `Before saving, replace ${blanks.join(", ")}.`
+      : undefined
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setIsSent(true)
+    if (blanks.length > 0) return
     const title = readText(new FormData(event.currentTarget), "title")
     mutate(
       { title, body },
@@ -111,7 +119,7 @@ function LetterForm({ code, draft }: { code: string; draft: LetterText }) {
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -140,12 +148,11 @@ function LetterForm({ code, draft }: { code: string; draft: LetterText }) {
           <FormField
             id="body"
             label="Text"
-            help={
-              blanks.length > 0
-                ? `Before saving, replace ${blanks.join(", ")}.`
-                : undefined
+            help={blankWords}
+            problem={
+              (isSent && blankWords) ||
+              fieldProblem(error, "body", "Enter the text.")
             }
-            problem={fieldProblem(error, "body", "Enter the text.")}
           >
             <Textarea
               id="body"
@@ -162,9 +169,9 @@ function LetterForm({ code, draft }: { code: string; draft: LetterText }) {
       <FormFooter
         label="Save letter"
         error={error}
-        isPending={isPending || blanks.length > 0}
+        isPending={isPending}
         cancelTo={recordPath(code, "letters")}
       />
-    </form>
+    </Form>
   )
 }

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router"
 
 import { CheckField } from "@/components/check-field"
 import { EquipmentBreadcrumb } from "@/components/equipment-breadcrumb"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -91,7 +92,7 @@ function EquipmentForm({
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -189,7 +190,7 @@ function EquipmentForm({
         isPending={isPending}
         cancelTo={equipment ? `/equipment/${equipment.id}` : "/equipment"}
       />
-    </form>
+    </Form>
   )
 }
 
@@ -273,7 +274,7 @@ function GiveForm({ equipment }: { equipment: EquipmentDetails }) {
 
   if (!people || !me) return <Skeleton className="h-64" aria-label="Loading" />
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -296,7 +297,7 @@ function GiveForm({ equipment }: { equipment: EquipmentDetails }) {
         isPending={isPending}
         cancelTo={backTo}
       />
-    </form>
+    </Form>
   )
 }
 
@@ -329,7 +330,7 @@ function ReturnForm({ equipment }: { equipment: EquipmentDetails }) {
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -364,6 +365,6 @@ function ReturnForm({ equipment }: { equipment: EquipmentDetails }) {
         isPending={isPending}
         cancelTo={backTo}
       />
-    </form>
+    </Form>
   )
 }

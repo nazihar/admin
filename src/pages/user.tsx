@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import {
   Field,
@@ -180,7 +181,7 @@ function EmailCard({ user }: { user: UserEntry }) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <Form onSubmit={handleSubmit}>
       <Card role="group" aria-label="Login email">
         <CardHeader className="border-b">
           <CardTitle>Login email</CardTitle>
@@ -216,7 +217,7 @@ function EmailCard({ user }: { user: UserEntry }) {
           </Button>
         </Footer>
       </Card>
-    </form>
+    </Form>
   )
 }
 
@@ -233,7 +234,7 @@ function RolesCard({ user }: { user: UserEntry }) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <Form onSubmit={handleSubmit}>
       <Card role="group" aria-label="Roles">
         <CardHeader className="border-b">
           <CardTitle>Roles</CardTitle>
@@ -270,6 +271,6 @@ function RolesCard({ user }: { user: UserEntry }) {
           </Footer>
         )}
       </Card>
-    </form>
+    </Form>
   )
 }

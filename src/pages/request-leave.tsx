@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -16,6 +17,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -147,7 +149,7 @@ function LeaveForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!typeId) return
+    if (!typeId || days === 0) return
     const note = readText(new FormData(event.currentTarget), "note")
     mutate(
       { typeId, ...dates, note: note.trim() || null },
@@ -156,7 +158,7 @@ function LeaveForm({
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -265,11 +267,14 @@ function LeaveForm({
             />
           </FormField>
         </div>
-        {days !== null && (
+        {days === 0 && (
+          <FieldError className="sm:col-span-2">
+            These are all days off, so no leave is needed.
+          </FieldError>
+        )}
+        {days !== null && days > 0 && (
           <p className="text-sm font-medium sm:col-span-2" role="status">
-            {days === 0
-              ? "These are all days off, so no leave is needed."
-              : `This uses ${formatDays(days)}.`}
+            This uses {formatDays(days)}.
           </p>
         )}
       </FormSection>
@@ -281,10 +286,10 @@ function LeaveForm({
       <FormFooter
         label={isForOther ? "Enter leave" : "Send request"}
         error={error}
-        isPending={isPending || !typeId || days === 0}
+        isPending={isPending}
         cancelTo={isForOther ? `/employees/${leave.code}/leave` : "/leave"}
       />
-    </form>
+    </Form>
   )
 }
 

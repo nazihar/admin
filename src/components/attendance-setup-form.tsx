@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { CheckField } from "@/components/check-field"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -75,7 +76,7 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
   }
 
   return (
-    <form
+    <Form
       {...formProps}
       onChange={() => {
         formProps.onChange()
@@ -178,6 +179,6 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
         </FormField>
       </FormSection>
       <FormFooter label="Save changes" {...footerProps} />
-    </form>
+    </Form>
   )
 }

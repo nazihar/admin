@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { PlusIcon, Trash2Icon } from "lucide-react"
 
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -138,7 +139,7 @@ export function BackgroundFields({
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onChange={onChange}
       onSubmit={handleSubmit}
@@ -246,6 +247,6 @@ export function BackgroundFields({
       </AddButton>
 
       <FormFooter label={label} {...footerProps} />
-    </form>
+    </Form>
   )
 }

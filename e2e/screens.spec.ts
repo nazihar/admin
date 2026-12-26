@@ -135,6 +135,33 @@ test("opening a person from anywhere on their row", async ({
   ).toBeVisible()
 })
 
+test("a form shows what is wrong under each field", async ({ page }) => {
+  await page.goto("/employees/new")
+  await page.getByLabel("Company email").fill("sample")
+  await page.getByRole("button", { name: "Add employee" }).click()
+
+  const field = (name: string) => page.locator(`[data-field=${name}]`)
+  await expect(field("fullName")).toContainText("Fill this in.")
+  await expect(page.getByLabel("Full name")).toBeFocused()
+  await expect(page.getByLabel("Full name")).toHaveAttribute(
+    "aria-invalid",
+    "true"
+  )
+  await expect(field("companyEmail")).toContainText("Enter a full email")
+  await expect(field("departmentId")).toContainText("Choose one")
+  await expect(field("status")).toContainText("Choose one")
+  await expect(field("joiningDate")).toContainText("Choose a date.")
+  await expectNoSidewaysScroll(page)
+
+  // Each one goes away once it is right, and the others stay.
+  await page.getByLabel("Full name").fill("Sample Person")
+  await expect(field("fullName").getByRole("alert")).toHaveCount(0)
+  await page.getByLabel("Status").click()
+  await page.getByRole("option", { name: "Probation" }).click()
+  await expect(field("status").getByRole("alert")).toHaveCount(0)
+  await expect(field("joiningDate")).toContainText("Choose a date.")
+})
+
 test("choosing an employee number", async ({ page }) => {
   await page.goto("/employees/new")
   const number = page.getByLabel("Employee ID")
@@ -1450,7 +1477,10 @@ test("writing a letter from a template", async ({ page }, testInfo) => {
     page.getByText(/Before saving, replace \[Confirmed/)
   ).toBeVisible()
   const save = page.getByRole("button", { name: "Save letter" })
-  await expect(save).toBeDisabled()
+  await save.click()
+  await expect(page.locator("[data-field=body]")).toContainText(
+    "Before saving, replace"
+  )
   await expectNoSidewaysScroll(page)
   await text.fill((await text.inputValue()).replaceAll(/\[[^\]]+\]/g, "Sample"))
   await save.click()

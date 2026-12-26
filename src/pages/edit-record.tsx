@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
 import { BackgroundFields, BackgroundForm } from "@/components/background-form"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -314,7 +315,7 @@ function FieldsForm({
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onChange={onChange}
       onSubmit={handleSubmit}
@@ -332,7 +333,7 @@ function FieldsForm({
         ))}
       </FormSection>
       <FormFooter label={label} {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -404,7 +405,7 @@ function EmergencyContactsForm({ record }: FormProps) {
   }
 
   return (
-    <form
+    <Form
       {...formProps}
       onSubmit={handleSubmit}
       onInput={(event) => {
@@ -462,7 +463,7 @@ function EmergencyContactsForm({ record }: FormProps) {
         }
       )}
       <FormFooter label="Save changes" {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -502,7 +503,7 @@ function CustomFieldsForm({ record }: FormProps) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="More details">
         {fields.map((field) => (
           <FormField
@@ -516,7 +517,7 @@ function CustomFieldsForm({ record }: FormProps) {
         ))}
       </FormSection>
       <FormFooter label="Save changes" {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -554,7 +555,7 @@ function OfficialIdsForm({ record }: FormProps) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Official IDs">
         {officialIdFields.map((field) => {
           const isSaved = record.officialIds?.[field]
@@ -594,7 +595,7 @@ function OfficialIdsForm({ record }: FormProps) {
         })}
       </FormSection>
       <FormFooter label="Save changes" {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -668,7 +669,7 @@ function JobForm({ record }: FormProps) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Job change">
         <StartDateField record={record} error={error} />
         <JobFields
@@ -680,7 +681,7 @@ function JobForm({ record }: FormProps) {
         />
       </FormSection>
       <FormFooter label="Save job change" {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -708,7 +709,7 @@ function StatusForm({ record }: FormProps) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Status change">
         <FormField id="status" label="New status">
           <Select
@@ -752,6 +753,6 @@ function StatusForm({ record }: FormProps) {
         className={status ? buttonTones[statuses[status].tone] : undefined}
         {...footerProps}
       />
-    </form>
+    </Form>
   )
 }

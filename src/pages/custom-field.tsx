@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
 import { CheckField } from "@/components/check-field"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -90,7 +91,7 @@ function CustomFieldForm({ field }: { field?: CustomField }) {
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -183,9 +184,9 @@ function CustomFieldForm({ field }: { field?: CustomField }) {
       <FormFooter
         label={field ? "Save changes" : "Add custom field"}
         error={error}
-        isPending={isPending || !kind}
+        isPending={isPending}
         cancelTo="/settings"
       />
-    </form>
+    </Form>
   )
 }

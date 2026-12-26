@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router"
 
 import { CheckField } from "@/components/check-field"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
@@ -12,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
   FieldLegend,
@@ -149,7 +151,7 @@ function LeaveTypeForm({ type }: { type?: LeaveType }) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Leave type">
         <FormField
           id="name"
@@ -274,9 +276,8 @@ function LeaveTypeForm({ type }: { type?: LeaveType }) {
       <FormFooter
         label={type ? "Save changes" : "Add leave type"}
         {...footerProps}
-        isPending={footerProps.isPending || !grant}
       />
-    </form>
+    </Form>
   )
 }
 
@@ -343,7 +344,7 @@ function HolidayForm() {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Holiday">
         <div className="sm:col-span-2">
           <FormField
@@ -387,7 +388,7 @@ function HolidayForm() {
         </FormField>
       </FormSection>
       <FormFooter label="Add holiday" {...footerProps} />
-    </form>
+    </Form>
   )
 }
 
@@ -402,9 +403,11 @@ export function WorkingWeekPage() {
 function WorkingWeekForm({ weekend, startsOn }: LeaveSettings) {
   const { error, save, formProps, footerProps } = useSettingsForm()
   const [days, setDays] = useState(weekend)
+  const isWholeWeek = days.length === weekdays.length
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isWholeWeek) return
     const form = new FormData(event.currentTarget)
     save({
       type: "changeWeek",
@@ -413,7 +416,7 @@ function WorkingWeekForm({ weekend, startsOn }: LeaveSettings) {
   }
 
   return (
-    <form {...formProps} onSubmit={handleSubmit}>
+    <Form {...formProps} onSubmit={handleSubmit}>
       <FormSection title="Working week">
         <FieldSet className="sm:col-span-2">
           <FieldLegend variant="label">Weekend</FieldLegend>
@@ -437,11 +440,13 @@ function WorkingWeekForm({ weekend, startsOn }: LeaveSettings) {
               </Field>
             ))}
           </FieldGroup>
-          <FieldDescription>
-            {days.length === 7
-              ? "Leave at least one day as a working day."
-              : "Leave that is already approved keeps its number of days."}
-          </FieldDescription>
+          {isWholeWeek ? (
+            <FieldError>Leave at least one day as a working day.</FieldError>
+          ) : (
+            <FieldDescription>
+              Leave that is already approved keeps its number of days.
+            </FieldDescription>
+          )}
         </FieldSet>
         <FormField
           id="startsOn"
@@ -458,11 +463,7 @@ function WorkingWeekForm({ weekend, startsOn }: LeaveSettings) {
           />
         </FormField>
       </FormSection>
-      <FormFooter
-        label="Save changes"
-        {...footerProps}
-        isPending={footerProps.isPending || days.length === 7}
-      />
-    </form>
+      <FormFooter label="Save changes" {...footerProps} />
+    </Form>
   )
 }

@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router"
 
 import { CorrectionFields } from "@/components/correction-fields"
 import { FacetedFilter } from "@/components/faceted-filter"
+import { Form } from "@/components/form"
 import { FormFooter } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
@@ -26,7 +27,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   attendanceTeamQuery,
@@ -100,6 +101,7 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
     refetch,
   } = useQuery(attendanceTeamQuery(date))
   const { mutate, error, isPending, reset } = useCorrectTeam()
+  const [isSent, setIsSent] = useState(false)
 
   // Nobody corrects their own day.
   const people = (data?.people ?? []).filter(
@@ -132,6 +134,8 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setIsSent(true)
+    if (chosen.length === 0) return
     mutate(
       {
         codes: chosen.map(({ employee }) => employee.code),
@@ -142,7 +146,7 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -272,6 +276,9 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
               })}
             </>
           )}
+          {isSent && chosen.length === 0 && (
+            <FieldError>Choose at least one person.</FieldError>
+          )}
         </CardContent>
       </Card>
       <p className="text-sm text-muted-foreground">
@@ -291,9 +298,9 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
             : "Correct"
         }
         error={isWaiting ? null : error}
-        isPending={isPending || chosen.length === 0}
+        isPending={isPending}
         cancelTo={`/attendance/team?date=${date}`}
       />
-    </form>
+    </Form>
   )
 }

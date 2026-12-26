@@ -4,6 +4,7 @@ import { CheckIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
 import { BackgroundList } from "@/components/background-lists"
+import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
@@ -453,7 +454,7 @@ function ShortenForm({
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-4"
       onSubmit={handleSubmit}
       onChange={() => {
@@ -494,6 +495,6 @@ function ShortenForm({
           Shorten leave
         </Button>
       </DialogFooter>
-    </form>
+    </Form>
   )
 }

@@ -1,3 +1,4 @@
+import { Form } from "@/components/form"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { DownloadIcon } from "lucide-react"
@@ -84,7 +85,7 @@ export function ExportEmployeesPage() {
   }
 
   return (
-    <form className="max-w-3xl" onSubmit={handleSubmit}>
+    <Form className="max-w-3xl" onSubmit={handleSubmit}>
       <Card>
         <CardHeader className="border-b">
           <CardTitle>What to include</CardTitle>
@@ -138,6 +139,6 @@ export function ExportEmployeesPage() {
           </Button>
         </CardFooter>
       </Card>
-    </form>
+    </Form>
   )
 }
