@@ -18,11 +18,19 @@ export function LeavePage() {
       <PageHeader
         page="My leave"
         actions={
-          me?.employee && (
-            <Link to="/leave/new" className={cn(buttonVariants())}>
-              Request leave
+          <>
+            <Link
+              to="/leave/holidays"
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              Holidays
             </Link>
-          )
+            {me?.employee && (
+              <Link to="/leave/new" className={cn(buttonVariants())}>
+                Request leave
+              </Link>
+            )}
+          </>
         }
       />
       {!me ? (

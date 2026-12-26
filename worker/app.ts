@@ -108,6 +108,7 @@ import {
   changeLeaveType,
   changeWorkingWeek,
   getLeaveSettings,
+  getHolidays,
   removeHoliday,
 } from "./leave-settings"
 import {
@@ -610,6 +611,9 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     await changeLeaveType(c.var.db, c.var.actor, id, await input(c))
     return c.body(null, 204)
   })
+
+  // Everyone may know when the office is closed.
+  app.get("/holidays", async (c) => c.json(await getHolidays(c.var.db)))
 
   app.post("/holidays", async (c) => {
     await addHoliday(c.var.db, c.var.actor, await input(c))
