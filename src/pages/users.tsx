@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { SearchIcon, XIcon } from "lucide-react"
 
+import { ResetFilters } from "@/components/empty-state"
 import { SettingsHeader } from "@/components/settings-header"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
@@ -146,6 +147,15 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
         empty={{
           title: "No one matches",
           help: "Try fewer words or reset the filters.",
+          action: (
+            <ResetFilters
+              onReset={() => {
+                setSearch("")
+                setLogins([])
+                setChosenRoles([])
+              }}
+            />
+          ),
         }}
       />
     </div>

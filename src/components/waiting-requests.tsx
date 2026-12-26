@@ -29,7 +29,7 @@ export function WaitingRequests({ requests }: { requests: RequestSummary[] }) {
     <>
       <ListCard
         title="Waiting for you"
-        empty="Nothing is waiting for you."
+        empty="Nothing is waiting for you"
         before={<AnswerBar answers={answers} />}
       >
         {requests.map((request) =>

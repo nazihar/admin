@@ -36,12 +36,12 @@ export function EquipmentPage() {
       ) : equipment ? (
         <>
           <Details equipment={equipment} />
-          <PastHolders history={equipment.history} />
+          <PastHolders equipment={equipment} />
         </>
       ) : (
         <Loading>
           <DetailsSkeleton title="Details" rows={3} />
-          <PastHolders history={undefined} />
+          <PastHolders equipment={undefined} />
         </Loading>
       )}
     </div>
@@ -66,13 +66,27 @@ const holdingColumns: Column<Holding>[] = [
   { title: "Note", isLong: true, cell: ({ note }) => note },
 ]
 
-function PastHolders({ history }: { history: Holding[] | undefined }) {
+function PastHolders({
+  equipment,
+}: {
+  equipment: EquipmentDetails | undefined
+}) {
   return (
     <TableCard
       title="Who had it"
-      empty="Nobody has had it yet."
+      empty="Nobody has had it yet"
       columns={holdingColumns}
-      rows={history}
+      emptyAction={
+        equipment?.status === "available" && (
+          <Link
+            to={`/equipment/${equipment.id}/give`}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            Give to someone
+          </Link>
+        )
+      }
+      rows={equipment?.history}
       keyOf={({ id }) => id}
       linkTo={({ person }) => `/employees/${person.code}`}
       card={({ person, givenOn, returnedOn, note }) => (

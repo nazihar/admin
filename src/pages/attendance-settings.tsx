@@ -74,7 +74,7 @@ function Shifts({ shifts }: { shifts: Shift[] | undefined }) {
   return (
     <TableCard
       title="Shifts"
-      empty="Nothing here yet."
+      empty="No shifts yet"
       action={
         <Link to="/settings/attendance/shifts/new" className={cardButton}>
           Add shift

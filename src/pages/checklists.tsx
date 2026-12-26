@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { PlusIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { ResetFilters } from "@/components/empty-state"
 import { DataTable, type Column } from "@/components/data-table"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { ListCount } from "@/components/list-count"
@@ -87,6 +88,10 @@ export function ChecklistsPage() {
   const { data, error, refetch } = useQuery(checklistsQuery)
   const [kinds, setKinds] = useState<string[]>([])
   const [chosen, setChosen] = useState<string[]>([])
+  const reset = () => {
+    setKinds([])
+    setChosen([])
+  }
   const rows = data ? rowsOf(data) : []
   const shown = rows.filter(
     ({ kind, status }) => isIn(kinds, kind) && isIn(chosen, status)
@@ -146,13 +151,7 @@ export function ChecklistsPage() {
               onChange={setChosen}
             />
             {kinds.length + chosen.length > 0 && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setKinds([])
-                  setChosen([])
-                }}
-              >
+              <Button variant="ghost" onClick={reset}>
                 Reset
                 <XIcon />
               </Button>
@@ -188,8 +187,21 @@ export function ChecklistsPage() {
                 ? {
                     title: "No checklists yet",
                     help: "Start one when someone joins or leaves.",
+                    action: (
+                      <Link
+                        to="/checklists/new"
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" })
+                        )}
+                      >
+                        Start checklist
+                      </Link>
+                    ),
                   }
-                : { title: "Nothing matches", help: "Reset the filters." }
+                : {
+                    title: "Nothing matches",
+                    action: <ResetFilters onReset={reset} />,
+                  }
             }
           />
         </>

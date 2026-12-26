@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { EllipsisIcon } from "lucide-react"
 
+import { EmptyState } from "@/components/empty-state"
 import { ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
 import { SettingsHeader } from "@/components/settings-header"
@@ -108,25 +109,26 @@ function EntriesCard({
   const { title, one } = words[list]
   const toggle = useChangeList(list)
   const [naming, setNaming] = useState<ListEntry | "new" | null>(null)
+  const addButton = (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={`Add ${one}`}
+      onClick={() => setNaming("new")}
+    >
+      Add
+    </Button>
+  )
 
   return (
     <Card role="group" aria-label={title}>
       <CardHeader className="border-b">
         <CardTitle>{title}</CardTitle>
-        <CardAction>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Add ${one}`}
-            onClick={() => setNaming("new")}
-          >
-            Add
-          </Button>
-        </CardAction>
+        {entries.length > 0 && <CardAction>{addButton}</CardAction>}
       </CardHeader>
       <CardContent>
         {entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing here yet.</p>
+          <EmptyState title="Nothing here yet" action={addButton} />
         ) : (
           <ul className="flex flex-col gap-1">
             {entries.map((entry) => (

@@ -82,7 +82,7 @@ function Tables({ balances }: { balances: LeaveBalance[] | undefined }) {
     <>
       <TableCard
         title="Balances"
-        empty="No leave types yet."
+        empty="No leave types yet"
         columns={balanceColumns}
         rows={balances}
         keyOf={({ type }) => type.id}
@@ -113,7 +113,7 @@ function Tables({ balances }: { balances: LeaveBalance[] | undefined }) {
       />
       <TableCard
         title="History"
-        empty="Nothing yet."
+        empty="Nothing yet"
         columns={historyColumns}
         rows={history}
         keyOf={({ id }) => id}

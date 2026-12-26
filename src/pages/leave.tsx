@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { BalancesSkeleton, LeaveBalances } from "@/components/leave-balances"
 import { RecordHeader } from "@/components/record-header"
 import { buttonVariants } from "@/components/ui/button"
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { employeeLeaveQuery, meQuery } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -30,13 +30,10 @@ export function LeavePage() {
       ) : me.employee ? (
         <LeaveBalances code={me.employee.code} />
       ) : (
-        <Empty>
-          <EmptyHeader>
-            <EmptyDescription>
-              This login has no employee record, so it has no leave.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          title="No leave"
+          help="This login has no employee record, so it has no leave."
+        />
       )}
     </div>
   )

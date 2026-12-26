@@ -16,26 +16,39 @@ export function TableCard<T>({
   description,
   action,
   empty,
+  emptyAction = action,
+  rows,
   ...table
 }: {
   title: string
   description?: ReactNode
+  /** In the header, or in the empty state while there are no rows. */
   action?: ReactNode
   /** What to say when there are no rows. */
   empty: string
+  /** For when the button to fill it stands elsewhere on the page. */
+  emptyAction?: ReactNode
 } & Omit<
   ComponentProps<typeof DataTable<T>>,
   "label" | "empty" | "isWide" | "isInCard"
 >) {
+  const isEmpty = rows?.length === 0
+
   return (
     <Card role="group" aria-label={title}>
       <CardHeader className="border-b">
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
-        {action && <CardAction>{action}</CardAction>}
+        {action && !isEmpty && <CardAction>{action}</CardAction>}
       </CardHeader>
       <CardContent>
-        <DataTable label={title} empty={{ title: empty }} isInCard {...table} />
+        <DataTable
+          label={title}
+          rows={rows}
+          empty={{ title: empty, action: emptyAction }}
+          isInCard
+          {...table}
+        />
       </CardContent>
     </Card>
   )
