@@ -1,5 +1,5 @@
 {
-  "id": "c93c3ace-57ba-40bf-98a3-37e1eae0b923",
+  "id": "3316a36c-8bd3-4087-b9bc-b5b3d51d5980",
   "prevId": "6e3cde9b-8d76-4247-8e04-e841d3824986",
   "version": "7",
   "dialect": "postgresql",
@@ -1062,6 +1062,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "request_ids": {
+          "name": "request_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "created_at": {
           "name": "created_at",
@@ -2724,137 +2731,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.notice_reads": {
-      "name": "notice_reads",
-      "schema": "",
-      "columns": {
-        "notice_id": {
-          "name": "notice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "notice_reads_notice_id_notices_id_fk": {
-          "name": "notice_reads_notice_id_notices_id_fk",
-          "tableFrom": "notice_reads",
-          "tableTo": "notices",
-          "columnsFrom": [
-            "notice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notice_reads_user_id_users_id_fk": {
-          "name": "notice_reads_user_id_users_id_fk",
-          "tableFrom": "notice_reads",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "notice_reads_notice_id_user_id_pk": {
-          "name": "notice_reads_notice_id_user_id_pk",
-          "columns": [
-            "notice_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.notices": {
-      "name": "notices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "shown_until": {
-          "name": "shown_until",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "written_by": {
-          "name": "written_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "changed_at": {
-          "name": "changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "notices_written_by_users_id_fk": {
-          "name": "notices_written_by_users_id_fk",
-          "tableFrom": "notices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "written_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.office_settings": {
       "name": "office_settings",
       "schema": "",
@@ -4133,6 +4009,7 @@
       "values": [
         "invitation",
         "request_sent",
+        "reminder",
         "request_answered",
         "warning",
         "sign_in_code"
