@@ -31,7 +31,8 @@ cloudflare() { # METHOD, path after the projects, body
 # Over the daily limit, refuse requests instead of answering all with the page.
 # The attendance device would take that page as "saved".
 refuse_over_limit() {
-  cloudflare PATCH "/$project" '{"deployment_configs": {"production": {"fail_open": false}}}' > /dev/null
+  # Cloudflare wants the same for previews, which aren't used.
+  cloudflare PATCH "/$project" '{"deployment_configs": {"production": {"fail_open": false}, "preview": {"fail_open": false}}}' > /dev/null
 }
 
 case "${1:-}" in
