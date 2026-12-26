@@ -48,14 +48,19 @@ connect)
 
   known=$(cloudflare GET "/$project/domains" | jq -r '.[].name')
   if grep -qxF "$address" <<< "$known"; then
-    # Checks the DNS record again.
+    # Checks the DNS record again, which takes a moment.
     domain=$(cloudflare PATCH "/$project/domains/$address")
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+      if [ "$(jq -r .status <<< "$domain")" = active ]; then break; fi
+      sleep 10
+      domain=$(cloudflare GET "/$project/domains/$address")
+    done
   else
     domain=$(cloudflare POST "/$project/domains" "{\"name\": \"$address\"}")
   fi
   {
     echo "Address: $address"
-    echo "State: $(jq -r .status <<< "$domain")"
+    echo "State: $(jq -r '[.status, .verification_data.error_message, .validation_data.error_message] | map(select(. != null)) | join(", ")' <<< "$domain")"
     echo "DNS record: CNAME, name ${address%%.*}, value $target"
   } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
   ;;
