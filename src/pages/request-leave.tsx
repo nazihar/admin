@@ -1,16 +1,15 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams, useSearchParams } from "react-router"
+import { useParams, useSearchParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
-import { Breadcrumbs } from "@/components/breadcrumbs"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
-import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -55,11 +54,7 @@ export function RequestLeavePage() {
   })
 
   return (
-    <div className="flex flex-col gap-4">
-      <Breadcrumbs
-        parents={[{ to: "/leave", label: "Leave" }]}
-        page="Request leave"
-      />
+    <Modal title="Request leave" parent="/leave">
       {error || (me && !me.employee) ? (
         <LoadProblem
           error={error ?? new Refused({ error: "not_allowed" })}
@@ -72,7 +67,7 @@ export function RequestLeavePage() {
           <FormSkeleton fields={4} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -82,8 +77,7 @@ export function EnterLeavePage() {
   const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
 
   return (
-    <div className="flex flex-col gap-4">
-      <RecordBreadcrumb code={code} page="Enter leave" />
+    <Modal title="Enter leave" parent={`/employees/${code}/leave`}>
       {error || (data && !data.canCorrect) ? (
         <LoadProblem
           error={error ?? new Refused({ error: "not_allowed" })}
@@ -99,7 +93,7 @@ export function EnterLeavePage() {
           <FormSkeleton fields={4} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -111,7 +105,7 @@ function LeaveForm({
   /** HR enters it, so it is approved at once. */
   isForOther?: boolean
 }) {
-  const navigate = useNavigate()
+  const goTo = useLeave()
   const { mutate, error, isPending, reset } = useRequestLeave(
     isForOther ? leave.code : undefined
   )
@@ -143,7 +137,7 @@ function LeaveForm({
     const note = readText(new FormData(event.currentTarget), "note")
     mutate(
       { typeId, ...dates, note: note.trim() || null },
-      { onSuccess: ({ id }) => void navigate(`/requests/${id}`) }
+      { onSuccess: ({ id }) => goTo(`/requests/${id}`) }
     )
   }
 
@@ -155,7 +149,7 @@ function LeaveForm({
         if (error) reset()
       }}
     >
-      <FormSection title="Leave">
+      <FormSection title={isForOther ? "Enter leave" : "Request leave"}>
         <div className="sm:col-span-2">
           <FormField
             id="type"

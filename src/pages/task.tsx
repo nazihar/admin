@@ -1,11 +1,11 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { CheckIcon } from "lucide-react"
-import { Link, useNavigate, useParams } from "react-router"
+import { Link } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
+import { useTaskAddress } from "@/hooks/use-task-address"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
-import { Breadcrumbs } from "@/components/breadcrumbs"
-import { ChecklistBreadcrumb } from "@/components/checklist-breadcrumb"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
@@ -14,7 +14,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -36,22 +35,11 @@ import type { TaskDetails } from "../../shared/checklists"
 import { officeToday } from "../../shared/today"
 
 export function TaskPage() {
-  const { id = "" } = useParams()
+  const { id, parent } = useTaskAddress()
   const { data: task, error, refetch } = useQuery(taskQuery(id))
 
   return (
-    <div className="flex flex-col gap-4">
-      {task?.checklistId ? (
-        <ChecklistBreadcrumb
-          page={task.title}
-          checklist={{ id: task.checklistId, name: task.employee.fullName }}
-        />
-      ) : (
-        <Breadcrumbs
-          parents={[{ to: "/", label: "Home" }]}
-          page={task?.title ?? "Task"}
-        />
-      )}
+    <Modal title={task?.title ?? "Task"} parent={parent}>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : task ? (
@@ -61,7 +49,7 @@ export function TaskPage() {
           <DetailsSkeleton />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -75,16 +63,16 @@ function problemWith(error: Error | null): string | null {
 function TaskCard({ task }: { task: TaskDetails }) {
   const { employee, kind, date, isCancelled, doneAt, checklistId } = task
   const { mutate, error, isPending } = useChangeTask(task.id)
+  const { path } = useTaskAddress()
   const [isRemoving, setIsRemoving] = useState(false)
   const canChange = checklistId !== undefined && !doneAt
 
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle>{task.title}</CardTitle>
-        <CardDescription>
+        <CardTitle>
           {checklistKindLabels[kind]}, {formatDate(date)}
-        </CardDescription>
+        </CardTitle>
         <CardAction>
           <StatusBadge
             status={
@@ -151,7 +139,7 @@ function TaskCard({ task }: { task: TaskDetails }) {
                 Remove
               </Button>
               <Link
-                to={`/tasks/${task.id}/edit`}
+                to={`${path}/edit`}
                 className={cn(buttonVariants({ variant: "outline" }))}
               >
                 Edit
@@ -201,7 +189,7 @@ function RemoveTask({
   checklistId: string | undefined
   close: () => void
 }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, error, isPending } = useRemoveTask(id)
 
   return (
@@ -224,7 +212,7 @@ function RemoveTask({
           disabled={isPending}
           onClick={() =>
             mutate(undefined, {
-              onSuccess: () => void navigate(`/checklists/${checklistId}`),
+              onSuccess: () => leave(`/checklists/${checklistId}`),
             })
           }
         >

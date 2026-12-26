@@ -2,9 +2,9 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
-import { ChecklistBreadcrumb } from "@/components/checklist-breadcrumb"
 import { EquipmentItems } from "@/components/equipment-items"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
@@ -53,7 +53,10 @@ export function ChecklistPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <ChecklistBreadcrumb page={checklist?.employee.fullName ?? "Checklist"} />
+      <Breadcrumbs
+        parents={[{ to: "/checklists", label: "Checklists" }]}
+        page={checklist?.employee.fullName ?? "Checklist"}
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : checklist ? (
@@ -90,6 +93,7 @@ export function ChecklistPage() {
             {checklist.tasks.map((task) => (
               <TaskItem
                 key={task.id}
+                checklistId={id}
                 task={task}
                 isCancelled={checklist.isCancelled}
               />
@@ -179,9 +183,11 @@ function Summary({ checklist }: { checklist: Checklist }) {
 }
 
 function TaskItem({
+  checklistId,
   task,
   isCancelled,
 }: {
+  checklistId: string
   task: ChecklistTask
   isCancelled: boolean
 }) {
@@ -192,7 +198,7 @@ function TaskItem({
       <Item
         variant="outline"
         size="sm"
-        render={<Link to={`/tasks/${task.id}`} />}
+        render={<Link to={`/checklists/${checklistId}/tasks/${task.id}`} />}
       >
         <ItemContent className="min-w-0">
           <ItemTitle>{task.title}</ItemTitle>

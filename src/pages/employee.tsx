@@ -1,7 +1,13 @@
 import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { CalendarDaysIcon, ClockIcon } from "lucide-react"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router"
+import {
+  Link,
+  useMatch,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router"
 
 import {
   DetailsSkeleton,
@@ -51,7 +57,7 @@ import {
 import { cn } from "@/lib/utils"
 import { formatDate, formatDay } from "@/lib/format"
 import { employmentTypeLabels, officialIdLabels } from "@/lib/labels"
-import { recordTabs, type RecordTab } from "@/lib/record-tabs"
+import { recordTabs, tabOf, type RecordTab } from "@/lib/record-tabs"
 import { canEdit, type Section as AccessSection } from "../../shared/access"
 import type { Background } from "../../shared/background"
 import type { SuggestSection } from "../../shared/suggestions"
@@ -485,7 +491,10 @@ function Record({ record }: { record: EmployeeRecord }) {
       })[name]
   )
   const [address, setAddress] = useSearchParams()
-  const tab = tabs.find((name) => name === address.get("tab")) ?? "profile"
+  // A form that is open over the record shows the tab it belongs to.
+  const form = useMatch("/employees/:code/edit/:form")?.params.form
+  const wanted = address.get("tab") ?? tabOf(form)
+  const tab = tabs.find((name) => name === wanted) ?? "profile"
   const openTab = (name: RecordTab) =>
     setAddress(name === "profile" ? {} : { tab: name }, { replace: true })
 

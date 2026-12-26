@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
-import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -33,8 +33,7 @@ export function CorrectLeavePage() {
   const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
 
   return (
-    <div className="flex flex-col gap-4">
-      <RecordBreadcrumb code={code} page="Correct a leave balance" />
+    <Modal title="Correct a balance" parent={`/employees/${code}/leave`}>
       {error || data?.canCorrect === false ? (
         <LoadProblem
           error={error ?? new Refused({ error: "not_allowed" })}
@@ -47,12 +46,12 @@ export function CorrectLeavePage() {
           <FormSkeleton fields={3} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
 function CorrectionForm({ leave }: { leave: EmployeeLeave }) {
-  const navigate = useNavigate()
+  const goTo = useLeave()
   const { mutate, error, isPending, reset } = useCorrectLeave(leave.code)
   const leavePath = `/employees/${leave.code}/leave`
   const balances = leave.balances.filter(({ left }) => left !== null)
@@ -71,7 +70,7 @@ function CorrectionForm({ leave }: { leave: EmployeeLeave }) {
         left: Number(readText(form, "left")),
         note: readText(form, "note"),
       },
-      { onSuccess: () => void navigate(leavePath) }
+      { onSuccess: () => goTo(leavePath) }
     )
   }
 
@@ -83,7 +82,7 @@ function CorrectionForm({ leave }: { leave: EmployeeLeave }) {
         if (error) reset()
       }}
     >
-      <FormSection title="Leave balance">
+      <FormSection title="Correct a balance">
         <FormField id="type" label="Leave type">
           <Select
             items={balances.map(({ type }) => ({

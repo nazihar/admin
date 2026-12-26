@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams, useSearchParams } from "react-router"
+import { useParams, useSearchParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
+import { useTaskAddress } from "@/hooks/use-task-address"
 import { FormSkeleton, Loading } from "@/components/skeletons"
-import { ChecklistBreadcrumb } from "@/components/checklist-breadcrumb"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -55,11 +56,15 @@ type Loaded<T> = {
 }
 
 function FormPage<T>({
-  breadcrumb,
+  title,
+  parent,
+  kind,
   query,
   children,
 }: {
-  breadcrumb: ReactNode
+  title: string
+  parent: string
+  kind?: "dialog"
   query: Loaded<T>
   children: (data: T) => ReactNode
 }) {
@@ -67,8 +72,7 @@ function FormPage<T>({
   const error = query.error ?? people.error
 
   return (
-    <div className="flex flex-col gap-4">
-      {breadcrumb}
+    <Modal title={title} parent={parent} kind={kind}>
       {error ? (
         <LoadProblem
           error={error}
@@ -81,14 +85,15 @@ function FormPage<T>({
           <FormSkeleton fields={4} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
 export function NewChecklistPage() {
   return (
     <FormPage
-      breadcrumb={<ChecklistBreadcrumb page="Start checklist" />}
+      title="Start checklist"
+      parent="/checklists"
       query={useQuery(employeesQuery)}
     >
       {(people) => <NewChecklistForm people={people} />}
@@ -97,7 +102,7 @@ export function NewChecklistPage() {
 }
 
 function NewChecklistForm({ people }: { people: EmployeeSummary[] }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const [chosen] = useSearchParams()
   const { mutate, error, isPending, reset } = useStartChecklist()
   const [kind, setKind] = useState<ChecklistKind | null>(
@@ -112,7 +117,7 @@ function NewChecklistForm({ people }: { people: EmployeeSummary[] }) {
     const form = new FormData(event.currentTarget)
     mutate(
       { person: readText(form, "person"), kind, date: readText(form, "date") },
-      { onSuccess: ({ id }) => void navigate(`/checklists/${id}`) }
+      { onSuccess: ({ id }) => leave(`/checklists/${id}`) }
     )
   }
 
@@ -124,7 +129,7 @@ function NewChecklistForm({ people }: { people: EmployeeSummary[] }) {
         if (error) reset()
       }}
     >
-      <FormSection title="Checklist">
+      <FormSection title="Start checklist">
         <TaskPersonField
           people={people}
           code={chosen.get("person")}
@@ -190,24 +195,22 @@ function NewChecklistForm({ people }: { people: EmployeeSummary[] }) {
 export function MoveChecklistPage() {
   const { id = "" } = useParams()
   const query = useQuery(checklistQuery(id))
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, error, isPending, reset } = useChangeChecklist(id)
   const backTo = `/checklists/${id}`
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const date = readText(new FormData(event.currentTarget), "date")
-    mutate({ type: "move", date }, { onSuccess: () => void navigate(backTo) })
+    mutate({ type: "move", date }, { onSuccess: () => leave(backTo) })
   }
 
   return (
     <FormPage
-      breadcrumb={
-        <ChecklistBreadcrumb
-          page="Change date"
-          checklist={{ id, name: query.data?.employee.fullName ?? "Checklist" }}
-        />
-      }
+      title="Change date"
+      parent={backTo}
+      kind="dialog"
+
       query={query}
     >
       {({ kind, date }) => (
@@ -218,7 +221,7 @@ export function MoveChecklistPage() {
             if (error) reset()
           }}
         >
-          <FormSection title="Date">
+          <FormSection title="Change date">
             <FormField
               id="date"
               label={kind === "leaving" ? "Last day" : "Joining date"}
@@ -249,20 +252,12 @@ export function MoveChecklistPage() {
 export function NewTaskPage() {
   const { id = "" } = useParams()
   const query = useQuery(checklistQuery(id))
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, ...state } = useChangeChecklist(id)
   const backTo = `/checklists/${id}`
 
   return (
-    <FormPage
-      breadcrumb={
-        <ChecklistBreadcrumb
-          page="New task"
-          checklist={{ id, name: query.data?.employee.fullName ?? "Checklist" }}
-        />
-      }
-      query={query}
-    >
+    <FormPage title="New task" parent={backTo} query={query}>
       {() => (
         <TaskForm
           label="Add task"
@@ -271,7 +266,7 @@ export function NewTaskPage() {
           save={(values) =>
             mutate(
               { type: "addTask", values },
-              { onSuccess: () => void navigate(backTo) }
+              { onSuccess: () => leave(backTo) }
             )
           }
         />
@@ -281,26 +276,17 @@ export function NewTaskPage() {
 }
 
 export function EditTaskPage() {
-  const { id = "" } = useParams()
+  const { id, path: backTo } = useTaskAddress()
   const query = useQuery(taskQuery(id))
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, ...state } = useChangeTask(id)
-  const backTo = `/tasks/${id}`
   const task = query.data
   const isClosed = task && !task.checklistId
 
   return (
     <FormPage
-      breadcrumb={
-        <ChecklistBreadcrumb
-          page="Edit task"
-          checklist={
-            task?.checklistId
-              ? { id: task.checklistId, name: task.employee.fullName }
-              : undefined
-          }
-        />
-      }
+      title="Edit task"
+      parent={backTo}
       query={
         isClosed
           ? { ...query, error: new Refused({ error: "not_allowed" }) }
@@ -316,7 +302,7 @@ export function EditTaskPage() {
           save={(values) =>
             mutate(
               { type: "change", values },
-              { onSuccess: () => void navigate(backTo) }
+              { onSuccess: () => leave(backTo) }
             )
           }
         />
@@ -366,7 +352,7 @@ function TaskForm({
         if (error) reset()
       }}
     >
-      <FormSection title="Task">
+      <FormSection title={task ? "Edit task" : "New task"}>
         <TaskTextFields task={task} error={error} />
         <FormField id="doer" label="Who does it">
           <Select

@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { Breadcrumbs } from "@/components/breadcrumbs"
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
-import { EquipmentBreadcrumb } from "@/components/equipment-breadcrumb"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
@@ -30,7 +30,10 @@ export function EquipmentPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <EquipmentBreadcrumb page={equipment?.name ?? "Details"} />
+      <Breadcrumbs
+        parents={[{ to: "/equipment", label: "Equipment" }]}
+        page={equipment?.name ?? "Details"}
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : equipment ? (

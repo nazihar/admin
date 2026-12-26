@@ -1,12 +1,13 @@
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { useLeave } from "@/components/modal"
 import { useChangeRecord } from "@/lib/api"
 import { recordPath } from "@/lib/record-tabs"
 import type { EmployeeRecord } from "../../shared/employees"
 
 /** The saving, error and way back that all the forms here share. */
 export function useRecordForm(record: EmployeeRecord) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { code } = record.identity
   const { mutate, error, isPending, reset } = useChangeRecord(code)
   const { form } = useParams()
@@ -16,9 +17,9 @@ export function useRecordForm(record: EmployeeRecord) {
     error,
     save: (change: Parameters<typeof mutate>[0]) =>
       mutate(change, {
-        onSuccess: ({ code }) => void navigate(recordPath(code, form)),
+        onSuccess: ({ code }) => leave(recordPath(code, form)),
       }),
-    goBack: () => void navigate(backTo),
+    goBack: () => leave(backTo),
     formProps: {
       className: "flex flex-col gap-4",
       onChange: () => {

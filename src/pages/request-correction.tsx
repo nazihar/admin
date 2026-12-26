@@ -1,13 +1,12 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router"
+import { Link, useParams, useSearchParams } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { Modal, useLeave } from "@/components/modal"
 import { CorrectionFields } from "@/components/correction-fields"
 import { Form } from "@/components/form"
 import { FormFooter } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
-import { RecordBreadcrumb } from "@/components/record-breadcrumb"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card"
 import { meQuery, Refused, useRequestCorrection } from "@/lib/api"
@@ -22,11 +21,7 @@ export function RequestCorrectionPage() {
   const { data: me, refetch } = useQuery(meQuery)
 
   return (
-    <div className="flex flex-col gap-4">
-      <Breadcrumbs
-        parents={[{ to: "/attendance", label: "Attendance" }]}
-        page="Ask for a change"
-      />
+    <Modal title="Ask for a change" parent="/attendance">
       {me && !me.employee ? (
         <LoadProblem
           error={new Refused({ error: "not_allowed" })}
@@ -35,7 +30,7 @@ export function RequestCorrectionPage() {
       ) : (
         <CorrectionForm />
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -44,16 +39,15 @@ export function EnterCorrectionPage() {
   const { code = "" } = useParams()
 
   return (
-    <div className="flex flex-col gap-4">
-      <RecordBreadcrumb code={code} page="Correct a day" />
+    <Modal title="Correct a day" parent={`/employees/${code}/attendance`}>
       <CorrectionForm code={code} />
-    </div>
+    </Modal>
   )
 }
 
 /** With a code, HR enters it for that person and it is approved at once. */
 function CorrectionForm({ code }: { code?: string }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const [address] = useSearchParams()
   const { mutate, error, isPending, reset } = useRequestCorrection(code)
   const [kind, setKind] = useState<CorrectionKind>("times")
@@ -65,7 +59,7 @@ function CorrectionForm({ code }: { code?: string }) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     mutate(readCorrection(new FormData(event.currentTarget), kind), {
-      onSuccess: ({ id }) => void navigate(`/requests/${id}`),
+      onSuccess: ({ id }) => leave(`/requests/${id}`),
     })
   }
 

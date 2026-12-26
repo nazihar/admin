@@ -1,6 +1,6 @@
 # Rules for every screen
 
-Set by the owner on 24 and 25 December 2026.
+Set by the owner on 24 to 26 December 2026.
 
 - **Components:** shadcn/ui in its compact Nova style, with its default behavior and transitions. Ask the owner before changing a component or building a custom one.
 - **Phones:** every screen works at 360 pixels wide without sideways scrolling. Tables become short cards.
@@ -11,10 +11,11 @@ Set by the owner on 24 and 25 December 2026.
 - **Rows:** if a row has a details page, the whole row opens it. Stretch a real link over the row, so the keyboard and "open in new tab" work.
 - **Top right:** theme switcher, notifications and user menu, on every screen after sign-in.
 - **Statuses:** each status has its own color in `src/lib/status.ts`. Show it with `StatusBadge`. A button that leads to a status uses that status's color from `buttonTones`.
-- **Forms:** each section is a separate card (`FormSection`), and the submit button is at the bottom right. In a pair of buttons, the main one is on the right. The sign-in button is the exception and fills its card.
+- **Forms:** each section is a separate card on a page, or a titled part in a drawer (`FormSection`), and the submit button is at the bottom right. In a pair of buttons, the main one is on the right. The sign-in button is the exception and fills its card.
 - **Errors:** every form uses `Form`, which shows what is wrong in red under each field, never in the browser's own bubbles. The rules stay on the inputs, such as `required` and `max`. The submit button stays on, so people can find out what is missing.
 - **People:** show a person with their avatar next to the name, never the name alone. Use `PersonName`, or `PersonAvatar` where the name has its own place.
 - **Placeholders:** every input has one. Date inputs show the browser's own.
 - **Choices:** a list that is long or can grow uses `SearchSelect`. A short, fixed list uses shadcn/ui's Select.
 - **Employee IDs:** `NZ-` is fixed. HR types the number, the next one is suggested, and a used number is refused.
-- **Editing:** a record is shown in cards, and each card's button opens its own form on a separate page. An employee's cards are split into tabs, and the address names the tab, so a saved form leads back to it. Only changed fields are saved.
+- **Drawer, dialog or page:** a form or a few details open over the page they belong to, in shadcn/ui's Drawer: from the right on a computer, from the bottom on a phone. A dialog is only for a question or one or two short fields. A page of its own is for lists, records, long forms (a new employee, background, letters), imports, and requests, which emails link to. Use `Modal`, and give the drawer an address under its page in `App.tsx`, so links, reloading and the back button work.
+- **Editing:** a record is shown in cards, and each card's button opens its own form in a drawer over the record. An employee's cards are split into tabs, and the address names the tab, so a saved form leads back to it. Only changed fields are saved.

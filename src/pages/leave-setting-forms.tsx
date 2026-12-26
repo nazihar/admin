@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
@@ -9,7 +10,6 @@ import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
@@ -61,8 +61,7 @@ function FormPage({
   const { data, error, refetch } = useQuery(leaveSettingsQuery)
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page={title(data)} parent="leave" />
+    <Modal title={title(data)} parent={settingsPath}>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (
@@ -72,18 +71,18 @@ function FormPage({
           <FormSkeleton fields={4} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
 function useSettingsForm() {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, error, isPending, reset } = useChangeLeaveSettings()
 
   return {
     error,
     save: (change: Parameters<typeof mutate>[0]) =>
-      mutate(change, { onSuccess: () => void navigate(settingsPath) }),
+      mutate(change, { onSuccess: () => leave(settingsPath) }),
     formProps: {
       className: "flex flex-col gap-4",
       onChange: () => {

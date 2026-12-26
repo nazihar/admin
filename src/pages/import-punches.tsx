@@ -202,7 +202,9 @@ function Unknown({ numbers }: Pick<UnknownNumbers, "numbers">) {
             variant="outline"
             size="sm"
             render={
-              <Link to={`/settings/attendance/numbers/${deviceNumber}`} />
+              <Link
+                to={`/settings/attendance/punches/numbers/${deviceNumber}`}
+              />
             }
           >
             <ItemContent className="min-w-0">

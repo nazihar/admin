@@ -2,19 +2,11 @@ import { Form } from "@/components/form"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { DownloadIcon } from "lucide-react"
-import { Link } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { Modal } from "@/components/modal"
+import { FormButtons } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
-import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
@@ -26,7 +18,6 @@ import {
 import { exportEmployees, Refused, useIsHr } from "@/lib/api"
 import { download, makeExcel } from "@/lib/excel"
 import { exportRows } from "@/lib/export-file"
-import { cn } from "@/lib/utils"
 import { exportExtras, type ExportExtra } from "../../shared/export"
 import { officeToday } from "../../shared/today"
 
@@ -53,13 +44,9 @@ const extraWords: Record<ExportExtra, { label: string; help: string }> = {
 
 export function ExportEmployeesPage() {
   return (
-    <>
-      <Breadcrumbs
-        parents={[{ to: "/employees", label: "Employees" }]}
-        page="Export"
-      />
+    <Modal title="Export employees" parent="/employees">
       <ExportForm />
-    </>
+    </Modal>
   )
 }
 
@@ -98,60 +85,47 @@ function ExportForm() {
   }
 
   return (
-    <Form onSubmit={handleSubmit}>
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle>What to include</CardTitle>
-          <CardDescription>
-            Work details are always included. NID, passport and TIN numbers
-            never are.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <FieldGroup>
-            {exportExtras.map((extra) => (
-              <Field key={extra} orientation="horizontal">
-                <Checkbox
-                  id={extra}
-                  checked={chosen.includes(extra)}
-                  onCheckedChange={(checked) =>
-                    setChosen((others) =>
-                      checked
-                        ? [...others, extra]
-                        : others.filter((other) => other !== extra)
-                    )
-                  }
-                />
-                <FieldContent>
-                  <FieldLabel htmlFor={extra}>
-                    {extraWords[extra].label}
-                  </FieldLabel>
-                  <FieldDescription>{extraWords[extra].help}</FieldDescription>
-                </FieldContent>
-              </Field>
-            ))}
-          </FieldGroup>
-          <p className="text-sm text-muted-foreground">
-            Each export is recorded, and admins are told. Keep the file safe and
-            delete it when you are done.
-          </p>
-        </CardContent>
-        <CardFooter className="flex-wrap justify-end gap-2">
-          <p role="alert" className="text-sm text-destructive">
-            {error && "Not exported. Check your connection, then try again."}
-          </p>
-          <Link
-            to="/employees"
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Cancel
-          </Link>
-          <Button type="submit" disabled={isPending}>
-            <DownloadIcon />
-            Export to Excel
-          </Button>
-        </CardFooter>
-      </Card>
+    <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+      <p className="text-sm text-muted-foreground">
+        Work details are always included. NID, passport and TIN numbers never
+        are.
+      </p>
+      <FieldGroup>
+        {exportExtras.map((extra) => (
+          <Field key={extra} orientation="horizontal">
+            <Checkbox
+              id={extra}
+              checked={chosen.includes(extra)}
+              onCheckedChange={(checked) =>
+                setChosen((others) =>
+                  checked
+                    ? [...others, extra]
+                    : others.filter((other) => other !== extra)
+                )
+              }
+            />
+            <FieldContent>
+              <FieldLabel htmlFor={extra}>{extraWords[extra].label}</FieldLabel>
+              <FieldDescription>{extraWords[extra].help}</FieldDescription>
+            </FieldContent>
+          </Field>
+        ))}
+      </FieldGroup>
+      <p className="text-sm text-muted-foreground">
+        Each export is recorded, and admins are told. Keep the file safe and
+        delete it when you are done.
+      </p>
+      <FormButtons
+        problem={
+          error && "Not exported. Check your connection, then try again."
+        }
+        cancelTo="/employees"
+      >
+        <Button type="submit" disabled={isPending}>
+          <DownloadIcon />
+          Export to Excel
+        </Button>
+      </FormButtons>
     </Form>
   )
 }

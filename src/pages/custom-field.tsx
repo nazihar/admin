@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
@@ -9,7 +10,6 @@ import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -43,10 +43,10 @@ export function CustomFieldPage() {
   const field = fields?.find((known) => known.id === id)
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb
-        page={id ? (field?.name ?? "Custom field") : "New custom field"}
-      />
+    <Modal
+      title={id ? (field?.name ?? "Custom field") : "New custom field"}
+      parent="/settings"
+    >
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : !fields ? (
@@ -61,12 +61,12 @@ export function CustomFieldPage() {
       ) : (
         <CustomFieldForm field={field} />
       )}
-    </div>
+    </Modal>
   )
 }
 
 function CustomFieldForm({ field }: { field?: CustomField }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, error, isPending, reset } = useSaveCustomField(field?.id)
   const [kind, setKind] = useState<CustomFieldKind | null>(field?.kind ?? null)
   const [employeeCanSee, setEmployeeCanSee] = useState(
@@ -88,7 +88,7 @@ function CustomFieldForm({ field }: { field?: CustomField }) {
       employeeCanSee,
     }
     mutate(field ? { ...shared, active } : { ...shared, kind }, {
-      onSuccess: () => void navigate("/settings"),
+      onSuccess: () => leave("/settings"),
     })
   }
 
