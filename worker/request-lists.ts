@@ -38,6 +38,9 @@ const summaryColumns = {
   code: employees.code,
   fullName: employees.fullName,
   section: requests.section,
+  fields: sql<
+    string[]
+  >`array(select jsonb_object_keys(${requests.after}) order by 1)`,
   sentAt: requests.createdAt,
   decidedAt: requests.decidedAt,
 }
@@ -48,6 +51,7 @@ type SummaryRow = {
   code: string
   fullName: string
   section: string | null
+  fields: string[]
   sentAt: Date
   decidedAt: Date | null
 }
@@ -61,6 +65,7 @@ function toSummary(row: SummaryRow): ProfileChangeSummary {
     status: row.status,
     employee: { code: row.code, fullName: row.fullName },
     section: row.section,
+    fields: row.fields,
     sentAt: row.sentAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
   }

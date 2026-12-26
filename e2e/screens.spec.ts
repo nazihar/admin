@@ -377,52 +377,59 @@ test("suggesting a change, and HR deciding", async ({
   await page
     .getByRole("link", { name: "Suggest a change: Personal details" })
     .click()
-  await page.getByLabel("Spouse's name").fill("Sample Spose")
+  const drawer = page.getByRole("dialog")
+  await page
+    .getByRole("textbox", { name: "Spouse's name" })
+    .fill("Sample Spose")
   await page.getByRole("button", { name: "Send to HR" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
-  await expect(page.getByText("Waiting")).toBeVisible()
+  await expect(drawer.getByText("Waiting")).toBeVisible()
   await expectNoSidewaysScroll(page)
 
   // A mistake can still be corrected while it waits.
-  await page.getByRole("link", { name: "Change it" }).click()
-  await expect(page.getByLabel("Spouse's name")).toHaveValue("Sample Spose")
+  await drawer.getByRole("link", { name: "Change it" }).click()
+  await expect(
+    page.getByRole("textbox", { name: "Spouse's name" })
+  ).toHaveValue("Sample Spose")
   await expectNoSidewaysScroll(page)
   // Taking everything back withdraws it.
-  await page.getByLabel("Spouse's name").fill("")
+  await page.getByRole("textbox", { name: "Spouse's name" }).fill("")
   await page.getByRole("button", { name: "Send to HR" }).click()
-  await expect(page.getByText("Withdrawn", { exact: true })).toBeVisible()
+  await expect(drawer.getByText("Withdrawn", { exact: true })).toBeVisible()
 
   await page.goto(`/employees/NZ-000${number}/edit/personal`)
-  await page.getByLabel("Spouse's name").fill("Sample Spose")
+  await page
+    .getByRole("textbox", { name: "Spouse's name" })
+    .fill("Sample Spose")
   await page.getByRole("button", { name: "Send to HR" }).click()
-  await page.getByRole("link", { name: "Change it" }).click()
-  await page.getByLabel("Spouse's name").fill("Sample Spouse")
+  await drawer.getByRole("link", { name: "Change it" }).click()
+  await page
+    .getByRole("textbox", { name: "Spouse's name" })
+    .fill("Sample Spouse")
   await page.getByRole("button", { name: "Send to HR" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
-  await expect(page.getByText("Sample Spouse")).toBeVisible()
-  await expect(page.getByText("Waiting")).toBeVisible()
+  await expect(drawer.getByText("Sample Spouse")).toBeVisible()
+  await expect(drawer.getByText("Waiting")).toBeVisible()
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0)
   const address = page.url()
 
   await signInAs(1)
   await page.goto(address)
-  await expect(page.getByText("Sample Spouse")).toBeVisible()
+  await expect(drawer.getByText("Sample Spouse")).toBeVisible()
   await expectNoSidewaysScroll(page)
   if (isPhone) {
     await page.getByRole("button", { name: "Approve" }).click()
-    await expect(page.getByText("Approved", { exact: true })).toBeVisible()
+    await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
     await page.goto(`/employees/NZ-000${number}`)
     await expect(page.getByText("Sample Spouse")).toBeVisible()
   } else {
     await page.getByRole("button", { name: "Refuse" }).click()
     await page.getByLabel("Reason").fill("Please check the number")
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Refuse" })
-      .click()
-    await expect(page.getByRole("dialog")).toHaveCount(0)
-    await expect(page.getByText("Refused", { exact: true })).toBeVisible()
-    await expect(page.getByText("Please check the number")).toBeVisible()
+    const question = page.getByRole("dialog", { name: "Refuse this request" })
+    await question.getByRole("button", { name: "Refuse" }).click()
+    await expect(question).toHaveCount(0)
+    await expect(drawer.getByText("Refused", { exact: true })).toBeVisible()
+    await expect(drawer.getByText("Please check the number")).toBeVisible()
   }
 })
 
@@ -488,12 +495,13 @@ test("suggesting education, and HR approving", async ({
   await page.getByRole("button", { name: "Send to HR" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
 
+  const drawer = page.getByRole("dialog")
   await signInAs(1)
   await page.reload()
-  await expect(page.getByText("Sample diploma")).toBeVisible()
+  await expect(drawer.getByText("Sample diploma")).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Approve" }).click()
-  await expect(page.getByText("Approved", { exact: true })).toBeVisible()
+  await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
   await page.goto(`/employees/NZ-000${number}`)
   await expect(page.getByText("Sample diploma")).toBeVisible()
 })
@@ -639,8 +647,9 @@ test("requesting leave, and the manager deciding", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Send request" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
+  const drawer = page.getByRole("dialog")
   await expect(
-    page.getByText("Waiting for manager", { exact: true })
+    drawer.getByText("Waiting for manager", { exact: true })
   ).toBeVisible()
   const address = page.url()
 
@@ -649,20 +658,22 @@ test("requesting leave, and the manager deciding", async ({
   await expect(page.getByText("Waiting for you")).toBeVisible()
   // The link from the person's own list opens it among the approvals.
   await page.goto(address)
-  await expect(page.getByText("Sample note")).toBeVisible()
+  await expect(drawer.getByText("Sample note")).toBeVisible()
   await expect(page).toHaveURL(/\/approvals\/.+/)
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Approve" }).click()
-  await expect(page.getByText("Waiting for HR", { exact: true })).toBeVisible()
+  await expect(
+    drawer.getByText("Waiting for HR", { exact: true })
+  ).toBeVisible()
   await expectNoSidewaysScroll(page)
 
   await signInAs(1)
   await page.goto("/approvals")
   await expectNoSidewaysScroll(page)
   await page.goto(address)
-  await expect(page.getByText(/^Approved by the manager on/)).toBeVisible()
+  await expect(drawer.getByText(/^Approved by the manager on/)).toBeVisible()
   await page.getByRole("button", { name: "Approve" }).click()
-  await expect(page.getByText("Approved", { exact: true })).toBeVisible()
+  await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
 
   await signInAs(isPhone ? 3 : 6)
   await page.goto(address)
@@ -676,10 +687,11 @@ test("requesting leave, and the manager deciding", async ({
   await expectNoSidewaysScroll(page)
 
   await page.goto(address)
-  await page.getByRole("button", { name: "Cancel this leave" }).click()
-  await page.getByRole("button", { name: "Cancel leave", exact: true }).click()
-  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible()
-  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await drawer.getByRole("button", { name: "Cancel leave: Casual" }).click()
+  const question = page.getByRole("dialog", { name: "Cancel this leave?" })
+  await question.getByRole("button", { name: "Cancel leave" }).click()
+  await expect(question).toHaveCount(0)
+  await expect(drawer.getByText("Cancelled", { exact: true })).toBeVisible()
 })
 
 test("employees can change only what is theirs to change", async ({
@@ -1267,12 +1279,10 @@ test("answering several requests from the list", async ({
 
   await signInAs(3)
   await page.goto("/requests")
-  const mine = page.getByRole("group", { name: "Sent by you" })
-  const rowOf = (words: string) =>
-    mine.getByRole("link", { name: words.split(", ").at(-1) })
+  const rowOf = (words: string) => listRow(page, words.split(", ").at(-1)!)
   await expect(rowOf(one)).toContainText("Approved")
   await expect(rowOf(other)).toContainText("Refused")
-  await expect(mine).not.toContainText("Champa Testwala")
+  await expect(page.getByRole("main")).not.toContainText("Champa Testwala")
   await expectNoSidewaysScroll(page)
 })
 
@@ -1300,20 +1310,25 @@ test("asking to correct a day, and the manager deciding", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Send request" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
-  await expect(page.getByText("9:00 am to 5:30 pm")).toBeVisible()
+  await expect(
+    page.getByRole("dialog").getByText("9:00 am to 5:30 pm")
+  ).toBeVisible()
   await expectNoSidewaysScroll(page)
   const request = page.url()
 
+  const drawer = page.getByRole("dialog")
   await signInAs(5)
   await page.goto(request)
-  await expect(page.getByText("This day now")).toBeVisible()
+  await expect(drawer.getByText("This day now")).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Approve" }).click()
-  await expect(page.getByText("Waiting for HR", { exact: true })).toBeVisible()
+  await expect(
+    drawer.getByText("Waiting for HR", { exact: true })
+  ).toBeVisible()
   await signInAs(1)
   await page.goto(request)
   await page.getByRole("button", { name: "Approve" }).click()
-  await expect(page.getByText("Approved", { exact: true })).toBeVisible()
+  await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
 
   await page.goto("/employees/NZ-0006/attendance")
   if (date.slice(0, 7) !== today.slice(0, 7)) {
@@ -1346,13 +1361,27 @@ test("asking for a day at a client's office", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Send request" }).click()
   await expect(page).toHaveURL(/\/requests\/.+/)
+  const drawer = page.getByRole("dialog", {
+    name: "Office visit or field work",
+  })
+  await expect(drawer.getByText("Days", { exact: true })).toBeVisible()
   await expect(
-    page.getByText("Office visit or field work").first()
+    drawer.getByText("Waiting for manager", { exact: true })
   ).toBeVisible()
-  await expect(page.getByText("Days", { exact: true })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  // Closed, it can be taken back from the list too.
+  await drawer.getByRole("button", { name: "Close" }).first().click()
+  await expect(page).toHaveURL("/requests")
+  const row = listRow(page, "Office visit or field work").filter({
+    hasText: "Waiting",
+  })
+  await row.getByRole("button", { name: "Withdraw" }).click()
+  await page.getByRole("button", { name: "Withdraw request" }).click()
   await expect(
-    page.getByText("Waiting for manager", { exact: true })
-  ).toBeVisible()
+    listRow(page, "Office visit or field work").first()
+  ).toContainText("Withdrawn")
+  await expect(page).toHaveURL("/requests")
   await expectNoSidewaysScroll(page)
 })
 
@@ -1373,16 +1402,22 @@ test("HR enters leave and corrects a day for someone", async ({
   await page.getByLabel("Last day").fill(addDays(date, 3))
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Enter leave" }).click()
-  await expect(page.getByText("Approved", { exact: true })).toBeVisible()
-  await expect(page.getByText(/^Entered on/)).toBeVisible()
+  await expect(
+    page.getByRole("dialog").getByText("Approved", { exact: true })
+  ).toBeVisible()
+  const drawer = page.getByRole("dialog")
+  await expect(drawer.getByText(/^Entered on/)).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Came back early" }).click()
   await page.getByLabel("Last day of leave").fill(date)
   await page.getByRole("button", { name: "Shorten leave" }).click()
-  await expect(page.getByText("1 day", { exact: true })).toBeVisible()
+  await expect(drawer.getByText("1 day", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Cancel this leave" }).click()
-  await page.getByRole("button", { name: "Cancel leave" }).click()
-  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible()
+  await page
+    .getByRole("dialog", { name: "Cancel this leave?" })
+    .getByRole("button", { name: "Cancel leave" })
+    .click()
+  await expect(drawer.getByText("Cancelled", { exact: true })).toBeVisible()
 
   await page.goto(`/employees/${code}/attendance`)
   await page.getByRole("link", { name: "Correct a day" }).click()
@@ -1835,4 +1870,27 @@ test("the minimized sidebar shows icons, also after reloading", async ({
   ).toBeVisible()
   await link.click()
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Approvals")
+})
+
+test("the approvals show the answered ones too, behind a filter", async ({
+  page,
+}) => {
+  await page.goto("/approvals")
+  await page.getByRole("button", { name: "Status" }).click()
+  await page.getByRole("option", { name: /^Approved/ }).click()
+  await page.keyboard.press("Escape")
+  await expect(listRow(page, "Approved").first()).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Refuse / })).toHaveCount(0)
+  await listRow(page, "Approved").first().click()
+  await expect(page).toHaveURL(/\/approvals\/.+/)
+  await expect(
+    page.getByRole("dialog").getByText(/^(Approved|Entered) on/)
+  ).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close" })
+    .first()
+    .click()
+  await expect(page).toHaveURL("/approvals")
 })

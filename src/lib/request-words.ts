@@ -1,8 +1,18 @@
 import { Refused } from "@/lib/api"
 import { formatDate, formatDay, formatDays, formatLeave } from "@/lib/format"
-import { correctionLabels, suggestSectionLabels } from "@/lib/labels"
+import {
+  backgroundLabels,
+  correctionLabels,
+  suggestSectionLabels,
+} from "@/lib/labels"
+import { recordForms } from "@/lib/record-fields"
 import { formatClock } from "@/lib/shifts"
-import type { RequestSummary } from "../../shared/requests"
+import type {
+  ProfileChangeSummary,
+  RequestDetails,
+  RequestSummary,
+} from "../../shared/requests"
+import { officeToday } from "../../shared/today"
 
 /** Such as "Casual leave" or "Work from home". */
 export function titleOf(request: RequestSummary): string {
@@ -31,6 +41,42 @@ export function detailsOf(request: RequestSummary): string {
       return `sent ${formatDay(request.sentAt)}`
   }
 }
+
+/** The fields that a section can change, in the order of its form. */
+export const fieldsOf = (
+  section: ProfileChangeSummary["section"]
+): { name: string; label: string; kind: string }[] =>
+  section === "background"
+    ? Object.entries(backgroundLabels).map(([name, label]) => ({
+        name,
+        label,
+        kind: "list",
+      }))
+    : recordForms[section].fields
+
+/** Like detailsOf, but it names the fields that a change is about. */
+export function wordsOf(request: RequestSummary): string {
+  if (request.kind !== "profile_change") return detailsOf(request)
+  return fieldsOf(request.section)
+    .filter(({ name }) => request.fields.includes(name))
+    .map(({ label }) => label)
+    .join(", ")
+}
+
+/** What people can do with their own request. The server has the last word. */
+export const ownActions = (request: RequestSummary) => ({
+  canWithdraw: request.status === "pending",
+  // From the first day on, only HR can call leave off.
+  canCancel:
+    request.kind === "leave" &&
+    request.status === "approved" &&
+    request.startsOn > officeToday(),
+})
+
+/** Whether approving would replace values that are newer than the request. */
+export const isRecordChanged = (request: RequestDetails): boolean =>
+  request.kind === "profile_change" &&
+  request.changes.some((change) => change.now !== undefined)
 
 /** Why an answer to a request wasn't saved. */
 export function answerProblem(error: Error | null): string | null {

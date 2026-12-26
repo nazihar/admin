@@ -137,7 +137,10 @@ function LeaveForm({
     const note = readText(new FormData(event.currentTarget), "note")
     mutate(
       { typeId, ...dates, note: note.trim() || null },
-      { onSuccess: ({ id }) => goTo(`/requests/${id}`) }
+      {
+        onSuccess: ({ id }) =>
+          goTo(`/${isForOther ? "approvals" : "requests"}/${id}`),
+      }
     )
   }
 

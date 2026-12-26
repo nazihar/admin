@@ -76,7 +76,9 @@ it("shows a request to its sender and HR, and to nobody else", async () => {
     spouseName: "Sample 333",
   })
 
-  expect((await lists(employee)).mine.map((r) => r.id)).toEqual([id])
+  expect((await lists(employee)).mine).toMatchObject([
+    { id, fields: ["spouseName"] },
+  ])
   expect((await lists(employee)).toDecide).toEqual([])
   expect((await lists(hr)).toDecide).toMatchObject([
     { id, employee: { code: "NZ-0003" }, section: "personal" },
