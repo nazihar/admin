@@ -467,6 +467,33 @@ export const sampleEquipment: {
   },
 ]
 
+/** Days are counted from the day they are added. */
+export const sampleNotices: {
+  title: string
+  body: string
+  written: number
+  shownUntil: number
+}[] = [
+  {
+    title: "Annual picnic",
+    body: "Thank you all for coming. The photos are on the shared drive.",
+    written: -40,
+    shownUntil: -20,
+  },
+  {
+    title: "New ID cards",
+    body: "New ID cards are ready.\nPlease collect yours from HR and bring the old one back.",
+    written: -3,
+    shownUntil: 14,
+  },
+  {
+    title: "Office hours next week",
+    body: "The office closes at 4 pm from Sunday to Thursday next week, because of work on the power lines.\n\nPlease finish calls with clients before then.",
+    written: -1,
+    shownUntil: 10,
+  },
+]
+
 export const sampleNotes: [who: number | string, note: string][] = [
   [2, "Asked about moving to the Chattogram office next year."],
   ["Omar Exampleson", "Resigned for higher studies. Left on good terms."],

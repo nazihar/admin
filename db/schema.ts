@@ -1003,3 +1003,32 @@ export const letters = pgTable(
   },
   (table) => [index("letters_employee_idx").on(table.employeeId)]
 )
+
+// Notices. HR writes one, and everyone who can sign in sees it.
+
+export const notices = pgTable("notices", {
+  id: uuid().primaryKey().defaultRandom(),
+  title: text().notNull(),
+  body: text().notNull(),
+  /** The last day on the home page. Later it is only in the list. */
+  shownUntil: date("shown_until").notNull(),
+  writtenBy: uuid("written_by")
+    .notNull()
+    .references(() => users.id),
+  createdAt: createdAt(),
+  changedAt: timestamp("changed_at", { withTimezone: true }),
+})
+
+/** Who opened a notice, so that it is new only once. */
+export const noticeReads = pgTable(
+  "notice_reads",
+  {
+    noticeId: uuid("notice_id")
+      .notNull()
+      .references(() => notices.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+  },
+  (table) => [primaryKey({ columns: [table.noticeId, table.userId] })]
+)

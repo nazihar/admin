@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm"
 
 import { officeToday } from "../shared/today"
 import type { Database } from "../worker/database"
-import { addPunchesUntil, fillTestSite } from "./fill-test-site"
+import { addNotices, addPunchesUntil, fillTestSite } from "./fill-test-site"
 import { hasEmail, prepare } from "./prepare"
 import { addSampleData, addSamplePunches } from "./sample-data"
 import { employees, userRoles, users } from "./schema"
@@ -27,6 +27,7 @@ await prepare(process.env.TEST_DATABASE_URL ?? "", async (db) => {
   if (await fillTestSite(db, officeToday(), idKey)) {
     console.log("Filled the empty pages.")
   }
+  if (await addNotices(db, officeToday())) console.log("Added notices.")
   await addPunchesUntil(db, new Date())
 })
 

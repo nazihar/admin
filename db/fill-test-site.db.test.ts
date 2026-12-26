@@ -9,9 +9,9 @@ import { getHome } from "../worker/home"
 import { getBalanceSheet } from "../worker/leave-import"
 import { getLeaveSettings } from "../worker/leave-settings"
 import { emailLateRequests, listRequests } from "../worker/request-lists"
-import { addPunchesUntil, fillTestSite } from "./fill-test-site"
+import { addNotices, addPunchesUntil, fillTestSite } from "./fill-test-site"
 import { addSampleData, addSamplePunches, sampleSignIn } from "./sample-data"
-import { emails, employees, punches, requests, users } from "./schema"
+import { emails, employees, notices, punches, requests, users } from "./schema"
 import { freshDatabase } from "./test-database"
 import { morePeople, sampleCorrections, sampleLeave } from "./test-site-people"
 
@@ -58,6 +58,14 @@ it("gives the owner something to answer and to look at", async () => {
   expect(home.awayToday).not.toEqual([])
   expect(home.upcoming).not.toEqual([])
   expect(home.ownChanges).toHaveLength(2)
+})
+
+it("adds notices only once, also after they are removed", async () => {
+  expect(await addNotices(db, today)).toBe(true)
+  const { notices: shown } = await getHome(db, await owner(), today)
+  expect(shown.map(({ isNew }) => isNew)).toEqual([true, true])
+  await db.delete(notices)
+  expect(await addNotices(db, today)).toBe(false)
 })
 
 it("keeps every balance above zero", async () => {

@@ -63,6 +63,9 @@ import {
   RequestCorrectionPage,
 } from "@/pages/request-correction"
 import { EnterLeavePage, RequestLeavePage } from "@/pages/request-leave"
+import { NoticePage } from "@/pages/notice"
+import { NoticeFormPage } from "@/pages/notice-form"
+import { NoticesPage } from "@/pages/notices"
 import { ApprovalPage } from "@/pages/approval"
 import { OwnRequestPage } from "@/pages/own-request"
 import { ApprovalsPage } from "@/pages/approvals"
@@ -260,6 +263,19 @@ export function App() {
               <Route path="edit" element={<EquipmentFormPage />} />
               <Route path="give" element={<GiveEquipmentPage />} />
               <Route path="return" element={<ReturnEquipmentPage />} />
+            </Route>
+            <Route
+              path="/notices"
+              element={
+                <Page>
+                  <NoticesPage />
+                </Page>
+              }
+            >
+              <Route path="new" element={<NoticeFormPage />} />
+              <Route path=":id" element={<NoticePage />}>
+                <Route path="edit" element={<NoticeFormPage />} />
+              </Route>
             </Route>
             <Route path="/settings" element={<SettingsPage />} />
             <Route element={<SettingsLayout />}>
