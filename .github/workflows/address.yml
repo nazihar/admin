@@ -5,6 +5,9 @@ name: Address
 # check the record. See docs/releases.md.
 on:
   workflow_dispatch:
+  push:
+    branches: [master]
+    paths: [scripts/address.sh, .github/workflows/address.yml]
 
 permissions:
   contents: read
