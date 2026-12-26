@@ -601,6 +601,7 @@ export const users = pgTable(
 export const emailKindEnum = pgEnum("email_kind", [
   "invitation",
   "request_sent",
+  "reminder",
   "request_answered",
   "warning",
   "sign_in_code",
@@ -623,6 +624,8 @@ export const emails = pgTable(
     button: text().notNull(),
     /** Where the button leads, such as /requests/1. */
     path: text().notNull(),
+    /** Only for a reminder: the requests it was about. */
+    requestIds: uuid("request_ids").array().notNull().default([]),
     createdAt: createdAt(),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     /** The email service refused it for good. */

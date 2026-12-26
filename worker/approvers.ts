@@ -8,7 +8,7 @@ import type { Database } from "./database"
 import { hasRole, isInHr, isStandIn } from "./has-role"
 import { canDecideAsHr } from "./requests"
 
-const isAwayOn = (employeeId: AnyPgColumn, today: string) =>
+export const isAwayOn = (employeeId: AnyPgColumn, today: string) =>
   sql<boolean>`exists (
     select 1 from requests as away
     join leave_requests as away_dates on away_dates.request_id = away.id
