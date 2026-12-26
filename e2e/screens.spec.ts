@@ -418,12 +418,12 @@ test("suggesting a change, and HR deciding", async ({
   await expect(drawer.getByText("Sample Spouse")).toBeVisible()
   await expectNoSidewaysScroll(page)
   if (isPhone) {
-    await page.getByRole("button", { name: "Approve" }).click()
+    await drawer.getByRole("button", { name: "Approve" }).click()
     await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
     await page.goto(`/employees/NZ-000${number}`)
     await expect(page.getByText("Sample Spouse")).toBeVisible()
   } else {
-    await page.getByRole("button", { name: "Refuse" }).click()
+    await drawer.getByRole("button", { name: "Refuse" }).click()
     await page.getByLabel("Reason").fill("Please check the number")
     const question = page.getByRole("dialog", { name: "Refuse this request" })
     await question.getByRole("button", { name: "Refuse" }).click()
@@ -500,7 +500,7 @@ test("suggesting education, and HR approving", async ({
   await page.reload()
   await expect(drawer.getByText("Sample diploma")).toBeVisible()
   await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: "Approve" }).click()
+  await drawer.getByRole("button", { name: "Approve" }).click()
   await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
   await page.goto(`/employees/NZ-000${number}`)
   await expect(page.getByText("Sample diploma")).toBeVisible()
@@ -667,7 +667,7 @@ test("requesting leave, and the manager deciding", async ({
   await expect(drawer.getByText("Sample note")).toBeVisible()
   await expect(page).toHaveURL(/\/approvals\/.+/)
   await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: "Approve" }).click()
+  await drawer.getByRole("button", { name: "Approve" }).click()
   await expect(
     drawer.getByText("Waiting for HR", { exact: true })
   ).toBeVisible()
@@ -678,7 +678,7 @@ test("requesting leave, and the manager deciding", async ({
   await expectNoSidewaysScroll(page)
   await page.goto(address)
   await expect(drawer.getByText(/^Approved by the manager on/)).toBeVisible()
-  await page.getByRole("button", { name: "Approve" }).click()
+  await drawer.getByRole("button", { name: "Approve" }).click()
   await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
 
   await signInAs(isPhone ? 3 : 6)
@@ -1327,13 +1327,13 @@ test("asking to correct a day, and the manager deciding", async ({
   await page.goto(request)
   await expect(drawer.getByText("This day now")).toBeVisible()
   await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: "Approve" }).click()
+  await drawer.getByRole("button", { name: "Approve" }).click()
   await expect(
     drawer.getByText("Waiting for HR", { exact: true })
   ).toBeVisible()
   await signInAs(1)
   await page.goto(request)
-  await page.getByRole("button", { name: "Approve" }).click()
+  await drawer.getByRole("button", { name: "Approve" }).click()
   await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
 
   await page.goto("/employees/NZ-0006/attendance")
