@@ -2,11 +2,13 @@ import { useQuery } from "@tanstack/react-query"
 import { Trash2Icon } from "lucide-react"
 import { Link } from "react-router"
 
-import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
-import { ListCard } from "@/components/list-card"
+import { DetailsSkeleton, Loading } from "@/components/skeletons"
+import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
+import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/status-badge"
+import { TableCard } from "@/components/table-card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -15,13 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@/components/ui/item"
 import { leaveSettingsQuery, useChangeLeaveSettings } from "@/lib/api"
 import { formatDate, weekdays } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -49,7 +44,7 @@ export function LeaveSettingsPage() {
         </>
       ) : (
         <Loading>
-          <ListSkeleton title="Leave types" rows={5} />
+          <LeaveTypes types={undefined} />
           <DetailsSkeleton title="Working week" rows={2} />
         </Loading>
       )}
@@ -79,33 +74,34 @@ function daysOf(type: LeaveType) {
   return "No fixed number of days"
 }
 
-function LeaveTypes({ types }: { types: LeaveType[] }) {
+const typeColumns: Column<LeaveType>[] = [
+  { title: "Name", isLink: true, cell: ({ name }) => name },
+  { title: "Days", isLong: true, cell: daysOf },
+  {
+    title: "Status",
+    cell: ({ active }) => <StatusBadge status={active ? "on" : "off"} />,
+  },
+]
+
+function LeaveTypes({ types }: { types: LeaveType[] | undefined }) {
   return (
-    <ListCard
+    <TableCard
       title="Leave types"
       empty="Nothing here yet."
       action={<CardLink to="/settings/leave/types/new">Add type</CardLink>}
-    >
-      {types.map((type) => (
-        <div role="listitem" key={type.id}>
-          <Item
-            variant="outline"
-            size="sm"
-            render={<Link to={`/settings/leave/types/${type.id}`} />}
-          >
-            <ItemContent className="min-w-0">
-              <ItemTitle>{type.name}</ItemTitle>
-              <ItemDescription>{daysOf(type)}</ItemDescription>
-            </ItemContent>
-            {!type.active && (
-              <ItemActions>
-                <Badge variant="secondary">Off</Badge>
-              </ItemActions>
-            )}
-          </Item>
-        </div>
-      ))}
-    </ListCard>
+      columns={typeColumns}
+      rows={types}
+      keyOf={({ id }) => id}
+      linkTo={({ id }) => `/settings/leave/types/${id}`}
+      card={(type) => (
+        <RowCard
+          to={`/settings/leave/types/${type.id}`}
+          title={type.name}
+          description={daysOf(type)}
+          badge={!type.active && <StatusBadge status="off" />}
+        />
+      )}
+    />
   )
 }
 
@@ -159,39 +155,48 @@ function Holidays({ holidays }: { holidays: Holiday[] }) {
   const thisYear = officeToday().slice(0, 4)
   const shown = holidays.filter(({ date }) => date >= thisYear)
 
+  const weekdayOf = (date: string) => weekdays[new Date(date).getUTCDay()]
+  const removeButton = ({ date, name }: Holiday) => (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={`Remove ${name}, ${formatDate(date)}`}
+      disabled={isPending}
+      onClick={() => mutate({ type: "removeHoliday", date })}
+    >
+      <Trash2Icon />
+    </Button>
+  )
+
   return (
     <>
-      <ListCard
+      <TableCard
         title="Holidays"
         empty="No holidays from this year on."
         action={
           <CardLink to="/settings/leave/holidays/new">Add holiday</CardLink>
         }
-      >
-        {shown.map(({ date, name }) => (
-          <div role="listitem" key={date}>
-            <Item variant="outline" size="sm">
-              <ItemContent className="min-w-0">
-                <ItemTitle>{name}</ItemTitle>
-                <ItemDescription>
-                  {weekdays[new Date(date).getUTCDay()]}, {formatDate(date)}
-                </ItemDescription>
-              </ItemContent>
-              <ItemActions>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remove ${name}, ${formatDate(date)}`}
-                  disabled={isPending}
-                  onClick={() => mutate({ type: "removeHoliday", date })}
-                >
-                  <Trash2Icon />
-                </Button>
-              </ItemActions>
-            </Item>
-          </div>
-        ))}
-      </ListCard>
+        columns={[
+          {
+            title: "Name",
+            isLong: true,
+            cell: ({ name }) => <span className="font-medium">{name}</span>,
+          },
+          { title: "Date", cell: ({ date }) => formatDate(date) },
+          { title: "Day", cell: ({ date }) => weekdayOf(date) },
+          { title: "Actions", cell: removeButton },
+        ]}
+        rows={shown}
+        keyOf={({ date }) => date}
+        linkTo={() => null}
+        card={(holiday) => (
+          <RowCard
+            title={holiday.name}
+            description={`${weekdayOf(holiday.date)}, ${formatDate(holiday.date)}`}
+            badge={removeButton(holiday)}
+          />
+        )}
+      />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           Not removed. Reload the page, then try again.

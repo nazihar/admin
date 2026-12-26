@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
-import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
+import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { DeviceStatus } from "@/components/device-status"
-import { ListCard } from "@/components/list-card"
+import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
+import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
 import { StatusBadge } from "@/components/status-badge"
-import { Badge } from "@/components/ui/badge"
+import { TableCard } from "@/components/table-card"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -16,13 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@/components/ui/item"
 import { attendanceSettingsQuery, deviceQuery } from "@/lib/api"
 import { formatDate, formatMoment } from "@/lib/format"
 import { formatClock } from "@/lib/shifts"
@@ -54,7 +48,7 @@ export function AttendanceSettingsPage() {
         </>
       ) : (
         <Loading>
-          <ListSkeleton title="Shifts" />
+          <Shifts shifts={undefined} />
           <DetailsSkeleton title="Whole office" rows={2} />
         </Loading>
       )}
@@ -62,9 +56,23 @@ export function AttendanceSettingsPage() {
   )
 }
 
-function Shifts({ shifts }: { shifts: Shift[] }) {
+const hoursOf = (shift: Shift) => {
+  const { startsAt, endsAt } = timesOn(shift, officeToday())
+  return `${formatClock(startsAt)} to ${formatClock(endsAt)}`
+}
+
+const shiftColumns: Column<Shift>[] = [
+  { title: "Name", isLink: true, cell: ({ name }) => name },
+  { title: "Working hours", cell: hoursOf },
+  {
+    title: "Status",
+    cell: ({ active }) => <StatusBadge status={active ? "on" : "off"} />,
+  },
+]
+
+function Shifts({ shifts }: { shifts: Shift[] | undefined }) {
   return (
-    <ListCard
+    <TableCard
       title="Shifts"
       empty="Nothing here yet."
       action={
@@ -72,32 +80,19 @@ function Shifts({ shifts }: { shifts: Shift[] }) {
           Add shift
         </Link>
       }
-    >
-      {shifts.map((shift) => {
-        const { startsAt, endsAt } = timesOn(shift, officeToday())
-        return (
-          <div role="listitem" key={shift.id}>
-            <Item
-              variant="outline"
-              size="sm"
-              render={<Link to={`/settings/attendance/shifts/${shift.id}`} />}
-            >
-              <ItemContent className="min-w-0">
-                <ItemTitle>{shift.name}</ItemTitle>
-                <ItemDescription>
-                  {formatClock(startsAt)} to {formatClock(endsAt)}
-                </ItemDescription>
-              </ItemContent>
-              {!shift.active && (
-                <ItemActions>
-                  <Badge variant="secondary">Off</Badge>
-                </ItemActions>
-              )}
-            </Item>
-          </div>
-        )
-      })}
-    </ListCard>
+      columns={shiftColumns}
+      rows={shifts}
+      keyOf={({ id }) => id}
+      linkTo={({ id }) => `/settings/attendance/shifts/${id}`}
+      card={(shift) => (
+        <RowCard
+          to={`/settings/attendance/shifts/${shift.id}`}
+          title={shift.name}
+          description={hoursOf(shift)}
+          badge={!shift.active && <StatusBadge status="off" />}
+        />
+      )}
+    />
   )
 }
 

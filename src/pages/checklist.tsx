@@ -4,14 +4,13 @@ import { Link, useParams } from "react-router"
 
 import { PageHeader } from "@/components/page-header"
 import { ListSkeleton, Loading } from "@/components/skeletons"
-import { CardColumns } from "@/components/card-columns"
-import { EquipmentItems } from "@/components/equipment-items"
-import { ListCard } from "@/components/list-card"
+import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
+import { RowCard } from "@/components/row-card"
 import { StatusBadge } from "@/components/status-badge"
+import { TableCard } from "@/components/table-card"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -20,13 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@/components/ui/item"
 import { checklistQuery, useChangeChecklist } from "@/lib/api"
 import {
   checklistKindLabels,
@@ -37,6 +29,7 @@ import { formatDate } from "@/lib/format"
 import { buttonTones, statuses } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import type { Checklist, ChecklistTask } from "../../shared/checklists"
+import type { HeldEquipment } from "../../shared/equipment"
 import { officeToday } from "../../shared/today"
 
 const parents = [{ to: "/checklists", label: "Checklists" }]
@@ -55,21 +48,12 @@ export function ChecklistPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : checklist ? (
-        checklist.equipment.length > 0 ? (
-          <CardColumns>
-            <Card>
-              <CardHeader className="border-b">
-                <CardTitle>Equipment to give back</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <EquipmentItems equipment={checklist.equipment} canOpen />
-              </CardContent>
-            </Card>
-            <Tasks checklist={checklist} />
-          </CardColumns>
-        ) : (
+        <>
+          {checklist.equipment.length > 0 && (
+            <EquipmentToReturn equipment={checklist.equipment} />
+          )}
           <Tasks checklist={checklist} />
-        )
+        </>
       ) : (
         <Loading>
           <ListSkeleton title="Tasks" rows={5} />
@@ -79,31 +63,95 @@ export function ChecklistPage() {
   )
 }
 
-function Tasks({ checklist }: { checklist: Checklist }) {
+const equipmentColumns: Column<HeldEquipment>[] = [
+  { title: "Name", isLink: true, cell: ({ name }) => name },
+  { title: "Type", cell: ({ type }) => type },
+  { title: "Sticker number", cell: ({ tag }) => tag },
+  { title: "Has it since", cell: ({ givenOn }) => formatDate(givenOn) },
+]
+
+function EquipmentToReturn({ equipment }: { equipment: HeldEquipment[] }) {
   return (
-    <ListCard
+    <TableCard
+      title="Equipment to give back"
+      empty=""
+      columns={equipmentColumns}
+      rows={equipment}
+      keyOf={({ id }) => id}
+      linkTo={({ id }) => `/equipment/${id}`}
+      card={({ id, name, type, tag, givenOn }) => (
+        <RowCard
+          to={`/equipment/${id}`}
+          title={name}
+          description={
+            <>
+              {[type, tag].filter(Boolean).join(", ")}
+              <br />
+              Since {formatDate(givenOn)}
+            </>
+          }
+        />
+      )}
+    />
+  )
+}
+
+const Doer = ({ task: { assignee } }: { task: ChecklistTask }) =>
+  assignee ? <PersonName name={assignee.fullName} code={assignee.code} /> : "HR"
+
+function Tasks({ checklist }: { checklist: Checklist }) {
+  const { id, isCancelled, tasks } = checklist
+  const pathOf = (task: ChecklistTask) => `/checklists/${id}/tasks/${task.id}`
+  const badgeOf = (task: ChecklistTask) => {
+    const status = taskStatus(task, officeToday())
+    return (
+      (status === "done" || !isCancelled) && <StatusBadge status={status} />
+    )
+  }
+
+  return (
+    <TableCard
       title="Tasks"
       empty="No tasks."
       action={
-        !checklist.isCancelled && (
+        !isCancelled && (
           <Link
-            to={`/checklists/${checklist.id}/tasks/new`}
+            to={`/checklists/${id}/tasks/new`}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
             Add task
           </Link>
         )
       }
-    >
-      {checklist.tasks.map((task) => (
-        <TaskItem
-          key={task.id}
-          checklistId={checklist.id}
-          task={task}
-          isCancelled={checklist.isCancelled}
+      columns={[
+        {
+          title: "Task",
+          isLink: true,
+          isLong: true,
+          cell: ({ title }) => title,
+        },
+        { title: "Who does it", cell: (task) => <Doer task={task} /> },
+        { title: "Do it by", cell: ({ dueOn }) => formatDate(dueOn) },
+        { title: "Status", cell: badgeOf },
+      ]}
+      rows={tasks}
+      keyOf={(task) => task.id}
+      linkTo={pathOf}
+      card={(task) => (
+        <RowCard
+          to={pathOf(task)}
+          title={task.title}
+          description={
+            <>
+              By {formatDate(task.dueOn)}
+              <br />
+              <Doer task={task} />
+            </>
+          }
+          badge={badgeOf(task)}
         />
-      ))}
-    </ListCard>
+      )}
+    />
   )
 }
 
@@ -181,47 +229,5 @@ function ChecklistHeader({ checklist }: { checklist: Checklist }) {
         </DialogContent>
       </Dialog>
     </>
-  )
-}
-
-function TaskItem({
-  checklistId,
-  task,
-  isCancelled,
-}: {
-  checklistId: string
-  task: ChecklistTask
-  isCancelled: boolean
-}) {
-  const status = taskStatus(task, officeToday())
-
-  return (
-    <div role="listitem">
-      <Item
-        variant="outline"
-        size="sm"
-        render={<Link to={`/checklists/${checklistId}/tasks/${task.id}`} />}
-      >
-        <ItemContent className="min-w-0">
-          <ItemTitle>{task.title}</ItemTitle>
-          <ItemDescription>By {formatDate(task.dueOn)}</ItemDescription>
-          <div className="text-sm text-muted-foreground">
-            {task.assignee ? (
-              <PersonName
-                name={task.assignee.fullName}
-                code={task.assignee.code}
-              />
-            ) : (
-              "HR"
-            )}
-          </div>
-        </ItemContent>
-        {(status === "done" || !isCancelled) && (
-          <ItemActions>
-            <StatusBadge status={status} />
-          </ItemActions>
-        )}
-      </Item>
-    </div>
   )
 }

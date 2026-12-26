@@ -1,13 +1,14 @@
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link } from "react-router"
 
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { FormField } from "@/components/form-field"
 import { FormSection } from "@/components/form-section"
-import { ListCard } from "@/components/list-card"
+import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
+import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
+import { TableCard } from "@/components/table-card"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -18,12 +19,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@/components/ui/item"
 import {
   attendanceSettingsQuery,
   importPunches,
@@ -190,33 +185,37 @@ function Days({ punches }: { punches: string[] }) {
   )
 }
 
+type UnknownNumber = UnknownNumbers["numbers"][number]
+
+const pathOf = ({ deviceNumber }: UnknownNumber) =>
+  `/settings/attendance/punches/numbers/${deviceNumber}`
+
+const numberColumns: Column<UnknownNumber>[] = [
+  {
+    title: "Device number",
+    isLink: true,
+    cell: ({ deviceNumber }) => `Number ${deviceNumber}`,
+  },
+  { title: "Last punch", cell: ({ lastOn }) => formatDate(lastOn) },
+  { title: "Punches", isNumber: true, cell: ({ punches }) => punches },
+]
+
 function Unknown({ numbers }: Pick<UnknownNumbers, "numbers">) {
   return (
-    <ListCard
+    <TableCard
       title="Numbers without a person"
       empty="Every number in the punches belongs to someone."
-    >
-      {numbers.map(({ deviceNumber, punches, lastOn }) => (
-        <div role="listitem" key={deviceNumber}>
-          <Item
-            variant="outline"
-            size="sm"
-            render={
-              <Link
-                to={`/settings/attendance/punches/numbers/${deviceNumber}`}
-              />
-            }
-          >
-            <ItemContent className="min-w-0">
-              <ItemTitle>Number {deviceNumber}</ItemTitle>
-              <ItemDescription>
-                {formatCount(punches, "punch", "punches")}, last on{" "}
-                {formatDate(lastOn)}
-              </ItemDescription>
-            </ItemContent>
-          </Item>
-        </div>
-      ))}
-    </ListCard>
+      columns={numberColumns}
+      rows={numbers}
+      keyOf={({ deviceNumber }) => String(deviceNumber)}
+      linkTo={pathOf}
+      card={(number) => (
+        <RowCard
+          to={pathOf(number)}
+          title={`Number ${number.deviceNumber}`}
+          description={`${formatCount(number.punches, "punch", "punches")}, last on ${formatDate(number.lastOn)}`}
+        />
+      )}
+    />
   )
 }
