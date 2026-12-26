@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
-import { CardColumns } from "@/components/card-columns"
 import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { LoadProblem } from "@/components/load-problem"
 import { StatusBadge } from "@/components/status-badge"
@@ -34,7 +33,7 @@ export function UsagePage() {
       ) : usage ? (
         <UsageCards usage={usage} />
       ) : (
-        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
+        <Loading>
           <ListSkeleton title="Free limits" rows={6} />
           <DetailsSkeleton title="Last backup" rows={1} />
         </Loading>
@@ -46,7 +45,7 @@ export function UsagePage() {
 function UsageCards({ usage }: { usage: Usage }) {
   const { limits, lastBackup } = usage
   return (
-    <CardColumns>
+    <div className="flex flex-col gap-4">
       <Card role="group" aria-label="Free limits">
         <CardHeader className="border-b">
           <CardTitle>Free limits</CardTitle>
@@ -70,7 +69,7 @@ function UsageCards({ usage }: { usage: Usage }) {
             : "There isn't one yet. The first is made tonight."}
         </CardContent>
       </Card>
-    </CardColumns>
+    </div>
   )
 }
 

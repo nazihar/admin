@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
-import { CardColumns } from "@/components/card-columns"
 import { DeviceStatus } from "@/components/device-status"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
@@ -42,21 +41,19 @@ export function AttendanceSettingsPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (
-        <CardColumns>
+        <>
           <Shifts shifts={data.shifts} />
-          <div className="flex min-w-0 flex-col gap-4">
-            <Device />
-            <Punches />
-            <Office
-              usualShift={
-                data.shifts.find(({ id }) => id === data.usualShiftId)?.name
-              }
-              startsOn={data.startsOn}
-            />
-          </div>
-        </CardColumns>
+          <Office
+            usualShift={
+              data.shifts.find(({ id }) => id === data.usualShiftId)?.name
+            }
+            startsOn={data.startsOn}
+          />
+          <Device />
+          <Punches />
+        </>
       ) : (
-        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
+        <Loading>
           <ListSkeleton title="Shifts" />
           <DetailsSkeleton title="Whole office" rows={2} />
         </Loading>
