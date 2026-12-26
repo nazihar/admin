@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { PlusIcon, SearchIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { ResetFilters } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
@@ -178,10 +179,21 @@ function EquipmentList({
             ? {
                 title: "No equipment yet",
                 help: "Add laptops, phones, ID cards and other things that people get.",
+                action: (
+                  <Link
+                    to="/equipment/new"
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" })
+                    )}
+                  >
+                    Add equipment
+                  </Link>
+                ),
               }
             : {
                 title: "Nothing matches",
                 help: "Try fewer words or reset the filters.",
+                action: <ResetFilters onReset={() => setFilters(noFilters)} />,
               }
         }
       />

@@ -1,13 +1,8 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 
+import { EmptyState, type EmptyWords } from "@/components/empty-state"
 import { Loading } from "@/components/skeletons"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { ItemGroup } from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -76,23 +71,10 @@ export function DataTable<T>({
   linkTo: (row: T) => string | null
   /** The row on a phone. It is a list item. */
   card: (row: T) => ReactNode
-  empty: { title: string; help?: string }
+  empty: EmptyWords
 } & Fit) {
   const sizes = sizesFor({ isWide, isInCard })
-  if (rows?.length === 0) {
-    if (isInCard) {
-      return <p className="text-sm text-muted-foreground">{empty.title}</p>
-    }
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{empty.title}</EmptyTitle>
-          {empty.help && <EmptyDescription>{empty.help}</EmptyDescription>}
-        </EmptyHeader>
-      </Empty>
-    )
-  }
-
+  if (rows?.length === 0) return <EmptyState {...empty} />
   if (!rows)
     return <TableSkeleton columns={columns} {...{ isWide, isInCard }} />
 

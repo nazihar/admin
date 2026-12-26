@@ -537,7 +537,7 @@ test("a custom field appears on the record", async ({ page }, testInfo) => {
   const name = isPhone ? "Shirt size" : "Locker size"
   const record = `/employees/${isPhone ? "NZ-0002" : "NZ-0004"}`
   await openSettings(page, "Custom fields")
-  await page.getByRole("link", { name: "Add custom field" }).click()
+  await page.getByRole("link", { name: "Add custom field" }).first().click()
   await page.getByLabel("Name", { exact: true }).fill(name)
   await page.getByLabel("Kind of answer").click()
   await page.getByRole("option", { name: "List to choose from" }).click()
@@ -1017,7 +1017,7 @@ test("a drawer stays open beside a form that someone filled in", async ({
   await behind.click(beside)
   await expect(page).toHaveURL("/equipment")
 
-  await page.getByRole("link", { name: "Add equipment" }).click()
+  await page.getByRole("link", { name: "Add equipment" }).first().click()
   await drawer.getByLabel("Name", { exact: true }).fill("Sample")
   await behind.click(beside)
   await expect(drawer.getByLabel("Name", { exact: true })).toHaveValue("Sample")
@@ -1525,7 +1525,7 @@ test("a checklist for someone who leaves", async ({
   const lastDay = addDays(officeToday(), 20)
 
   await page.goto("/checklists")
-  await page.getByRole("link", { name: "Start checklist" }).click()
+  await page.getByRole("link", { name: "Start checklist" }).first().click()
   await page.getByLabel("Person", { exact: true }).fill(name)
   await page.getByRole("option", { name: new RegExp(name) }).click()
   await page.getByRole("combobox", { name: "Joining or leaving" }).click()
@@ -1581,7 +1581,7 @@ test("giving equipment to someone and taking it back", async ({
   const { name: width } = testInfo.project
   const name = `Sample laptop from the ${width}`
   await page.goto("/equipment")
-  await page.getByRole("link", { name: "Add equipment" }).click()
+  await page.getByRole("link", { name: "Add equipment" }).first().click()
   await page.getByLabel("Name", { exact: true }).fill(name)
   await page.getByLabel("Type", { exact: true }).fill("Lap")
   await page.getByRole("option", { name: "Laptop" }).click()
@@ -1590,7 +1590,7 @@ test("giving equipment to someone and taking it back", async ({
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
   await expect(page.getByText("Available", { exact: true })).toBeVisible()
 
-  await page.getByRole("link", { name: "Give to someone" }).click()
+  await page.getByRole("link", { name: "Give to someone" }).first().click()
   await page.getByLabel("Person", { exact: true }).fill("Hasan")
   await page.getByRole("option", { name: /Hasan/ }).click()
   await expectNoSidewaysScroll(page)
@@ -1657,7 +1657,7 @@ test("writing a letter from a template", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Remove" }).click()
   await page.getByRole("button", { name: "Remove letter" }).click()
   await expect(page).toHaveURL(`/employees/${code}?tab=documents`)
-  await expect(page.getByText("No letters written yet.")).toBeVisible()
+  await expect(page.getByText("No letters yet")).toBeVisible()
 })
 
 test("signing in, with a first or forgotten password", async ({ page }) => {

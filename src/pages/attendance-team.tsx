@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { XIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 
+import { ResetFilters } from "@/components/empty-state"
 import { DataTable, type Column } from "@/components/data-table"
 import { PersonName } from "@/components/person"
 import { PageHeader } from "@/components/page-header"
@@ -123,7 +124,10 @@ export function AttendanceTeamPage() {
           )}
           empty={
             people.length > 0
-              ? { title: "Nobody has this status" }
+              ? {
+                  title: "Nobody has this status",
+                  action: <ResetFilters onReset={() => setSelected([])} />,
+                }
               : { title: "Nobody's attendance is counted on this day" }
           }
         />

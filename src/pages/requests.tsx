@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "react-router"
 
+import { ResetFilters } from "@/components/empty-state"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
@@ -9,10 +11,12 @@ import { PageHeader } from "@/components/page-header"
 import { RequestFilter } from "@/components/request-filter"
 import { RequestRowCard } from "@/components/request-row-card"
 import { StatusBadge } from "@/components/status-badge"
+import { buttonVariants } from "@/components/ui/button"
 import { requestsQuery } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { ownActions, titleOf, wordsOf } from "@/lib/request-words"
 import { requestStatus } from "@/lib/status"
+import { cn } from "@/lib/utils"
 import type { RequestSummary } from "../../shared/requests"
 
 const columns: Column<RequestSummary>[] = [
@@ -89,8 +93,21 @@ export function RequestsPage() {
                 ? {
                     title: "No requests yet",
                     help: "Ask for leave under My leave, or suggest a change on your own profile.",
+                    action: (
+                      <Link
+                        to="/leave/new"
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" })
+                        )}
+                      >
+                        Request leave
+                      </Link>
+                    ),
                   }
-                : { title: "Nothing matches", help: "Reset the filter." }
+                : {
+                    title: "Nothing matches",
+                    action: <ResetFilters onReset={() => setChosen([])} />,
+                  }
             }
           />
         </>

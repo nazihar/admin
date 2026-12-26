@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { XIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { ResetFilters } from "@/components/empty-state"
 import { SettingsHeader } from "@/components/settings-header"
 import { DataTable, type Column } from "@/components/data-table"
 import { FacetedFilter } from "@/components/faceted-filter"
@@ -122,6 +123,9 @@ export function ActivityPage() {
                 ? {
                     title: "Nothing matches",
                     help: "Nothing recorded matches these filters.",
+                    action: (
+                      <ResetFilters onReset={() => setFilters(noFilters)} />
+                    ),
                   }
                 : { title: "Nothing recorded here yet" }
             }

@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { DataTable, TableSkeleton, type Column } from "@/components/data-table"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
@@ -17,7 +18,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import {
   Item,
   ItemActions,
@@ -52,13 +52,10 @@ export function AttendancePage() {
       )}
       {!me && <MonthSkeleton />}
       {me && !me.employee && (
-        <Empty>
-          <EmptyHeader>
-            <EmptyDescription>
-              This login has no employee record, so it has no attendance.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          title="No attendance"
+          help="This login has no employee record, so it has no attendance."
+        />
       )}
     </div>
   )

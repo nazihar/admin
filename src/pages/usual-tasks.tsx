@@ -53,7 +53,7 @@ export function UsualTasksPage() {
           <TableCard
             key={kind}
             title={titles[kind]}
-            empty="No tasks yet."
+            empty="No tasks yet"
             action={
               <Link
                 to={`/settings/checklists/new/${kind}`}

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { BellIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
 import { Link, useNavigate } from "react-router"
 
+import { EmptyState } from "@/components/empty-state"
 import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem, RequestItem } from "@/components/request-item"
@@ -25,7 +26,6 @@ import { ItemGroup } from "@/components/ui/item"
 import {
   Popover,
   PopoverContent,
-  PopoverDescription,
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
@@ -130,8 +130,8 @@ function Notifications() {
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
           <PopoverTitle>Notifications</PopoverTitle>
-          {count === 0 && <PopoverDescription>Nothing new.</PopoverDescription>}
         </PopoverHeader>
+        {count === 0 && <EmptyState title="Nothing new" />}
         {count > 0 && (
           <ItemGroup
             className="max-h-80 gap-2 overflow-y-auto"

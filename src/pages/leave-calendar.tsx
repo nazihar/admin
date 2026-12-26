@@ -92,7 +92,7 @@ export function LeaveCalendarPage({
                 ? `${formatDate(date)}, ${holiday.name}`
                 : formatDate(date)
             }
-            empty="Nobody is on leave."
+            empty="Nobody is on leave"
           >
             {awayOn(date)?.map((away) => (
               <AwayItem key={away.requestId} away={away} />

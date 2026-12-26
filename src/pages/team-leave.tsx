@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { DownloadIcon, SearchIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { ResetFilters } from "@/components/empty-state"
 import { DataTable } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
 import { PageHeader } from "@/components/page-header"
@@ -174,6 +175,14 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
         empty={{
           title: "No one matches",
           help: "Try fewer words or reset the filters.",
+          action: (
+            <ResetFilters
+              onReset={() => {
+                setSearch("")
+                setChosen([])
+              }}
+            />
+          ),
         }}
       />
     </>

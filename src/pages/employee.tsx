@@ -9,6 +9,7 @@ import {
   useSearchParams,
 } from "react-router"
 
+import { EmptyState } from "@/components/empty-state"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
 import { BackgroundList } from "@/components/background-lists"
@@ -67,30 +68,35 @@ const date = (value: string | null) => value && formatDate(value)
 function Section({
   title,
   edit,
+  empty,
   children,
 }: {
   title: string
   /** Where the button leads, for someone who may change this section. */
   edit?: { to: string; label: string } | false
+  /** What to say when the section has nothing to show. */
+  empty?: string | false
   children: ReactNode
 }) {
+  const button = edit && (
+    <Link
+      to={edit.to}
+      aria-label={`${edit.label}: ${title}`}
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+    >
+      {edit.label}
+    </Link>
+  )
+
   return (
     <Card>
       <CardHeader className="border-b">
         <CardTitle>{title}</CardTitle>
-        {edit && (
-          <CardAction>
-            <Link
-              to={edit.to}
-              aria-label={`${edit.label}: ${title}`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              {edit.label}
-            </Link>
-          </CardAction>
-        )}
+        {button && !empty && <CardAction>{button}</CardAction>}
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent>
+        {empty ? <EmptyState title={empty} action={button} /> : children}
+      </CardContent>
     </Card>
   )
 }
@@ -112,8 +118,6 @@ function Details({ rows }: { rows: Row[] }) {
 
 /** From one date to another, when only one of them may be known. */
 function BackgroundDetails({ education, employers }: Background) {
-  if (education.length + employers.length === 0) return <NotAdded />
-
   return (
     <div className="grid gap-4 text-sm sm:grid-cols-2">
       {[
@@ -128,10 +132,6 @@ function BackgroundDetails({ education, employers }: Background) {
     </div>
   )
 }
-
-const NotAdded = () => (
-  <p className="text-sm text-muted-foreground">Not added</p>
-)
 
 function jobRows(job: JobEntry): Row[] {
   const rows: Row[] = [
@@ -213,17 +213,17 @@ function Record({ record }: { record: EmployeeRecord }) {
           <Section
             title="Emergency contacts"
             edit={mayEdit("emergencyContacts") && link("emergency-contacts")}
+            empty={
+              record.emergencyContacts.length === 0 &&
+              "No emergency contacts yet"
+            }
           >
-            {record.emergencyContacts.length === 0 ? (
-              <NotAdded />
-            ) : (
-              <Details
-                rows={record.emergencyContacts.map((person) => [
-                  `${person.name}, ${person.relationship}`,
-                  person.phone,
-                ])}
-              />
-            )}
+            <Details
+              rows={record.emergencyContacts.map((person) => [
+                `${person.name}, ${person.relationship}`,
+                person.phone,
+              ])}
+            />
           </Section>
         )}
 
@@ -245,7 +245,15 @@ function Record({ record }: { record: EmployeeRecord }) {
         )}
 
         {record.background && (
-          <Section title="Background" edit={suggestOrEdit("background")}>
+          <Section
+            title="Background"
+            edit={suggestOrEdit("background")}
+            empty={
+              record.background.education.length +
+                record.background.employers.length ===
+                0 && "No education or past employers yet"
+            }
+          >
             <BackgroundDetails {...record.background} />
           </Section>
         )}
@@ -324,17 +332,14 @@ function Record({ record }: { record: EmployeeRecord }) {
         )}
 
         {record.equipment && (
-          <Section title="Company equipment">
-            {record.equipment.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nothing given out.
-              </p>
-            ) : (
-              <EquipmentItems
-                equipment={record.equipment}
-                canOpen={canOpenEquipment}
-              />
-            )}
+          <Section
+            title="Company equipment"
+            empty={record.equipment.length === 0 && "Nothing given out"}
+          >
+            <EquipmentItems
+              equipment={record.equipment}
+              canOpen={canOpenEquipment}
+            />
           </Section>
         )}
 
@@ -406,8 +411,8 @@ function Record({ record }: { record: EmployeeRecord }) {
                 ? link("withdraw-consent", "Withdraw")
                 : link("consent", "Add"))
             }
+            empty={record.consents.length === 0 && "No consent yet"}
           >
-            {record.consents.length === 0 && <NotAdded />}
             <ul className="flex flex-col gap-3 text-sm">
               {record.consents.map(({ id, givenOn, withdrawnOn, wording }) => (
                 <li key={id} className="break-words whitespace-pre-line">
@@ -429,38 +434,34 @@ function Record({ record }: { record: EmployeeRecord }) {
               to: `/employees/${identity.code}/letters/new`,
               label: "Write",
             }}
+            empty={record.letters.length === 0 && "No letters yet"}
           >
-            {record.letters.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No letters written yet.
-              </p>
-            ) : (
-              <ItemGroup className="gap-2">
-                {record.letters.map(({ id, title, writtenAt }) => (
-                  <div role="listitem" key={id}>
-                    <Item
-                      variant="outline"
-                      size="sm"
-                      render={<Link to={`/letters/${id}`} />}
-                    >
-                      <ItemContent className="min-w-0">
-                        <ItemTitle>{title}</ItemTitle>
-                        <ItemDescription>
-                          {formatDay(writtenAt)}
-                        </ItemDescription>
-                      </ItemContent>
-                    </Item>
-                  </div>
-                ))}
-              </ItemGroup>
-            )}
+            <ItemGroup className="gap-2">
+              {record.letters.map(({ id, title, writtenAt }) => (
+                <div role="listitem" key={id}>
+                  <Item
+                    variant="outline"
+                    size="sm"
+                    render={<Link to={`/letters/${id}`} />}
+                  >
+                    <ItemContent className="min-w-0">
+                      <ItemTitle>{title}</ItemTitle>
+                      <ItemDescription>{formatDay(writtenAt)}</ItemDescription>
+                    </ItemContent>
+                  </Item>
+                </div>
+              ))}
+            </ItemGroup>
           </Section>
         )}
       </>
     ),
     notes: record.hrNotes && (
-      <Section title="HR notes" edit={link("note", "Add")}>
-        {record.hrNotes.length === 0 && <NotAdded />}
+      <Section
+        title="HR notes"
+        edit={link("note", "Add")}
+        empty={record.hrNotes.length === 0 && "No notes yet"}
+      >
         <ul className="flex flex-col gap-3 text-sm">
           {record.hrNotes.map(({ id, note, author, writtenAt }) => (
             <li key={id} className="flex flex-col gap-1">

@@ -143,22 +143,28 @@ function HomeCards() {
         </ListCard>
       )}
       {me.employee && myMissing.length > 0 && (
-        <ListCard
-          title="Missing from your record"
-          empty={names(myMissing)}
-          action={
-            <Link
-              to={`/employees/${me.employee.code}`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Open your record
-            </Link>
-          }
-        />
+        <Card role="group" aria-label="Missing from your record">
+          <CardHeader className="border-b">
+            <CardTitle>Missing from your record</CardTitle>
+            <CardAction>
+              <Link
+                to={`/employees/${me.employee.code}`}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" })
+                )}
+              >
+                Open your record
+              </Link>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            {names(myMissing)}
+          </CardContent>
+        </Card>
       )}
       <ListCard
         title="Away today"
-        empty="Nobody is on leave today."
+        empty="Nobody is on leave today"
         action={
           <Link
             to={
@@ -177,7 +183,7 @@ function HomeCards() {
         ))}
       </ListCard>
       {(incomplete || upcoming.length > 0) && (
-        <ListCard title="Upcoming dates" empty="Nothing in the next 30 days.">
+        <ListCard title="Upcoming dates" empty="Nothing in the next 30 days">
           {upcoming.map((entry) => (
             <UpcomingItem
               key={`${entry.kind} ${entry.date} ${entry.employee.code}`}
@@ -243,7 +249,7 @@ function YourTasks({ tasks }: { tasks: WaitingTask[] }) {
   return (
     <ListCard
       title="Your tasks"
-      empty="Nothing to do."
+      empty="Nothing to do"
       action={
         tasks.length > firstShown && (
           <Button
@@ -295,7 +301,7 @@ function IncompleteRecords({
   return (
     <ListCard
       title="Records with missing details"
-      empty="Every record is complete."
+      empty="Every record is complete"
       action={
         people.length > firstShown && (
           <Button

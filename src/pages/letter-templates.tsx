@@ -50,7 +50,19 @@ export function LetterTemplatesPage() {
               badge={!active && <StatusBadge status="off" />}
             />
           )}
-          empty={{ title: "No templates yet" }}
+          empty={{
+            title: "No templates yet",
+            action: (
+              <Link
+                to="/settings/letters/new"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" })
+                )}
+              >
+                Add template
+              </Link>
+            ),
+          }}
         />
       )}
     </div>

@@ -204,7 +204,7 @@ function Unknown({ numbers }: Pick<UnknownNumbers, "numbers">) {
   return (
     <TableCard
       title="Numbers without a person"
-      empty="Every number in the punches belongs to someone."
+      empty="Every number in the punches belongs to someone"
       columns={numberColumns}
       rows={numbers}
       keyOf={({ deviceNumber }) => String(deviceNumber)}

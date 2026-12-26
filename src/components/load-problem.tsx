@@ -1,11 +1,5 @@
+import { EmptyState } from "@/components/empty-state"
 import { Button } from "@/components/ui/button"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { Refused } from "@/lib/api"
 
 /** Shown in place of a screen that could not be loaded. */
@@ -18,36 +12,31 @@ export function LoadProblem({
 }) {
   const code = error instanceof Refused ? error.code : null
 
-  if (code === "not_found" || code === "not_allowed") {
+  if (code === "not_found") {
     return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>
-            {code === "not_found" ? "Not found" : "Not available to you"}
-          </EmptyTitle>
-          <EmptyDescription>
-            {code === "not_found"
-              ? "Check the address, or choose someone from the list."
-              : "Ask HR if you need this page."}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        title="Not found"
+        help="Check the address, or choose someone from the list."
+      />
     )
   }
-
+  if (code === "not_allowed") {
+    return (
+      <EmptyState
+        title="Not available to you"
+        help="Ask HR if you need this page."
+      />
+    )
+  }
   return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>This didn't load</EmptyTitle>
-        <EmptyDescription>
-          Check your connection, then try again.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button variant="outline" onClick={() => void retry()}>
+    <EmptyState
+      title="This didn't load"
+      help="Check your connection, then try again."
+      action={
+        <Button variant="outline" size="sm" onClick={() => void retry()}>
           Try again
         </Button>
-      </EmptyContent>
-    </Empty>
+      }
+    />
   )
 }

@@ -87,7 +87,7 @@ function LeaveTypes({ types }: { types: LeaveType[] | undefined }) {
   return (
     <TableCard
       title="Leave types"
-      empty="Nothing here yet."
+      empty="No leave types yet"
       action={<CardLink to="/settings/leave/types/new">Add type</CardLink>}
       columns={typeColumns}
       rows={types}
@@ -172,7 +172,7 @@ function Holidays({ holidays }: { holidays: Holiday[] }) {
     <>
       <TableCard
         title="Holidays"
-        empty="No holidays from this year on."
+        empty="No holidays from this year on"
         action={
           <CardLink to="/settings/leave/holidays/new">Add holiday</CardLink>
         }

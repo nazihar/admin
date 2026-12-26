@@ -9,6 +9,7 @@ import {
 } from "lucide-react"
 import { Link } from "react-router"
 
+import { ResetFilters } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
@@ -202,6 +203,7 @@ function EmployeeList({
         empty={{
           title: "No one matches",
           help: "Try fewer words or reset the filters.",
+          action: <ResetFilters onReset={() => setFilters(noFilters)} />,
         }}
       />
     </>

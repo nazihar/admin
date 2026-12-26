@@ -48,7 +48,15 @@ export function CustomFieldsPage() {
         <TableCard
           title="Fields"
           description="Extra details to keep on every employee's record. Don't use them for ID numbers, salary, bank or health details."
-          empty="Nothing here yet."
+          empty="No custom fields yet"
+          emptyAction={
+            <Link
+              to="/settings/fields/new"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Add custom field
+            </Link>
+          }
           columns={columns}
           rows={fields}
           keyOf={({ id }) => id}

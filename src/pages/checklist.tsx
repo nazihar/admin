@@ -112,7 +112,7 @@ function Tasks({ checklist }: { checklist: Checklist }) {
   return (
     <TableCard
       title="Tasks"
-      empty="No tasks."
+      empty="No tasks"
       action={
         !isCancelled && (
           <Link

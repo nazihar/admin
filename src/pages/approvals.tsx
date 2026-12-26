@@ -8,6 +8,7 @@ import {
   ChooseRequest,
   RefuseFromList,
 } from "@/components/answer-requests"
+import { ResetFilters } from "@/components/empty-state"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
@@ -163,7 +164,10 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
                 title: "No requests yet",
                 help: "Requests that need your answer will appear here.",
               }
-            : { title: "Nothing matches", help: "Reset the filter." }
+            : {
+                title: "Nothing matches",
+                action: <ResetFilters onReset={() => setChosenStatuses([])} />,
+              }
         }
       />
       <RefuseFromList answers={answers} />
