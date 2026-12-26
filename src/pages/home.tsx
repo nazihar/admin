@@ -80,7 +80,7 @@ function HomeCards() {
   }
   if (!me || !home.data || !requests.data || !tasks.data) {
     return (
-      <Loading className="grid items-start gap-4 lg:grid-cols-2">
+      <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
         <DetailsSkeleton title="Your leave" rows={2} />
         <ListSkeleton title="Away today" withAvatar />
       </Loading>
@@ -99,7 +99,7 @@ function HomeCards() {
   const waiting = mine.filter(({ status }) => status === "pending")
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2">
       {missedBackup && (
         <Alert variant="destructive" className="lg:col-span-2">
           <TriangleAlertIcon />

@@ -53,7 +53,7 @@ export function AttendanceSettingsPage() {
           </div>
         </CardColumns>
       ) : (
-        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
           <ListSkeleton title="Shifts" />
           <DetailsSkeleton title="Whole office" rows={2} />
         </Loading>

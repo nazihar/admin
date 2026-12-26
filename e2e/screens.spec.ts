@@ -39,6 +39,14 @@ const listRow = (page: Page, text: string | RegExp) =>
     .filter({ hasText: text })
     .filter({ visible: true })
 
+async function openSettings(page: Page, part: string) {
+  await page.goto("/settings")
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("link", { name: part, exact: true })
+    .click()
+}
+
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth
@@ -84,7 +92,10 @@ for (const path of [
   "/attendance/team/correct",
   "/requests",
   "/settings",
+  "/settings/lists",
+  "/settings/fields",
   "/settings/fields/new",
+  "/settings/attendance",
   "/settings/leave",
   "/settings/leave/types/new",
   "/settings/leave/holidays/new",
@@ -485,10 +496,12 @@ test("suggesting education, and HR approving", async ({
 
 test("managing the department list", async ({ page }, testInfo) => {
   const name = `Department ${testInfo.project.name}`
-  await page.goto("/settings")
+  await openSettings(page, "Company lists")
   const card = page.getByRole("group", { name: "Departments" })
-  await card.getByLabel("New department").fill(name)
-  await card.getByRole("button", { name: "Add", exact: true }).click()
+  await card.getByRole("button", { name: "Add department" }).click()
+  const form = page.getByRole("dialog", { name: "New department" })
+  await form.getByLabel("Name").fill(name)
+  await form.getByRole("button", { name: "Add department" }).click()
 
   await card.getByRole("button", { name: `Change ${name}` }).click()
   await page.getByRole("menuitem", { name: "Rename" }).click()
@@ -511,7 +524,7 @@ test("a custom field appears on the record", async ({ page }, testInfo) => {
   const isPhone = testInfo.project.name === "phone"
   const name = isPhone ? "Shirt size" : "Locker size"
   const record = `/employees/${isPhone ? "NZ-0002" : "NZ-0004"}`
-  await page.goto("/settings")
+  await openSettings(page, "Custom fields")
   await page.getByRole("link", { name: "Add custom field" }).click()
   await page.getByLabel("Name", { exact: true }).fill(name)
   await page.getByLabel("Kind of answer").click()
@@ -519,7 +532,7 @@ test("a custom field appears on the record", async ({ page }, testInfo) => {
   await page.getByLabel("Choices").fill("Small\nLarge")
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Add custom field" }).click()
-  await expect(page).toHaveURL("/settings")
+  await expect(page).toHaveURL("/settings/fields")
   await expect(page.getByRole("link", { name })).toContainText("HR only")
 
   await page.goto(record)
@@ -535,8 +548,7 @@ test("a custom field appears on the record", async ({ page }, testInfo) => {
 test("setting up leave", async ({ page }, testInfo) => {
   const isPhone = testInfo.project.name === "phone"
   const name = isPhone ? "Study leave" : "Travel leave"
-  await page.goto("/settings")
-  await page.getByRole("link", { name: /weekend and holidays/ }).click()
+  await openSettings(page, "Leave")
   await expect(page.getByText("14 days each calendar year")).toBeVisible()
 
   await page.getByRole("link", { name: "Add type" }).click()
@@ -890,12 +902,12 @@ test("moving around with the menu", async ({ page }, testInfo) => {
   if (testInfo.project.name === "phone") {
     await page.getByRole("button", { name: "Toggle Sidebar" }).click()
   }
-  await page.getByRole("link", { name: "New employee" }).click()
+  await page.getByRole("link", { name: "Equipment" }).click()
 
   await expect(
-    page.getByRole("heading", { name: "New employee" })
+    page.getByRole("heading", { name: "Equipment", level: 1 })
   ).toBeVisible()
-  await expect(page.getByLabel("Full name")).toBeVisible()
+  await expect(page.getByLabel("Search equipment")).toBeVisible()
   await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
@@ -968,10 +980,29 @@ test("importing leave balances from Excel", async ({ page }, testInfo) => {
   await expectNoSidewaysScroll(page)
 })
 
+test("a drawer stays open beside a form that someone filled in", async ({
+  page,
+}) => {
+  const beside = { position: { x: 5, y: 5 } }
+  const drawer = page.getByRole("dialog", { name: "New equipment" })
+  const behind = page.locator("[data-slot=drawer-viewport]")
+  await page.goto("/equipment/new")
+  await expect(drawer.getByLabel("Name", { exact: true })).toBeVisible()
+  await behind.click(beside)
+  await expect(page).toHaveURL("/equipment")
+
+  await page.getByRole("link", { name: "Add equipment" }).click()
+  await drawer.getByLabel("Name", { exact: true }).fill("Sample")
+  await behind.click(beside)
+  await expect(drawer.getByLabel("Name", { exact: true })).toHaveValue("Sample")
+  await drawer.getByRole("button", { name: "Cancel" }).click()
+  await expect(page).toHaveURL("/equipment")
+  await expect(drawer).toHaveCount(0)
+})
+
 test("setting up shifts", async ({ page }, testInfo) => {
   const name = `Shift ${testInfo.project.name}`
-  await page.goto("/settings")
-  await page.getByRole("link", { name: /Shifts and working hours/ }).click()
+  await openSettings(page, "Attendance")
   await expectNoSidewaysScroll(page)
   await page.getByRole("link", { name: "Add shift" }).click()
   await page.getByLabel("Name").fill(name)
@@ -1338,8 +1369,7 @@ test("changing the usual tasks for joining and leaving", async ({
   page,
 }, testInfo) => {
   const title = `Return the ${testInfo.project.name} key`
-  await page.goto("/settings")
-  await page.getByRole("link", { name: /Joining and leaving/ }).click()
+  await openSettings(page, "Joining and leaving")
   await page
     .getByRole("group", { name: "When someone leaves" })
     .getByRole("link", { name: "Add task" })
@@ -1549,7 +1579,7 @@ test("an admin sees the free limits and backups", async ({ page, context }) => {
   ])
   await page.goto("/")
   await expect(page.getByText("The nightly backup is missing")).toBeVisible()
-  await page.goto("/usage")
+  await openSettings(page, "Limits and backups")
   await expect(page.getByText("Database running time")).toBeVisible()
   await expect(page.getByText("Not read yet").first()).toBeVisible()
   await expectNoSidewaysScroll(page)

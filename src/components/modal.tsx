@@ -1,11 +1,4 @@
-import {
-  createContext,
-  use,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react"
+import { createContext, use, useRef, useState, type ReactNode } from "react"
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 import { XIcon } from "lucide-react"
 import { useNavigate } from "react-router"
@@ -24,18 +17,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer"
-
-const phone = window.matchMedia("(max-width: 767px)")
-
-/** Right from the start, so a drawer opens from the correct side. */
-const useIsPhone = () =>
-  useSyncExternalStore(
-    (listen) => {
-      phone.addEventListener("change", listen)
-      return () => phone.removeEventListener("change", listen)
-    },
-    () => phone.matches
-  )
+import { useMediaQuery } from "@/hooks/use-media-query"
 
 const ModalContext = createContext<{
   title: string
@@ -71,9 +53,10 @@ export function Modal({
   children: ReactNode
 }) {
   const navigate = useNavigate()
-  const isPhone = useIsPhone()
+  const isPhone = useMediaQuery("(max-width: 767px)")
   const [isOpen, setIsOpen] = useState(true)
   const next = useRef(parent)
+  const isChanged = useRef(false)
 
   function leave(to: string) {
     if (to.split("?")[0] !== parent.split("?")[0]) {
@@ -85,9 +68,20 @@ export function Modal({
     setIsOpen(false)
   }
 
+  const markChanged = () => {
+    isChanged.current = true
+  }
   const shared = {
     open: isOpen,
-    onOpenChange: setIsOpen,
+    onOpenChange: (
+      open: boolean,
+      details: { reason: string; cancel: () => void }
+    ) => {
+      // A slip beside the form must not lose what someone filled in.
+      const isSlip = ["outside-press", "swipe"].includes(details.reason)
+      if (isSlip && isChanged.current) details.cancel()
+      else setIsOpen(open)
+    },
     onOpenChangeComplete: (open: boolean) => {
       if (!open) void navigate(next.current, { replace: true })
     },
@@ -108,7 +102,10 @@ export function Modal({
           <DrawerHeader className="px-12 pb-4 md:pl-4">
             <DrawerTitle>{title}</DrawerTitle>
           </DrawerHeader>
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pt-1 [&>form:only-child]:flex-1">
+          <div
+            onChange={markChanged}
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pt-1 [&>form:only-child]:flex-1"
+          >
             {content}
           </div>
           <DrawerClose
@@ -132,7 +129,10 @@ export function Modal({
         <DialogHeader className="pr-8">
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <div className="-m-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <div
+          onChange={markChanged}
+          className="-m-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+        >
           {content}
         </div>
       </DialogContent>

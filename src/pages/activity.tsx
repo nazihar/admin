@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { XIcon } from "lucide-react"
 import { Link } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { DataTable, type Column } from "@/components/data-table"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
@@ -64,7 +64,7 @@ export function ActivityPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs page="Activity" />
+      <SettingsBreadcrumb page="Activity" />
       <div className="flex flex-wrap items-center gap-2">
         <FacetedFilter
           title="Kind"

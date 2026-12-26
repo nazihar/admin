@@ -45,7 +45,7 @@ export function CustomFieldPage() {
   return (
     <Modal
       title={id ? (field?.name ?? "Custom field") : "New custom field"}
-      parent="/settings"
+      parent="/settings/fields"
     >
       {error ? (
         <LoadProblem error={error} retry={refetch} />
@@ -88,7 +88,7 @@ function CustomFieldForm({ field }: { field?: CustomField }) {
       employeeCanSee,
     }
     mutate(field ? { ...shared, active } : { ...shared, kind }, {
-      onSuccess: () => leave("/settings"),
+      onSuccess: () => leave("/settings/fields"),
     })
   }
 
@@ -187,7 +187,7 @@ function CustomFieldForm({ field }: { field?: CustomField }) {
         label={field ? "Save changes" : "Add custom field"}
         error={error}
         isPending={isPending}
-        cancelTo="/settings"
+        cancelTo="/settings/fields"
       />
     </Form>
   )

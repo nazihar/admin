@@ -70,7 +70,9 @@ import {
 import { EnterLeavePage, RequestLeavePage } from "@/pages/request-leave"
 import { RequestPage } from "@/pages/request"
 import { RequestsPage } from "@/pages/requests"
-import { SettingsPage } from "@/pages/settings"
+import { SettingsLayout, SettingsPage } from "@/components/settings-layout"
+import { CompanyListsPage } from "@/pages/company-lists"
+import { CustomFieldsPage } from "@/pages/custom-fields"
 import { SetPasswordPage } from "@/pages/set-password"
 import { SignInPage } from "@/pages/sign-in"
 import { TaskPage } from "@/pages/task"
@@ -243,60 +245,79 @@ export function App() {
               <Route path="give" element={<GiveEquipmentPage />} />
               <Route path="return" element={<ReturnEquipmentPage />} />
             </Route>
-            <Route
-              path="/users"
-              element={
-                <Page>
-                  <UsersPage />
-                </Page>
-              }
-            >
-              <Route path=":id" element={<UserPage />} />
-            </Route>
-            <Route path="/activity" element={<ActivityPage />} />
-            <Route path="/usage" element={<UsagePage />} />
-            <Route
-              path="/settings"
-              element={
-                <Page>
-                  <SettingsPage />
-                </Page>
-              }
-            >
-              <Route path="fields/new" element={<CustomFieldPage />} />
-              <Route path="fields/:id" element={<CustomFieldPage />} />
-            </Route>
-            <Route
-              path="/settings/leave"
-              element={
-                <Page>
-                  <LeaveSettingsPage />
-                </Page>
-              }
-            >
-              <Route path="types/new" element={<LeaveTypePage />} />
-              <Route path="types/:id" element={<LeaveTypePage />} />
-              <Route path="holidays/new" element={<HolidayPage />} />
-              <Route path="week" element={<WorkingWeekPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route element={<SettingsLayout />}>
+              <Route path="/settings/lists" element={<CompanyListsPage />} />
+              <Route
+                path="/settings/fields"
+                element={
+                  <Page>
+                    <CustomFieldsPage />
+                  </Page>
+                }
+              >
+                <Route path="new" element={<CustomFieldPage />} />
+                <Route path=":id" element={<CustomFieldPage />} />
+              </Route>
+              <Route
+                path="/users"
+                element={
+                  <Page>
+                    <UsersPage />
+                  </Page>
+                }
+              >
+                <Route path=":id" element={<UserPage />} />
+              </Route>
+              <Route path="/activity" element={<ActivityPage />} />
+              <Route path="/usage" element={<UsagePage />} />
+              <Route
+                path="/settings/leave"
+                element={
+                  <Page>
+                    <LeaveSettingsPage />
+                  </Page>
+                }
+              >
+                <Route path="types/new" element={<LeaveTypePage />} />
+                <Route path="types/:id" element={<LeaveTypePage />} />
+                <Route path="holidays/new" element={<HolidayPage />} />
+                <Route path="week" element={<WorkingWeekPage />} />
+              </Route>
+              <Route
+                path="/settings/attendance"
+                element={
+                  <Page>
+                    <AttendanceSettingsPage />
+                  </Page>
+                }
+              >
+                <Route path="office" element={<AttendanceOfficePage />} />
+                <Route path="shifts/new" element={<NewShiftPage />} />
+                <Route path="shifts/:id" element={<ShiftPage />} />
+                <Route path="shifts/:id/edit" element={<EditShiftPage />} />
+                <Route path="shifts/:id/times" element={<ShiftTimesPage />} />
+              </Route>
+              <Route
+                path="/settings/checklists"
+                element={
+                  <Page>
+                    <UsualTasksPage />
+                  </Page>
+                }
+              >
+                <Route path="new/:kind" element={<UsualTaskPage />} />
+                <Route path=":id" element={<UsualTaskPage />} />
+              </Route>
+              <Route
+                path="/settings/letters"
+                element={<LetterTemplatesPage />}
+              />
             </Route>
             <Route
               path="/settings/leave/balances"
               element={<ImportBalancesPage />}
             />
-            <Route
-              path="/settings/attendance"
-              element={
-                <Page>
-                  <AttendanceSettingsPage />
-                </Page>
-              }
-            >
-              <Route path="office" element={<AttendanceOfficePage />} />
-              <Route path="shifts/new" element={<NewShiftPage />} />
-              <Route path="shifts/:id" element={<ShiftPage />} />
-              <Route path="shifts/:id/edit" element={<EditShiftPage />} />
-              <Route path="shifts/:id/times" element={<ShiftTimesPage />} />
-            </Route>
             <Route
               path="/settings/attendance/punches"
               element={
@@ -307,18 +328,6 @@ export function App() {
             >
               <Route path="numbers/:number" element={<MatchNumberPage />} />
             </Route>
-            <Route
-              path="/settings/checklists"
-              element={
-                <Page>
-                  <UsualTasksPage />
-                </Page>
-              }
-            >
-              <Route path="new/:kind" element={<UsualTaskPage />} />
-              <Route path=":id" element={<UsualTaskPage />} />
-            </Route>
-            <Route path="/settings/letters" element={<LetterTemplatesPage />} />
             <Route
               path="/settings/letters/new"
               element={<LetterTemplatePage />}

@@ -1,18 +1,13 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
-  CalendarCheckIcon,
   CalendarDaysIcon,
   ClockIcon,
-  GaugeIcon,
-  HistoryIcon,
   HouseIcon,
   InboxIcon,
-  KeyRoundIcon,
   LaptopIcon,
   ListChecksIcon,
   SettingsIcon,
-  UserPlusIcon,
   UsersIcon,
 } from "lucide-react"
 import { Link, Navigate, Outlet, useLocation } from "react-router"
@@ -54,31 +49,35 @@ function menuFor({ roles, employee }: Me) {
     { to: "/requests", label: "Requests", icon: InboxIcon },
   ].filter((link) => link !== null)
   const hr = [
-    { to: "/employees/new", label: "New employee", icon: UserPlusIcon },
-    { to: "/leave/balances", label: "Leave balances", icon: CalendarCheckIcon },
     { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
     { to: "/equipment", label: "Equipment", icon: LaptopIcon },
-    { to: "/settings", label: "Settings", icon: SettingsIcon },
   ]
-  const admin = [
-    { to: "/users", label: "Users", icon: KeyRoundIcon },
-    { to: "/activity", label: "Activity", icon: HistoryIcon },
-    { to: "/usage", label: "Limits and backups", icon: GaugeIcon },
-  ]
+  const settings = [{ to: "/settings", label: "Settings", icon: SettingsIcon }]
   return [
     { label: null, links: everyone },
     ...(isHr ? [{ label: "HR", links: hr }] : []),
-    ...(roles.includes("admin") ? [{ label: "Admin", links: admin }] : []),
+    ...(isHr || roles.includes("admin")
+      ? [{ label: null, links: settings }]
+      : []),
   ]
 }
+
+/** These are parts of the settings with an address of their own. */
+const inSettings = ["/users", "/activity", "/usage"]
+
+const isWithin = (pathname: string, to: string) =>
+  pathname === to || pathname.startsWith(`${to}/`)
 
 function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
+  const shown = inSettings.some((to) => isWithin(pathname, to))
+    ? "/settings"
+    : pathname
   // A page that is not in the menu belongs to the link its address starts with.
   const openLink = groups
     .flatMap(({ links }) => links.map(({ to }) => to))
-    .filter((to) => pathname === to || pathname.startsWith(`${to}/`))
+    .filter((to) => isWithin(shown, to))
     .sort((one, other) => other.length - one.length)
     .at(0)
 
@@ -89,7 +88,7 @@ function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
       </SidebarHeader>
       <SidebarContent>
         {groups.map((group) => (
-          <SidebarGroup key={group.label}>
+          <SidebarGroup key={group.links[0].to}>
             {group.label && (
               <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             )}
@@ -141,7 +140,7 @@ export function AppLayout() {
           <div ref={setPlace} className="min-w-0 flex-1" />
           <TopActions me={me} />
         </header>
-        <div className="flex flex-col gap-4 p-3 md:p-4">
+        <div className="@container flex flex-col gap-4 p-3 md:p-4">
           <BreadcrumbPlace value={place}>
             <Outlet />
           </BreadcrumbPlace>
