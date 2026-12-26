@@ -1,5 +1,8 @@
 import { eq } from "drizzle-orm"
 
+import { officeToday } from "../shared/today"
+import type { Database } from "../worker/database"
+import { addPunchesUntil, fillTestSite } from "./fill-test-site"
 import { hasEmail, prepare } from "./prepare"
 import { addSampleData, addSamplePunches } from "./sample-data"
 import { employees, userRoles, users } from "./schema"
@@ -9,8 +12,6 @@ import { employees, userRoles, users } from "./schema"
  * a login. The log is public, so nothing here may print an address.
  */
 await prepare(process.env.TEST_DATABASE_URL ?? "", async (db) => {
-  const adminEmail = (process.env.TEST_ADMIN_EMAIL ?? "").trim()
-
   if ((await db.$count(employees)) === 0) {
     await db.transaction(async (tx) => {
       await addSampleData(tx)
@@ -21,6 +22,16 @@ await prepare(process.env.TEST_DATABASE_URL ?? "", async (db) => {
     console.log("Added the made-up people.")
   }
 
+  await giveOwnerLogin(db)
+  const idKey = process.env.ID_ENCRYPTION_KEY
+  if (await fillTestSite(db, officeToday(), idKey)) {
+    console.log("Filled the empty pages.")
+  }
+  await addPunchesUntil(db, new Date())
+})
+
+async function giveOwnerLogin(db: Database) {
+  const adminEmail = (process.env.TEST_ADMIN_EMAIL ?? "").trim()
   if (!adminEmail) {
     console.log("::notice::TEST_ADMIN_EMAIL is not set, so nobody can sign in.")
     return
@@ -48,4 +59,4 @@ await prepare(process.env.TEST_DATABASE_URL ?? "", async (db) => {
       .onConflictDoNothing()
   })
   console.log("Gave the owner a login.")
-})
+}

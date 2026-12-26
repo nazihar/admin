@@ -1,0 +1,88 @@
+import { eq } from "drizzle-orm"
+import { afterAll, beforeAll, expect, it } from "vitest"
+
+import { addDays, workingDates } from "../shared/leave-days"
+import { officeToday } from "../shared/today"
+import { findActor } from "../worker/actor"
+import { getAttendanceTeam } from "../worker/attendance"
+import { getHome } from "../worker/home"
+import { getBalanceSheet } from "../worker/leave-import"
+import { getLeaveSettings } from "../worker/leave-settings"
+import { emailLateRequests, listRequests } from "../worker/request-lists"
+import { addPunchesUntil, fillTestSite } from "./fill-test-site"
+import { addSampleData, addSamplePunches, sampleSignIn } from "./sample-data"
+import { emails, employees, punches, requests, users } from "./schema"
+import { freshDatabase } from "./test-database"
+import { morePeople, sampleCorrections, sampleLeave } from "./test-site-people"
+
+const { db, close } = await freshDatabase()
+afterAll(close)
+
+const today = officeToday()
+const idKey = "a made-up key that is only for this test, and long"
+const owner = async () => (await findActor(db, sampleSignIn(1), today))!
+
+beforeAll(async () => {
+  await addSampleData(db)
+  await addSamplePunches(db)
+  // Emails to example.com are never saved, and this one is like the owner's.
+  await db
+    .update(users)
+    .set({ email: "owner@office.test" })
+    .where(eq(users.authUserId, sampleSignIn(1)))
+  expect(await fillTestSite(db, today, idKey)).toBe(true)
+  await addPunchesUntil(db, new Date())
+})
+
+it("adds everything once", async () => {
+  expect(await db.$count(employees)).toBe(8 + morePeople.length)
+  const profileChanges = 4
+  expect(await db.$count(requests)).toBe(
+    sampleLeave.length + sampleCorrections.length + profileChanges
+  )
+
+  const count = await db.$count(punches)
+  expect(await fillTestSite(db, today, idKey)).toBe(false)
+  await addPunchesUntil(db, new Date())
+  expect(await db.$count(punches)).toBe(count)
+})
+
+it("gives the owner something to answer and to look at", async () => {
+  const actor = await owner()
+  const { toDecide, mine } = await listRequests(db, actor, today)
+  expect(toDecide.length).toBeGreaterThanOrEqual(8)
+  expect(new Set(mine.map(({ status }) => status))).toEqual(
+    new Set(["approved", "pending", "withdrawn"])
+  )
+  const home = await getHome(db, actor, today)
+  expect(home.awayToday).not.toEqual([])
+  expect(home.upcoming).not.toEqual([])
+  expect(home.ownChanges).toHaveLength(2)
+})
+
+it("keeps every balance above zero", async () => {
+  const { people } = await getBalanceSheet(db, await owner(), today)
+  const balances = people.flatMap(({ left }) => Object.values(left))
+  expect(balances.length).toBeGreaterThan(0)
+  for (const balance of balances) expect(balance).toBeGreaterThanOrEqual(0)
+})
+
+it("never emails the owner, also when nobody answers", async () => {
+  await emailLateRequests(db, today)
+  await emailLateRequests(db, addDays(today, 60))
+  expect(await db.$count(emails)).toBe(0)
+})
+
+it("adds the attendance of later days", async () => {
+  const { weekend, holidays } = await getLeaveSettings(db)
+  const [day] = workingDates(addDays(today, 1), addDays(today, 30), {
+    weekend,
+    holidays: new Set(holidays.map(({ date }) => date)),
+  })
+  await addPunchesUntil(db, new Date(`${day}T20:00:00+06:00`))
+  const { people } = await getAttendanceTeam(db, await owner(), day, {
+    date: day,
+  })
+  const present = people.filter(({ day }) => day.firstAt !== null)
+  expect(present.length).toBeGreaterThan(people.length / 2)
+})
