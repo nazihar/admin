@@ -1,5 +1,6 @@
 import { CheckIcon, XIcon } from "lucide-react"
 
+import { ApproveDialog } from "@/components/approve-dialog"
 import { RefuseDialog } from "@/components/refuse-dialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -115,17 +116,27 @@ export function AnswerButtons({ answers, request }: RowProps) {
   )
 }
 
-/** Asks for the reason after one of the Refuse buttons. */
-export function RefuseFromList({ answers }: { answers: Answers }) {
+/** What a list asks after Approve or Refuse. */
+export function AnswerDialogs({ answers }: { answers: Answers }) {
   const { refusing, isRefusing, setIsRefusing } = answers
-  if (!refusing) return null
 
   return (
-    <RefuseDialog
-      key={refusing.id}
-      request={refusing}
-      isOpen={isRefusing}
-      onOpenChange={setIsRefusing}
-    />
+    <>
+      <ApproveDialog
+        requests={answers.approving}
+        isOpen={answers.isApproving}
+        onOpenChange={answers.setIsApproving}
+        onApprove={answers.approveNow}
+        isPending={answers.isPending}
+      />
+      {refusing && (
+        <RefuseDialog
+          key={refusing.id}
+          request={refusing}
+          isOpen={isRefusing}
+          onOpenChange={setIsRefusing}
+        />
+      )}
+    </>
   )
 }

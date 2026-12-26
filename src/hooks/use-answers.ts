@@ -12,6 +12,8 @@ export function useAnswers(requests: RequestSummary[]) {
   const [chosenIds, setChosenIds] = useState<string[]>([])
   const [refusing, setRefusing] = useState<RequestSummary | null>(null)
   const [isRefusing, setIsRefusing] = useState(false)
+  const [approving, setApproving] = useState<RequestSummary[]>([])
+  const [isApproving, setIsApproving] = useState(false)
 
   const quick = requests.filter(canAnswerInList)
   const chosen = quick.filter(({ id }) => chosenIds.includes(id))
@@ -28,17 +30,28 @@ export function useAnswers(requests: RequestSummary[]) {
       ),
     chooseAll: (isChosen: boolean) =>
       setChosenIds(isChosen ? quick.map(({ id }) => id) : []),
-    approve: (which: RequestSummary[]) =>
-      mutate(which, {
-        onSuccess: (failed) =>
+    /** Asks first. */
+    approve: (which: RequestSummary[]) => {
+      reset()
+      setApproving(which)
+      setIsApproving(true)
+    },
+    approveNow: () =>
+      mutate(approving, {
+        onSuccess: (failed) => {
+          setIsApproving(false)
           setChosenIds((earlier) =>
             earlier.filter(
               (id) =>
                 failed.some(({ request }) => request.id === id) ||
-                !which.some((request) => request.id === id)
+                !approving.some((request) => request.id === id)
             )
-          ),
+          )
+        },
       }),
+    approving,
+    isApproving,
+    setIsApproving,
     refuse: (request: RequestSummary) => {
       reset()
       setRefusing(request)

@@ -47,6 +47,13 @@ async function openSettings(page: Page, part: string) {
     .click()
 }
 
+/** The question after every Approve button. */
+async function confirmApproval(page: Page) {
+  const question = page.getByRole("dialog", { name: /^Approve/ })
+  await question.getByRole("button", { name: "Approve" }).click()
+  await expect(question).toHaveCount(0)
+}
+
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth
@@ -419,6 +426,7 @@ test("suggesting a change, and HR deciding", async ({
   await expectNoSidewaysScroll(page)
   if (isPhone) {
     await drawer.getByRole("button", { name: "Approve" }).click()
+    await confirmApproval(page)
     await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
     await page.goto(`/employees/NZ-000${number}`)
     await expect(page.getByText("Sample Spouse")).toBeVisible()
@@ -501,6 +509,7 @@ test("suggesting education, and HR approving", async ({
   await expect(drawer.getByText("Sample diploma")).toBeVisible()
   await expectNoSidewaysScroll(page)
   await drawer.getByRole("button", { name: "Approve" }).click()
+  await confirmApproval(page)
   await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
   await page.goto(`/employees/NZ-000${number}`)
   await expect(page.getByText("Sample diploma")).toBeVisible()
@@ -668,6 +677,7 @@ test("requesting leave, and the manager deciding", async ({
   await expect(page).toHaveURL(/\/approvals\/.+/)
   await expectNoSidewaysScroll(page)
   await drawer.getByRole("button", { name: "Approve" }).click()
+  await confirmApproval(page)
   await expect(
     drawer.getByText("Waiting for HR", { exact: true })
   ).toBeVisible()
@@ -679,6 +689,7 @@ test("requesting leave, and the manager deciding", async ({
   await page.goto(address)
   await expect(drawer.getByText(/^Approved by the manager on/)).toBeVisible()
   await drawer.getByRole("button", { name: "Approve" }).click()
+  await confirmApproval(page)
   await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
 
   await signInAs(isPhone ? 3 : 6)
@@ -1209,6 +1220,22 @@ test("seeing one's own days, and a manager the team's", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Previous month" }).click()
   await expect(page.getByRole("button", { name: "Next month" })).toBeEnabled()
+  // A year ago, and back to this month, which is the last one to choose.
+  const [year, month] = officeToday().split("-")
+  const choose = async (name: "Month" | "Year", option: string) => {
+    await page.getByRole("combobox", { name }).click()
+    await page.getByRole("option", { name: option }).click()
+  }
+  await choose("Year", String(Number(year) - 1))
+  await choose("Month", "December")
+  await expect(
+    page.getByText("No days are counted in this month")
+  ).toBeVisible()
+  await choose("Year", year)
+  await expect(page.getByRole("combobox", { name: "Month" })).toContainText(
+    monthName(new Date(`${year}-${month}-01`)).split(" ")[0]
+  )
+  await expect(page.getByRole("button", { name: "Next month" })).toBeDisabled()
 
   await signInAs(5)
   await page.goto("/attendance/team")
@@ -1218,6 +1245,25 @@ test("seeing one's own days, and a manager the team's", async ({
   const row = listRow(page, "Farid Specimen")
   await expect(row).toContainText("9:25 am to 6:05 pm")
   await expectNoSidewaysScroll(page)
+  // Today and back again, from the calendar.
+  const pick = async (date: string) => {
+    await page
+      .getByRole("button", { name: /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), / })
+      .click()
+    await expectNoSidewaysScroll(page)
+    const [chosenYear, chosenMonth] = date.split("-")
+    await page
+      .getByRole("combobox", { name: "Choose the Year" })
+      .selectOption(chosenYear)
+    await page
+      .getByRole("combobox", { name: "Choose the Month" })
+      .selectOption(String(Number(chosenMonth) - 1))
+    await page.getByRole("button", { name: dayName(new Date(date)) }).click()
+  }
+  await pick(officeToday())
+  await expect(page.getByRole("button", { name: "Next day" })).toBeDisabled()
+  await pick(addDays(officeToday(), -1))
+  await expect(row).toContainText("9:25 am to 6:05 pm")
 
   await row.click()
   await expect(page).toHaveURL("/employees/NZ-0006/attendance")
@@ -1269,12 +1315,20 @@ test("answering several requests from the list", async ({
   await page.getByRole("checkbox", { name: `Choose ${other}` }).click()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Approve 2" }).click()
+  await expect(
+    page.getByRole("dialog", { name: "Approve 2 requests?" })
+  ).toContainText("Champa Testwala")
+  await confirmApproval(page)
   await expect(page.getByRole("button", { name: one })).toHaveCount(0)
   await expect(page.getByRole("button", { name: other })).toHaveCount(0)
 
   await signInAs(1)
   await page.goto("/approvals")
   await page.getByRole("button", { name: `Approve ${one}` }).click()
+  await page.getByRole("button", { name: "Go back" }).click()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.getByRole("button", { name: `Approve ${one}` }).click()
+  await confirmApproval(page)
   await expect(page.getByRole("button", { name: one })).toHaveCount(0)
   await page.getByRole("button", { name: `Refuse ${other}` }).click()
   const dialog = page.getByRole("dialog")
@@ -1328,12 +1382,14 @@ test("asking to correct a day, and the manager deciding", async ({
   await expect(drawer.getByText("This day now")).toBeVisible()
   await expectNoSidewaysScroll(page)
   await drawer.getByRole("button", { name: "Approve" }).click()
+  await confirmApproval(page)
   await expect(
     drawer.getByText("Waiting for HR", { exact: true })
   ).toBeVisible()
   await signInAs(1)
   await page.goto(request)
   await drawer.getByRole("button", { name: "Approve" }).click()
+  await confirmApproval(page)
   await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
 
   await page.goto("/employees/NZ-0006/attendance")
@@ -1467,6 +1523,9 @@ test("HR corrects a day for many people", async ({ page }, testInfo) => {
 test("the monthly attendance report", async ({ page }) => {
   await page.goto("/attendance/team")
   await page.getByRole("link", { name: "Monthly report" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Monthly attendance report" })
+  ).toBeVisible()
   await page.getByRole("button", { name: "Previous month" }).click()
   await expect(listRow(page, "Farid Specimen")).toBeVisible()
   await expectNoSidewaysScroll(page)

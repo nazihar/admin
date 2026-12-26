@@ -1,0 +1,184 @@
+import { useState, type ReactNode } from "react"
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { toDate, toDay } from "@/lib/calendar-days"
+import { formatDate, weekdays } from "@/lib/format"
+import { addDays } from "../../shared/leave-days"
+import { officeToday } from "../../shared/today"
+
+/** How many years back can be chosen. The arrows go further. */
+const yearsBack = 5
+
+/** Any day until today, one step at a time or from a calendar. */
+export function DayPicker({
+  date,
+  onChange,
+}: {
+  date: string
+  onChange: (date: string) => void
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const today = officeToday()
+
+  return (
+    <StepButtons
+      unit="day"
+      onBack={() => onChange(addDays(date, -1))}
+      onForward={date < today ? () => onChange(addDays(date, 1)) : undefined}
+    >
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <PopoverTrigger
+          render={<Button variant="outline" className="min-w-44" />}
+        >
+          <CalendarIcon />
+          {weekdays[new Date(date).getUTCDay()].slice(0, 3)}, {formatDate(date)}
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0">
+          <Calendar
+            mode="single"
+            required
+            captionLayout="dropdown"
+            className="[--cell-size:--spacing(9)]"
+            today={toDay(today)}
+            startMonth={toDay(`${Number(today.slice(0, 4)) - yearsBack}-01-01`)}
+            endMonth={toDay(today)}
+            disabled={{ after: toDay(today) }}
+            defaultMonth={toDay(date)}
+            selected={toDay(date)}
+            onSelect={(day) => {
+              onChange(toDate(day))
+              setIsOpen(false)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </StepButtons>
+  )
+}
+
+const monthItems = Array.from({ length: 12 }, (_, index) => {
+  const value = String(index + 1).padStart(2, "0")
+  return { value, label: formatDate(`2026-${value}-01`).split(" ")[1] }
+})
+
+/** Any month until this one, such as "2026-02". */
+export function MonthPicker({
+  month,
+  onChange,
+}: {
+  month: string
+  onChange: (month: string) => void
+}) {
+  const thisMonth = officeToday().slice(0, 7)
+  const [year, monthOfYear] = month.split("-")
+  const thisYear = Number(thisMonth.slice(0, 4))
+  const years = Array.from({ length: yearsBack + 1 }, (_, index) =>
+    String(thisYear - index)
+  )
+  // The arrows can lead to an earlier year.
+  if (!years.includes(year)) years.push(year)
+
+  const change = (next: string) => onChange(next > thisMonth ? thisMonth : next)
+  const move = (days: number) => () =>
+    onChange(addDays(`${month}-01`, days).slice(0, 7))
+
+  return (
+    <StepButtons
+      unit="month"
+      onBack={move(-1)}
+      onForward={month < thisMonth ? move(31) : undefined}
+    >
+      <Select
+        items={monthItems}
+        value={monthOfYear}
+        onValueChange={(chosen) => chosen && change(`${year}-${chosen}`)}
+      >
+        <SelectTrigger aria-label="Month" className="w-32">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {monthItems.map(({ value, label }) => (
+              <SelectItem
+                key={value}
+                value={value}
+                disabled={`${year}-${value}` > thisMonth}
+              >
+                {label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      <Select
+        value={year}
+        onValueChange={(chosen) => chosen && change(`${chosen}-${monthOfYear}`)}
+      >
+        <SelectTrigger aria-label="Year">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {years.map((one) => (
+              <SelectItem key={one} value={one}>
+                {one}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </StepButtons>
+  )
+}
+
+/** Goes one day or month back or forward, around the way to choose one. */
+function StepButtons({
+  unit,
+  onBack,
+  onForward,
+  children,
+}: {
+  unit: "day" | "month"
+  onBack: () => void
+  /** Left out when there is nothing later to see. */
+  onForward?: () => void
+  children: ReactNode
+}) {
+  return (
+    <div className="flex items-center gap-1">
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={`Previous ${unit}`}
+        onClick={onBack}
+      >
+        <ChevronLeftIcon />
+      </Button>
+      {children}
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={`Next ${unit}`}
+        disabled={!onForward}
+        onClick={onForward}
+      >
+        <ChevronRightIcon />
+      </Button>
+    </div>
+  )
+}

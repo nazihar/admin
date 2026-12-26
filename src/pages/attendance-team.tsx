@@ -11,15 +11,13 @@ import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
-import { StepButtons } from "@/components/step-buttons"
+import { DayPicker } from "@/components/date-pickers"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { attendanceTeamQuery, useIsHr } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
-import { formatDate, weekdays } from "@/lib/format"
 import { badgeTones, statuses, type Status } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import type { AttendanceTeam } from "../../shared/attendance"
-import { addDays } from "../../shared/leave-days"
 import { officeToday } from "../../shared/today"
 
 const columns: Column<AttendanceTeam["people"][number]>[] = [
@@ -41,9 +39,8 @@ const columns: Column<AttendanceTeam["people"][number]>[] = [
 /** One day of a manager's team, or of everyone for HR. */
 export function AttendanceTeamPage() {
   const isHr = useIsHr()
-  const today = officeToday()
   const [address] = useSearchParams()
-  const [date, setDate] = useState(address.get("date") || today)
+  const [date, setDate] = useState(address.get("date") || officeToday())
   const [selected, setSelected] = useState<string[]>([])
   const { data, error, refetch } = useQuery(attendanceTeamQuery(date))
 
@@ -80,12 +77,7 @@ export function AttendanceTeamPage() {
         }
       />
       <div className="flex flex-wrap items-center gap-2">
-        <StepButtons
-          unit="day"
-          label={`${weekdays[new Date(date).getUTCDay()].slice(0, 3)}, ${formatDate(date)}`}
-          onBack={() => setDate(addDays(date, -1))}
-          onForward={date < today ? () => setDate(addDays(date, 1)) : undefined}
-        />
+        <DayPicker date={date} onChange={setDate} />
         <FacetedFilter
           title="Status"
           options={options.map((status) => ({

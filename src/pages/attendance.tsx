@@ -9,7 +9,7 @@ import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { LoadProblem } from "@/components/load-problem"
 import { RecordHeader } from "@/components/record-header"
 import { StatusBadge } from "@/components/status-badge"
-import { StepButtons } from "@/components/step-buttons"
+import { MonthPicker } from "@/components/date-pickers"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -73,16 +73,13 @@ export function EmployeeAttendancePage() {
 }
 
 function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
-  const thisMonth = officeToday().slice(0, 7)
-  const [month, setMonth] = useState(thisMonth)
+  const [month, setMonth] = useState(officeToday().slice(0, 7))
   const { data, error, refetch } = useQuery(attendanceMonthQuery(code, month))
   const changePath = isOwn
     ? "/attendance/change"
     : data?.canCorrect
       ? `/employees/${code}/attendance/change`
       : null
-  const move = (days: number) => () =>
-    setMonth(addDays(`${month}-01`, days).slice(0, 7))
 
   return (
     <>
@@ -111,12 +108,7 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
           }
         />
       )}
-      <StepButtons
-        unit="month"
-        label={formatDate(`${month}-01`).slice(2)}
-        onBack={move(-1)}
-        onForward={month < thisMonth ? move(31) : undefined}
-      />
+      <MonthPicker month={month} onChange={setMonth} />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (

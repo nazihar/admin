@@ -4,7 +4,7 @@ import {
   AnswerBar,
   AnswerButtons,
   ChooseRequest,
-  RefuseFromList,
+  AnswerDialogs,
 } from "@/components/answer-requests"
 import { ListCard } from "@/components/list-card"
 import { PersonAvatar } from "@/components/person"
@@ -40,7 +40,7 @@ export function WaitingRequests({ requests }: { requests: RequestSummary[] }) {
           )
         )}
       </ListCard>
-      <RefuseFromList answers={answers} />
+      <AnswerDialogs answers={answers} />
     </>
   )
 }
