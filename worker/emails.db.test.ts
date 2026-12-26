@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm"
+import { eq, isNull, sql } from "drizzle-orm"
 import {
   afterAll,
   afterEach,
@@ -14,6 +14,7 @@ import { addSampleData, sampleSignIn } from "../db/sample-data"
 import {
   backups,
   emails,
+  holidays,
   leaveTypes,
   officeSettings,
   requests,
@@ -32,6 +33,7 @@ import {
   enterLeave,
   requestLeave,
 } from "./leave-requests"
+import { remindApprovers } from "./reminders"
 import { emailLateRequests } from "./request-lists"
 import { decideProfileChange, suggestChange } from "./requests"
 import { changeLoginEmail, changeUser, giveLogin } from "./users"
@@ -345,6 +347,139 @@ describe("who gets an email", () => {
     await decideLeave(db, await actor(manager), id, refusal, today)
     const saved = JSON.stringify(await db.select().from(emails))
     expect(saved).not.toMatch(/sick|illness|made-up reason/i)
+  })
+})
+
+describe("reminders", () => {
+  beforeEach(async () => {
+    await db
+      .update(requests)
+      .set({ status: "withdrawn" })
+      .where(eq(requests.status, "pending"))
+  })
+
+  /** Sunday 7 March, 10 AM at the office, unless the test says otherwise. */
+  const markSent = (at = "2027-03-07T04:00:00Z") =>
+    db
+      .update(emails)
+      .set({ sentAt: new Date(at) })
+      .where(isNull(emails.sentAt))
+  /** The daily run of that date. */
+  const remind = async (date: string) => {
+    const before = new Set(
+      (await db.select({ id: emails.id }).from(emails)).map(({ id }) => id)
+    )
+    await remindApprovers(db, date)
+    const added = (
+      await db
+        .select({
+          id: emails.id,
+          to: users.email,
+          kind: emails.kind,
+          subject: emails.subject,
+          path: emails.path,
+        })
+        .from(emails)
+        .innerJoin(users, eq(users.id, emails.userId))
+    ).filter(({ id }) => !before.has(id))
+    for (const { id } of added) {
+      await db
+        .update(emails)
+        .set({ createdAt: new Date(`${date}T00:10:00Z`) })
+        .where(eq(emails.id, id))
+    }
+    return added.map(({ to, kind, subject, path }) => ({
+      to,
+      kind,
+      subject,
+      path,
+    }))
+  }
+
+  it("come once, after two whole working days", async () => {
+    const id = await askForLeave(teamMember)
+    // Not sent yet, so there is nothing to be reminded of.
+    expect(await remind("2027-03-10")).toEqual([])
+    await markSent()
+    expect(await remind("2027-03-09")).toEqual([])
+    expect(await remind("2027-03-10")).toEqual([
+      {
+        to: address(manager),
+        kind: "reminder",
+        subject: "Reminder: Champa Testwala is waiting for your answer",
+        path: `/approvals/${id}`,
+      },
+    ])
+    expect(await remind("2027-03-11")).toEqual([])
+    expect(await remind("2027-03-14")).toEqual([])
+  })
+
+  it("don't count the weekend or holidays, or come on them", async () => {
+    await askForLeave(teamMember)
+    // Tuesday, so two working days have passed on Friday.
+    await markSent("2027-03-09T04:00:00Z")
+    expect(await remind("2027-03-12")).toEqual([])
+    await db
+      .insert(holidays)
+      .values({ date: "2027-03-14", name: "Made-up holiday" })
+    expect(await remind("2027-03-14")).toEqual([])
+    expect(await remind("2027-03-15")).toHaveLength(1)
+    await db.delete(holidays).where(eq(holidays.date, "2027-03-14"))
+  })
+
+  it("are one email for everything that is late", async () => {
+    await askForLeave(teamMember)
+    await askForLeave(teamMember)
+    await markSent()
+    await askForLeave(teamMember)
+    await markSent("2027-03-08T04:00:00Z")
+    const many = (count: number) => [
+      {
+        to: address(manager),
+        kind: "reminder",
+        subject: `Reminder: ${count} requests are waiting for your answer`,
+        path: "/approvals",
+      },
+    ]
+    expect(await remind("2027-03-10")).toEqual(many(2))
+    // Only because of the third, which wasn't late before.
+    expect(await remind("2027-03-11")).toEqual(many(3))
+    expect(await remind("2027-03-14")).toEqual([])
+  })
+
+  it("go to whoever has to answer now", async () => {
+    const id = await askForLeave(teamMember)
+    await markSent()
+    await decideLeave(db, await actor(manager), id, approval, today)
+    await markSent("2027-03-08T04:00:00Z")
+    expect(await remind("2027-03-10")).toEqual([])
+    expect((await remind("2027-03-11")).map(({ to }) => to)).toEqual([
+      address(hr),
+    ])
+    await decideLeave(db, await actor(hr), id, approval, today)
+    await db.delete(emails).where(eq(emails.kind, "reminder"))
+    expect(await remind("2027-03-14")).toEqual([])
+  })
+
+  it("wait while someone is on leave", async () => {
+    await suggest(teamMember)
+    await markSent()
+    const [{ id: typeId }] = await db
+      .select()
+      .from(leaveTypes)
+      .where(eq(leaveTypes.name, "Casual leave"))
+    const away = await requestLeave(db, await actor(hr), today, {
+      typeId,
+      startsOn: "2027-03-10",
+      endsOn: "2027-03-10",
+      halfDay: null,
+      note: null,
+    })
+    await decideLeave(db, await actor(admin), away, approval, today)
+    expect(await remind("2027-03-10")).toEqual([])
+    expect((await remind("2027-03-11")).map(({ to }) => to)).toEqual([
+      address(hr),
+    ])
   })
 })
 

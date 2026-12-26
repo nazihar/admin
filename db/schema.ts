@@ -601,6 +601,7 @@ export const users = pgTable(
 export const emailKindEnum = pgEnum("email_kind", [
   "invitation",
   "request_sent",
+  "reminder",
   "request_answered",
   "warning",
   "sign_in_code",

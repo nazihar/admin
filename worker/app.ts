@@ -131,6 +131,7 @@ import {
 } from "./photos"
 import { addPunches, getUnknownNumbers } from "./punches"
 import { Refusal } from "./refusal"
+import { remindApprovers } from "./reminders"
 import { emailLateRequests, getRequest, listRequests } from "./request-lists"
 import {
   decideProfileChange,
@@ -221,6 +222,7 @@ export const runDaily = (
     await forgetOldEmails(db)
     await emailWarnings(db, officeToday())
     await emailLateRequests(db, officeToday())
+    await remindApprovers(db, officeToday())
     const settings = emailSettings(env)
     if (settings) await sendWaitingEmails(db, settings)
   })

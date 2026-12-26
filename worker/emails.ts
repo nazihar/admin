@@ -8,6 +8,7 @@ import {
   notExists,
   notLike,
   or,
+  sql,
   type SQL,
 } from "drizzle-orm"
 
@@ -129,6 +130,40 @@ async function requestEmail(
       path: `/approvals/${requestId}`,
     },
   }
+}
+
+/** The path in requestEmail, to find the emails about a request. */
+export const pathToAnswer = (requestId: typeof requests.id) =>
+  sql<string>`'/approvals/' || ${requestId}`
+
+/** One email for everything that waited too long for this person. */
+export async function emailReminder(
+  db: Database,
+  today: string,
+  userId: string,
+  requestIds: string[]
+): Promise<void> {
+  const many = {
+    subject: `${requestIds.length} requests are waiting for your answer`,
+    text: `${requestIds.length} requests have waited for your answer for more than two working days. Open the list to see and answer them.`,
+    button: "Open the list",
+    path: "/approvals",
+  }
+  const email =
+    requestIds.length > 1
+      ? many
+      : (
+          await requestEmail(
+            db,
+            requestIds[0],
+            " and has waited for your answer for more than two working days"
+          )
+        ).email
+  await saveFor(db, today, eq(users.id, userId), {
+    ...email,
+    kind: "reminder",
+    subject: `Reminder: ${email.subject}`,
+  })
 }
 
 /** Tells whoever answers it: the same people as in worker/approvers.ts. */
