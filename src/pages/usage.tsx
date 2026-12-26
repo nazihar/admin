@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { LoadProblem } from "@/components/load-problem"
 import { StatusBadge } from "@/components/status-badge"
 import {
@@ -28,13 +28,13 @@ export function UsagePage() {
 
   return (
     <>
-      <Breadcrumbs page="Limits and backups" />
+      <SettingsBreadcrumb page="Limits and backups" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : usage ? (
         <UsageCards usage={usage} />
       ) : (
-        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
           <ListSkeleton title="Free limits" rows={6} />
           <DetailsSkeleton title="Last backup" rows={1} />
         </Loading>

@@ -619,7 +619,7 @@ function RecordSkeleton() {
   return (
     <Loading>
       <PersonSkeleton />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 @2xl:grid-cols-2">
         <DetailsSkeleton title="Work" rows={8} />
         <DetailsSkeleton rows={5} />
         <DetailsSkeleton rows={2} />

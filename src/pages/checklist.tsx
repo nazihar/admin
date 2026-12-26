@@ -101,7 +101,7 @@ export function ChecklistPage() {
           </ListCard>
         </CardColumns>
       ) : (
-        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
           <DetailsSkeleton rows={2} />
           <ListSkeleton title="Tasks" rows={5} />
         </Loading>

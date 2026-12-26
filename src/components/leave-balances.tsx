@@ -34,7 +34,7 @@ export function LeaveBalances({ code }: { code: string }) {
 
 export function BalancesSkeleton() {
   return (
-    <Loading className="grid items-start gap-4 lg:grid-cols-2">
+    <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
       {[0, 1, 2, 3].map((index) => (
         <DetailsSkeleton key={index} />
       ))}

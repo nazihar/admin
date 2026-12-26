@@ -1,12 +1,10 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ChevronRightIcon, EllipsisIcon } from "lucide-react"
-import { Link } from "react-router"
+import { EllipsisIcon } from "lucide-react"
 
 import { ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
-import { Breadcrumbs } from "@/components/breadcrumbs"
-import { CustomFieldsCard } from "@/components/custom-fields-card"
+import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
@@ -14,9 +12,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
-  CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -35,38 +32,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@/components/ui/item"
 import { fieldProblem, listsQuery, Refused, useChangeList } from "@/lib/api"
 import { listNames, type ListEntry, type ListName } from "../../shared/lists"
-
-const parts = [
-  {
-    to: "/settings/leave",
-    title: "Leave",
-    about: "Leave types, weekend and holidays",
-  },
-  {
-    to: "/settings/attendance",
-    title: "Attendance",
-    about: "Shifts and working hours",
-  },
-  {
-    to: "/settings/checklists",
-    title: "Joining and leaving",
-    about: "The usual tasks for each",
-  },
-  {
-    to: "/settings/letters",
-    title: "Letters",
-    about: "Templates, such as for an appointment letter",
-  },
-]
 
 const words: Record<ListName, { title: string; one: string; example: string }> =
   {
@@ -103,66 +70,60 @@ function problemWith(error: Error | null): string | null {
         "Not saved. Reload the page, then try again.")
 }
 
-export function SettingsPage() {
+export function CompanyListsPage() {
   const { data: lists, error, refetch } = useQuery(listsQuery)
 
   return (
-    <>
-      <Breadcrumbs page="Settings" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {parts.map(({ to, title, about }) => (
-          <Item key={to} variant="outline" render={<Link to={to} />}>
-            <ItemContent>
-              <ItemTitle>{title}</ItemTitle>
-              <ItemDescription>{about}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <ChevronRightIcon className="size-4" />
-            </ItemActions>
-          </Item>
-        ))}
-      </div>
+    <div className="flex flex-col gap-4">
+      <SettingsBreadcrumb page="Company lists" />
+      <p className="text-sm text-muted-foreground">
+        Switching one off hides it from new choices. Records that use it keep
+        it.
+      </p>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : lists ? (
         <CardColumns>
           {listNames.map((list) => (
-            <ListCard key={list} list={list} entries={lists[list]} />
+            <EntriesCard key={list} list={list} entries={lists[list]} />
           ))}
-          <CustomFieldsCard />
         </CardColumns>
       ) : (
-        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
           {listNames.map((list) => (
             <ListSkeleton key={list} title={words[list].title} />
           ))}
         </Loading>
       )}
-    </>
+    </div>
   )
 }
 
-function ListCard({ list, entries }: { list: ListName; entries: ListEntry[] }) {
-  const { title, one, example } = words[list]
-  const add = useChangeList(list)
+function EntriesCard({
+  list,
+  entries,
+}: {
+  list: ListName
+  entries: ListEntry[]
+}) {
+  const { title, one } = words[list]
   const toggle = useChangeList(list)
-  const [name, setName] = useState("")
-  const [renaming, setRenaming] = useState<ListEntry | null>(null)
-  const problem = problemWith(add.error)
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    add.mutate({ type: "add", name }, { onSuccess: () => setName("") })
-  }
+  const [naming, setNaming] = useState<ListEntry | "new" | null>(null)
 
   return (
     <Card role="group" aria-label={title}>
       <CardHeader className="border-b">
         <CardTitle>{title}</CardTitle>
-        <CardDescription>
-          Switching one off hides it from new choices. Records that use it keep
-          it.
-        </CardDescription>
+        <CardAction>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Add ${one}`}
+            onClick={() => setNaming("new")}
+          >
+            Add
+          </Button>
+        </CardAction>
       </CardHeader>
       <CardContent>
         {entries.length === 0 ? (
@@ -186,7 +147,7 @@ function ListCard({ list, entries }: { list: ListName; entries: ListEntry[] }) {
                     <EllipsisIcon />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setRenaming(entry)}>
+                    <DropdownMenuItem onClick={() => setNaming(entry)}>
                       Rename
                     </DropdownMenuItem>
                     <DropdownMenuItem
@@ -212,39 +173,16 @@ function ListCard({ list, entries }: { list: ListName; entries: ListEntry[] }) {
           </p>
         )}
       </CardContent>
-      <CardFooter>
-        <Form
-          className="flex w-full items-end gap-2"
-          onSubmit={handleSubmit}
-          onChange={() => add.error && add.reset()}
-        >
-          <FormField id={`new-${list}`} label={`New ${one}`} problem={problem}>
-            <Input
-              id={`new-${list}`}
-              placeholder={example}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={100}
-              autoComplete="off"
-              required
-            />
-          </FormField>
-          <Button type="submit" disabled={add.isPending}>
-            Add
-          </Button>
-        </Form>
-      </CardFooter>
-
       <Dialog
-        open={renaming !== null}
-        onOpenChange={(open) => !open && setRenaming(null)}
+        open={naming !== null}
+        onOpenChange={(open) => !open && setNaming(null)}
       >
         <DialogContent>
-          {renaming && (
-            <RenameForm
+          {naming && (
+            <NameForm
               list={list}
-              entry={renaming}
-              close={() => setRenaming(null)}
+              entry={naming === "new" ? null : naming}
+              close={() => setNaming(null)}
             />
           )}
         </DialogContent>
@@ -253,13 +191,14 @@ function ListCard({ list, entries }: { list: ListName; entries: ListEntry[] }) {
   )
 }
 
-function RenameForm({
+function NameForm({
   list,
   entry,
   close,
 }: {
   list: ListName
-  entry: ListEntry
+  /** Left out for a new one. */
+  entry: ListEntry | null
   close: () => void
 }) {
   const { one, example } = words[list]
@@ -269,8 +208,11 @@ function RenameForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get("name") ?? "")
-    if (name.trim() === entry.name) close()
-    else mutate({ type: "change", id: entry.id, name }, { onSuccess: close })
+    if (name.trim() === entry?.name) return close()
+    mutate(
+      entry ? { type: "change", id: entry.id, name } : { type: "add", name },
+      { onSuccess: close }
+    )
   }
 
   return (
@@ -280,17 +222,21 @@ function RenameForm({
       onChange={() => error && reset()}
     >
       <DialogHeader>
-        <DialogTitle>Rename {one}</DialogTitle>
-        <DialogDescription>
-          The new name shows on every record, including past entries.
-        </DialogDescription>
+        <DialogTitle>
+          {entry ? "Rename" : "New"} {one}
+        </DialogTitle>
+        {entry && (
+          <DialogDescription>
+            The new name shows on every record, including past entries.
+          </DialogDescription>
+        )}
       </DialogHeader>
-      <FormField id="rename" label="Name" problem={problem}>
+      <FormField id="name" label="Name" problem={problem}>
         <Input
-          id="rename"
+          id="name"
           name="name"
           placeholder={example}
-          defaultValue={entry.name}
+          defaultValue={entry?.name}
           maxLength={100}
           autoComplete="off"
           required
@@ -301,7 +247,7 @@ function RenameForm({
           Cancel
         </Button>
         <Button type="submit" disabled={isPending}>
-          Save name
+          {entry ? "Save name" : `Add ${one}`}
         </Button>
       </DialogFooter>
     </Form>

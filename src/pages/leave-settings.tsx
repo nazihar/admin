@@ -51,7 +51,7 @@ export function LeaveSettingsPage() {
           </div>
         </CardColumns>
       ) : (
-        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
           <ListSkeleton title="Leave types" rows={5} />
           <DetailsSkeleton title="Working week" rows={2} />
         </Loading>

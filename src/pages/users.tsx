@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { SearchIcon, XIcon } from "lucide-react"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
 import { PersonName } from "@/components/person"
@@ -26,7 +26,7 @@ export function UsersPage() {
 
   return (
     <>
-      <Breadcrumbs page="Users" />
+      <SettingsBreadcrumb page="Users" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : (

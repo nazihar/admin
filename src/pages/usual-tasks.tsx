@@ -65,7 +65,7 @@ export function UsualTasksPage() {
           ))}
         </CardColumns>
       ) : (
-        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
           {checklistKinds.map((kind) => (
             <ListSkeleton key={kind} title={titles[kind]} rows={5} />
           ))}
