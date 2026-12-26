@@ -28,6 +28,12 @@ cloudflare() { # METHOD, path after the projects, body
   jq .result <<< "$answer"
 }
 
+# Over the daily limit, refuse requests instead of answering all with the page.
+# The attendance device would take that page as "saved".
+refuse_over_limit() {
+  cloudflare PATCH "/$project" '{"deployment_configs": {"production": {"fail_open": false}}}' > /dev/null
+}
+
 case "${1:-}" in
 connect)
   # The first call fails without the permission for Pages, and says so.
@@ -36,6 +42,7 @@ connect)
     cloudflare POST "" "{\"name\": \"$project\", \"production_branch\": \"master\"}" > /dev/null
     echo "Created the project."
   fi
+  refuse_over_limit
   target=$(cloudflare GET "/$project" | jq -r .subdomain)
 
   known=$(cloudflare GET "/$project/domains" | jq -r '.[].name')
@@ -52,6 +59,7 @@ connect)
   } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
   ;;
 publish)
+  refuse_over_limit
   # Outside the repository, where the build left settings for the Worker that
   # Wrangler would mix with these.
   work=$(mktemp -d)
@@ -59,6 +67,11 @@ publish)
   cp -r address/. "$work"
   cp -r dist/client "$work/site"
   node_modules/.bin/wrangler pages deploy --cwd "$work" --branch master --commit-dirty
+  open=$(cloudflare GET "/$project" | jq '.deployment_configs.production.fail_open')
+  if [ "$open" != false ]; then
+    echo "The project would answer with the page when over the limit." >&2
+    exit 1
+  fi
   ;;
 undo)
   now=$(cloudflare GET "/$project" | jq -r .canonical_deployment.id)
