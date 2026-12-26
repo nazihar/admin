@@ -5,7 +5,7 @@ import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { DeviceStatus } from "@/components/device-status"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { StatusBadge } from "@/components/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
@@ -37,7 +37,7 @@ export function AttendanceSettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page="Attendance" />
+      <SettingsHeader page="Attendance" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (

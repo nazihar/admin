@@ -19,8 +19,8 @@ export const BreadcrumbPlace = createContext<HTMLElement | null>(null)
 export type Parent = { to: string; label: string }
 
 /**
- * Where this page is, in the top bar. Every page has this, and it is also the
- * page's title. A phone only has room for the page and the way back.
+ * Where this page is, in the top bar. `PageHeader` shows it on every page. A
+ * phone only has room for the page and the way back.
  */
 export function Breadcrumbs({
   parents = [],
@@ -60,9 +60,7 @@ export function Breadcrumbs({
                 </Fragment>
               ))}
               <BreadcrumbItem className="min-w-0">
-                <h1 className="truncate">
-                  <BreadcrumbPage>{page}</BreadcrumbPage>
-                </h1>
+                <BreadcrumbPage className="truncate">{page}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>,

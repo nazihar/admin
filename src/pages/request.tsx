@@ -4,7 +4,7 @@ import { CheckIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { BackgroundList } from "@/components/background-lists"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -16,7 +16,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -64,9 +63,11 @@ export function RequestPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs
+      <PageHeader
         parents={[{ to: "/requests", label: "Requests" }]}
         page={request ? titleOf(request) : "Request"}
+        badge={request && <StatusBadge status={requestStatus(request)} />}
+        isLoading={!request && !error}
       />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
@@ -242,12 +243,8 @@ function RequestCard({ request }: { request: RequestDetails }) {
           </Link>
         </CardTitle>
         <CardDescription>
-          {titleOf(request)}, {isEntered ? "entered" : "sent"}{" "}
-          {formatDay(request.sentAt)}
+          {isEntered ? "Entered" : "Sent"} {formatDay(request.sentAt)}
         </CardDescription>
-        <CardAction>
-          <StatusBadge status={requestStatus(request)} />
-        </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {request.kind === "leave" ? (

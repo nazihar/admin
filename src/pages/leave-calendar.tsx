@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { ListSkeleton, Loading } from "@/components/skeletons"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { AwayItem } from "@/components/away-item"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
@@ -36,14 +36,11 @@ export function LeaveCalendarPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs
+      <PageHeader
         parents={[{ to: "/leave", label: "Leave" }]}
         page="Who is away"
+        about={`${isHr ? "Everyone's leave." : "Your team's leave."} A dot marks a day when someone is away, and holidays are red.`}
       />
-      <p className="text-sm text-muted-foreground">
-        {isHr ? "Everyone's leave." : "Your team's leave."} A dot marks a day
-        when someone is away, and holidays are red.
-      </p>
       <div className="grid items-start gap-4 md:grid-cols-[auto_1fr]">
         <Card>
           <CardContent className="flex justify-center">

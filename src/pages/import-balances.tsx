@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router"
 
 import { ImportProblems, ImportSteps } from "@/components/import-steps"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -109,7 +109,7 @@ export function ImportBalancesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb parent="leave" page="Import balances" />
+      <SettingsHeader parent="leave" page="Import balances" />
       <ImportSteps
         template="It lists everyone with the days they have left now. Write the right number of days, and leave a cell empty to keep it as it is."
         file="It is checked first. Nothing changes until you choose Save."

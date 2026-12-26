@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { SearchIcon, XIcon } from "lucide-react"
 
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
 import { PersonName } from "@/components/person"
@@ -24,16 +24,15 @@ import { loginStates, roles, type UserEntry } from "../../shared/users"
 export function UsersPage() {
   const { data: users, error, refetch } = useQuery(usersQuery)
 
-  return (
-    <>
-      <SettingsBreadcrumb page="Users" />
-      {error ? (
+  if (error) {
+    return (
+      <div className="flex flex-col gap-4">
+        <SettingsHeader page="Users" />
         <LoadProblem error={error} retry={refetch} />
-      ) : (
-        <UserList users={users} />
-      )}
-    </>
-  )
+      </div>
+    )
+  }
+  return <UserList users={users} />
 }
 
 const rolesOf = (user: UserEntry) =>
@@ -72,6 +71,16 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <SettingsHeader
+        page="Users"
+        about={
+          <ListCount
+            count={loaded && shown.length}
+            one="person"
+            many="people"
+          />
+        }
+      />
       <div className="flex flex-wrap items-center gap-2">
         <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
           <InputGroupAddon>
@@ -119,7 +128,6 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
           </Button>
         )}
       </div>
-      <ListCount count={loaded && shown.length} one="person" many="people" />
       <DataTable
         label="Users"
         columns={columns}

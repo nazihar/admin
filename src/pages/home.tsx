@@ -4,7 +4,7 @@ import { TriangleAlertIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { AwayItem } from "@/components/away-item"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
@@ -54,7 +54,7 @@ const names = (missing: RecordDetail[]) =>
 export function HomePage() {
   return (
     <>
-      <Breadcrumbs page="Home" />
+      <PageHeader page="Home" />
       <HomeCards />
     </>
   )

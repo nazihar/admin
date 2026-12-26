@@ -6,16 +6,9 @@ import { useNavigate, useParams } from "react-router"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
-import { RecordBreadcrumb } from "@/components/record-breadcrumb"
+import { RecordHeader } from "@/components/record-header"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -33,17 +26,12 @@ export function LetterPage() {
   const { id = "" } = useParams()
   const { data: letter, error, refetch } = useQuery(letterQuery(id))
 
+  if (letter && !error) return <Letter letter={letter} />
   return (
     <>
-      <RecordBreadcrumb
-        code={letter?.employee.code}
-        page={letter?.title ?? "Letter"}
-        part="letters"
-      />
+      <RecordHeader code={undefined} page="Letter" isLoading={!error} />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
-      ) : letter ? (
-        <Letter letter={letter} />
       ) : (
         <Loading>
           <DetailsSkeleton rows={8} />
@@ -67,14 +55,24 @@ function Letter({ letter }: { letter: LetterDetails }) {
 
   return (
     <>
+      <RecordHeader
+        code={employee.code}
+        page={title}
+        part="letters"
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setIsRemoving(true)}>
+              Remove
+            </Button>
+            <Button onClick={() => printLetter(letter)}>
+              <PrinterIcon />
+              Print or save as PDF
+            </Button>
+          </>
+        }
+      />
       <div className="print:hidden">
         <Card>
-          <CardHeader className="border-b">
-            <CardTitle>{title}</CardTitle>
-            <CardDescription>
-              <PersonName name={employee.fullName} code={employee.code} />
-            </CardDescription>
-          </CardHeader>
           <CardContent className="flex flex-col gap-4 text-sm">
             {/* As wide as on paper, so the lines stay easy to read. */}
             <p className="max-w-prose break-words whitespace-pre-wrap">
@@ -87,15 +85,6 @@ function Letter({ letter }: { letter: LetterDetails }) {
               <PersonName {...writtenBy} />
             </div>
           </CardContent>
-          <CardFooter className="flex-wrap justify-end gap-2">
-            <Button variant="outline" onClick={() => setIsRemoving(true)}>
-              Remove
-            </Button>
-            <Button onClick={() => printLetter(letter)}>
-              <PrinterIcon />
-              Print or save as PDF
-            </Button>
-          </CardFooter>
         </Card>
       </div>
 

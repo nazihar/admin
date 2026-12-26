@@ -5,7 +5,7 @@ import { Link } from "react-router"
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -37,7 +37,7 @@ export function LeaveSettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page="Leave" />
+      <SettingsHeader page="Leave" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (

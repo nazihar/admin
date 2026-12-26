@@ -9,19 +9,15 @@ import {
   useSearchParams,
 } from "react-router"
 
-import {
-  DetailsSkeleton,
-  Loading,
-  PersonSkeleton,
-} from "@/components/skeletons"
+import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
 import { BackgroundList } from "@/components/background-lists"
 import { EquipmentItems } from "@/components/equipment-items"
 import { History } from "@/components/history"
 import { LoadProblem } from "@/components/load-problem"
 import { OfficialId } from "@/components/official-ids"
-import { PersonAvatar, PersonName } from "@/components/person"
-import { RecordBreadcrumb } from "@/components/record-breadcrumb"
+import { PersonName } from "@/components/person"
+import { RecordHeader } from "@/components/record-header"
 import { StatusBadge } from "@/components/status-badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -500,43 +496,39 @@ function Record({ record }: { record: EmployeeRecord }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <PersonAvatar name={identity.fullName} code={identity.code} size="lg" />
-        <div className="min-w-0 flex-1">
-          <h2 className="font-medium break-words">{identity.fullName}</h2>
-          <p className="text-sm text-muted-foreground">
-            {job.current?.designation}
-          </p>
-        </div>
-        {status && <StatusBadge status={status.status} />}
-      </div>
-
-      {record.relation !== "other" && (
-        <div className="flex flex-wrap gap-2">
-          {[
-            { to: "leave", label: "Leave", icon: CalendarDaysIcon },
-            { to: "attendance", label: "Attendance", icon: ClockIcon },
-          ].map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={`/employees/${identity.code}/${to}`}
-              aria-label={`Open: ${label}`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              <Icon />
-              {label}
-            </Link>
-          ))}
-          {mayEdit("photo") && (
-            <Link
-              to={`/employees/${identity.code}/edit/photo`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Edit photo
-            </Link>
-          )}
-        </div>
-      )}
+      <RecordHeader
+        code={identity.code}
+        about={job.current?.designation}
+        badge={status && <StatusBadge status={status.status} />}
+        actions={
+          record.relation !== "other" && (
+            <>
+              {[
+                { to: "leave", label: "Leave", icon: CalendarDaysIcon },
+                { to: "attendance", label: "Attendance", icon: ClockIcon },
+              ].map(({ to, label, icon: Icon }) => (
+                <Link
+                  key={to}
+                  to={`/employees/${identity.code}/${to}`}
+                  aria-label={`Open: ${label}`}
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  <Icon />
+                  {label}
+                </Link>
+              ))}
+              {mayEdit("photo") && (
+                <Link
+                  to={`/employees/${identity.code}/edit/photo`}
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  Edit photo
+                </Link>
+              )}
+            </>
+          )
+        }
+      />
 
       {tabs.length === 1 ? (
         <CardColumns>{contents.profile}</CardColumns>
@@ -618,7 +610,6 @@ function DeleteRecord({ record }: { record: EmployeeRecord }) {
 function RecordSkeleton() {
   return (
     <Loading>
-      <PersonSkeleton />
       <div className="grid items-start gap-4 @2xl:grid-cols-2">
         <DetailsSkeleton title="Work" rows={8} />
         <DetailsSkeleton rows={5} />
@@ -635,14 +626,17 @@ export function EmployeePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <RecordBreadcrumb code={code} />
-
-      {error ? (
-        <LoadProblem error={error} retry={refetch} />
-      ) : record ? (
+      {record && !error ? (
         <Record record={record} />
       ) : (
-        <RecordSkeleton />
+        <>
+          <RecordHeader code={code} isLoading={!error} />
+          {error ? (
+            <LoadProblem error={error} retry={refetch} />
+          ) : (
+            <RecordSkeleton />
+          )}
+        </>
       )}
     </div>
   )

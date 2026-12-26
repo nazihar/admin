@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
 import { ListCard } from "@/components/list-card"
@@ -9,15 +9,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
 import { buttonVariants } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { equipmentQuery } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { buttonTones, statuses } from "@/lib/status"
@@ -30,9 +22,13 @@ export function EquipmentPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs
+      <PageHeader
         parents={[{ to: "/equipment", label: "Equipment" }]}
         page={equipment?.name ?? "Details"}
+        about={equipment?.type}
+        badge={equipment && <StatusBadge status={equipment.status} />}
+        actions={equipment && <Actions equipment={equipment} />}
+        isLoading={!equipment && !error}
       />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
@@ -67,7 +63,7 @@ export function EquipmentPage() {
         </CardColumns>
       ) : (
         <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
-          <DetailsSkeleton rows={3} />
+          <DetailsSkeleton title="Details" rows={3} />
           <ListSkeleton title="Who had it" withAvatar />
         </Loading>
       )}
@@ -75,8 +71,41 @@ export function EquipmentPage() {
   )
 }
 
+function Actions({
+  equipment: { id, status },
+}: {
+  equipment: EquipmentDetails
+}) {
+  return (
+    <>
+      <Link
+        to={`/equipment/${id}/edit`}
+        className={cn(buttonVariants({ variant: "outline" }))}
+      >
+        Edit
+      </Link>
+      {status === "available" && (
+        <Link
+          to={`/equipment/${id}/give`}
+          className={cn(buttonVariants(), buttonTones[statuses.given.tone])}
+        >
+          Give to someone
+        </Link>
+      )}
+      {status === "given" && (
+        <Link
+          to={`/equipment/${id}/return`}
+          className={cn(buttonVariants(), buttonTones[statuses.available.tone])}
+        >
+          Take back
+        </Link>
+      )}
+    </>
+  )
+}
+
 function Details({ equipment }: { equipment: EquipmentDetails }) {
-  const { id, name, type, tag, serialNumber, note, status } = equipment
+  const { tag, serialNumber, note } = equipment
   const rows = [
     ["Sticker number", tag],
     ["Serial number", serialNumber],
@@ -86,11 +115,7 @@ function Details({ equipment }: { equipment: EquipmentDetails }) {
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle>{name}</CardTitle>
-        <CardDescription>{type}</CardDescription>
-        <CardAction>
-          <StatusBadge status={status} />
-        </CardAction>
+        <CardTitle>Details</CardTitle>
       </CardHeader>
       <CardContent>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -106,33 +131,6 @@ function Details({ equipment }: { equipment: EquipmentDetails }) {
           ))}
         </dl>
       </CardContent>
-      <CardFooter className="flex-wrap justify-end gap-2">
-        <Link
-          to={`/equipment/${id}/edit`}
-          className={cn(buttonVariants({ variant: "outline" }))}
-        >
-          Edit
-        </Link>
-        {status === "available" && (
-          <Link
-            to={`/equipment/${id}/give`}
-            className={cn(buttonVariants(), buttonTones[statuses.given.tone])}
-          >
-            Give to someone
-          </Link>
-        )}
-        {status === "given" && (
-          <Link
-            to={`/equipment/${id}/return`}
-            className={cn(
-              buttonVariants(),
-              buttonTones[statuses.available.tone]
-            )}
-          >
-            Take back
-          </Link>
-        )}
-      </CardFooter>
     </Card>
   )
 }

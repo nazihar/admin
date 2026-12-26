@@ -9,7 +9,7 @@ import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -33,9 +33,10 @@ export function LetterTemplatePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb
+      <SettingsHeader
         page={id ? (template?.name ?? "Template") : "New template"}
         parent="letters"
+        isLoading={!data && !error}
       />
       {problem ? (
         <LoadProblem error={problem} retry={refetch} />

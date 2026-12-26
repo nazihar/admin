@@ -4,7 +4,7 @@ import { XIcon } from "lucide-react"
 import { useNavigate, useSearchParams } from "react-router"
 
 import { FormSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { CorrectionFields } from "@/components/correction-fields"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { Form } from "@/components/form"
@@ -48,7 +48,7 @@ export function CorrectTeamPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs
+      <PageHeader
         parents={[
           { to: "/attendance", label: "Attendance" },
           { to: "/attendance/team", label: "Everyone" },

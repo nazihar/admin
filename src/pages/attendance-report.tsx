@@ -4,7 +4,7 @@ import { DownloadIcon } from "lucide-react"
 
 import { DataTable, type Column } from "@/components/data-table"
 import { PersonName } from "@/components/person"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { StepButtons } from "@/components/step-buttons"
@@ -61,28 +61,30 @@ export function AttendanceReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs
+      <PageHeader
         parents={[
           { to: "/attendance", label: "Attendance" },
           { to: "/attendance/team", label: "Everyone" },
         ]}
         page="Monthly report"
+        actions={
+          !error && (
+            <Button
+              disabled={!data || data.length === 0 || file.isPending}
+              onClick={() => data && file.mutate(data)}
+            >
+              <DownloadIcon />
+              Export to Excel
+            </Button>
+          )
+        }
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <StepButtons
-          unit="month"
-          label={formatDate(`${month}-01`).slice(2)}
-          onBack={move(-1)}
-          onForward={month < thisMonth ? move(31) : undefined}
-        />
-        <Button
-          disabled={!data || data.length === 0 || file.isPending}
-          onClick={() => data && file.mutate(data)}
-        >
-          <DownloadIcon />
-          Export to Excel
-        </Button>
-      </div>
+      <StepButtons
+        unit="month"
+        label={formatDate(`${month}-01`).slice(2)}
+        onBack={move(-1)}
+        onForward={month < thisMonth ? move(31) : undefined}
+      />
       {file.error && (
         <p role="alert" className="text-sm text-destructive">
           The file wasn't made. Reload the page, then try again.

@@ -4,7 +4,7 @@ import { EllipsisIcon } from "lucide-react"
 
 import { ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
@@ -75,11 +75,10 @@ export function CompanyListsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page="Company lists" />
-      <p className="text-sm text-muted-foreground">
-        Switching one off hides it from new choices. Records that use it keep
-        it.
-      </p>
+      <SettingsHeader
+        page="Company lists"
+        about="Switching one off hides it from new choices. Records that use it keep it."
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : lists ? (

@@ -2,12 +2,11 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { DataTable, TableSkeleton, type Column } from "@/components/data-table"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { LoadProblem } from "@/components/load-problem"
-import { PersonName } from "@/components/person"
-import { RecordBreadcrumb } from "@/components/record-breadcrumb"
+import { RecordHeader } from "@/components/record-header"
 import { StatusBadge } from "@/components/status-badge"
 import { StepButtons } from "@/components/step-buttons"
 import { buttonVariants } from "@/components/ui/button"
@@ -46,12 +45,13 @@ export function AttendancePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs page="Attendance" />
-      {!me ? (
-        <MonthSkeleton />
-      ) : me.employee ? (
+      {me?.employee ? (
         <Month code={me.employee.code} isOwn />
       ) : (
+        <PageHeader page="Attendance" />
+      )}
+      {!me && <MonthSkeleton />}
+      {me && !me.employee && (
         <Empty>
           <EmptyHeader>
             <EmptyDescription>
@@ -70,7 +70,6 @@ export function EmployeeAttendancePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <RecordBreadcrumb code={code} page="Attendance" />
       <Month code={code} />
     </div>
   )
@@ -90,40 +89,47 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <StepButtons
-          unit="month"
-          label={formatDate(`${month}-01`).slice(2)}
-          onBack={move(-1)}
-          onForward={month < thisMonth ? move(31) : undefined}
+      {isOwn ? (
+        <PageHeader
+          page="Attendance"
+          actions={
+            <>
+              {data?.hasTeam && (
+                <Link
+                  to="/attendance/team"
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  Team
+                </Link>
+              )}
+              <Link to="/attendance/change" className={cn(buttonVariants())}>
+                Ask for a change
+              </Link>
+            </>
+          }
         />
-        {isOwn && (
-          <div className="flex flex-wrap gap-2">
-            {data?.hasTeam && (
+      ) : (
+        <RecordHeader
+          code={code}
+          page="Attendance"
+          actions={
+            changePath && (
               <Link
-                to="/attendance/team"
+                to={changePath}
                 className={cn(buttonVariants({ variant: "outline" }))}
               >
-                Team
+                Correct a day
               </Link>
-            )}
-            <Link to="/attendance/change" className={cn(buttonVariants())}>
-              Ask for a change
-            </Link>
-          </div>
-        )}
-        {!isOwn && data && (
-          <PersonName name={data.employee.fullName} code={data.employee.code} />
-        )}
-        {changePath && !isOwn && (
-          <Link
-            to={changePath}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            Correct a day
-          </Link>
-        )}
-      </div>
+            )
+          }
+        />
+      )}
+      <StepButtons
+        unit="month"
+        label={formatDate(`${month}-01`).slice(2)}
+        onBack={move(-1)}
+        onForward={month < thisMonth ? move(31) : undefined}
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (

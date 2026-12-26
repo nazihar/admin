@@ -18,7 +18,7 @@ import {
 import { JobFields, readJobFields } from "@/components/job-fields"
 import { LoadProblem } from "@/components/load-problem"
 import { PhotoForm } from "@/components/photo-form"
-import { RecordBreadcrumb } from "@/components/record-breadcrumb"
+import { RecordHeader } from "@/components/record-header"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import {
@@ -111,7 +111,7 @@ export function EditBackgroundPage() {
   const { code = "" } = useParams()
   return (
     <>
-      <RecordBreadcrumb code={code} page="Background" />
+      <RecordHeader code={code} page="Background" />
       <EditRecord code={code} form="background" />
     </>
   )

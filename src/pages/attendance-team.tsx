@@ -5,7 +5,7 @@ import { Link, useSearchParams } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
 import { PersonName } from "@/components/person"
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
@@ -56,9 +56,28 @@ export function AttendanceTeamPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs
+      <PageHeader
         parents={[{ to: "/attendance", label: "Attendance" }]}
         page={isHr ? "Everyone" : "Your team"}
+        title={isHr ? "Everyone's attendance" : "Your team's attendance"}
+        actions={
+          isHr && (
+            <>
+              <Link
+                to="/attendance/report"
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                Monthly report
+              </Link>
+              <Link
+                to={`/attendance/team/correct?date=${date}`}
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                Correct this day
+              </Link>
+            </>
+          )
+        }
       />
       <div className="flex flex-wrap items-center gap-2">
         <StepButtons
@@ -83,22 +102,6 @@ export function AttendanceTeamPage() {
             Reset
             <XIcon />
           </Button>
-        )}
-        {isHr && (
-          <div className="ml-auto flex flex-wrap gap-2">
-            <Link
-              to="/attendance/report"
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              Monthly report
-            </Link>
-            <Link
-              to={`/attendance/team/correct?date=${date}`}
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              Correct this day
-            </Link>
-          </div>
         )}
       </div>
       {error ? (

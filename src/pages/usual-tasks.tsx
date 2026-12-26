@@ -6,7 +6,7 @@ import { CardColumns } from "@/components/card-columns"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
+import { SettingsHeader } from "@/components/settings-header"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import {
@@ -35,7 +35,7 @@ export function UsualTasksPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page="Joining and leaving" />
+      <SettingsHeader page="Joining and leaving" />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : tasks ? (

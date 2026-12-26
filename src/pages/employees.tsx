@@ -9,7 +9,7 @@ import {
 } from "lucide-react"
 import { Link } from "react-router"
 
-import { Breadcrumbs } from "@/components/breadcrumbs"
+import { PageHeader } from "@/components/page-header"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
 import { PersonItem } from "@/components/person-item"
@@ -36,16 +36,15 @@ export function EmployeesPage() {
   const isHr = useIsHr()
   const { data: everyone, error, refetch } = useQuery(employeesQuery)
 
-  return (
-    <>
-      <Breadcrumbs page={isHr ? "Employees" : "Directory"} />
-      {error ? (
+  if (error) {
+    return (
+      <>
+        <PageHeader page={isHr ? "Employees" : "Directory"} />
         <LoadProblem error={error} retry={refetch} />
-      ) : (
-        <EmployeeList everyone={everyone} />
-      )}
-    </>
-  )
+      </>
+    )
+  }
+  return <EmployeeList everyone={everyone} />
 }
 
 const columns: Column<EmployeeSummary>[] = [
@@ -89,6 +88,40 @@ function EmployeeList({
 
   return (
     <>
+      <PageHeader
+        page={isHr ? "Employees" : "Directory"}
+        about={
+          <ListCount
+            count={loaded && people.length}
+            one="person"
+            many="people"
+          />
+        }
+        actions={
+          isHr && (
+            <>
+              <Link
+                to="/employees/import"
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                <UploadIcon />
+                Import
+              </Link>
+              <Link
+                to="/employees/export"
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                <DownloadIcon />
+                Export
+              </Link>
+              <Link to="/employees/new" className={buttonVariants()}>
+                <UserPlusIcon />
+                Add employee
+              </Link>
+            </>
+          )
+        }
+      />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
@@ -140,31 +173,7 @@ function EmployeeList({
             </Button>
           )}
         </div>
-        {isHr && (
-          <div className="flex justify-end gap-2">
-            <Link
-              to="/employees/import"
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              <UploadIcon />
-              Import
-            </Link>
-            <Link
-              to="/employees/export"
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              <DownloadIcon />
-              Export
-            </Link>
-            <Link to="/employees/new" className={buttonVariants()}>
-              <UserPlusIcon />
-              Add employee
-            </Link>
-          </div>
-        )}
       </div>
-
-      <ListCount count={loaded && people.length} one="person" many="people" />
 
       <DataTable
         label="Employees"
