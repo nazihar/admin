@@ -122,7 +122,7 @@ jobs:
       - name: Publish, with the server's secrets
         run: |
           umask 077
-          jq -n '{DATABASE_URL: env.DATABASE_URL, NEON_AUTH_URL: env.NEON_AUTH_URL, ID_ENCRYPTION_KEY: env.ID_ENCRYPTION_KEY, RESEND_API_KEY: env.RESEND_API_KEY, EMAIL_FROM: env.EMAIL_FROM, SITE_ADDRESS: env.SITE_ADDRESS, AUTH_ORIGIN: env.SITE_ADDRESS}' > "$RUNNER_TEMP/secrets.json"
+          jq -n '{DATABASE_URL: env.DATABASE_URL, NEON_AUTH_URL: env.NEON_AUTH_URL, ID_ENCRYPTION_KEY: env.ID_ENCRYPTION_KEY, RESEND_API_KEY: env.RESEND_API_KEY}' > "$RUNNER_TEMP/secrets.json"
           if jq -e 'any(.[]; . == "")' "$RUNNER_TEMP/secrets.json" > /dev/null; then
             echo "::error::Some secrets of the production environment are missing. See docs/releases.md."
             exit 1
@@ -134,8 +134,8 @@ jobs:
           NEON_AUTH_URL: ${{ secrets.NEON_AUTH_URL }}
           ID_ENCRYPTION_KEY: ${{ secrets.ID_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
-          SITE_ADDRESS: ${{ secrets.SITE_ADDRESS }}
+      - name: Publish the screens at the live address
+        run: scripts/address.sh publish
       - name: Check that the live site answers
         run: |
           for _ in 1 2 3 4 5 6; do
@@ -145,7 +145,7 @@ jobs:
           echo "::error::The live site doesn't answer. To put the previous version back, run this again with undo."
           exit 1
         env:
-          SITE_ADDRESS: ${{ secrets.SITE_ADDRESS }}
+          SITE_ADDRESS: https://admin.naziharitsolution.com
       - name: Mark this version as released
         run: |
           last=$(git describe --tags --match 'release-*' --abbrev=0 2>/dev/null || true)
@@ -170,7 +170,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --ignore-scripts && npx wrangler rollback --env production --yes --message "Undone from GitHub"
+      - run: npm ci --ignore-scripts && npx wrangler rollback --env production --yes --message "Undone from GitHub" && scripts/address.sh undo
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

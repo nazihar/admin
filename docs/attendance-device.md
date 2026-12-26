@@ -12,7 +12,7 @@ If it doesn't connect:
 
 - "A device called with a wrong address" means that it reached the tool. Check the digits. If the device drops everything after the domain name, the tool needs another way to recognize it.
 - Nothing at all means that it didn't reach the tool. Check its network, DNS and clock. HTTPS needs a correct clock.
-- Without HTTPS on the device, use `http://` and port 80. People on the office network could then read the address, so prefer HTTPS.
+- Without HTTPS on the device, use `http://` and port 80. People on the office network could then read the address, so prefer HTTPS. This works on the test site. The live address is a Pages project, which may send every `http://` call on to `https://`, so test it before relying on it.
 
 Only one site can have the device. Use the test site first, then make an address on the live site and enter that one.
 

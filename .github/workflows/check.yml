@@ -131,3 +131,22 @@ jobs:
           NEON_AUTH_URL: ${{ secrets.TEST_NEON_AUTH_URL }}
           ID_ENCRYPTION_KEY: ${{ secrets.TEST_ID_KEY }}
           RESEND_API_KEY: ${{ secrets.TEST_RESEND_API_KEY }}
+      - name: Check that emails can be sent
+        if: steps.connection.outputs.ready
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "TEST_RESEND_API_KEY isn't set, so the test site sends no emails."
+            exit 0
+          fi
+          # Resend's own test address, at most once a day.
+          status=$(curl -s -o "$RUNNER_TEMP/answer.json" -w '%{http_code}' https://api.resend.com/emails \
+            --config <(printf 'header = "Authorization: Bearer %s"' "$KEY") \
+            -H "Content-Type: application/json" -H "Idempotency-Key: check-$(date -u +%F)" \
+            -d '{"from": "Admin test site <no-reply@naziharitsolution.com>", "to": "delivered@resend.dev", "subject": "Check", "text": "This checks that emails can be sent."}')
+          if [ "$status" = 200 ]; then
+            echo "Resend accepts emails."
+          else
+            echo "::warning::Resend refused an email: $status $(jq -r '.name // "no reason"' "$RUNNER_TEMP/answer.json")"
+          fi
+        env:
+          KEY: ${{ secrets.TEST_RESEND_API_KEY }}
