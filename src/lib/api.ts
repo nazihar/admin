@@ -68,6 +68,11 @@ import {
   type PunchesAdded,
   type UnknownNumbers,
 } from "../../shared/punches"
+import type {
+  NoticeDetails,
+  NoticeSummary,
+  NoticeValues,
+} from "../../shared/notices"
 import type { Photos } from "../../shared/photos"
 import type {
   RequestDetails,
@@ -692,6 +697,81 @@ export function useMoveEquipment(id: string) {
       request<void>(`/equipment/${id}/${type}`, "POST", values),
     // It also shows on records and checklists.
     onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
+export const noticesQuery = queryOptions({
+  queryKey: ["notices"],
+  queryFn: () => request<NoticeSummary[]>("/notices"),
+})
+
+export const noticeQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["notices", id],
+    queryFn: () => request<NoticeDetails>(`/notices/${encodeURIComponent(id)}`),
+  })
+
+/** Without an ID, it adds a new notice. */
+export function useSaveNotice(id: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (values: Partial<NoticeValues>) =>
+      id
+        ? request<void>(`/notices/${id}`, "PATCH", values)
+        : request<void>("/notices", "POST", values),
+    onSuccess: () => refreshNotices(queryClient),
+  })
+}
+
+const refreshNotices = (queryClient: QueryClient) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: noticesQuery.queryKey }),
+    queryClient.invalidateQueries({ queryKey: homeQuery.queryKey }),
+  ])
+
+export function useRemoveNotice(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<void>(`/notices/${id}`, "DELETE"),
+    // The removed notice itself isn't asked for again.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: noticesQuery.queryKey,
+          exact: true,
+        }),
+        queryClient.invalidateQueries({ queryKey: homeQuery.queryKey }),
+      ]),
+  })
+}
+
+/** Changes what is loaded already, because nothing else is different. */
+export function useReadNotice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => request<void>(`/notices/${id}/read`, "POST"),
+    onSuccess: async (_, id) => {
+      // An answer from before it was read must not arrive after this.
+      await Promise.allSettled(
+        [homeQuery, noticesQuery].map(
+          ({ queryKey }) =>
+            queryClient.getQueryCache().find({ queryKey, exact: true })?.promise
+        )
+      )
+      const read = <T extends NoticeSummary>(notice: T): T =>
+        notice.id === id ? { ...notice, isNew: false } : notice
+      queryClient.setQueryData(
+        noticeQuery(id).queryKey,
+        (notice) => notice && read(notice)
+      )
+      queryClient.setQueryData(noticesQuery.queryKey, (notices) =>
+        notices?.map(read)
+      )
+      queryClient.setQueryData(
+        homeQuery.queryKey,
+        (home) => home && { ...home, notices: home.notices.map(read) }
+      )
+    },
   })
 }
 

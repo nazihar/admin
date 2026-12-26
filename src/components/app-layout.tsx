@@ -114,8 +114,8 @@ function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
   const { setOpenMobile } = useSidebar()
   const shown = inSettings.some((to) => isWithin(pathname, to))
     ? "/settings"
-    : // Opened from the home page by people who don't look after others.
-      pathname === "/away"
+    : // Opened from the home page, and not in the menu.
+      ["/away", "/notices"].some((to) => isWithin(pathname, to))
       ? "/"
       : pathname
   // A page that is not in the menu belongs to the link its address starts with.

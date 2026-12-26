@@ -21,6 +21,7 @@ import {
   jobHistory,
   leaveEntries,
   letters,
+  noticeReads,
   officialIds,
   personalContacts,
   personalDetails,
@@ -124,6 +125,7 @@ export async function deleteRecord(context: Context): Promise<void> {
       .where(eq(users.employeeId, id))
     await tx.delete(emails).where(inArray(emails.userId, logins))
     await tx.delete(signInTries).where(inArray(signInTries.userId, logins))
+    await tx.delete(noticeReads).where(inArray(noticeReads.userId, logins))
     await tx.delete(users).where(eq(users.employeeId, id))
     await tx.delete(employees).where(eq(employees.id, id))
     await log(tx, context.actor, id, "employee.deleted", { field: code })

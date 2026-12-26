@@ -4,6 +4,7 @@ import { BellIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
 import { Link, useNavigate } from "react-router"
 
 import { EmptyState } from "@/components/empty-state"
+import { NoticeItem } from "@/components/notice-item"
 import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem, RequestItem } from "@/components/request-item"
@@ -71,8 +72,8 @@ function isRecent(moment: string | null) {
 }
 
 /**
- * What waits for this person, tasks that are due, and recent answers to their
- * own requests. HR also hears about contacts and photos that people changed,
+ * New notices, what waits for this person, tasks that are due, and recent
+ * answers to their own requests. HR also hears about contacts and photos that people changed,
  * and admins about exports and people who showed many ID numbers.
  */
 function Notifications() {
@@ -80,6 +81,7 @@ function Notifications() {
   const { data: lists } = useQuery(requestsQuery)
   const { data: home } = useQuery(homeQuery)
   const { data: tasks } = useQuery(waitingTasksQuery)
+  const notices = (home?.notices ?? []).filter(({ isNew }) => isNew)
   const exports = home?.exports ?? []
   const manyReveals = home?.manyReveals ?? []
   const ownChanges = home?.ownChanges ?? []
@@ -95,7 +97,7 @@ function Notifications() {
   )
   const today = officeToday()
   const dueTasks = (tasks ?? []).filter(({ dueOn }) => dueOn <= today)
-  const needed = waiting.length + dueTasks.length
+  const needed = notices.length + waiting.length + dueTasks.length
   const count =
     needed +
     answered.length +
@@ -137,6 +139,9 @@ function Notifications() {
             className="max-h-80 gap-2 overflow-y-auto"
             onClick={() => setOpen(false)}
           >
+            {notices.map((notice) => (
+              <NoticeItem key={notice.id} notice={notice} />
+            ))}
             {manyReveals.map(({ person, count, at }) => (
               <PersonItem
                 key={person.code ?? person.name}

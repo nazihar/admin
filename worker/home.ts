@@ -37,6 +37,7 @@ import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { findAway } from "./leave-calendar"
+import { shownNotices } from "./notices"
 import { getUsage, isOverdue } from "./usage"
 import { busiestHour, manyReveals } from "./reveals"
 import { userName } from "./user-name"
@@ -81,6 +82,7 @@ export async function getHome(
 
   const mine = people.find(({ id }) => id === actor.employeeId)
   const home: Home = {
+    notices: await shownNotices({ db, actor, today }),
     upcoming,
     awayToday: (await findAway(db, actor, today, today, today)).filter(
       ({ isWaiting }) => !isWaiting

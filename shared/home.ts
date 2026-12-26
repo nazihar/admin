@@ -1,6 +1,7 @@
 import type { UserName } from "./users"
 import type { PersonLink } from "./employees"
 import type { LimitName } from "./limits"
+import type { NoticeSummary } from "./notices"
 import type { Away } from "./leave-calendar"
 import type { EmploymentStatus } from "./employment"
 
@@ -30,6 +31,8 @@ export const ownParts = [
 export type OwnPart = (typeof ownParts)[number]
 
 export type Home = {
+  /** What HR tells everyone, until its last day. Newest first. */
+  notices: NoticeSummary[]
   /** Soonest first. An end date that has passed stays until HR acts on it. */
   upcoming: UpcomingDate[]
   /** People in the team who are on leave today. For HR, everyone. */
