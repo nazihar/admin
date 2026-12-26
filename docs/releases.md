@@ -16,7 +16,7 @@ Run the same workflow with **undo** on. The previous version of the app comes ba
 
 ## The live address
 
-People open `admin.naziharitsolution.com`. Its DNS stays at GoDaddy, and Cloudflare accepts such an address only for a Pages project, not for a Worker. So the Pages project in [address/](../address) serves the screens and passes `/api` and the attendance device's calls (`/d` and `/iclock`) on to the Worker, which can't be reached in any other way. Opening screens is free without a limit, and only the calls that are passed on count toward the 100,000 requests a day.
+People open `admin.naziharitsolution.com`. Its DNS stays at GoDaddy, and Cloudflare accepts such an address only for a Pages project, not for a Worker. So the Pages project in [address/](../address) serves the screens and passes `/api` on to the Worker, which can't be reached in any other way. Opening screens is free without a limit, and only `/api` counts toward the 100,000 requests a day.
 
 ## Rules for database changes
 

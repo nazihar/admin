@@ -36,4 +36,6 @@ Read on 26 December 2026, for Cloudflare's free plan:
 | Rows written by Durable Objects       | 100,000       | About 2,000 for 200 people with 4 punches each      |
 | Neon's running time (100 hours/month) |               | At most 4 hours a month more, from six copies a day |
 
+Over a limit, or after an error in the server, the device gets an error (429 or 500) and never an "OK", so it keeps its punches and sends them later.
+
 The nightly reading of "Requests to the site" includes the device, so admins are warned at 70%.

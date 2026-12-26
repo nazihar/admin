@@ -2,7 +2,7 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   // The live site's own address. The company's DNS is not at Cloudflare, where
   // only a Pages project can have such an address. It serves the screens and
-  // passes /api and the attendance device's calls on to the Worker. See docs/releases.md.
+  // passes /api on to the Worker. See docs/releases.md.
   "name": "naziharitsolution-admin",
   // A copy of dist/client, which scripts/address.sh adds.
   "pages_build_output_dir": "./site",
