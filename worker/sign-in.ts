@@ -23,12 +23,12 @@ type Context = { db: Database; auth: AuthService; today: string }
 
 const hour = 60 * 60
 /**
- * How long a sign-in lasts, in seconds. Admins have the stricter login, and HR
- * can open everyone's record.
+ * How long a sign-in lasts, in seconds. It is shorter for HR and admins, who can
+ * open more than their own record.
  */
 const longestSession = {
-  admin: 12 * hour,
-  hr: 7 * 24 * hour,
+  admin: 24 * hour,
+  hr: 24 * hour,
   everyone: 30 * 24 * hour,
 }
 
