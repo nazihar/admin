@@ -1,12 +1,5 @@
 import type { ReactNode } from "react"
-import {
-  BrowserRouter,
-  Navigate,
-  Outlet,
-  Route,
-  Routes,
-  useLocation,
-} from "react-router"
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router"
 
 import { AppLayout } from "@/components/app-layout"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -83,19 +76,13 @@ import { UsersPage } from "@/pages/users"
 import { UsualTaskPage } from "@/pages/usual-task"
 import { UsualTasksPage } from "@/pages/usual-tasks"
 
-/**
- * A page, with room for the drawers and dialogs that open over it. Each
- * address starts a new one, also while the last one is still closing.
- */
-function Page({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation()
-  return (
-    <>
-      {children}
-      <Outlet key={pathname} />
-    </>
-  )
-}
+/** A page or drawer, with room for what opens over it. */
+const Page = ({ children }: { children: ReactNode }) => (
+  <>
+    {children}
+    <Outlet />
+  </>
+)
 
 export function App() {
   return (
@@ -113,8 +100,9 @@ export function App() {
                 </Page>
               }
             >
-              <Route path="tasks/:id" element={<TaskPage />} />
-              <Route path="tasks/:id/edit" element={<EditTaskPage />} />
+              <Route path="tasks/:id" element={<TaskPage />}>
+                <Route path="edit" element={<EditTaskPage />} />
+              </Route>
             </Route>
             <Route
               path="/employees"
@@ -221,8 +209,9 @@ export function App() {
             >
               <Route path="date" element={<MoveChecklistPage />} />
               <Route path="tasks/new" element={<NewTaskPage />} />
-              <Route path="tasks/:taskId" element={<TaskPage />} />
-              <Route path="tasks/:taskId/edit" element={<EditTaskPage />} />
+              <Route path="tasks/:taskId" element={<TaskPage />}>
+                <Route path="edit" element={<EditTaskPage />} />
+              </Route>
             </Route>
             <Route
               path="/equipment"
@@ -297,9 +286,10 @@ export function App() {
                 <Route path="device" element={<DevicePage />} />
                 <Route path="device/replace" element={<ReplaceDevicePage />} />
                 <Route path="shifts/new" element={<NewShiftPage />} />
-                <Route path="shifts/:id" element={<ShiftPage />} />
-                <Route path="shifts/:id/edit" element={<EditShiftPage />} />
-                <Route path="shifts/:id/times" element={<ShiftTimesPage />} />
+                <Route path="shifts/:id" element={<ShiftPage />}>
+                  <Route path="edit" element={<EditShiftPage />} />
+                  <Route path="times" element={<ShiftTimesPage />} />
+                </Route>
               </Route>
               <Route
                 path="/settings/checklists"

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { CheckIcon } from "lucide-react"
-import { Link } from "react-router"
+import { Link, Outlet } from "react-router"
 
 import { Modal, useLeave } from "@/components/modal"
 import { useTaskAddress } from "@/hooks/use-task-address"
@@ -39,7 +39,7 @@ export function TaskPage() {
   const { data: task, error, refetch } = useQuery(taskQuery(id))
 
   return (
-    <Modal title={task?.title ?? "Task"} parent={parent}>
+    <Modal title={task?.title ?? "Task"} parent={parent} isDetails>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : task ? (
@@ -49,6 +49,7 @@ export function TaskPage() {
           <DetailsSkeleton />
         </Loading>
       )}
+      <Outlet />
     </Modal>
   )
 }

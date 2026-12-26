@@ -52,7 +52,7 @@ export function UserPage() {
   const user = users?.find((entry) => entry.id === id)
 
   return (
-    <Modal title={user?.name ?? "User"} parent="/users">
+    <Modal title={user?.name ?? "User"} parent="/users" isDetails>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : user ? (

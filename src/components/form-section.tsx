@@ -23,9 +23,7 @@ export function FormSection({
         className="not-first-of-type:border-t not-first-of-type:pt-4 only-of-type:*:data-[slot=field-legend]:hidden"
       >
         <FieldLegend className="float-left w-full">{title}</FieldLegend>
-        <FieldGroup className="grid gap-4 sm:grid-cols-2">
-          {children}
-        </FieldGroup>
+        <FieldGroup className="gap-4">{children}</FieldGroup>
       </FieldSet>
     )
   }

@@ -2,6 +2,8 @@ import type { ReactNode } from "react"
 import { Link } from "react-router"
 
 import { useModal } from "@/components/modal"
+import { DialogFooter } from "@/components/ui/dialog"
+import { DrawerFooter } from "@/components/ui/drawer"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Refused } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -27,7 +29,11 @@ function words(error: Error): string {
     : "Not saved. You may not have access to this anymore."
 }
 
-/** The buttons at the end of a form. They stay in sight in a drawer or dialog. */
+/**
+ * The buttons at the end of a form, laid out as shadcn/ui does it: next to
+ * each other on a page and in a dialog, and under each other in a drawer,
+ * where they stay in sight.
+ */
 export function FormButtons({
   problem,
   cancelTo,
@@ -38,41 +44,60 @@ export function FormButtons({
   children: ReactNode
 }) {
   const modal = useModal()
+  const alert = (
+    <p role="alert" className="text-sm text-destructive empty:hidden">
+      {problem}
+    </p>
+  )
+  const cancel =
+    cancelTo &&
+    (modal ? (
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => modal.leave(cancelTo)}
+      >
+        Cancel
+      </Button>
+    ) : (
+      <Link
+        to={cancelTo}
+        className={cn(buttonVariants({ variant: "outline" }))}
+      >
+        Cancel
+      </Link>
+    ))
 
+  if (modal?.kind === "drawer") {
+    return (
+      <DrawerFooter className="sticky -bottom-4 z-10 -mx-4 -mb-4 bg-popover pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-linear-to-t before:from-popover">
+        {alert}
+        {children}
+        {cancel}
+      </DrawerFooter>
+    )
+  }
+  if (modal) {
+    return (
+      <>
+        {alert}
+        <DialogFooter>
+          {cancel}
+          {children}
+        </DialogFooter>
+      </>
+    )
+  }
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center justify-end gap-2",
-        modal &&
-          "sticky -bottom-4 z-10 -mx-4 mt-auto -mb-4 border-t bg-popover p-4"
-      )}
-    >
-      <p role="alert" className="text-sm text-destructive">
-        {problem}
-      </p>
-      {cancelTo &&
-        (modal ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => modal.leave(cancelTo)}
-          >
-            Cancel
-          </Button>
-        ) : (
-          <Link
-            to={cancelTo}
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Cancel
-          </Link>
-        ))}
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {alert}
+      {cancel}
       {children}
     </div>
   )
 }
 
-/** The end of every form: what went wrong, then the buttons on the right. */
+/** The end of every form: what went wrong, then the buttons. */
 export function FormFooter({
   label,
   error,
