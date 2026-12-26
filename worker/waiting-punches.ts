@@ -7,7 +7,7 @@ export type WaitingPunches = { id: number; punches: string }
 
 export type PunchInbox = {
   waiting: () => WaitingPunches[] | Promise<WaitingPunches[]>
-  forget: (ids: number[]) => void | Promise<void>
+  forget: (lastId: number) => void | Promise<void>
 }
 
 /**
@@ -26,7 +26,7 @@ export async function moveWaiting(
       db,
       parts.flatMap(({ punches }) => JSON.parse(punches) as Punch[])
     )
-    await inbox.forget(parts.map(({ id }) => id))
+    await inbox.forget(parts[parts.length - 1].id)
   }
   return (await inbox.waiting()).length === 0
 }

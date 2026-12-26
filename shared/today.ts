@@ -6,3 +6,11 @@ export function officeToday(now = new Date()): string {
     now
   )
 }
+
+/** The office's date and time, such as "2026-01-04 08:59:12". */
+export const officeTime = (moment: Date) =>
+  new Intl.DateTimeFormat("sv-SE", {
+    timeZone: officeTimeZone,
+    dateStyle: "short",
+    timeStyle: "medium",
+  }).format(moment)

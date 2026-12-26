@@ -867,7 +867,8 @@ export const deviceQuery = queryOptions({
 export function useReplaceDeviceAddress() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => request<void>("/attendance-device/address", "POST"),
+    mutationFn: (oldKey: string | null) =>
+      request<void>("/attendance-device/address", "POST", { oldKey }),
     onSuccess: () => queryClient.invalidateQueries(deviceQuery),
   })
 }

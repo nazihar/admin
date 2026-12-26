@@ -5,7 +5,7 @@ export type AttendanceDevice = {
   seenAt: string
   /** When it last sent punches. */
   punchedAt: string | null
-  /** When it last sent a punch with an unreadable time or one still to come. */
+  /** When it last sent a time that was unreadable or still to come. */
   problemAt: string | null
 }
 

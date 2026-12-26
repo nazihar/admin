@@ -39,6 +39,10 @@ it("reads the address, also with extra slashes or without the secret", async () 
     key: "",
     kind: "other",
   })
+
+  const wrong = ask("/d/12/iclock/cdata?SN=A1&table=ATTLOG", "not read")
+  await wrong.answer
+  expect(wrong.receive.mock.calls[0][0]).toMatchObject({ key: "12", body: "" })
 })
 
 it("passes punches on, and never what is personal", async () => {

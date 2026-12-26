@@ -55,7 +55,7 @@ function FirstAddress() {
         that only it knows.
       </p>
       <FormButtons problem={error && notMade} cancelTo={settingsPath}>
-        <Button disabled={isPending} onClick={() => mutate()}>
+        <Button disabled={isPending} onClick={() => mutate(null)}>
           Make the address
         </Button>
       </FormButtons>
@@ -89,8 +89,8 @@ function Connection({
             </Fact>
             {device.problemAt && (
               <Fact label="Check the device's date and time">
-                Some punches were left out on {formatMoment(device.problemAt)},
-                because their time was unreadable or in the future.
+                It sent punches with an unreadable time, or one still to come,
+                on {formatMoment(device.problemAt)}.
               </Fact>
             )}
           </dl>
@@ -158,6 +158,7 @@ export function ReplaceDevicePage() {
 
 function ReplaceQuestion() {
   const leave = useLeave()
+  const { data } = useQuery(deviceQuery)
   const { mutate, error, isPending } = useReplaceDeviceAddress()
   return (
     <>
@@ -168,9 +169,9 @@ function ReplaceQuestion() {
       <FormButtons problem={error && notMade} cancelTo={drawerPath}>
         <Button
           variant="destructive"
-          disabled={isPending}
+          disabled={isPending || !data}
           onClick={() =>
-            mutate(undefined, { onSuccess: () => leave(drawerPath) })
+            mutate(data?.key ?? null, { onSuccess: () => leave(drawerPath) })
           }
         >
           Replace address

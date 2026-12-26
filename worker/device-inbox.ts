@@ -5,7 +5,7 @@ import type {
   DeviceConnection,
 } from "../shared/attendance-device"
 import { readPunches } from "../shared/punch-file"
-import { officeToday } from "../shared/today"
+import { officeTime, officeToday } from "../shared/today"
 import type { OpenDatabase } from "./database"
 import {
   deviceSettings,
@@ -85,6 +85,9 @@ export abstract class DeviceInbox extends DurableObject<Env> {
     if (call.kind === "other") return { status: 200, text: "OK" }
 
     const { punches, unreadable } = readPunches(call.body, officeToday(now))
+    // Kept as the device wrote it, but HR should look at the device's clock.
+    const latest = officeTime(new Date(now.getTime() + 5 * minute))
+    const hasProblem = unreadable > 0 || punches.some(([, at]) => at > latest)
     if (punches.length > 0) {
       this.sql.exec(
         "insert into waiting (punches) values (?)",
@@ -101,7 +104,7 @@ export abstract class DeviceInbox extends DurableObject<Env> {
         stamp = coalesce(?, stamp)
       where serial = ?`,
       punches.length > 0 ? now.toISOString() : null,
-      unreadable > 0 ? now.toISOString() : null,
+      hasProblem ? now.toISOString() : null,
       call.stamp,
       serial
     )
@@ -141,21 +144,26 @@ export abstract class DeviceInbox extends DurableObject<Env> {
     }
   }
 
-  /** The old address stops working at once. */
-  replaceKey(): void {
+  /**
+   * The old address stops working at once. Does nothing if someone else was
+   * first, so that a page from before can't cut off a connected device.
+   */
+  replaceKey(old: string | null): boolean {
+    if (this.read("key") !== old) return false
     // Digits only, because the device may have nothing but number keys.
     const digits = crypto.getRandomValues(new Uint32Array(12))
     this.write("key", Array.from(digits, (digit) => digit % 10).join(""))
     this.sql.exec("delete from devices")
     this.sql.exec("delete from settings where name = 'refusedAt'")
+    return true
   }
 
-  /** The oldest first, and not more than a request can handle. */
+  /** The oldest first, and not more than a request can handle at once. */
   waiting(): WaitingPunches[] {
     const parts: WaitingPunches[] = []
     let length = 0
     for (const part of this.sql.exec<WaitingPunches>(
-      "select id, punches from waiting order by id limit 50"
+      "select id, punches from waiting order by id limit 500"
     )) {
       parts.push(part)
       length += part.punches.length
@@ -165,8 +173,14 @@ export abstract class DeviceInbox extends DurableObject<Env> {
     return parts
   }
 
-  forget(ids: number[]): void {
-    for (const id of ids) this.sql.exec("delete from waiting where id = ?", id)
+  /** Everything up to this one was copied. */
+  forget(lastId: number): void {
+    this.sql.exec("delete from waiting where id <= ?", lastId)
+  }
+
+  /** The next time the device asks for its settings, it starts from the first. */
+  sendAgain(): void {
+    this.sql.exec("update devices set stamp = null")
   }
 
   /** Copies what waits when nobody opened a page that did. */

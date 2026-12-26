@@ -22,7 +22,8 @@ Only one site can have the device. Use the test site first, then make an address
 - Punches wait in a small store at Cloudflare (`worker/device-inbox.ts`, a Durable Object). They are copied to the database when someone opens a page that shows punches, and otherwise about four hours after the first one arrived. They are forgotten only after they were saved.
 - The device gets its "OK" only after its punches are stored. Without it, it keeps them and sends them again.
 - The tool asks for punches only. If the device sends names, faces or fingerprints anyway, they are never read or saved.
-- Punches from before attendance is counted are left out, and so are times in the future.
+- Punches from before attendance is counted are left out, and so are days that haven't come yet. A time later today is kept, and the tool asks HR to check the device's clock.
+- After the start of attendance moves to an earlier day, the tool asks the device for everything again the next time it starts. If older days stay empty, import the device's file.
 
 ## Free limits
 

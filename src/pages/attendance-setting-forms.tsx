@@ -381,7 +381,7 @@ function OfficeForm({ shifts, usualShiftId, startsOn }: AttendanceSettings) {
         <FormField
           id="startsOn"
           label="Attendance is counted from"
-          help="Nobody is marked absent before this day."
+          help="Nobody is marked absent before this day. After choosing an earlier one, restart the attendance device, so it sends its older punches."
           problem={fieldProblem(error, "startsOn", "Enter a date.")}
         >
           <Input

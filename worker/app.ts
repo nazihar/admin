@@ -343,13 +343,13 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   })
 
   /**
-   * Before a page that shows punches. The database is awake for it anyway. If
+   * Before a page that shows or uses punches. The database is awake for it anyway. If
    * it fails, the page shows what is there, and the punches keep waiting.
    */
   const bringPunches = async (c: AppContext) => {
     try {
       const inbox = deviceInbox(c.env)
-      if (inbox) await moveWaiting(inbox, c.var.db, 1)
+      if (inbox) await moveWaiting(inbox, c.var.db, 5)
     } catch (error) {
       console.error("Punches could not be copied", {
         name: (error as Error).name,
@@ -484,6 +484,8 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   )
 
   app.put("/employees/:code/attendance-setup", async (c) => {
+    // Those that wait belong to whoever has the number until now.
+    await bringPunches(c)
     await saveAttendanceSetup(editing(c), await input(c))
     return c.body(null, 204)
   })
@@ -619,6 +621,8 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.patch("/attendance-settings", async (c) => {
     await changeAttendanceSettings(c.var.db, c.var.actor, await input(c))
+    // An earlier start needs the punches that were left out before.
+    await deviceInbox(c.env)?.sendAgain()
     return c.body(null, 204)
   })
 
@@ -636,7 +640,8 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   )
 
   app.post("/attendance-device/address", async (c) => {
-    await replaceDeviceAddress(c.var.db, c.var.actor, deviceInbox(c.env))
+    const { db, actor } = c.var
+    await replaceDeviceAddress(db, actor, deviceInbox(c.env), await input(c))
     return c.body(null, 204)
   })
 
@@ -808,11 +813,11 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.json({ id }, 201)
   })
 
-  app.get("/requests/:id", async (c) =>
-    c.json(
-      await getRequest(c.var.db, c.var.actor, c.req.param("id"), c.var.today)
-    )
-  )
+  app.get("/requests/:id", async (c) => {
+    await bringPunches(c)
+    const { db, actor, today } = c.var
+    return c.json(await getRequest(db, actor, c.req.param("id"), today))
+  })
 
   app.post("/requests/:id/decision", async (c) => {
     const id = parseInput(z.uuid(), c.req.param("id"))

@@ -1,9 +1,12 @@
+import { z } from "zod"
+
 import { activityLog } from "../db/schema"
 import type { DeviceConnection } from "../shared/attendance-device"
 import { requireHrOrAdmin, type Actor } from "./actor"
 import type { Bindings } from "./app"
 import type { Database } from "./database"
 import type { DeviceAnswer, DeviceCall } from "./device-calls"
+import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 import type { PunchInbox } from "./waiting-punches"
 
@@ -11,7 +14,8 @@ import type { PunchInbox } from "./waiting-punches"
 type Inbox = PunchInbox & {
   receive: (call: DeviceCall) => Promise<DeviceAnswer>
   connection: () => Promise<DeviceConnection>
-  replaceKey: () => Promise<void>
+  replaceKey: (old: string | null) => Promise<boolean>
+  sendAgain: () => Promise<void>
 }
 
 export type Inboxes = {
@@ -32,18 +36,25 @@ export async function getDeviceConnection(
   return inbox.connection()
 }
 
+const replacement = z.strictObject({
+  /** The address that this person saw. Empty if there was none. */
+  oldKey: z.string().nullable(),
+})
+
 /** Makes the address for the device, or another one instead of it. */
 export async function replaceDeviceAddress(
   db: Database,
   actor: Actor,
-  inbox: Inbox | null
+  inbox: Inbox | null,
+  input: unknown
 ): Promise<void> {
   requireHrOrAdmin(actor)
   if (!inbox) throw new Refusal("not_found")
+  const { oldKey } = parseInput(replacement, input)
+  if (!(await inbox.replaceKey(oldKey))) return
   await db.insert(activityLog).values({
     actorId: actor.userId,
     action: "device.address_changed",
     details: {},
   })
-  await inbox.replaceKey()
 }

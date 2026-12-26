@@ -21,6 +21,20 @@ const known = ["cdata", "getrequest", "devicecmd", "ping", "registry", "fdata"]
 
 const address = /^(?:\/d\/([^/]*))?\/iclock\/([a-z]+)(?:\.aspx)?\/?$/
 
+/** Reads no more than a device would send, whatever the caller claims. */
+async function readBody(request: Request): Promise<string | null> {
+  if (!request.body) return ""
+  const decoder = new TextDecoder()
+  let text = ""
+  let size = 0
+  for await (const part of request.body as AsyncIterable<Uint8Array>) {
+    size += part.length
+    if (size > mostBytes) return null
+    text += decoder.decode(part, { stream: true })
+  }
+  return text + decoder.decode()
+}
+
 /** Calls of an attendance device don't start with /api and have no sign-in. */
 export const isDeviceCall = (request: Request) =>
   /^\/+(d|iclock)\//.test(new URL(request.url).pathname)
@@ -55,12 +69,11 @@ export async function answerDevice(
   const isPost = request.method === "POST"
   const table = url.searchParams.get("table")?.toUpperCase()
   const isPunches = isPost && action === "cdata" && table === "ATTLOG"
-  if (Number(request.headers.get("Content-Length")) > mostBytes) {
-    return answer("Too large", 413)
-  }
-  // Names, faces and fingerprints are never read, let alone saved.
-  const body = isPunches ? await request.text() : ""
-  if (body.length > mostBytes) return answer("Too large", 413)
+  // Names, faces and fingerprints are never read, let alone saved. Nor is
+  // anything from someone who can't have the right address.
+  const canRead = isPunches && /^\d{12}$/.test(key)
+  const body = canRead ? await readBody(request) : ""
+  if (body === null) return answer("Too large", 413)
 
   const stamp = url.searchParams.get("Stamp")
   const { status, text } = await inbox.receive({

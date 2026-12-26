@@ -26,8 +26,8 @@ function inboxOf(...lists: Punch[][]) {
   }))
   return {
     waiting: () => parts.slice(0, 1),
-    forget: (ids: number[]) => {
-      parts = parts.filter(({ id }) => !ids.includes(id))
+    forget: (lastId: number) => {
+      parts = parts.filter(({ id }) => id > lastId)
     },
     count: () => parts.length,
   }

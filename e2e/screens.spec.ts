@@ -1098,7 +1098,9 @@ test("the attendance device sends punches by itself", async ({
   await expect(now.getByText("Connected", { exact: true })).toBeVisible()
   await expect(page.getByText("Device SAMPLE1")).toBeVisible()
   await expect(page.getByText(/called with a wrong address/)).toBeVisible()
-  await expect(page.getByText(/Some punches were left out/)).toBeVisible()
+  await expect(
+    page.getByText(/It sent punches with an unreadable time/)
+  ).toBeVisible()
   await page.setViewportSize({ width: 360, height: 740 })
   await expectNoSidewaysScroll(page)
 
@@ -1109,9 +1111,17 @@ test("the attendance device sends punches by itself", async ({
 
   await page.goto("/settings/attendance/device/replace")
   await page.getByRole("button", { name: "Replace address" }).click()
+  await expect(page).toHaveURL("/settings/attendance/device")
   await expect(shown).toBeVisible()
   await expect(shown).not.toHaveText(address)
   expect((await attlog(path)).status()).toBe(403)
+
+  // A page from before the address was made can't replace it.
+  const current = await shown.textContent()
+  const late = { data: { oldKey: null } }
+  await request.post("/api/attendance-device/address", late)
+  await page.reload()
+  await expect(shown).toHaveText(current!)
 })
 
 test("importing punches and matching a number", async ({ page }, testInfo) => {
