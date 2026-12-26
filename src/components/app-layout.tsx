@@ -126,10 +126,21 @@ function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
     .at(0)
 
   return (
-    <Sidebar>
-      <SidebarHeader className="flex-row items-center px-4 py-3 text-sm font-medium">
-        <LogoMark className="h-6 shrink-0" />
-        {appName}
+    <Sidebar variant="floating" collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              render={<Link to="/" onClick={() => setOpenMobile(false)} />}
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center">
+                <LogoMark className="h-6 w-auto!" />
+              </span>
+              <span className="font-medium">{appName}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         {groups.map(({ label, links }) => (
@@ -141,6 +152,7 @@ function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
                   <SidebarMenuItem key={to}>
                     <SidebarMenuButton
                       isActive={to === openLink}
+                      tooltip={label}
                       render={
                         <Link to={to} onClick={() => setOpenMobile(false)} />
                       }
@@ -159,6 +171,10 @@ function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
   )
 }
 
+/** The sidebar itself saves this, but leaves it to the page to read it. */
+const wasMinimized = () =>
+  document.cookie.split("; ").includes("sidebar_state=false")
+
 export function AppLayout() {
   const { pathname, search } = useLocation()
   const { data: me, error, refetch } = useQuery(meQuery)
@@ -171,7 +187,7 @@ export function AppLayout() {
   if (!me) return null
 
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={!wasMinimized()}>
       <AppMenu groups={menuFor(me)} />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3 print:hidden">

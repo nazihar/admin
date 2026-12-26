@@ -1778,7 +1778,7 @@ test("the menu keeps one's own things apart from others'", async ({
     if (testInfo.project.name === "phone") {
       await page.getByRole("button", { name: "Toggle Sidebar" }).click()
     }
-    const menu = page.locator('[data-sidebar="sidebar"]')
+    const menu = page.locator('[data-sidebar="content"]').first()
     await expect(menu.getByRole("link")).toHaveText([...links])
     await expect(menu.locator('[data-sidebar="group-label"]')).toHaveText(
       heading ? [heading] : []
@@ -1811,4 +1811,28 @@ test("managers see their own team's leave", async ({ page, baseURL }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Who is away"
   )
+})
+
+test("the minimized sidebar shows icons, also after reloading", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone opens it as a sheet")
+  await page.goto("/requests")
+  const menu = page.locator('[data-slot="sidebar-container"]').first()
+  const link = menu.getByRole("link", { name: "Approvals" })
+  const width = async () => (await menu.boundingBox())!.width
+  expect(await width()).toBeGreaterThan(200)
+
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click()
+  await expect.poll(width).toBeLessThan(80)
+  await page.reload()
+  await expect(link).toBeVisible()
+  expect(await width()).toBeLessThan(80)
+
+  await link.hover()
+  await expect(
+    page.locator('[data-slot="tooltip-content"]', { hasText: "Approvals" })
+  ).toBeVisible()
+  await link.click()
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Approvals")
 })
