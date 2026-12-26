@@ -4,6 +4,7 @@ import { CheckIcon, XIcon } from "lucide-react"
 import { Link, useParams, Navigate } from "react-router"
 
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
+import { ApproveDialog } from "@/components/approve-dialog"
 import { Modal } from "@/components/modal"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -86,7 +87,8 @@ export function ApprovalPage() {
 
 function RequestCard({ request }: { request: RequestDetails }) {
   const { employee } = request
-  const { mutate, error, isPending } = useAnswerRequest(request.id)
+  const { mutate, error, isPending, reset } = useAnswerRequest(request.id)
+  const [isApproving, setIsApproving] = useState(false)
   const [isRefusing, setIsRefusing] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
   const [isShortening, setIsShortening] = useState(false)
@@ -115,14 +117,10 @@ function RequestCard({ request }: { request: RequestDetails }) {
 
       {(request.canDecide || canCancel) && (
         <CardFooter className="flex-wrap justify-end gap-2">
-          <p role="alert" className="text-sm text-destructive">
-            {answerProblem(error)}
-          </p>
           {request.canDecide ? (
             <>
               <Button
                 className={buttonTones[statuses.refused.tone]}
-                disabled={isPending}
                 onClick={() => setIsRefusing(true)}
               >
                 <XIcon />
@@ -130,14 +128,10 @@ function RequestCard({ request }: { request: RequestDetails }) {
               </Button>
               <Button
                 className={buttonTones[statuses.approved.tone]}
-                disabled={isPending}
-                onClick={() =>
-                  mutate({
-                    type: "decide",
-                    approve: true,
-                    evenIfRecordChanged: isRecordChanged(request),
-                  })
-                }
+                onClick={() => {
+                  reset()
+                  setIsApproving(true)
+                }}
               >
                 <CheckIcon />
                 Approve
@@ -171,6 +165,24 @@ function RequestCard({ request }: { request: RequestDetails }) {
           </DialogContent>
         </Dialog>
       )}
+
+      <ApproveDialog
+        requests={[request]}
+        isOpen={isApproving}
+        onOpenChange={setIsApproving}
+        onApprove={() =>
+          mutate(
+            {
+              type: "decide",
+              approve: true,
+              evenIfRecordChanged: isRecordChanged(request),
+            },
+            { onSuccess: () => setIsApproving(false) }
+          )
+        }
+        isPending={isPending}
+        error={error}
+      />
 
       <RefuseDialog
         request={request}

@@ -7,15 +7,14 @@ import { PersonName } from "@/components/person"
 import { PageHeader } from "@/components/page-header"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
-import { StepButtons } from "@/components/step-buttons"
+import { MonthPicker } from "@/components/date-pickers"
 import { Button } from "@/components/ui/button"
 import { attendanceReportQuery } from "@/lib/api"
 import { reportSheets, workedMinutes } from "@/lib/attendance-file"
 import { formatMinutes } from "@/lib/attendance-words"
 import { download, makeExcel } from "@/lib/excel"
-import { formatCount, formatDate, formatDays } from "@/lib/format"
+import { formatCount, formatDays } from "@/lib/format"
 import type { AttendanceReportPart } from "../../shared/attendance"
-import { addDays } from "../../shared/leave-days"
 import { officeToday } from "../../shared/today"
 
 type Person = AttendanceReportPart["people"][number]
@@ -57,8 +56,7 @@ const columns: Column<Person>[] = [
 
 /** Everyone's totals of a month, for HR. */
 export function AttendanceReportPage() {
-  const thisMonth = officeToday().slice(0, 7)
-  const [month, setMonth] = useState(thisMonth)
+  const [month, setMonth] = useState(officeToday().slice(0, 7))
   const { data, error, refetch } = useQuery(attendanceReportQuery(month))
   const file = useMutation({
     mutationFn: async (people: Person[]) =>
@@ -67,14 +65,12 @@ export function AttendanceReportPage() {
         `attendance-${month}.xlsx`
       ),
   })
-  const move = (days: number) => () =>
-    setMonth(addDays(`${month}-01`, days).slice(0, 7))
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         parents={[{ to: "/attendance/team", label: "Attendance" }]}
-        page="Monthly report"
+        page="Monthly attendance report"
         actions={
           !error && (
             <Button
@@ -87,12 +83,7 @@ export function AttendanceReportPage() {
           )
         }
       />
-      <StepButtons
-        unit="month"
-        label={formatDate(`${month}-01`).slice(2)}
-        onBack={move(-1)}
-        onForward={month < thisMonth ? move(31) : undefined}
-      />
+      <MonthPicker month={month} onChange={setMonth} />
       {file.error && (
         <p role="alert" className="text-sm text-destructive">
           The file wasn't made. Reload the page, then try again.

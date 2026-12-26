@@ -9,17 +9,9 @@ import { LoadProblem } from "@/components/load-problem"
 import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent } from "@/components/ui/card"
 import { leaveMonthQuery, useIsHr } from "@/lib/api"
+import { toDate, toDay } from "@/lib/calendar-days"
 import { formatDate } from "@/lib/format"
 import { officeToday } from "../../shared/today"
-
-// The calendar works with dates in this computer's own time zone.
-const toDay = (date: string) => new Date(`${date}T00:00:00`)
-const toDate = (day: Date) =>
-  [
-    day.getFullYear(),
-    String(day.getMonth() + 1).padStart(2, "0"),
-    String(day.getDate()).padStart(2, "0"),
-  ].join("-")
 
 const parents = {
   home: () => ({ to: "/", label: "Home" }),

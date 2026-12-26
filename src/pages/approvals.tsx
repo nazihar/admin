@@ -6,7 +6,7 @@ import {
   AnswerBar,
   AnswerButtons,
   ChooseRequest,
-  RefuseFromList,
+  AnswerDialogs,
 } from "@/components/answer-requests"
 import { ResetFilters } from "@/components/empty-state"
 import { DataTable, type Column } from "@/components/data-table"
@@ -170,7 +170,7 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
               }
         }
       />
-      <RefuseFromList answers={answers} />
+      <AnswerDialogs answers={answers} />
     </>
   )
 }
