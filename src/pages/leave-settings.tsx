@@ -3,7 +3,6 @@ import { Trash2Icon } from "lucide-react"
 import { Link } from "react-router"
 
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
-import { CardColumns } from "@/components/card-columns"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
@@ -42,16 +41,14 @@ export function LeaveSettingsPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (
-        <CardColumns>
+        <>
           <LeaveTypes types={data.types} />
-          <div className="flex min-w-0 flex-col gap-4">
-            <WorkingWeek {...data} />
-            <Holidays holidays={data.holidays} />
-            <Balances />
-          </div>
-        </CardColumns>
+          <WorkingWeek {...data} />
+          <Holidays holidays={data.holidays} />
+          <Balances />
+        </>
       ) : (
-        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
+        <Loading>
           <ListSkeleton title="Leave types" rows={5} />
           <DetailsSkeleton title="Working week" rows={2} />
         </Loading>
