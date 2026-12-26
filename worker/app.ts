@@ -364,7 +364,9 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     code: c.req.param("code") ?? "",
   })
 
-  app.get("/me", async (c) => c.json(await getMe(c.var.db, c.var.actor)))
+  app.get("/me", async (c) =>
+    c.json(await getMe(c.var.db, c.var.actor, c.var.today))
+  )
 
   app.get("/home", async (c) =>
     c.json(await getHome(c.var.db, c.var.actor, c.var.today))

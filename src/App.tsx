@@ -45,7 +45,7 @@ import {
   LeaveTypePage,
   WorkingWeekPage,
 } from "@/pages/leave-setting-forms"
-import { LeaveBalancesPage } from "@/pages/leave-balances"
+import { TeamLeavePage } from "@/pages/team-leave"
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
 import { ImportPunchesPage } from "@/pages/import-punches"
@@ -63,6 +63,7 @@ import {
 } from "@/pages/request-correction"
 import { EnterLeavePage, RequestLeavePage } from "@/pages/request-leave"
 import { RequestPage } from "@/pages/request"
+import { ApprovalsPage } from "@/pages/approvals"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsLayout, SettingsPage } from "@/components/settings-layout"
 import { CompanyListsPage } from "@/pages/company-lists"
@@ -166,8 +167,12 @@ export function App() {
             >
               <Route path="new" element={<RequestLeavePage />} />
             </Route>
-            <Route path="/leave/calendar" element={<LeaveCalendarPage />} />
-            <Route path="/leave/balances" element={<LeaveBalancesPage />} />
+            <Route path="/leave/team" element={<TeamLeavePage />} />
+            <Route
+              path="/leave/team/calendar"
+              element={<LeaveCalendarPage parent="leave" />}
+            />
+            <Route path="/away" element={<LeaveCalendarPage parent="home" />} />
             <Route
               path="/attendance"
               element={
@@ -184,11 +189,13 @@ export function App() {
               element={<CorrectTeamPage />}
             />
             <Route
-              path="/attendance/report"
+              path="/attendance/team/report"
               element={<AttendanceReportPage />}
             />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/requests/:id" element={<RequestPage />} />
+            <Route path="/approvals" element={<ApprovalsPage />} />
+            <Route path="/approvals/:id" element={<RequestPage isApproval />} />
             <Route
               path="/checklists"
               element={

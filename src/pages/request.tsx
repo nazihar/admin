@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { CheckIcon, TriangleAlertIcon, XIcon } from "lucide-react"
-import { Link, useParams } from "react-router"
+import { Link, useParams, Navigate } from "react-router"
 
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { PageHeader } from "@/components/page-header"
@@ -57,14 +57,25 @@ import type {
 } from "../../shared/requests"
 import type { SuggestedValue } from "../../shared/suggestions"
 
-export function RequestPage() {
+/** A request, among the person's own ones or among those they answer. */
+export function RequestPage({ isApproval = false }: { isApproval?: boolean }) {
   const { id = "" } = useParams()
   const { data: request, error, refetch } = useQuery(requestQuery(id))
+
+  // Not every link knows whose request it opens.
+  if (request && request.isMine === isApproval) {
+    const place = isApproval ? "/requests" : "/approvals"
+    return <Navigate to={`${place}/${id}`} replace />
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        parents={[{ to: "/requests", label: "Requests" }]}
+        parents={[
+          isApproval
+            ? { to: "/approvals", label: "Approvals" }
+            : { to: "/requests", label: "My requests" },
+        ]}
         page={request ? titleOf(request) : "Request"}
         badge={request && <StatusBadge status={requestStatus(request)} />}
         isLoading={!request && !error}

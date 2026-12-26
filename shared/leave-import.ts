@@ -1,4 +1,4 @@
-/** Everyone who works here, with the days they have left. */
+/** Everyone who works here, or a manager's team, with the days they have left. */
 export type LeaveBalanceSheet = {
   types: { id: string; name: string }[]
   people: {

@@ -126,7 +126,7 @@ async function requestEmail(
       subject: `${name} is waiting for your answer`,
       text: `${name} ${sentWords[kind]}${extra}. Open the request to see the details and answer it.`,
       button: "Open the request",
-      path: `/requests/${requestId}`,
+      path: `/approvals/${requestId}`,
     },
   }
 }

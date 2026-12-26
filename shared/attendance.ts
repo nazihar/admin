@@ -59,8 +59,6 @@ export type AttendanceMonth = {
   totals: AttendanceTotals
   /** HR may correct everyone's days except their own. */
   canCorrect: boolean
-  /** Whether the person looking can also see other people's days. */
-  hasTeam: boolean
 }
 
 export type AttendanceTeam = {

@@ -34,10 +34,20 @@ it("lists everyone who works here, with the types that have a balance", async ()
   expect(people[1].department).toBe("Accounts")
 })
 
-it("is for HR only", async () => {
-  for (const person of [2, 3, 5, 6]) {
+it("shows managers only the people who report to them", async () => {
+  const { people } = await getBalanceSheet(db, await actor(5), today)
+  expect(people.map(({ number }) => number)).toEqual([3, 6])
+})
+
+it("is closed to people without a team", async () => {
+  for (const person of [2, 3, 6]) {
     const other = await actor(person)
     await expect(getBalanceSheet(db, other, today)).rejects.toThrow(Refusal)
+  }
+})
+
+it("lets only HR import", async () => {
+  for (const person of [2, 3, 5, 6]) {
     await expect(send([{ number: 2, left: {} }], true, person)).rejects.toThrow(
       Refusal
     )

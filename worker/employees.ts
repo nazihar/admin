@@ -33,7 +33,7 @@ import {
 import { requireHr, requireHrOrAdmin, type Actor } from "./actor"
 import { getAttendanceSetup } from "./attendance-settings"
 import { getBackground, getConsents, getHrNotes } from "./background"
-import { currentJobs, currentStatuses } from "./current"
+import { currentJobs, currentStatuses, managesSomeone } from "./current"
 import { getCustomAnswers } from "./custom-fields"
 import type { Database } from "./database"
 import { hasNoHistory } from "./delete-record"
@@ -49,7 +49,11 @@ import { giveNewEmployeesLogins } from "./users"
 /** Opening these on someone else's record is written to the activity log. */
 const loggedSections = ["personalContact", "personal", "background"] as const
 
-export async function getMe(db: Database, actor: Actor): Promise<Me> {
+export async function getMe(
+  db: Database,
+  actor: Actor,
+  today: string
+): Promise<Me> {
   const [row] = await db
     .select({
       email: users.email,
@@ -62,6 +66,7 @@ export async function getMe(db: Database, actor: Actor): Promise<Me> {
   return {
     email: row.email,
     roles: actor.roles,
+    isManager: await managesSomeone(db, actor.employeeId, today),
     employee:
       row.code !== null && row.fullName !== null
         ? { code: row.code, fullName: row.fullName }

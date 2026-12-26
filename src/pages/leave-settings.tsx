@@ -115,7 +115,7 @@ function Balances() {
       <CardHeader className="border-b">
         <CardTitle>Balances</CardTitle>
         <CardAction className="flex gap-2">
-          <CardLink to="/leave/balances">See all</CardLink>
+          <CardLink to="/leave/team">See all</CardLink>
           <CardLink to="/settings/leave/balances">Import</CardLink>
         </CardAction>
       </CardHeader>

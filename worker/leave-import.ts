@@ -1,4 +1,4 @@
-import { asc, eq, ne } from "drizzle-orm"
+import { and, asc, eq, inArray, ne } from "drizzle-orm"
 import { z } from "zod"
 
 import { activityLog, departments, employees, leaveEntries } from "../db/schema"
@@ -10,16 +10,20 @@ import type {
   LeaveImportResult,
 } from "../shared/leave-import"
 import { requireHr, type Actor } from "./actor"
-import { currentJobs, currentStatuses } from "./current"
+import { currentJobs, currentStatuses, managesSomeone } from "./current"
 import type { Database } from "./database"
 import { parseInput } from "./input"
 import { balanceOf, bringAllUpToDate } from "./leave-entries"
 import { getLeaveSettings } from "./leave-settings"
+import { Refusal } from "./refusal"
 
 const note = "Balance from Excel"
 
-/** Everyone who works here, with their balances. Locks their rows. */
-async function loadBalances(db: Database, today: string) {
+/**
+ * Everyone who works here, or only those who report to a manager, with their
+ * balances. Locks their rows.
+ */
+async function loadBalances(db: Database, today: string, managerId?: string) {
   const settings = await getLeaveSettings(db)
   const statuses = currentStatuses(db, today)
   const jobs = currentJobs(db, today)
@@ -29,11 +33,16 @@ async function loadBalances(db: Database, today: string) {
     .innerJoin(statuses, eq(statuses.employeeId, employees.id))
     .leftJoin(jobs, eq(jobs.employeeId, employees.id))
     .leftJoin(departments, eq(departments.id, jobs.departmentId))
-    .where(ne(statuses.status, "left"))
+    .where(
+      and(
+        ne(statuses.status, "left"),
+        managerId ? eq(jobs.managerId, managerId) : undefined
+      )
+    )
   const departmentOf = new Map(
     working.map(({ id, department }) => [id, department])
   )
-  const locked = await db
+  const people = await db
     .select({
       id: employees.id,
       number: employees.number,
@@ -41,9 +50,9 @@ async function loadBalances(db: Database, today: string) {
       joiningDate: employees.joiningDate,
     })
     .from(employees)
+    .where(inArray(employees.id, [...departmentOf.keys()]))
     .orderBy(asc(employees.number))
     .for("update")
-  const people = locked.filter(({ id }) => departmentOf.has(id))
 
   const entries = await bringAllUpToDate(db, people, settings, today)
   const types = settings.types.filter(
@@ -64,14 +73,18 @@ async function loadBalances(db: Database, today: string) {
   }
 }
 
+/** HR gets everyone, and a manager the people who report to them. */
 export async function getBalanceSheet(
   db: Database,
   actor: Actor,
   today: string
 ): Promise<LeaveBalanceSheet> {
-  requireHr(actor)
+  const isHr = actor.roles.includes("hr")
+  if (!isHr && !(await managesSomeone(db, actor.employeeId, today))) {
+    throw new Refusal("not_allowed")
+  }
   const { types, people } = await db.transaction((tx) =>
-    loadBalances(tx, today)
+    loadBalances(tx, today, isHr ? undefined : actor.employeeId!)
   )
   return {
     types: types.map(({ id, name }) => ({ id, name })),

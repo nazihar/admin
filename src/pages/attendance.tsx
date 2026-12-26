@@ -48,7 +48,7 @@ export function AttendancePage() {
       {me?.employee ? (
         <Month code={me.employee.code} isOwn />
       ) : (
-        <PageHeader page="Attendance" />
+        <PageHeader page="My attendance" />
       )}
       {!me && <MonthSkeleton />}
       {me && !me.employee && (
@@ -91,21 +91,11 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
     <>
       {isOwn ? (
         <PageHeader
-          page="Attendance"
+          page="My attendance"
           actions={
-            <>
-              {data?.hasTeam && (
-                <Link
-                  to="/attendance/team"
-                  className={cn(buttonVariants({ variant: "outline" }))}
-                >
-                  Team
-                </Link>
-              )}
-              <Link to="/attendance/change" className={cn(buttonVariants())}>
-                Ask for a change
-              </Link>
-            </>
+            <Link to="/attendance/change" className={cn(buttonVariants())}>
+              Ask for a change
+            </Link>
           }
         />
       ) : (

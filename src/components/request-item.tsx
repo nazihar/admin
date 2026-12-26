@@ -21,7 +21,7 @@ export function RequestItem({ request }: { request: RequestSummary }) {
     <PersonItem
       name={employee.fullName}
       code={employee.code}
-      to={`/requests/${id}`}
+      to={`/approvals/${id}`}
       description={`${titleOf(request)}, ${detailsOf(request)}`}
       badge={<StatusBadge status={requestStatus(request)} />}
     />
