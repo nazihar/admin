@@ -201,7 +201,7 @@ it("shuts out someone who made an account with another person's email", async ()
   expect((await send("/me", undefined, cookie)).error).toBe("not_signed_in")
 })
 
-it("asks admins for a longer password and a new sign-in after 12 hours", async () => {
+it("asks admins for a longer password and a new sign-in after 24 hours", async () => {
   await send("/sign-in/code", { email: emailOf(admin) })
   const short = { password: "13 characters" }
   expect((await setPassword(admin, short)).error).toBe("invalid")
@@ -209,13 +209,18 @@ it("asks admins for a longer password and a new sign-in after 12 hours", async (
   expect((await send("/users", undefined, cookie)).status).toBe(200)
 
   const { cookie: colleague } = await signIn(employee)
-  const thirteenHoursAgo = new Date(Date.now() - 13 * 60 * 60 * 1000)
-  for (const session of sessions.values()) session.signedInAt = thirteenHoursAgo
+  const signedIn = (hoursAgo: number) => {
+    const then = new Date(Date.now() - hoursAgo * 60 * 60 * 1000)
+    for (const session of sessions.values()) session.signedInAt = then
+  }
+  signedIn(23)
+  expect((await send("/me", undefined, cookie)).status).toBe(200)
+  signedIn(25)
   expect((await send("/me", undefined, cookie)).error).toBe("not_signed_in")
   expect((await send("/me", undefined, colleague)).status).toBe(200)
 })
 
-it("keeps employees signed in for 30 days, and HR for 7", async () => {
+it("keeps employees signed in for 30 days, and HR for 24 hours", async () => {
   const status = async (cookie: string, days: number) => {
     const then = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
     for (const session of sessions.values()) session.signedInAt = then
@@ -227,8 +232,8 @@ it("keeps employees signed in for 30 days, and HR for 7", async () => {
 
   await send("/sign-in/code", { email: emailOf(1) })
   const { cookie: hr } = await setPassword(1)
-  expect(await status(hr, 6)).toBe(200)
-  expect(await status(hr, 8)).toBe(401)
+  expect(await status(hr, 23 / 24)).toBe(200)
+  expect(await status(hr, 25 / 24)).toBe(401)
 })
 
 it("moves a login to a new address, which needs its own code", async () => {
