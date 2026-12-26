@@ -88,6 +88,8 @@ for (const path of [
   "/employees/NZ-0008/letters/new",
   "/equipment",
   "/equipment/new",
+  "/notices",
+  "/notices/new",
   "/checklists",
   "/checklists/new",
   "/settings/checklists",
@@ -1885,6 +1887,88 @@ test("the menu keeps one's own things apart from others'", async ({
     )
     await expect(menu.locator("[data-active]")).toHaveText("My requests")
   }
+})
+
+test("HR writes a notice, and everyone sees it until they read it", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const title = `Office hours during Eid on the ${testInfo.project.name}`
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  await page.goto("/")
+  const card = page.getByRole("group", { name: "Notices" })
+  await card.getByRole("link", { name: "New notice" }).click()
+  await page.getByRole("button", { name: "Publish notice" }).click()
+  await expect(page.locator("#title-problem")).toBeVisible()
+  await expect(page.locator("#body-problem")).toBeVisible()
+  await page.getByLabel("Title").fill(title)
+  await page.getByLabel("Text", { exact: true }).fill("It closes at 3 pm.")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Publish notice" }).click()
+  await expect(listRow(page, title)).toContainText("On the home page")
+  await expectNoSidewaysScroll(page)
+  if (testInfo.project.name === "computer") {
+    // The narrowest table still fits.
+    await page.setViewportSize({ width: 768, height: 800 })
+    const table = page.locator("[data-slot=table-container]")
+    expect(
+      await table.evaluate((box) => box.scrollWidth - box.clientWidth)
+    ).toBe(0)
+    await page.setViewportSize({ width: 1280, height: 800 })
+  }
+
+  // Someone else has it on the home page and under the bell, until it is read.
+  await signInAs(3)
+  await page.goto("/")
+  const row = card.getByRole("listitem").filter({ hasText: title })
+  await expect(row).toContainText("New")
+  await expect(card.getByRole("link", { name: "New notice" })).toHaveCount(0)
+  const bell = page.getByRole("button", { name: /^Notifications/ })
+  await bell.click()
+  await page
+    .getByRole("dialog")
+    .getByRole("link", { name: new RegExp(title) })
+    .click()
+  const drawer = page.getByRole("dialog", { name: title })
+  await expect(drawer).toContainText("It closes at 3 pm.")
+  await expect(drawer.getByRole("link", { name: "Edit" })).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+  await drawer.getByRole("button", { name: "Close" }).last().click()
+  await expect(drawer).toHaveCount(0)
+  await expect(page).toHaveURL("/notices")
+  await bell.click()
+  await expect(page.getByRole("dialog")).toContainText("Notifications")
+  await expect(page.getByRole("dialog")).not.toContainText(title)
+  await page.goto("/")
+  await expect(row).toBeVisible()
+  await expect(row).not.toContainText("New")
+
+  // HR changes it, tells everyone again, and removes it.
+  await signInAs(1)
+  await page.goto("/notices")
+  await listRow(page, title).getByRole("link").first().click()
+  await drawer.getByRole("link", { name: "Edit" }).click()
+  await page.getByLabel("Text", { exact: true }).fill("It closes at 4 pm.")
+  await page.getByRole("checkbox", { name: "Show as new again" }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(drawer).toContainText("It closes at 4 pm.")
+  await signInAs(3)
+  await page.goto("/")
+  await expect(row).toContainText("New")
+
+  await signInAs(1)
+  await page.goto("/notices")
+  await listRow(page, title).getByRole("link").first().click()
+  await drawer.getByRole("button", { name: "Remove" }).click()
+  await page.getByRole("button", { name: "Remove notice" }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(listRow(page, title)).toHaveCount(0)
 })
 
 test("only those who answer requests can open the approvals", async ({

@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/page-header"
 import { AwayItem } from "@/components/away-item"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
+import { NoticeItem } from "@/components/notice-item"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem } from "@/components/request-item"
 import { StatusBadge } from "@/components/status-badge"
@@ -28,6 +29,7 @@ import {
   homeQuery,
   meQuery,
   requestsQuery,
+  useIsHr,
   waitingTasksQuery,
 } from "@/lib/api"
 import { formatDate, formatDay, formatDays } from "@/lib/format"
@@ -89,6 +91,7 @@ function HomeCards() {
 
   const { decides, toDecide, mine } = requests.data
   const {
+    notices,
     upcoming,
     awayToday,
     myMissing,
@@ -126,6 +129,7 @@ function HomeCards() {
           </AlertDescription>
         </Alert>
       )}
+      {notices.length > 0 && <Notices notices={notices} />}
       {/* What others wait for comes first. */}
       {me.employee && toDecide.length === 0 && (
         <YourLeave code={me.employee.code} />
@@ -192,8 +196,44 @@ function HomeCards() {
           ))}
         </ListCard>
       )}
+      {/* Without any, it is only the way to older ones or to write one. */}
+      {notices.length === 0 && <Notices notices={notices} />}
       {incomplete && <IncompleteRecords people={incomplete} />}
     </div>
+  )
+}
+
+/** What HR tells everyone. HR also writes a new one from here. */
+function Notices({ notices }: { notices: Home["notices"] }) {
+  const isHr = useIsHr()
+
+  return (
+    <ListCard
+      title="Notices"
+      empty="No notices now"
+      action={
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link
+            to="/notices"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            All notices
+          </Link>
+          {isHr && (
+            <Link
+              to="/notices/new"
+              className={cn(buttonVariants({ size: "sm" }))}
+            >
+              New notice
+            </Link>
+          )}
+        </div>
+      }
+    >
+      {notices.slice(0, firstShown).map((notice) => (
+        <NoticeItem key={notice.id} notice={notice} />
+      ))}
+    </ListCard>
   )
 }
 

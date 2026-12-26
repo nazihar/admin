@@ -120,6 +120,14 @@ import {
   removeLetter,
 } from "./letters"
 import { addListEntry, changeListEntry, getLists } from "./lists"
+import {
+  addNotice,
+  changeNotice,
+  getNotice,
+  listNotices,
+  readNotice,
+  removeNotice,
+} from "./notices"
 import { revealOfficialId, saveOfficialIds } from "./official-ids"
 import {
   checkPass,
@@ -738,6 +746,29 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.post("/equipment/:id/return", async (c) => {
     await takeEquipmentBack(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/notices", async (c) => c.json(await listNotices(c.var)))
+
+  app.post("/notices", async (c) =>
+    c.json({ id: await addNotice(c.var, await input(c)) }, 201)
+  )
+
+  app.get("/notices/:id", async (c) => c.json(await getNotice(c.var, idOf(c))))
+
+  app.patch("/notices/:id", async (c) => {
+    await changeNotice(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/notices/:id", async (c) => {
+    await removeNotice(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/notices/:id/read", async (c) => {
+    await readNotice(c.var, idOf(c))
     return c.body(null, 204)
   })
 

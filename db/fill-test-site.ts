@@ -43,6 +43,7 @@ import {
   leaveRequests,
   letters,
   letterTemplates,
+  notices,
   locations,
   officeSettings,
   officialIds,
@@ -65,6 +66,7 @@ import {
   sampleHolidays,
   sampleLeave,
   sampleNotes,
+  sampleNotices,
   type MorePerson,
   type Outcome,
 } from "./test-site-people"
@@ -102,14 +104,7 @@ export async function fillTestSite(
   const emails = morePeople.map(({ name }) => emailOf(name))
   if ((await db.$count(employees, inArray(employees.companyEmail, emails))) > 0)
     return false
-  const [hr] = await db
-    .select({ userId: users.id })
-    .from(users)
-    .innerJoin(userRoles, eq(userRoles.userId, users.id))
-    .innerJoin(employees, eq(employees.id, users.employeeId))
-    .where(and(eq(userRoles.role, "hr"), isNull(users.disabledAt)))
-    .orderBy(employees.number)
-    .limit(1)
+  const hr = await findHr(db)
   if (!hr) return false
 
   await db.transaction(async (tx) => {
@@ -124,6 +119,51 @@ export async function fillTestSite(
     await addChecklists(tx, team, hr.userId, today)
     await addEquipment(tx, team, today)
     await addLetters(tx, team, hr.userId, today)
+  })
+  return true
+}
+
+async function findHr(db: Database) {
+  const [hr] = await db
+    .select({ userId: users.id })
+    .from(users)
+    .innerJoin(userRoles, eq(userRoles.userId, users.id))
+    .innerJoin(employees, eq(employees.id, users.employeeId))
+    .where(and(eq(userRoles.role, "hr"), isNull(users.disabledAt)))
+    .orderBy(employees.number)
+    .limit(1)
+  return hr
+}
+
+/** Once, also if someone removes them all later: the log still knows. */
+export async function addNotices(
+  db: Database,
+  today: string
+): Promise<boolean> {
+  const wasWritten = eq(activityLog.action, "notice.added")
+  if ((await db.$count(activityLog, wasWritten)) > 0) return false
+  const hr = await findHr(db)
+  if (!hr) return false
+
+  await db.transaction(async (tx) => {
+    for (const { title, body, written, shownUntil } of sampleNotices) {
+      const at = new Date(`${addDays(today, written)}T09:00:00+06:00`)
+      const [{ id }] = await tx
+        .insert(notices)
+        .values({
+          title,
+          body,
+          shownUntil: addDays(today, shownUntil),
+          writtenBy: hr.userId,
+          createdAt: at,
+        })
+        .returning({ id: notices.id })
+      await tx.insert(activityLog).values({
+        actorId: hr.userId,
+        action: "notice.added",
+        details: { id, field: title },
+      })
+    }
   })
   return true
 }
