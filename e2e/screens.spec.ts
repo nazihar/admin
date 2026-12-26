@@ -1900,3 +1900,26 @@ test("the approvals show the answered ones too, behind a filter", async ({
     .click()
   await expect(page).toHaveURL("/approvals")
 })
+
+test("every list is a table from the same width on, and fits", async ({
+  page,
+}) => {
+  const lists = ["/employees", "/requests", "/approvals", "/leave/team"]
+  for (const path of [...lists, "/checklists", "/settings/leave"]) {
+    await page.setViewportSize({ width: 768, height: 900 })
+    await page.goto(path)
+    const table = page.locator("[data-slot=table-container]").first()
+    // An empty list has no table at any width.
+    const empty = page.locator("[data-slot=empty]").first()
+    await expect(table.or(empty).first()).toBeVisible()
+    await expect(page.getByLabel("Loading")).toHaveCount(0)
+    if (await empty.isVisible()) continue
+    expect(
+      await table.evaluate((box) => box.scrollWidth - box.clientWidth),
+      path
+    ).toBe(0)
+
+    await page.setViewportSize({ width: 767, height: 900 })
+    await expect(table).toBeHidden()
+  }
+})

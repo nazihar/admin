@@ -8,7 +8,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
 import { StatusBadge } from "@/components/status-badge"
-import { TableCard } from "@/components/table-card"
+import { TableSection } from "@/components/table-section"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -72,7 +72,7 @@ const shiftColumns: Column<Shift>[] = [
 
 function Shifts({ shifts }: { shifts: Shift[] | undefined }) {
   return (
-    <TableCard
+    <TableSection
       title="Shifts"
       empty="No shifts yet"
       action={

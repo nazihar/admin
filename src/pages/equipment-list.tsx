@@ -52,7 +52,7 @@ export function EquipmentListPage() {
 
 const columns: Column<EquipmentSummary>[] = [
   { title: "Name", isLink: true, cell: ({ name }) => name },
-  { title: "Type", cell: ({ type }) => type },
+  { title: "Type", from: "medium", cell: ({ type }) => type },
   { title: "Sticker number", cell: ({ tag }) => tag },
   {
     title: "Who has it",

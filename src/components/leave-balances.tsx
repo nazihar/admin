@@ -4,7 +4,7 @@ import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
 import { Loading } from "@/components/skeletons"
-import { TableCard } from "@/components/table-card"
+import { TableSection } from "@/components/table-section"
 import { employeeLeaveQuery } from "@/lib/api"
 import { formatDate, formatDays, formatLeave } from "@/lib/format"
 import { leaveEntryLabels } from "@/lib/labels"
@@ -47,7 +47,7 @@ const balanceColumns: Column<LeaveBalance>[] = [
     cell: ({ left }) => left !== null && formatDays(left),
   },
   { title: "Waiting for an answer", cell: waitingOf },
-  { title: "How it works", isLong: true, cell: rulesOf },
+  { title: "How it works", from: "medium", isLong: true, cell: rulesOf },
 ]
 
 type HistoryRow = LeaveEntry & { typeName: string }
@@ -67,7 +67,7 @@ const historyColumns: Column<HistoryRow>[] = [
   },
   { title: "Leave type", cell: ({ typeName }) => typeName },
   { title: "Date", cell: datesOf },
-  { title: "Note", isLong: true, cell: ({ note }) => note },
+  { title: "Note", from: "medium", isLong: true, cell: ({ note }) => note },
   { title: "Days", isNumber: true, cell: daysOf },
 ]
 
@@ -80,7 +80,7 @@ function Tables({ balances }: { balances: LeaveBalance[] | undefined }) {
 
   return (
     <>
-      <TableCard
+      <TableSection
         title="Balances"
         empty="No leave types yet"
         columns={balanceColumns}
@@ -111,7 +111,7 @@ function Tables({ balances }: { balances: LeaveBalance[] | undefined }) {
           />
         )}
       />
-      <TableCard
+      <TableSection
         title="History"
         empty="Nothing yet"
         columns={historyColumns}

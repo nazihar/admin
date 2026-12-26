@@ -144,7 +144,7 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
       <DataTable
         label="Leave balances"
         columns={[
-          { title: "ID", cell: ({ code }) => code },
+          { title: "ID", from: "large", cell: ({ code }) => code },
           {
             title: "Name",
             isLink: true,
@@ -152,7 +152,11 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
               <PersonName name={fullName} code={code} />
             ),
           },
-          { title: "Department", cell: ({ department }) => department },
+          {
+            title: "Department",
+            from: "medium",
+            cell: ({ department }) => department,
+          },
           ...types.map(({ id, name }) => ({
             title: name,
             isNumber: true,

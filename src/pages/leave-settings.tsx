@@ -8,7 +8,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
 import { StatusBadge } from "@/components/status-badge"
-import { TableCard } from "@/components/table-card"
+import { TableSection } from "@/components/table-section"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -85,7 +85,7 @@ const typeColumns: Column<LeaveType>[] = [
 
 function LeaveTypes({ types }: { types: LeaveType[] | undefined }) {
   return (
-    <TableCard
+    <TableSection
       title="Leave types"
       empty="No leave types yet"
       action={<CardLink to="/settings/leave/types/new">Add type</CardLink>}
@@ -170,7 +170,7 @@ function Holidays({ holidays }: { holidays: Holiday[] }) {
 
   return (
     <>
-      <TableCard
+      <TableSection
         title="Holidays"
         empty="No holidays from this year on"
         action={
@@ -183,7 +183,7 @@ function Holidays({ holidays }: { holidays: Holiday[] }) {
             cell: ({ name }) => <span className="font-medium">{name}</span>,
           },
           { title: "Date", cell: ({ date }) => formatDate(date) },
-          { title: "Day", cell: ({ date }) => weekdayOf(date) },
+          { title: "Day", from: "medium", cell: ({ date }) => weekdayOf(date) },
           { title: "Actions", cell: removeButton },
         ]}
         rows={shown}

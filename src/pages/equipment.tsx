@@ -8,7 +8,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
-import { TableCard } from "@/components/table-card"
+import { TableSection } from "@/components/table-section"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { equipmentQuery } from "@/lib/api"
@@ -72,7 +72,7 @@ function PastHolders({
   equipment: EquipmentDetails | undefined
 }) {
   return (
-    <TableCard
+    <TableSection
       title="Who had it"
       empty="Nobody has had it yet"
       columns={holdingColumns}

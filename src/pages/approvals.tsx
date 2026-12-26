@@ -105,13 +105,14 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
     },
     {
       title: "Status",
+      from: "medium",
       cell: (request) => <StatusBadge status={requestStatus(request)} />,
     },
     {
       title: "Actions",
       cell: (request) => (
-        // Above the link that covers the row.
-        <div className="relative z-10 flex w-fit gap-2">
+        // Above the link that covers the row. Under each other in a narrow table.
+        <div className="relative z-10 flex w-fit flex-col gap-2 @4xl:flex-row">
           {actionsFor(request)}
         </div>
       ),
@@ -135,10 +136,9 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
         selected={chosenStatuses}
         onChange={setChosenStatuses}
       />
-      <AnswerBar answers={answers} chooseAllClassName="@4xl:hidden" />
+      <AnswerBar answers={answers} chooseAllClassName="md:hidden" />
       <DataTable
         label="Approvals"
-        isWide
         columns={columns}
         rows={everything?.filter(isShown)}
         keyOf={({ id }) => id}

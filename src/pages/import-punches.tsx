@@ -8,7 +8,7 @@ import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
-import { TableCard } from "@/components/table-card"
+import { TableSection } from "@/components/table-section"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -202,7 +202,7 @@ const numberColumns: Column<UnknownNumber>[] = [
 
 function Unknown({ numbers }: Pick<UnknownNumbers, "numbers">) {
   return (
-    <TableCard
+    <TableSection
       title="Numbers without a person"
       empty="Every number in the punches belongs to someone"
       columns={numberColumns}

@@ -30,7 +30,7 @@ const columns: Column<AttendanceTeam["people"][number]>[] = [
       <PersonName name={employee.fullName} code={employee.code} />
     ),
   },
-  { title: "Department", cell: ({ department }) => department },
+  { title: "Department", from: "medium", cell: ({ department }) => department },
   { title: "Day", isLong: true, cell: ({ day }) => describeDay(day) },
   {
     title: "Status",

@@ -22,7 +22,7 @@ import type { RequestSummary } from "../../shared/requests"
 const columns: Column<RequestSummary>[] = [
   { title: "Request", isLink: true, cell: titleOf },
   { title: "Details", isLong: true, cell: wordsOf },
-  { title: "Sent", cell: ({ sentAt }) => formatDay(sentAt) },
+  { title: "Sent", from: "large", cell: ({ sentAt }) => formatDay(sentAt) },
   {
     title: "Status",
     cell: (request) => <StatusBadge status={requestStatus(request)} />,
@@ -30,8 +30,8 @@ const columns: Column<RequestSummary>[] = [
   {
     title: "Actions",
     cell: (request) => (
-      // Above the link that covers the row.
-      <div className="relative z-10 flex w-fit gap-2">
+      // Above the link that covers the row. Under each other in a narrow table.
+      <div className="relative z-10 flex w-fit flex-col gap-2 @4xl:flex-row">
         <OwnRequestActions request={request} />
       </div>
     ),
@@ -67,7 +67,6 @@ export function RequestsPage() {
           />
           <DataTable
             label="My requests"
-            isWide
             columns={columns}
             rows={shown}
             keyOf={({ id }) => id}
