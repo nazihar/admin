@@ -36,7 +36,7 @@ import { userName } from "./user-name"
 
 type Email = Pick<
   typeof emails.$inferInsert,
-  "kind" | "subject" | "text" | "button" | "path"
+  "kind" | "subject" | "text" | "button" | "path" | "requestIds"
 >
 type RequestKind = typeof requests.$inferSelect.kind
 
@@ -163,6 +163,7 @@ export async function emailReminder(
     ...email,
     kind: "reminder",
     subject: `Reminder: ${email.subject}`,
+    requestIds,
   })
 }
 

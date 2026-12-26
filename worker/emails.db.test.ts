@@ -22,6 +22,7 @@ import {
   users,
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
+import { addDays } from "../shared/leave-days"
 import { findActor } from "./actor"
 import { editPart } from "./editing"
 import { emailWarnings } from "./emails"
@@ -97,7 +98,7 @@ const askForLeave = async (person: number) => {
     .from(leaveTypes)
     .where(eq(leaveTypes.name, "Sick leave"))
   day += day % 7 === 4 ? 3 : 1
-  const date = `2027-03-${String(day).padStart(2, "0")}`
+  const date = addDays("2027-03-01", day - 1)
   const id = await requestLeave(db, await actor(person), today, {
     typeId,
     startsOn: date,
@@ -459,6 +460,27 @@ describe("reminders", () => {
     await decideLeave(db, await actor(hr), id, approval, today)
     await db.delete(emails).where(eq(emails.kind, "reminder"))
     expect(await remind("2027-03-14")).toEqual([])
+  })
+
+  it("still come for a request that was someone else's at the last one", async () => {
+    const login = eq(users.id, await userOf(manager))
+    await db.update(users).set({ disabledAt: new Date() }).where(login)
+    const id = await askForLeave(teamMember)
+    await suggest(teamMember)
+    await markSent()
+    await db.update(users).set({ disabledAt: null }).where(login)
+    // The manager can answer again, so HR hears only about the other one.
+    expect(await remind("2027-03-10")).toMatchObject([{ to: address(hr) }])
+
+    await db.update(users).set({ disabledAt: new Date() }).where(login)
+    const [reminder] = await remind("2027-03-11")
+    await db.update(users).set({ disabledAt: null }).where(login)
+    expect(reminder).toMatchObject({ to: address(hr), path: "/approvals" })
+    const saved = await db
+      .select({ requestIds: emails.requestIds })
+      .from(emails)
+      .where(eq(emails.path, "/approvals"))
+    expect(saved[0].requestIds).toContain(id)
   })
 
   it("wait while someone is on leave", async () => {

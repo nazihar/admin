@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, max, not, sql } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, isNull, not, sql } from "drizzle-orm"
 
 import {
   emails,
@@ -63,22 +63,15 @@ export async function remindApprovers(
     .groupBy(users.id, requests.id)
   if (asked.length === 0) return
 
-  const isLate = (askedAt: Date, on: string) =>
-    workingDates(addDays(officeToday(askedAt), 1), addDays(on, -1), office)
+  const isLate = (askedAt: Date) =>
+    workingDates(addDays(officeToday(askedAt), 1), addDays(today, -1), office)
       .length >= daysToAnswer
 
   const userIds = [...new Set(asked.map(({ userId }) => userId))]
-  const reminders = new Map(
-    (
-      await db
-        .select({ userId: emails.userId, at: max(emails.createdAt) })
-        .from(emails)
-        .where(
-          and(eq(emails.kind, "reminder"), inArray(emails.userId, userIds))
-        )
-        .groupBy(emails.userId)
-    ).map(({ userId, at }) => [userId, at])
-  )
+  const reminders = await db
+    .select({ userId: emails.userId, requestIds: emails.requestIds })
+    .from(emails)
+    .where(and(eq(emails.kind, "reminder"), inArray(emails.userId, userIds)))
   const roles = await db
     .select()
     .from(userRoles)
@@ -86,7 +79,7 @@ export async function remindApprovers(
 
   for (const userId of userIds) {
     const theirs = asked.filter((one) => one.userId === userId)
-    const late = theirs.filter(({ askedAt }) => isLate(askedAt, today))
+    const late = theirs.filter(({ askedAt }) => isLate(askedAt))
     if (late.length === 0) continue
 
     // The same list as on their page, so it follows who has to answer now.
@@ -101,11 +94,12 @@ export async function remindApprovers(
     const canAnswer = new Set(toDecide.map(({ id }) => id))
     const waiting = late.filter(({ requestId }) => canAnswer.has(requestId))
 
-    // Each reminder was about everything that was late by then.
-    const last = reminders.get(userId)
-    const isNew = waiting.some(
-      ({ askedAt }) => !last || !isLate(askedAt, officeToday(last))
+    const reminded = new Set(
+      reminders
+        .filter((reminder) => reminder.userId === userId)
+        .flatMap(({ requestIds }) => requestIds)
     )
+    const isNew = waiting.some(({ requestId }) => !reminded.has(requestId))
     if (isNew) {
       await emailReminder(
         db,

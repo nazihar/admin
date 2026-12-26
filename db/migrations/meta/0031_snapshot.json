@@ -1,5 +1,5 @@
 {
-  "id": "d695291b-2c92-469f-a9e6-bdea5581a04c",
+  "id": "3316a36c-8bd3-4087-b9bc-b5b3d51d5980",
   "prevId": "6e3cde9b-8d76-4247-8e04-e841d3824986",
   "version": "7",
   "dialect": "postgresql",
@@ -1062,6 +1062,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "request_ids": {
+          "name": "request_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "created_at": {
           "name": "created_at",
