@@ -1,8 +1,11 @@
 import { parse } from "hono/utils/cookie"
 
-import { createApp } from "./app"
+import { createApp, type Bindings } from "./app"
+import { deviceInbox } from "./attendance-device"
 import type { AuthService, SignedIn } from "./auth-service"
 import { connect } from "./database"
+import { answerDevice, isDeviceCall } from "./device-calls"
+import { DeviceInbox as Inbox } from "./device-inbox"
 
 const localHosts = ["localhost", "127.0.0.1"]
 const samplePassword = "made-up password"
@@ -29,9 +32,16 @@ const sampleAuth: AuthService = {
   signOutElsewhere: () => Promise.resolve(),
 }
 
+const openDatabase = ({ DATABASE_URL: url = "" }: Bindings) => {
+  if (!URL.canParse(url) || !localHosts.includes(new URL(url).hostname)) {
+    throw new Error("The local app needs a local database")
+  }
+  return connect(url)
+}
+
 // Used by wrangler.local.jsonc only, never published. Anyone can claim to be
 // anyone here, so it works only with a database on this machine.
-export default createApp({
+const app = createApp({
   connectAuth: () => sampleAuth,
   /** The "sample-person" cookie chooses who is signed in. HR is the default. */
   identify: (request) => {
@@ -40,10 +50,18 @@ export default createApp({
       cookies["__Host-session"] ?? cookies["sample-person"] ?? "sample-1"
     return sampleAuth.find(id)
   },
-  openDatabase: ({ DATABASE_URL: url = "" }) => {
-    if (!URL.canParse(url) || !localHosts.includes(new URL(url).hostname)) {
-      throw new Error("The local app needs a local database")
-    }
-    return connect(url)
-  },
+  openDatabase,
 })
+
+export class DeviceInbox extends Inbox {
+  protected openDatabase() {
+    return openDatabase(this.env)
+  }
+}
+
+export default {
+  fetch: (request, env, context) =>
+    isDeviceCall(request)
+      ? answerDevice(request, deviceInbox(env))
+      : app.fetch(request, env, context),
+} satisfies ExportedHandler<Env>

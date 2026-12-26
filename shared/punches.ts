@@ -19,3 +19,12 @@ export type UnknownNumbers = {
 /** Devices and their files don't agree on zeros in front of a number. */
 export const plainDeviceNumber = (text: string) =>
   text.trim().replace(/^0+(?=.)/, "")
+
+/** Refuses dates that don't exist, such as 31 February. */
+export function isRealTime(at: string) {
+  const moment = new Date(`${at.replace(" ", "T")}Z`)
+  return (
+    !Number.isNaN(moment.getTime()) &&
+    moment.toISOString().slice(0, 19).replace("T", " ") === at
+  )
+}

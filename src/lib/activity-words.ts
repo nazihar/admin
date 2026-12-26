@@ -37,6 +37,7 @@ const actionWords: Record<ActivityAction, string> = {
   "leave.corrected": "Corrected a leave balance",
   "attendance.setup_changed": "Changed the shift or device number",
   "punches.imported": "Imported punches from the attendance device",
+  "device.address_changed": "Made a new address for the attendance device",
   "checklist.started": "Started a checklist",
   "checklist.moved": "Changed the date of a checklist",
   "checklist.cancelled": "Cancelled a checklist",

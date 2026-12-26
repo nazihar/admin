@@ -96,6 +96,8 @@ for (const path of [
   "/settings/fields",
   "/settings/fields/new",
   "/settings/attendance",
+  "/settings/attendance/device",
+  "/settings/attendance/device/replace",
   "/settings/leave",
   "/settings/leave/types/new",
   "/settings/leave/holidays/new",
@@ -1053,6 +1055,73 @@ test("setting up shifts", async ({ page }, testInfo) => {
   await expect(
     listRow(page, "Doesn't use the attendance device").first()
   ).toBeVisible()
+})
+
+test("the attendance device sends punches by itself", async ({
+  page,
+  request,
+}, testInfo) => {
+  // There is one device for the whole office, so one screen size is enough.
+  test.skip(testInfo.project.name === "phone")
+  const yesterday = addDays(officeToday(), -1)
+  const attlog = (path: string) =>
+    request.post(`${path}/iclock/cdata?SN=SAMPLE1&table=ATTLOG&Stamp=5`, {
+      data: `903\t${yesterday} 09:01:00\t0\t15\t\t0\t0\n903\t2999-01-01 09:00:00\t0\t15\n`,
+      headers: { "Content-Type": "text/plain" },
+    })
+
+  await page.goto("/settings/attendance")
+  const card = page.getByRole("group", { name: "Attendance device" })
+  await expect(card).toContainText("Not set up")
+  await card.getByRole("link", { name: "Set up" }).click()
+  await page.getByRole("button", { name: "Make the address" }).click()
+  const shown = page.getByText(/\/d\/\d{12}$/)
+  const address = (await shown.textContent())!
+  const path = new URL(address).pathname
+
+  // Without the secret address, nothing gets in.
+  for (const wrong of ["", "/d/000000000000"]) {
+    expect((await attlog(wrong)).status()).toBe(403)
+  }
+  const settings = await request.get(`${path}/iclock/cdata?SN=SAMPLE1`)
+  expect(await settings.text()).toContain("ATTLOGStamp=0\n")
+  expect(await (await attlog(path)).text()).toBe("OK: 2")
+  // It can send the same punches twice.
+  expect(await (await attlog(`${path}/`)).text()).toBe("OK: 2")
+  const poll = await request.get(`${path}/iclock/getrequest?SN=SAMPLE1`)
+  expect(await poll.text()).toBe("OK")
+  const next = await request.get(`${path}/iclock/cdata?SN=SAMPLE1`)
+  expect(await next.text()).toContain("ATTLOGStamp=5\n")
+
+  await page.getByRole("button", { name: "Check again" }).click()
+  const now = page.getByRole("region", { name: "Now" })
+  await expect(now.getByText("Connected", { exact: true })).toBeVisible()
+  await expect(page.getByText("Device SAMPLE1")).toBeVisible()
+  await expect(page.getByText(/called with a wrong address/)).toBeVisible()
+  await expect(
+    page.getByText(/It sent punches with an unreadable time/)
+  ).toBeVisible()
+  await page.setViewportSize({ width: 360, height: 740 })
+  await expectNoSidewaysScroll(page)
+
+  await page.goto("/settings/attendance/punches")
+  await expect(page.getByRole("link", { name: "Number 903" })).toContainText(
+    "1 punch,"
+  )
+
+  await page.goto("/settings/attendance/device/replace")
+  await page.getByRole("button", { name: "Replace address" }).click()
+  await expect(page).toHaveURL("/settings/attendance/device")
+  await expect(shown).toBeVisible()
+  await expect(shown).not.toHaveText(address)
+  expect((await attlog(path)).status()).toBe(403)
+
+  // A page from before the address was made can't replace it.
+  const current = await shown.textContent()
+  const late = { data: { oldKey: null } }
+  await request.post("/api/attendance-device/address", late)
+  await page.reload()
+  await expect(shown).toHaveText(current!)
 })
 
 test("importing punches and matching a number", async ({ page }, testInfo) => {

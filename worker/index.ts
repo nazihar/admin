@@ -1,5 +1,8 @@
 import { createApp, runDaily, type Bindings } from "./app"
+import { deviceInbox } from "./attendance-device"
 import { connect } from "./database"
+import { answerDevice, isDeviceCall } from "./device-calls"
+import { DeviceInbox as Inbox } from "./device-inbox"
 import { neonAuth } from "./neon-auth"
 
 const openDatabase = ({ DATABASE_URL: url }: Bindings) => {
@@ -15,7 +18,16 @@ const app = createApp({
   openDatabase,
 })
 
+export class DeviceInbox extends Inbox {
+  protected openDatabase() {
+    return openDatabase(this.env)
+  }
+}
+
 export default {
-  fetch: app.fetch,
+  fetch: (request, env, context) =>
+    isDeviceCall(request)
+      ? answerDevice(request, deviceInbox(env))
+      : app.fetch(request, env, context),
   scheduled: (_event, env) => runDaily(env, openDatabase),
 } satisfies ExportedHandler<Env>
