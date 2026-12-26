@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { Modal } from "@/components/modal"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { History } from "@/components/history"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import {
@@ -31,8 +31,7 @@ export function ShiftPage() {
   const shift = data?.shifts.find((shift) => shift.id === id)
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page={shift?.name ?? "Shift"} parent="attendance" />
+    <Modal title={shift?.name ?? "Shift"} parent="/settings/attendance">
       {shift ? (
         <ShiftDetails shift={shift} isUsual={shift.id === data?.usualShiftId} />
       ) : error || data ? (
@@ -46,7 +45,7 @@ export function ShiftPage() {
           <DetailsSkeleton title="Working hours" rows={2} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 

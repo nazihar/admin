@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
@@ -9,7 +10,6 @@ import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { TaskPersonField, TaskTextFields } from "@/components/task-fields"
 import { Input } from "@/components/ui/input"
 import {
@@ -59,11 +59,7 @@ export function UsualTaskPage() {
     (tasks.data && !kind ? new Refused({ error: "not_found" }) : null)
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb
-        page={params.id ? (task?.title ?? "Task") : "New task"}
-        parent="checklists"
-      />
+    <Modal title={params.id ? "Edit task" : "New task"} parent={settingsPath}>
       {error ? (
         <LoadProblem
           error={error}
@@ -76,7 +72,7 @@ export function UsualTaskPage() {
           <FormSkeleton fields={5} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -94,7 +90,7 @@ function TaskForm({
   task: UsualTask | undefined
   people: EmployeeSummary[]
 }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, error, isPending, reset } = useSaveUsualTask(task?.id)
   const [doer, setDoer] = useState<TaskDoer>(task?.doer ?? "hr")
   const [when, setWhen] = useState<When>(whenOf(task?.days ?? 0))
@@ -119,7 +115,7 @@ function TaskForm({
         person: doer === "someone" ? readText(form, "person") : null,
         ...(task ? { active } : { kind }),
       },
-      { onSuccess: () => void navigate(settingsPath) }
+      { onSuccess: () => leave(settingsPath) }
     )
   }
 

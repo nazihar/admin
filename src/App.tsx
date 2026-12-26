@@ -1,4 +1,12 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router"
+import type { ReactNode } from "react"
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router"
 
 import { AppLayout } from "@/components/app-layout"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -25,7 +33,7 @@ import { ChecklistPage } from "@/pages/checklist"
 import { ChecklistsPage } from "@/pages/checklists"
 import { CorrectLeavePage } from "@/pages/correct-leave"
 import { CustomFieldPage } from "@/pages/custom-field"
-import { EditRecordPage } from "@/pages/edit-record"
+import { EditBackgroundPage, EditRecordPage } from "@/pages/edit-record"
 import { EmployeePage } from "@/pages/employee"
 import { EmployeesPage } from "@/pages/employees"
 import { EquipmentPage } from "@/pages/equipment"
@@ -72,6 +80,20 @@ import { UsersPage } from "@/pages/users"
 import { UsualTaskPage } from "@/pages/usual-task"
 import { UsualTasksPage } from "@/pages/usual-tasks"
 
+/**
+ * A page, with room for the drawers and dialogs that open over it. Each
+ * address starts a new one, also while the last one is still closing.
+ */
+function Page({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  return (
+    <>
+      {children}
+      <Outlet key={pathname} />
+    </>
+  )
+}
+
 export function App() {
   return (
     <TooltipProvider>
@@ -80,123 +102,222 @@ export function App() {
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/set-password" element={<SetPasswordPage />} />
           <Route element={<AppLayout />}>
-            <Route index element={<HomePage />} />
-            <Route path="/employees" element={<EmployeesPage />} />
-            <Route path="/leave" element={<LeavePage />} />
+            <Route
+              path="/"
+              element={
+                <Page>
+                  <HomePage />
+                </Page>
+              }
+            >
+              <Route path="tasks/:id" element={<TaskPage />} />
+              <Route path="tasks/:id/edit" element={<EditTaskPage />} />
+            </Route>
+            <Route
+              path="/employees"
+              element={
+                <Page>
+                  <EmployeesPage />
+                </Page>
+              }
+            >
+              <Route path="export" element={<ExportEmployeesPage />} />
+            </Route>
+            <Route path="/employees/new" element={<NewEmployeePage />} />
+            <Route path="/employees/import" element={<ImportEmployeesPage />} />
+            <Route
+              path="/employees/:code"
+              element={
+                <Page>
+                  <EmployeePage />
+                </Page>
+              }
+            >
+              <Route path="edit/:form" element={<EditRecordPage />} />
+            </Route>
+            <Route
+              path="/employees/:code/edit/background"
+              element={<EditBackgroundPage />}
+            />
+            <Route
+              path="/employees/:code/leave"
+              element={
+                <Page>
+                  <EmployeeLeavePage />
+                </Page>
+              }
+            >
+              <Route path="new" element={<EnterLeavePage />} />
+              <Route path="correct" element={<CorrectLeavePage />} />
+            </Route>
+            <Route
+              path="/employees/:code/attendance"
+              element={
+                <Page>
+                  <EmployeeAttendancePage />
+                </Page>
+              }
+            >
+              <Route path="change" element={<EnterCorrectionPage />} />
+            </Route>
+            <Route
+              path="/employees/:code/letters/new"
+              element={<NewLetterPage />}
+            />
+            <Route path="/letters/:id" element={<LetterPage />} />
+            <Route
+              path="/leave"
+              element={
+                <Page>
+                  <LeavePage />
+                </Page>
+              }
+            >
+              <Route path="new" element={<RequestLeavePage />} />
+            </Route>
             <Route path="/leave/calendar" element={<LeaveCalendarPage />} />
             <Route path="/leave/balances" element={<LeaveBalancesPage />} />
-            <Route path="/leave/new" element={<RequestLeavePage />} />
-            <Route path="/attendance" element={<AttendancePage />} />
             <Route
-              path="/attendance/change"
-              element={<RequestCorrectionPage />}
-            />
-            <Route
-              path="/attendance/report"
-              element={<AttendanceReportPage />}
-            />
+              path="/attendance"
+              element={
+                <Page>
+                  <AttendancePage />
+                </Page>
+              }
+            >
+              <Route path="change" element={<RequestCorrectionPage />} />
+            </Route>
             <Route path="/attendance/team" element={<AttendanceTeamPage />} />
             <Route
               path="/attendance/team/correct"
               element={<CorrectTeamPage />}
             />
             <Route
-              path="/employees/:code/attendance"
-              element={<EmployeeAttendancePage />}
+              path="/attendance/report"
+              element={<AttendanceReportPage />}
             />
-            <Route
-              path="/employees/:code/attendance/change"
-              element={<EnterCorrectionPage />}
-            />
-            <Route
-              path="/employees/:code/leave/new"
-              element={<EnterLeavePage />}
-            />
-            <Route path="/checklists" element={<ChecklistsPage />} />
-            <Route path="/checklists/new" element={<NewChecklistPage />} />
-            <Route path="/checklists/:id" element={<ChecklistPage />} />
-            <Route
-              path="/checklists/:id/date"
-              element={<MoveChecklistPage />}
-            />
-            <Route path="/checklists/:id/tasks/new" element={<NewTaskPage />} />
-            <Route path="/equipment" element={<EquipmentListPage />} />
-            <Route path="/equipment/new" element={<EquipmentFormPage />} />
-            <Route path="/equipment/:id" element={<EquipmentPage />} />
-            <Route path="/equipment/:id/edit" element={<EquipmentFormPage />} />
-            <Route path="/equipment/:id/give" element={<GiveEquipmentPage />} />
-            <Route
-              path="/equipment/:id/return"
-              element={<ReturnEquipmentPage />}
-            />
-            <Route path="/tasks/:id" element={<TaskPage />} />
-            <Route path="/tasks/:id/edit" element={<EditTaskPage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/requests/:id" element={<RequestPage />} />
-            <Route path="/users" element={<UsersPage />} />
-            <Route path="/users/:id" element={<UserPage />} />
-            <Route path="/usage" element={<UsagePage />} />
+            <Route
+              path="/checklists"
+              element={
+                <Page>
+                  <ChecklistsPage />
+                </Page>
+              }
+            >
+              <Route path="new" element={<NewChecklistPage />} />
+            </Route>
+            <Route
+              path="/checklists/:id"
+              element={
+                <Page>
+                  <ChecklistPage />
+                </Page>
+              }
+            >
+              <Route path="date" element={<MoveChecklistPage />} />
+              <Route path="tasks/new" element={<NewTaskPage />} />
+              <Route path="tasks/:taskId" element={<TaskPage />} />
+              <Route path="tasks/:taskId/edit" element={<EditTaskPage />} />
+            </Route>
+            <Route
+              path="/equipment"
+              element={
+                <Page>
+                  <EquipmentListPage />
+                </Page>
+              }
+            >
+              <Route path="new" element={<EquipmentFormPage />} />
+            </Route>
+            <Route
+              path="/equipment/:id"
+              element={
+                <Page>
+                  <EquipmentPage />
+                </Page>
+              }
+            >
+              <Route path="edit" element={<EquipmentFormPage />} />
+              <Route path="give" element={<GiveEquipmentPage />} />
+              <Route path="return" element={<ReturnEquipmentPage />} />
+            </Route>
+            <Route
+              path="/users"
+              element={
+                <Page>
+                  <UsersPage />
+                </Page>
+              }
+            >
+              <Route path=":id" element={<UserPage />} />
+            </Route>
             <Route path="/activity" element={<ActivityPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/settings/leave" element={<LeaveSettingsPage />} />
+            <Route path="/usage" element={<UsagePage />} />
             <Route
-              path="/settings/leave/types/new"
-              element={<LeaveTypePage />}
-            />
+              path="/settings"
+              element={
+                <Page>
+                  <SettingsPage />
+                </Page>
+              }
+            >
+              <Route path="fields/new" element={<CustomFieldPage />} />
+              <Route path="fields/:id" element={<CustomFieldPage />} />
+            </Route>
             <Route
-              path="/settings/leave/types/:id"
-              element={<LeaveTypePage />}
-            />
-            <Route
-              path="/settings/leave/holidays/new"
-              element={<HolidayPage />}
-            />
+              path="/settings/leave"
+              element={
+                <Page>
+                  <LeaveSettingsPage />
+                </Page>
+              }
+            >
+              <Route path="types/new" element={<LeaveTypePage />} />
+              <Route path="types/:id" element={<LeaveTypePage />} />
+              <Route path="holidays/new" element={<HolidayPage />} />
+              <Route path="week" element={<WorkingWeekPage />} />
+            </Route>
             <Route
               path="/settings/leave/balances"
               element={<ImportBalancesPage />}
             />
-            <Route path="/settings/leave/week" element={<WorkingWeekPage />} />
             <Route
               path="/settings/attendance"
-              element={<AttendanceSettingsPage />}
-            />
-            <Route
-              path="/settings/attendance/office"
-              element={<AttendanceOfficePage />}
-            />
-            <Route
-              path="/settings/attendance/shifts/new"
-              element={<NewShiftPage />}
-            />
-            <Route
-              path="/settings/attendance/shifts/:id"
-              element={<ShiftPage />}
-            />
-            <Route
-              path="/settings/attendance/shifts/:id/edit"
-              element={<EditShiftPage />}
-            />
-            <Route
-              path="/settings/attendance/shifts/:id/times"
-              element={<ShiftTimesPage />}
-            />
+              element={
+                <Page>
+                  <AttendanceSettingsPage />
+                </Page>
+              }
+            >
+              <Route path="office" element={<AttendanceOfficePage />} />
+              <Route path="shifts/new" element={<NewShiftPage />} />
+              <Route path="shifts/:id" element={<ShiftPage />} />
+              <Route path="shifts/:id/edit" element={<EditShiftPage />} />
+              <Route path="shifts/:id/times" element={<ShiftTimesPage />} />
+            </Route>
             <Route
               path="/settings/attendance/punches"
-              element={<ImportPunchesPage />}
-            />
+              element={
+                <Page>
+                  <ImportPunchesPage />
+                </Page>
+              }
+            >
+              <Route path="numbers/:number" element={<MatchNumberPage />} />
+            </Route>
             <Route
-              path="/settings/attendance/numbers/:number"
-              element={<MatchNumberPage />}
-            />
-            <Route path="/settings/checklists" element={<UsualTasksPage />} />
-            <Route
-              path="/settings/checklists/new/:kind"
-              element={<UsualTaskPage />}
-            />
-            <Route
-              path="/settings/checklists/:id"
-              element={<UsualTaskPage />}
-            />
+              path="/settings/checklists"
+              element={
+                <Page>
+                  <UsualTasksPage />
+                </Page>
+              }
+            >
+              <Route path="new/:kind" element={<UsualTaskPage />} />
+              <Route path=":id" element={<UsualTaskPage />} />
+            </Route>
             <Route path="/settings/letters" element={<LetterTemplatesPage />} />
             <Route
               path="/settings/letters/new"
@@ -205,29 +326,6 @@ export function App() {
             <Route
               path="/settings/letters/:id"
               element={<LetterTemplatePage />}
-            />
-            <Route path="/letters/:id" element={<LetterPage />} />
-            <Route
-              path="/employees/:code/letters/new"
-              element={<NewLetterPage />}
-            />
-            <Route path="/settings/fields/new" element={<CustomFieldPage />} />
-            <Route path="/settings/fields/:id" element={<CustomFieldPage />} />
-            <Route path="/employees/new" element={<NewEmployeePage />} />
-            <Route path="/employees/export" element={<ExportEmployeesPage />} />
-            <Route path="/employees/import" element={<ImportEmployeesPage />} />
-            <Route path="/employees/:code" element={<EmployeePage />} />
-            <Route
-              path="/employees/:code/leave"
-              element={<EmployeeLeavePage />}
-            />
-            <Route
-              path="/employees/:code/leave/correct"
-              element={<CorrectLeavePage />}
-            />
-            <Route
-              path="/employees/:code/edit/:form"
-              element={<EditRecordPage />}
             />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

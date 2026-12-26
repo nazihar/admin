@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react"
 
+import { useModal } from "@/components/modal"
 import { FormField } from "@/components/form-field"
 import { FormSection } from "@/components/form-section"
 import { Input } from "@/components/ui/input"
@@ -61,7 +62,7 @@ export function CorrectionFields({
   const canLast = kind !== "times" && !isOneDay
 
   return (
-    <FormSection title="Change">
+    <FormSection title={useModal()?.title ?? "Change"}>
       <FormField id="kind" label="What should change?">
         <Select
           items={kindItems}

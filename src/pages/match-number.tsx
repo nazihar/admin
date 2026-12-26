@@ -1,7 +1,8 @@
 import type { FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -9,10 +10,11 @@ import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
 import { SearchSelect } from "@/components/search-select"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { unknownNumbersQuery, useMatchNumber } from "@/lib/api"
 import { readText } from "@/lib/record-form"
 import type { UnknownNumbers } from "../../shared/punches"
+
+const backTo = "/settings/attendance/punches"
 
 /** HR says whose number it is that the device wrote. */
 export function MatchNumberPage() {
@@ -20,8 +22,7 @@ export function MatchNumberPage() {
   const { data, error, refetch } = useQuery(unknownNumbersQuery)
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page={`Number ${number}`} parent="attendance" />
+    <Modal title={`Number ${number}`} parent={backTo} kind="dialog">
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (
@@ -31,7 +32,7 @@ export function MatchNumberPage() {
           <FormSkeleton fields={1} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -39,14 +40,13 @@ function MatchForm({
   deviceNumber,
   people,
 }: { deviceNumber: string } & Pick<UnknownNumbers, "people">) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, error, isPending } = useMatchNumber()
-  const backTo = "/settings/attendance/punches"
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const code = readText(new FormData(event.currentTarget), "person")
-    mutate({ code, deviceNumber }, { onSuccess: () => void navigate(backTo) })
+    mutate({ code, deviceNumber }, { onSuccess: () => leave(backTo) })
   }
 
   return (

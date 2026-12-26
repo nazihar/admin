@@ -19,8 +19,11 @@ const tabOfForm: Record<string, RecordTab> = {
   note: "notes",
 }
 
+export const tabOf = (form = ""): RecordTab | null =>
+  Object.hasOwn(tabOfForm, form) ? tabOfForm[form] : null
+
 /** Back to the record, on the tab that shows what a form changed. */
-export function recordPath(code: string, form = ""): string {
-  const tab = Object.hasOwn(tabOfForm, form) ? tabOfForm[form] : null
+export function recordPath(code: string, form?: string): string {
+  const tab = tabOf(form)
   return `/employees/${code}${tab ? `?tab=${tab}` : ""}`
 }

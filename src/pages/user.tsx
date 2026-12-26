@@ -2,9 +2,8 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router"
 
+import { Modal } from "@/components/modal"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
-import { CardColumns } from "@/components/card-columns"
-import { Breadcrumbs } from "@/components/breadcrumbs"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
@@ -53,15 +52,11 @@ export function UserPage() {
   const user = users?.find((entry) => entry.id === id)
 
   return (
-    <div className="flex flex-col gap-4">
-      <Breadcrumbs
-        parents={[{ to: "/users", label: "Users" }]}
-        page={user?.name ?? "User"}
-      />
+    <Modal title={user?.name ?? "User"} parent="/users">
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : user ? (
-        <CardColumns>
+        <>
           <LoginCard user={user} />
           {user.login !== "none" && !user.isMe && (
             <EmailCard key={user.email} user={user} />
@@ -74,19 +69,19 @@ export function UserPage() {
               This is you. Only another admin can change your login and roles.
             </p>
           )}
-        </CardColumns>
+        </>
       ) : users ? (
         <LoadProblem
           error={new Refused({ error: "not_found" })}
           retry={refetch}
         />
       ) : (
-        <Loading className="grid items-start gap-4 lg:grid-cols-2">
+        <Loading>
           <DetailsSkeleton rows={2} />
           <DetailsSkeleton title="Login email" rows={1} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 

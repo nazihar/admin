@@ -97,10 +97,14 @@ for (const path of [
     await expect(page.getByRole("button").first()).toBeVisible()
     await expect(page.getByLabel("Loading")).toHaveCount(0)
     if (!["/sign-in", "/set-password"].includes(path)) {
+      // A drawer or dialog keeps the page behind it from screen readers.
+      const behind = { includeHidden: true }
       await expect(
-        page.getByRole("navigation", { name: "breadcrumb" })
+        page.getByRole("navigation", { name: "breadcrumb", ...behind })
       ).toBeVisible()
-      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
+      await expect(
+        page.getByRole("heading", { level: 1, ...behind })
+      ).toHaveCount(1)
     }
     await expectNoSidewaysScroll(page)
   })
@@ -523,10 +527,8 @@ test("a custom field appears on the record", async ({ page }, testInfo) => {
   await page.getByLabel(name).click()
   await page.getByRole("option", { name: "Large" }).click()
   await page.getByRole("button", { name: "Save changes" }).click()
-  // The address changes just before the form, which also says "Large", closes.
-  await expect(
-    page.getByRole("link", { name: "Edit: More details" })
-  ).toBeVisible()
+  // The form also says "Large" while it closes.
+  await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(page.getByText("Large", { exact: true })).toBeVisible()
 })
 
@@ -552,6 +554,7 @@ test("setting up leave", async ({ page }, testInfo) => {
 
   const year = new Date().getFullYear() + (isPhone ? 1 : 2)
   await page.getByRole("link", { name: "Add holiday" }).click()
+  await expect(page.getByRole("dialog", { name: "New holiday" })).toBeVisible()
   await page.getByLabel("Name", { exact: true }).fill("Sample feast")
   await page.getByLabel("First day").fill(`${year}-03-01`)
   await page.getByLabel("Last day").fill(`${year}-03-02`)
@@ -837,9 +840,10 @@ test("an admin switches a login off and on, and gives a role", async ({
     .click()
 
   await page.getByRole("button", { name: "Switch off login" }).click()
-  await expect(page.getByText("Switched off")).toBeVisible()
+  const user = page.getByRole("dialog")
+  await expect(user.getByText("Switched off")).toBeVisible()
   await page.getByRole("button", { name: "Switch on login" }).click()
-  await expect(page.getByText("Active", { exact: true })).toBeVisible()
+  await expect(user.getByText("Active", { exact: true })).toBeVisible()
 
   await page.getByRole("checkbox", { name: "Admin" }).click()
   await page.getByRole("button", { name: "Save roles" }).click()
@@ -979,7 +983,7 @@ test("setting up shifts", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Add shift" }).click()
 
   await page.getByRole("link", { name }).click()
-  await page.getByRole("link", { name: "Change" }).click()
+  await page.getByRole("dialog").getByRole("link", { name: "Change" }).click()
   await page.getByLabel("From", { exact: true }).fill("2090-01-01")
   await page.getByLabel("Ends at").fill("16:00")
   await expectNoSidewaysScroll(page)
@@ -1191,6 +1195,7 @@ test("asking to correct a day, and the manager deciding", async ({
   await page.getByLabel("Reason").fill("The device was off")
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Send request" }).click()
+  await expect(page).toHaveURL(/\/requests\/.+/)
   await expect(page.getByText("9:00 am to 5:30 pm")).toBeVisible()
   await expectNoSidewaysScroll(page)
   const request = page.url()
@@ -1438,6 +1443,7 @@ test("giving equipment to someone and taking it back", async ({
   await page.getByRole("option", { name: "Laptop" }).click()
   await page.getByLabel("Sticker number").fill(`IT-${width}`)
   await page.getByRole("button", { name: "Add equipment" }).click()
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
   await expect(page.getByText("Available", { exact: true })).toBeVisible()
 
   await page.getByRole("link", { name: "Give to someone" }).click()
@@ -1566,7 +1572,7 @@ test("an admin manages the record of someone in HR", async ({
     "letters/new",
   ]) {
     await page.goto(`/employees/NZ-0001/${form}`)
-    await expect(page.locator("main form")).toBeVisible()
+    await expect(page.locator("main form, [role=dialog] form")).toBeVisible()
     await expectNoSidewaysScroll(page)
   }
 

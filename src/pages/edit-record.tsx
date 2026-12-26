@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { BackgroundFields, BackgroundForm } from "@/components/background-form"
 import { Form } from "@/components/form"
@@ -52,6 +53,7 @@ import {
   type RecordField,
 } from "@/lib/record-fields"
 import { officialIdLabels, suggestSectionLabels } from "@/lib/labels"
+import { recordPath } from "@/lib/record-tabs"
 import { readText, useRecordForm } from "@/lib/record-form"
 import { buttonTones, statuses } from "@/lib/status"
 import { canSuggest } from "../../shared/access"
@@ -101,43 +103,69 @@ const isSuggestable = (form: string): form is SuggestSection =>
 /** People change these on their own record at once. */
 const ownForms = ["personalContact", "emergency-contacts", "photo"]
 
+/** These have one or two fields, so a dialog is enough. */
+const shortForms = ["photo", "consent", "withdraw-consent", "note"]
+
+/** A person can have a long list of schools and employers. */
+export function EditBackgroundPage() {
+  const { code = "" } = useParams()
+  return (
+    <>
+      <RecordBreadcrumb code={code} page="Background" />
+      <EditRecord code={code} form="background" />
+    </>
+  )
+}
+
 export function EditRecordPage() {
   const { code = "", form = "" } = useParams()
+  const title = titleOf(form)
+
+  return (
+    <Modal
+      title={title ?? "Not found"}
+      parent={recordPath(code, form)}
+      kind={shortForms.includes(form) ? "dialog" : "drawer"}
+    >
+      <EditRecord code={code} form={form} />
+    </Modal>
+  )
+}
+
+const titleOf = (form: string): string | undefined =>
+  isPart(form)
+    ? recordForms[form].title
+    : Object.hasOwn(otherForms, form)
+      ? otherForms[form].title
+      : undefined
+
+function EditRecord({ code, form }: { code: string; form: string }) {
   const { data: record, error, refetch } = useQuery(employeeQuery(code))
   const other = Object.hasOwn(otherForms, form) ? otherForms[form] : null
-  const title = isPart(form) ? recordForms[form].title : other?.title
 
-  function content() {
-    if (error) return <LoadProblem error={error} retry={refetch} />
-    if (!title) return problem("not_found")
-    if (!record)
-      return (
-        <Loading>
-          <FormSkeleton fields={6} />
-        </Loading>
-      )
-
-    const mayEdit =
-      record.relation === "hr" ||
-      (record.relation === "self" &&
-        (ownForms.includes(form) || isSuggestable(form)))
-    if (!mayEdit) return problem("not_allowed")
-    if (record.relation === "self" && isSuggestable(form)) {
-      return <SuggestForm record={record} section={form} />
-    }
-    if (isPart(form)) return <PartForm record={record} part={form} />
-    return other && <other.Form record={record} />
-  }
   const problem = (error: "not_found" | "not_allowed") => (
     <LoadProblem error={new Refused({ error })} retry={refetch} />
   )
 
-  return (
-    <div className="flex flex-col gap-4">
-      <RecordBreadcrumb code={code} page={title ?? "Not found"} part={form} />
-      {content()}
-    </div>
-  )
+  if (error) return <LoadProblem error={error} retry={refetch} />
+  if (!titleOf(form)) return problem("not_found")
+  if (!record)
+    return (
+      <Loading>
+        <FormSkeleton fields={6} />
+      </Loading>
+    )
+
+  const mayEdit =
+    record.relation === "hr" ||
+    (record.relation === "self" &&
+      (ownForms.includes(form) || isSuggestable(form)))
+  if (!mayEdit) return problem("not_allowed")
+  if (record.relation === "self" && isSuggestable(form)) {
+    return <SuggestForm record={record} section={form} />
+  }
+  if (isPart(form)) return <PartForm record={record} part={form} />
+  return other && <other.Form record={record} />
 }
 
 /** Saves at once. */
@@ -223,18 +251,18 @@ function SuggestFields({
   /** The record as it would be with the changes that wait. */
   suggested: EmployeeRecord
 }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutateAsync, error, isPending, reset } = useSuggestChange(
     section,
     waitingId
   )
   const withdraw = useAnswerRequest(waitingId ?? "")
-  const recordPath = `/employees/${record.identity.code}`
+  const backTo = recordPath(record.identity.code)
   // With the record's own values again, there is nothing left to ask for.
   async function sendNothing() {
-    if (!waitingId) return navigate(recordPath)
+    if (!waitingId) return leave(backTo)
     await withdraw.mutateAsync({ type: "withdraw" })
-    return navigate(`/requests/${waitingId}`)
+    return leave(`/requests/${waitingId}`)
   }
   const shared = {
     label: "Send to HR",
@@ -244,14 +272,14 @@ function SuggestFields({
     footerProps: {
       error: error ?? withdraw.error,
       isPending: isPending || withdraw.isPending,
-      cancelTo: recordPath,
+      cancelTo: backTo,
     },
   }
   /** Awaited, because the new list of requests can replace this form. */
   async function send(changes: Record<string, unknown>) {
     try {
       const { id } = await mutateAsync(changes)
-      await navigate(`/requests/${id}`)
+      leave(`/requests/${id}`)
     } catch (error) {
       if (error instanceof Refused && error.code === "nothing_changed") {
         await sendNothing()

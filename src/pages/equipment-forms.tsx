@@ -1,10 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
-import { EquipmentBreadcrumb } from "@/components/equipment-breadcrumb"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -38,11 +38,10 @@ export function EquipmentFormPage() {
   const isLoaded = lists.data && (!id || equipment.data)
 
   return (
-    <div className="flex flex-col gap-4">
-      <EquipmentBreadcrumb
-        page={id ? "Edit" : "New equipment"}
-        equipment={id ? equipment.data : undefined}
-      />
+    <Modal
+      title={id ? "Edit equipment" : "New equipment"}
+      parent={id ? `/equipment/${id}` : "/equipment"}
+    >
       {error ? (
         <LoadProblem
           error={error}
@@ -60,7 +59,7 @@ export function EquipmentFormPage() {
           <FormSkeleton fields={5} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -71,7 +70,7 @@ function EquipmentForm({
   equipment: EquipmentDetails | undefined
   types: ListEntry[]
 }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, error, isPending, reset } = useSaveEquipment(equipment?.id)
   const [active, setActive] = useState(equipment?.status !== "retired")
   const canRetire = equipment && equipment.status !== "given"
@@ -89,7 +88,7 @@ function EquipmentForm({
         note: optional("note"),
         ...(canRetire && { active }),
       },
-      { onSuccess: ({ id }) => void navigate(`/equipment/${id}`) }
+      { onSuccess: ({ id }) => leave(`/equipment/${id}`) }
     )
   }
 
@@ -101,7 +100,7 @@ function EquipmentForm({
         if (error) reset()
       }}
     >
-      <FormSection title="Equipment">
+      <FormSection title={equipment ? "Edit equipment" : "New equipment"}>
         <FormField
           id="name"
           label="Name"
@@ -208,8 +207,7 @@ function MovePage({
   const { data: equipment, error, refetch } = useQuery(equipmentQuery(id))
 
   return (
-    <div className="flex flex-col gap-4">
-      <EquipmentBreadcrumb page={title} equipment={equipment} />
+    <Modal title={title} parent={`/equipment/${id}`}>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : equipment ? (
@@ -219,7 +217,7 @@ function MovePage({
           <FormSkeleton fields={5} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -255,7 +253,7 @@ function DateField({ label, error }: { label: string; error: Error | null }) {
 }
 
 function GiveForm({ equipment }: { equipment: EquipmentDetails }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { data: people } = useQuery(employeesQuery)
   const { data: me } = useQuery(meQuery)
   const { mutate, error, isPending, reset } = useMoveEquipment(equipment.id)
@@ -272,7 +270,7 @@ function GiveForm({ equipment }: { equipment: EquipmentDetails }) {
           date: readText(form, "date"),
         },
       },
-      { onSuccess: () => void navigate(backTo) }
+      { onSuccess: () => leave(backTo) }
     )
   }
 
@@ -319,7 +317,7 @@ export function ReturnEquipmentPage() {
 }
 
 function ReturnForm({ equipment }: { equipment: EquipmentDetails }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, error, isPending, reset } = useMoveEquipment(equipment.id)
   const backTo = `/equipment/${equipment.id}`
 
@@ -334,7 +332,7 @@ function ReturnForm({ equipment }: { equipment: EquipmentDetails }) {
           note: readText(form, "note").trim() || null,
         },
       },
-      { onSuccess: () => void navigate(backTo) }
+      { onSuccess: () => leave(backTo) }
     )
   }
 

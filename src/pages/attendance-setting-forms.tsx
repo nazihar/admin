@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
@@ -10,7 +11,6 @@ import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
 import { SearchSelect } from "@/components/search-select"
-import { SettingsBreadcrumb } from "@/components/settings-breadcrumb"
 import { Input } from "@/components/ui/input"
 import {
   attendanceSettingsQuery,
@@ -34,16 +34,17 @@ const shiftPath = (id: string) => `${settingsPath}/shifts/${id}`
 /** Loads the settings that a form starts with. */
 function FormPage({
   title,
+  parent = settingsPath,
   children,
 }: {
   title: string
+  parent?: string
   children: (settings: AttendanceSettings) => ReactNode
 }) {
   const { data, error, refetch } = useQuery(attendanceSettingsQuery)
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsBreadcrumb page={title} parent="attendance" />
+    <Modal title={title} parent={parent}>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (
@@ -53,7 +54,7 @@ function FormPage({
           <FormSkeleton fields={4} />
         </Loading>
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -65,9 +66,9 @@ function ShiftFormPage({
   title: string
   children: (shift: Shift) => ReactNode
 }) {
-  const { id } = useParams()
+  const { id = "" } = useParams()
   return (
-    <FormPage title={title}>
+    <FormPage title={title} parent={shiftPath(id)}>
       {({ shifts }) => {
         const shift = shifts.find((shift) => shift.id === id)
         return shift ? (
@@ -84,13 +85,13 @@ function ShiftFormPage({
 }
 
 function useSettingsForm(backTo: string) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, error, isPending, reset } = useChangeAttendanceSettings()
 
   return {
     error,
     save: (change: Parameters<typeof mutate>[0]) =>
-      mutate(change, { onSuccess: () => void navigate(backTo) }),
+      mutate(change, { onSuccess: () => leave(backTo) }),
     formProps: {
       className: "flex flex-col gap-4",
       onChange: () => {
