@@ -11,6 +11,7 @@ const laptop: EquipmentSummary = {
   serialNumber: "XYZ987",
   status: "given",
   holder: { code: "NZ-0003", fullName: "Champa Testwala" },
+  location: null,
 }
 const phone: EquipmentSummary = {
   id: "2",
@@ -20,17 +21,19 @@ const phone: EquipmentSummary = {
   serialNumber: null,
   status: "available",
   holder: null,
+  location: "Store room",
 }
 const none = { search: "", types: [], statuses: [] }
 const find = (filters: Partial<typeof none>) =>
   findEquipment([laptop, phone], { ...none, ...filters })
 
-it("searches the name, numbers and holder, in any order", () => {
+it("searches the name, numbers holder and location, in any order", () => {
   expect(find({})).toEqual([laptop, phone])
   expect(find({ search: "sample" })).toEqual([laptop, phone])
   expect(find({ search: "it-014" })).toEqual([laptop])
   expect(find({ search: "xyz987" })).toEqual([laptop])
   expect(find({ search: "testwala book" })).toEqual([laptop])
+  expect(find({ search: "store phone" })).toEqual([phone])
   expect(find({ search: "tablet" })).toEqual([])
 })
 

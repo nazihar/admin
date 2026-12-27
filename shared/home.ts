@@ -1,4 +1,5 @@
 import type { UserName } from "./users"
+import type { EndingWarranty } from "./equipment"
 import type { PersonLink } from "./employees"
 import type { LimitName } from "./limits"
 import type { NoticeSummary } from "./notices"
@@ -43,6 +44,8 @@ export type Home = {
   incomplete?: { employee: PersonLink; missing: RecordDetail[] }[]
   /** HR only: people who changed these parts of their own record lately. */
   ownChanges?: { employee: PersonLink; parts: OwnPart[]; changedAt: string }[]
+  /** For whoever looks after equipment: the soonest first. */
+  endingWarranties?: EndingWarranty[]
   /** Admins only: exports to Excel by other people lately. */
   exports?: { id: number; person: UserName; exportedAt: string }[]
   /** Admins only: other people who showed many ID numbers within an hour. */

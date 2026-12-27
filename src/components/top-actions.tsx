@@ -9,6 +9,7 @@ import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem, RequestItem } from "@/components/request-item"
 import { WaitingTaskItem } from "@/components/task-item"
+import { WarrantyItem } from "@/components/warranty-item"
 import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -73,7 +74,8 @@ function isRecent(moment: string | null) {
 
 /**
  * New notices, what waits for this person, tasks that are due, and recent
- * answers to their own requests. HR also hears about contacts and photos that people changed,
+ * answers to their own requests. IT also hears about
+ * warranties that end soon, HR about contacts and photos that people changed,
  * and admins about exports and people who showed many ID numbers.
  */
 function Notifications() {
@@ -85,6 +87,7 @@ function Notifications() {
   const exports = home?.exports ?? []
   const manyReveals = home?.manyReveals ?? []
   const ownChanges = home?.ownChanges ?? []
+  const warranties = home?.endingWarranties ?? []
   const waiting = lists?.toDecide ?? []
   const answered = (lists?.mine ?? []).filter(({ decidedAt }) =>
     isRecent(decidedAt)
@@ -104,6 +107,7 @@ function Notifications() {
     changedLeave.length +
     manyReveals.length +
     ownChanges.length +
+    warranties.length +
     exports.length
 
   return (
@@ -168,6 +172,9 @@ function Notifications() {
             ))}
             {dueTasks.map((task) => (
               <WaitingTaskItem key={task.id} task={task} />
+            ))}
+            {warranties.map((warranty) => (
+              <WarrantyItem key={warranty.id} warranty={warranty} />
             ))}
             {exports.map(({ id, person, exportedAt }) => (
               <PersonItem

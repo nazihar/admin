@@ -13,6 +13,7 @@ import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem } from "@/components/request-item"
 import { StatusBadge } from "@/components/status-badge"
 import { WaitingTaskItem } from "@/components/task-item"
+import { WarrantyItem } from "@/components/warranty-item"
 import { WaitingRequests } from "@/components/waiting-requests"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -96,6 +97,7 @@ function HomeCards() {
     awayToday,
     myMissing,
     incomplete,
+    endingWarranties = [],
     missedBackup,
     nearLimits,
   } = home.data
@@ -186,6 +188,13 @@ function HomeCards() {
           <AwayItem key={away.requestId} away={away} />
         ))}
       </ListCard>
+      {endingWarranties.length > 0 && (
+        <ListCard title="Warranties that end soon" empty="">
+          {endingWarranties.map((warranty) => (
+            <WarrantyItem key={warranty.id} warranty={warranty} />
+          ))}
+        </ListCard>
+      )}
       {(incomplete || upcoming.length > 0) && (
         <ListCard title="Upcoming dates" empty="Nothing in the next 30 days">
           {upcoming.map((entry) => (

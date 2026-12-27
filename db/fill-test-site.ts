@@ -919,7 +919,7 @@ async function addEquipment(db: Database, { of }: Team, today: string) {
         tag: item.tag,
         serialNumber: item.serial,
         note: item.note,
-        active: !item.broken,
+        state: item.broken ? "retired" : "in_use",
       })
       .onConflictDoNothing()
       .returning()

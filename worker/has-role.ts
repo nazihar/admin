@@ -1,8 +1,10 @@
-import { and, eq, exists, not, type SQL } from "drizzle-orm"
+import { and, eq, exists, isNull, ne, not, or, type SQL } from "drizzle-orm"
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 
 import { userRoles, users } from "../db/schema"
 import type { Role } from "../shared/access"
+import type { Actor } from "./actor"
+import { currentStatuses } from "./current"
 import type { Database } from "./database"
 
 /** For a query on users. */
@@ -38,3 +40,30 @@ export async function isInHr(
     .where(and(eq(users.employeeId, employeeId), hasRole(db, "hr")))
   return user !== undefined
 }
+
+/** Whether anyone who works here now has the IT role. */
+async function hasIt(db: Database, today: string): Promise<boolean> {
+  const statuses = currentStatuses(db, today)
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
+    .where(
+      and(
+        hasRole(db, "it"),
+        isNull(users.disabledAt),
+        or(isNull(statuses.status), ne(statuses.status, "left"))
+      )
+    )
+    .limit(1)
+  return user !== undefined
+}
+
+/** IT does its own work, and HR does it while nobody is in IT. */
+export const worksForIt = async (
+  db: Database,
+  actor: Actor,
+  today: string
+): Promise<boolean> =>
+  actor.roles.includes("it") ||
+  (actor.roles.includes("hr") && !(await hasIt(db, today)))

@@ -36,6 +36,8 @@ import { shareUsed, usageLevels } from "../shared/limits"
 import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
+import { findEndingWarranties } from "./equipment"
+import { worksForIt } from "./has-role"
 import { findAway } from "./leave-calendar"
 import { shownNotices } from "./notices"
 import { getUsage, isOverdue } from "./usage"
@@ -91,6 +93,9 @@ export async function getHome(
     myMissing: (mine?.missing ?? []).filter(
       (detail) => detail !== "nid" && detail !== "consent"
     ),
+  }
+  if (await worksForIt(db, actor, today)) {
+    home.endingWarranties = await findEndingWarranties(db, today)
   }
   if (isHr) {
     home.incomplete = people

@@ -13,6 +13,7 @@ Set by the owner on 24 to 26 December 2026.
 - **Filters:** use `FacetedFilter`, which follows the filter in shadcn/ui's Tasks table example, with a Reset button. One or two choices show as badges, in the status's color for statuses. From the third on it says "3 selected", on phones too.
 - **Rows:** if a row has a details page or drawer, the whole row opens it, and buttons in the row lie above that link. Stretch a real link over the row, so the keyboard and "open in new tab" work.
 - **Top right:** theme switcher, notifications and user menu, on every screen after sign-in.
+- **Money:** whole taka, shown with `formatTaka`, such as "1,25,000 taka".
 - **Statuses:** each status has its own color in `src/lib/status.ts`. Show it with `StatusBadge`. A button that leads to a status uses that status's color from `buttonTones`.
 - **Forms:** each section is a separate card on a page, or a titled part in a drawer (`FormSection`), and the submit button is at the bottom right. In a pair of buttons, the main one is on the right. In a drawer the fields and the buttons stand under each other at full width, with the main button first, as in shadcn/ui's own example. The sign-in button is the exception and fills its card.
 - **Errors:** every form uses `Form`, which shows what is wrong in red under each field, never in the browser's own bubbles. The rules stay on the inputs, such as `required` and `max`. The submit button stays on, so people can find out what is missing.
