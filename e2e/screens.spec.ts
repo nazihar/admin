@@ -110,7 +110,10 @@ for (const path of [
   "/away",
   "/attendance/team/correct",
   "/requests",
-  "/requests/office/new",
+  "/requests?new",
+  "/requests?new=leave",
+  "/requests?new=visit",
+  "/requests?new=repair",
   "/approvals",
   "/settings",
   "/settings/lists",
@@ -815,6 +818,57 @@ test("the buttons at the top right", async ({ page }) => {
   await page.getByRole("button", { name: "Your account" }).click()
   await page.getByRole("menuitem", { name: "Sign out" }).click()
   await expect(page).toHaveURL("/sign-in")
+})
+
+test("every kind of request from the top bar, over any page", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const number = testInfo.project.name === "phone" ? 3 : 6
+  await page
+    .context()
+    .addCookies([
+      { name: "sample-person", value: `sample-${number}`, url: baseURL },
+    ])
+  const drawer = page.getByRole("dialog", { name: "New request" })
+  const choose = async (type: string) => {
+    await page.getByRole("button", { name: "New request" }).click()
+    await expectNoSidewaysScroll(page)
+    await page.getByRole("menuitem", { name: type }).click()
+  }
+  await page.goto("/employees?from=here")
+
+  // The drawer opens over the page, and closing it changes nothing there.
+  await choose("Work from home")
+  await expect(drawer.getByText("Goes to your manager, then HR")).toBeVisible()
+  await expect(drawer.getByLabel("First day")).toBeVisible()
+  await expect(drawer.getByLabel("What should change?")).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+  await drawer.getByRole("button", { name: "Cancel" }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(page).toHaveURL("/employees?from=here")
+
+  // Another kind has fields of its own.
+  await choose("Attendance correction")
+  await expect(drawer.getByLabel("Started at")).toBeVisible()
+  await drawer.getByRole("link", { name: "Change the kind of request" }).click()
+  await drawer.getByRole("link", { name: /^IT help/ }).click()
+  await expect(drawer.getByLabel("Started at")).toHaveCount(0)
+  await expect(
+    drawer.getByRole("link", { name: "Change the kind of request" })
+  ).toBeFocused()
+  await drawer.getByRole("button", { name: "Send request" }).click()
+  await expect(drawer.locator("#subject")).toBeFocused()
+  const subject = `Help on the ${testInfo.project.name}`
+  await drawer.getByLabel("In a few words").fill(subject)
+  await drawer.getByRole("button", { name: "Send request" }).click()
+  await expect(page).toHaveURL(/\/requests\/office\/.+/)
+  await expect(page.getByRole("dialog").getByText(subject)).toBeVisible()
+
+  await page.goto("/leave")
+  await choose("Change to my details")
+  await expect(page).toHaveURL(/\/employees\/NZ-\d+$/)
+  await expect(drawer).toHaveCount(0)
 })
 
 test("the home page leads to a record that needs details", async ({
@@ -1802,15 +1856,12 @@ test("asking for equipment, and getting it from IT", async ({
   await signInAs(asker)
   await page.goto("/requests")
   await page.getByRole("link", { name: "New request" }).first().click()
-  await page.getByRole("button", { name: "Send request" }).click()
-  await expect(page.getByText("Choose one from the list.")).toBeVisible()
-  await page.getByRole("combobox", { name: "Kind of request" }).click()
-  await page.getByRole("option", { name: "New equipment" }).click()
-  await expect(page.getByText(/^Your manager approves/)).toBeVisible()
+  await drawer.getByRole("link", { name: /^New equipment/ }).click()
+  await expect(drawer.getByText("Goes to your manager, then IT")).toBeVisible()
   await page.getByLabel("In a few words").fill(subject)
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Send request" }).click()
-  await expect(page).toHaveURL(/\/requests\/office\/[^n]/)
+  await expect(page).toHaveURL(/\/requests\/office\/.+/)
   await status("Waiting for manager")
   const [, id] = /office\/(.+)$/.exec(page.url())!
 
@@ -2044,7 +2095,8 @@ test("asking for leave from the home page, also for an absent day", async ({
   await expect(leave).toContainText("Casual leave")
   await expect(leave).toContainText("days left")
   await expectNoSidewaysScroll(page)
-  await leave.getByRole("link", { name: "Request leave" }).click()
+  await page.getByRole("link", { name: "New request" }).click()
+  await page.getByRole("link", { name: /^Leave/ }).click()
 
   // Leave in the next year has the balance of that year.
   const year = Number(officeToday().slice(0, 4)) + 1

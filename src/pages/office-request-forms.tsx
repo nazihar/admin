@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
@@ -13,13 +13,6 @@ import { SearchSelect } from "@/components/search-select"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import {
   employeeQuery,
@@ -31,22 +24,12 @@ import {
   useMoveOfficeRequest,
   useSendOfficeRequest,
 } from "@/lib/api"
-import { officeKindLabels } from "@/lib/labels"
 import { readText } from "@/lib/record-form"
 import { buttonTones, statuses } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import type { EquipmentSummary, HeldEquipment } from "../../shared/equipment"
-import {
-  officeKinds,
-  type OfficeDetails,
-  type OfficeKind,
-} from "../../shared/office-requests"
+import type { OfficeDetails, OfficeKind } from "../../shared/office-requests"
 import { officeToday } from "../../shared/today"
-
-const kindItems = officeKinds.map((value) => ({
-  value,
-  label: officeKindLabels[value],
-}))
 
 const examples: Record<OfficeKind, string> = {
   equipment: "Such as: a laptop for field work",
@@ -59,43 +42,48 @@ const examples: Record<OfficeKind, string> = {
 const nameWithTag = ({ name, tag }: { name: string; tag: string | null }) =>
   [name, tag].filter(Boolean).join(", ")
 
-export function NewOfficeRequestPage() {
+/** Where people ask IT for something. */
+export function NewOfficeRequest(props: {
+  kind: OfficeKind
+  cancelTo: string
+}) {
   const me = useQuery(meQuery)
   const code = me.data?.employee?.code
   const record = useQuery({ ...employeeQuery(code ?? ""), enabled: !!code })
   const error = me.error ?? record.error
 
-  return (
-    <Modal title="New request" parent="/requests">
-      {error ? (
-        <LoadProblem
-          error={error}
-          retry={() => Promise.all([me.refetch(), record.refetch()])}
-        />
-      ) : me.data && !code ? (
-        <EmptyState
-          title="Not for this login"
-          help="Only employees can send requests."
-        />
-      ) : record.data ? (
-        <NewRequestForm own={record.data.equipment ?? []} />
-      ) : (
-        <Loading>
-          <FormSkeleton fields={3} />
-        </Loading>
-      )}
-    </Modal>
-  )
+  if (error) {
+    return (
+      <LoadProblem
+        error={error}
+        retry={() => Promise.all([me.refetch(), record.refetch()])}
+      />
+    )
+  }
+  if (!record.data) {
+    return (
+      <Loading>
+        <FormSkeleton fields={2} />
+      </Loading>
+    )
+  }
+  return <NewRequestForm own={record.data.equipment ?? []} {...props} />
 }
 
-function NewRequestForm({ own }: { own: HeldEquipment[] }) {
+function NewRequestForm({
+  own,
+  kind,
+  cancelTo,
+}: {
+  own: HeldEquipment[]
+  kind: OfficeKind
+  cancelTo: string
+}) {
   const leave = useLeave()
   const { mutate, error, isPending, reset } = useSendOfficeRequest()
-  const [kind, setKind] = useState<OfficeKind | null>(null)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!kind) return
     const form = new FormData(event.currentTarget)
     mutate(
       {
@@ -118,34 +106,6 @@ function NewRequestForm({ own }: { own: HeldEquipment[] }) {
       }}
     >
       <FormSection title="What you need">
-        <FormField
-          id="kind"
-          label="Kind of request"
-          help={
-            kind === "equipment"
-              ? "Your manager approves this first. Then it goes to IT."
-              : "This goes straight to IT."
-          }
-        >
-          <Select
-            items={kindItems}
-            name="kind"
-            value={kind}
-            onValueChange={setKind}
-            required
-          >
-            <SelectTrigger id="kind" className="w-full">
-              <SelectValue placeholder="Choose one" />
-            </SelectTrigger>
-            <SelectContent>
-              {kindItems.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormField>
         {kind === "repair" && own.length > 0 && (
           <FormField
             id="equipmentId"
@@ -175,7 +135,7 @@ function NewRequestForm({ own }: { own: HeldEquipment[] }) {
           <Input
             id="subject"
             name="subject"
-            placeholder={examples[kind ?? "equipment"]}
+            placeholder={examples[kind]}
             maxLength={120}
             autoComplete="off"
             required
@@ -194,7 +154,7 @@ function NewRequestForm({ own }: { own: HeldEquipment[] }) {
         label="Send request"
         error={error}
         isPending={isPending}
-        cancelTo="/requests"
+        cancelTo={cancelTo}
       />
     </Form>
   )

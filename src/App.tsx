@@ -68,10 +68,7 @@ import { NoticePage } from "@/pages/notice"
 import { NoticeFormPage } from "@/pages/notice-form"
 import { NoticesPage } from "@/pages/notices"
 import { OfficeRequestPage } from "@/pages/office-request"
-import {
-  GiveForRequestPage,
-  NewOfficeRequestPage,
-} from "@/pages/office-request-forms"
+import { GiveForRequestPage } from "@/pages/office-request-forms"
 import { OfficeRequestsPage } from "@/pages/office-requests"
 import { ApprovalPage } from "@/pages/approval"
 import { OwnRequestPage } from "@/pages/own-request"
@@ -213,7 +210,6 @@ export function App() {
                 </Page>
               }
             >
-              <Route path="office/new" element={<NewOfficeRequestPage />} />
               <Route
                 path="office/:id"
                 element={<OfficeRequestPage parent="/requests" />}

@@ -146,7 +146,7 @@ function OneModal({
           </DrawerHeader>
           <div
             onChange={markChanged}
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>form:only-child]:flex-1"
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>form:last-child]:flex-1"
           >
             {content}
           </div>

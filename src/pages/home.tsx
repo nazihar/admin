@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/page-header"
 import { AwayItem } from "@/components/away-item"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
+import { NewRequestLink } from "@/components/new-request-link"
 import { NoticeItem } from "@/components/notice-item"
 import { OfficeRequestItem } from "@/components/office-request-item"
 import { PersonItem } from "@/components/person-item"
@@ -57,9 +58,11 @@ const names = (missing: RecordDetail[]) =>
   missing.map((detail) => recordDetailLabels[detail]).join(", ")
 
 export function HomePage() {
+  const { data: me } = useQuery(meQuery)
+
   return (
     <>
-      <PageHeader page="Home" />
+      <PageHeader page="Home" actions={me?.employee && <NewRequestLink />} />
       <HomeCards />
     </>
   )
@@ -267,7 +270,7 @@ function Notices({ notices }: { notices: Home["notices"] }) {
   )
 }
 
-/** How many days are left, and the way to ask for some. */
+/** How many days are left. */
 function YourLeave({ code }: { code: string }) {
   const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
   if (error) return <LoadProblem error={error} retry={refetch} />
@@ -286,11 +289,6 @@ function YourLeave({ code }: { code: string }) {
     <Card role="group" aria-label="Your leave">
       <CardHeader className="border-b">
         <CardTitle>Your leave</CardTitle>
-        <CardAction>
-          <Link to="/leave/new" className={cn(buttonVariants({ size: "sm" }))}>
-            Request leave
-          </Link>
-        </CardAction>
       </CardHeader>
       <CardContent>
         <dl className="grid grid-cols-3 gap-3 text-sm">

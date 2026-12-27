@@ -46,6 +46,23 @@ const partItems: { value: HalfDay | null; label: string }[] = [
 ]
 
 export function RequestLeavePage() {
+  const [address] = useSearchParams()
+
+  return (
+    <Modal title="Request leave" parent="/leave">
+      <OwnLeaveForm date={address.get("date")} cancelTo="/leave" />
+    </Modal>
+  )
+}
+
+/** Where people ask for their own leave. */
+export function OwnLeaveForm({
+  date,
+  cancelTo,
+}: {
+  date?: string | null
+  cancelTo: string
+}) {
   const { data: me } = useQuery(meQuery)
   const code = me?.employee?.code
   const { data, error, refetch } = useQuery({
@@ -53,27 +70,28 @@ export function RequestLeavePage() {
     enabled: code !== undefined,
   })
 
-  return (
-    <Modal title="Request leave" parent="/leave">
-      {error || (me && !me.employee) ? (
-        <LoadProblem
-          error={error ?? new Refused({ error: "not_allowed" })}
-          retry={refetch}
-        />
-      ) : data ? (
-        <LeaveForm leave={data} />
-      ) : (
-        <Loading>
-          <FormSkeleton fields={4} />
-        </Loading>
-      )}
-    </Modal>
-  )
+  if (error || (me && !me.employee)) {
+    return (
+      <LoadProblem
+        error={error ?? new Refused({ error: "not_allowed" })}
+        retry={refetch}
+      />
+    )
+  }
+  if (!data) {
+    return (
+      <Loading>
+        <FormSkeleton fields={4} />
+      </Loading>
+    )
+  }
+  return <LeaveForm leave={data} date={date} cancelTo={cancelTo} />
 }
 
 /** Where HR writes down leave for someone else. */
 export function EnterLeavePage() {
   const { code = "" } = useParams()
+  const [address] = useSearchParams()
   const { data, error, refetch } = useQuery(employeeLeaveQuery(code))
 
   return (
@@ -86,7 +104,12 @@ export function EnterLeavePage() {
       ) : data ? (
         <>
           <PersonName name={data.fullName} code={data.code} />
-          <LeaveForm leave={data} isForOther />
+          <LeaveForm
+            leave={data}
+            date={address.get("date")}
+            cancelTo={`/employees/${code}/leave`}
+            isForOther
+          />
         </>
       ) : (
         <Loading>
@@ -99,9 +122,14 @@ export function EnterLeavePage() {
 
 function LeaveForm({
   leave,
+  date,
+  cancelTo,
   isForOther = false,
 }: {
   leave: EmployeeLeave
+  /** The first day, when it is known already. */
+  date?: string | null
+  cancelTo: string
   /** HR enters it, so it is approved at once. */
   isForOther?: boolean
 }) {
@@ -111,8 +139,7 @@ function LeaveForm({
   )
   const balances = leave.balances.filter(({ type }) => type.active)
   const [typeId, setTypeId] = useState<string | null>(null)
-  const [address] = useSearchParams()
-  const [startsOn, setStartsOn] = useState(address.get("date") ?? "")
+  const [startsOn, setStartsOn] = useState(date ?? "")
   const [lastDay, setLastDay] = useState("")
   const [part, setPart] = useState<HalfDay | null>(null)
 
@@ -274,7 +301,7 @@ function LeaveForm({
         label={isForOther ? "Enter leave" : "Send request"}
         error={error}
         isPending={isPending}
-        cancelTo={isForOther ? `/employees/${leave.code}/leave` : "/leave"}
+        cancelTo={cancelTo}
       />
     </Form>
   )

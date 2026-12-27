@@ -37,6 +37,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { meQuery, Refused } from "@/lib/api"
+import { NewRequest } from "@/pages/new-request"
 import { appName } from "../../shared/brand"
 import type { Me } from "../../shared/employees"
 
@@ -214,6 +215,7 @@ export function AppLayout() {
           </BreadcrumbPlace>
         </div>
       </SidebarInset>
+      <NewRequest me={me} />
     </SidebarProvider>
   )
 }

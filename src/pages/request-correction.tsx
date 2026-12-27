@@ -19,6 +19,7 @@ import { officeToday } from "../../shared/today"
 
 export function RequestCorrectionPage() {
   const { data: me, refetch } = useQuery(meQuery)
+  const [address] = useSearchParams()
 
   return (
     <Modal title="Ask for a change" parent="/attendance">
@@ -28,7 +29,7 @@ export function RequestCorrectionPage() {
           retry={refetch}
         />
       ) : (
-        <CorrectionForm />
+        <CorrectionForm date={address.get("date")} cancelTo="/attendance" />
       )}
     </Modal>
   )
@@ -37,22 +38,34 @@ export function RequestCorrectionPage() {
 /** Where HR corrects a day for someone else. */
 export function EnterCorrectionPage() {
   const { code = "" } = useParams()
+  const [address] = useSearchParams()
+  const page = `/employees/${code}/attendance`
 
   return (
-    <Modal title="Correct a day" parent={`/employees/${code}/attendance`}>
-      <CorrectionForm code={code} />
+    <Modal title="Correct a day" parent={page}>
+      <CorrectionForm code={code} date={address.get("date")} cancelTo={page} />
     </Modal>
   )
 }
 
 /** With a code, HR enters it for that person and it is approved at once. */
-function CorrectionForm({ code }: { code?: string }) {
+export function CorrectionForm({
+  code,
+  date,
+  onlyKind,
+  cancelTo,
+}: {
+  code?: string
+  /** The day, when it is known already. */
+  date?: string | null
+  /** What to change, when that was chosen before. */
+  onlyKind?: CorrectionKind
+  cancelTo: string
+}) {
   const leave = useLeave()
-  const [address] = useSearchParams()
   const { mutate, error, isPending, reset } = useRequestCorrection(code)
-  const [kind, setKind] = useState<CorrectionKind>("times")
+  const [kind, setKind] = useState<CorrectionKind>(onlyKind ?? "times")
   const today = officeToday()
-  const date = address.get("date")
   const daysBack = code ? daysToEnter : daysToCorrect
   const isWaiting = error instanceof Refused && error.code === "already_pending"
 
@@ -96,7 +109,7 @@ function CorrectionForm({ code }: { code?: string }) {
       )}
       <CorrectionFields
         kind={kind}
-        onKindChange={setKind}
+        onKindChange={onlyKind ? undefined : setKind}
         error={error}
         firstDay={addDays(today, -daysBack)}
         lastDay={kind === "times" ? today : addDays(today, daysToCorrect)}
@@ -125,7 +138,7 @@ function CorrectionForm({ code }: { code?: string }) {
         label={code ? "Save correction" : "Send request"}
         error={isWaiting ? null : error}
         isPending={isPending}
-        cancelTo={code ? `/employees/${code}/attendance` : "/attendance"}
+        cancelTo={cancelTo}
       />
     </Form>
   )

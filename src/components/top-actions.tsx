@@ -1,6 +1,14 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { BellIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
+import {
+  BellIcon,
+  LogOutIcon,
+  MonitorIcon,
+  MoonIcon,
+  PlusIcon,
+  SunIcon,
+  UserIcon,
+} from "lucide-react"
 import { Link, useNavigate } from "react-router"
 
 import { EmptyState } from "@/components/empty-state"
@@ -33,6 +41,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { useNewRequest } from "@/hooks/use-new-request"
 import {
   homeQuery,
   requestsQuery,
@@ -41,8 +50,47 @@ import {
 } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { ownPartLabels } from "@/lib/labels"
+import { requestTypesFor } from "@/lib/request-types"
 import type { Me } from "../../shared/employees"
 import { officeToday } from "../../shared/today"
+
+/** Opens the form of any kind of request, over the page that is open. */
+function QuickRequest({ me }: { me: Me }) {
+  const { pathTo } = useNewRequest()
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon" aria-label="New request" />}
+      >
+        <PlusIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        {requestTypesFor(me).map(({ label, types }, index) => (
+          <Fragment key={label}>
+            {index > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{label}</DropdownMenuLabel>
+              {types.map((type) => (
+                <DropdownMenuItem
+                  key={type.id}
+                  render={
+                    <Link
+                      to={type.form === null ? type.page : pathTo(type.id)}
+                    />
+                  }
+                >
+                  <type.icon />
+                  {type.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </Fragment>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 
 function ThemeSwitcher() {
   const { theme, setTheme } = useTheme()
@@ -57,9 +105,18 @@ function ThemeSwitcher() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-          <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="light">
+            <SunIcon />
+            Light
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">
+            <MoonIcon />
+            Dark
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system">
+            <MonitorIcon />
+            System
+          </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -274,6 +331,7 @@ function UserMenu({ me }: { me: Me }) {
 export function TopActions({ me }: { me: Me }) {
   return (
     <div className="ml-auto flex items-center gap-1">
+      {me.employee && <QuickRequest me={me} />}
       <ThemeSwitcher />
       <Notifications />
       <UserMenu me={me} />
