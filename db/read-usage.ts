@@ -27,6 +27,13 @@ async function readUsage() {
     }
   }
 
+  const databaseProject = async () => {
+    const { rows } = await db.execute<{ id: string }>(
+      sql`select current_setting('neon.project_id') as id`
+    )
+    return rows[0].id
+  }
+
   try {
     await read("The database size", async () => {
       const { rows } = await db.execute<{ size: string }>(
@@ -60,20 +67,30 @@ async function readUsage() {
     })
     if (env("NEON_API_KEY")) {
       await read("Neon's use", async () => {
-        const { rows } = await db.execute<{ id: string }>(
-          sql`select current_setting('neon.project_id') as id`
-        )
-        const { project } = (await answerOf(
-          `https://console.neon.tech/api/v2/projects/${rows[0].id}`,
+        const project = await neonProject(
+          await databaseProject(),
           env("NEON_API_KEY")
-        )) as {
-          project: { compute_time_seconds: number; data_transfer_bytes: number }
-        }
+        )
         readings.neon_hours = project.compute_time_seconds / 3600
         readings.neon_transfer = project.data_transfer_bytes
       })
     } else {
       console.log("::notice::TEST_NEON_API_KEY is not set. See docs/setup.md.")
+    }
+    // The live site's files have a project of their own.
+    const filesProject = env("FILES_PROJECT")
+    if (filesProject && env("FILES_NEON_API_KEY")) {
+      await read("The data sent by file storage", async () => {
+        const project = await neonProject(
+          filesProject === "shared" ? await databaseProject() : filesProject,
+          env("FILES_NEON_API_KEY")
+        )
+        readings.neon_files_transfer = project.data_transfer_bytes
+      })
+    } else {
+      console.log(
+        "::notice::The Neon project for files can't be read. See docs/releases.md."
+      )
     }
     await read("Cloudflare's use", async () => {
       readings.cloudflare_requests = await busiestDay()
@@ -97,6 +114,17 @@ async function readUsage() {
   } finally {
     await client.end()
   }
+}
+
+/** Its use in this month. Neon counts what files send together with the rest. */
+async function neonProject(id: string, key: string) {
+  const { project } = (await answerOf(
+    `https://console.neon.tech/api/v2/projects/${id}`,
+    key
+  )) as {
+    project: { compute_time_seconds: number; data_transfer_bytes: number }
+  }
+  return project
 }
 
 async function answerOf(url: string, key: string, body?: unknown) {

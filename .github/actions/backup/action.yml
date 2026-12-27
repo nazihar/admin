@@ -29,6 +29,12 @@ inputs:
   files-key:
     description: Its key
     default: ""
+  files-project:
+    description: The id of the Neon project for files, or "shared" if it is the database's. Can be empty
+    default: ""
+  files-neon-api-key:
+    description: Reads what that project sent this month. Can be empty
+    default: ""
 
 runs:
   using: composite
@@ -54,6 +60,8 @@ runs:
       env:
         DATABASE_URL: ${{ inputs.database-url }}
         NEON_API_KEY: ${{ inputs.neon-api-key }}
+        FILES_PROJECT: ${{ inputs.files-project }}
+        FILES_NEON_API_KEY: ${{ inputs.files-neon-api-key }}
         CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
         RECORD: ${{ github.event_name != 'pull_request' }}

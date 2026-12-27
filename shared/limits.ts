@@ -8,6 +8,11 @@ export const freeLimits = {
   neon_database: { unit: "bytes", most: 1024 ** 3, period: null },
   neon_transfer: { unit: "bytes", most: 5 * 1024 ** 3, period: "month" },
   neon_files: { unit: "bytes", most: 5 * 1024 ** 3, period: null },
+  neon_files_transfer: {
+    unit: "bytes",
+    most: 5 * 1024 ** 3,
+    period: "month",
+  },
   cloudflare_requests: { unit: "requests", most: 100_000, period: "day" },
   // Also 3,000 a month, which 100 a day hardly passes.
   emails: { unit: "emails", most: 100, period: "day" },
@@ -37,6 +42,7 @@ export const limitLabels: Record<LimitName, string> = {
   neon_database: "Database size",
   neon_transfer: "Data sent by the database",
   neon_files: "Stored files",
+  neon_files_transfer: "Data sent by file storage",
   cloudflare_requests: "Requests to the site",
   emails: "Emails sent",
   cloudflare_backups: "Stored backups",
@@ -49,6 +55,8 @@ export const limitConsequences: Record<LimitName, string> = {
   neon_transfer: "At the limit, the tool stops until next month.",
   neon_files:
     "At 95%, nobody can add files. From 70% on, move them to Microsoft 365.",
+  neon_files_transfer:
+    "At the limit, nobody can open files until next month. On the test site, the database counts in this too.",
   cloudflare_requests: "At the limit, the tool stops until 6 AM.",
   emails: "At the limit, emails wait until the next day.",
   cloudflare_backups: "At the limit, new backups fail.",

@@ -49,7 +49,7 @@ Do this only when the first release is ready. Everything fits the free plans.
 | `FILES_KEY_ID`   | `AWS_ACCESS_KEY_ID` from there                                                                 |
 | `FILES_KEY`      | `AWS_SECRET_ACCESS_KEY` from there                                                             |
 
-5. **Nightly backups:** create a second environment, `production-nightly`, that allows only `master` and has no reviewer, because nobody can approve it at night. Add `DATABASE_URL`, `ID_KEY` and the three `FILES_` secrets with the same values, and `NEON_API_KEY`, a project-scoped key for `admin-production`. After the first release, add the [repository variable](https://github.com/nazihar/admin/settings/variables/actions) `LIVE` with the value `true`.
+5. **Nightly backups:** create a second environment, `production-nightly`, that allows only `master` and has no reviewer, because nobody can approve it at night. Add `DATABASE_URL`, `ID_KEY` and the three `FILES_` secrets with the same values, and `NEON_API_KEY`, a project-scoped key for `admin-production`. Also add `FILES_NEON_API_KEY`, a project-scoped key for `admin-files`, and `FILES_PROJECT`, that project's id from its **Settings**. They show how much data the files sent this month. After the first release, add the [repository variable](https://github.com/nazihar/admin/settings/variables/actions) `LIVE` with the value `true`.
 
 The first login has the HR and admin roles, so that someone can add the first people. Add yourself as an employee with the same email address, then choose **Give a login** for that person under **Users**. The two become one, with the same password and roles.
 

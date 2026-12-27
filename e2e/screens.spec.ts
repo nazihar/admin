@@ -2170,6 +2170,7 @@ test("an admin sees the free limits and backups", async ({ page, context }) => {
   await expect(page.getByText("The nightly backup is missing")).toBeVisible()
   await openSettings(page, "Limits and backups")
   await expect(page.getByText("Database running time")).toBeVisible()
+  await expect(page.getByText("Data sent by file storage")).toBeVisible()
   await expect(
     page.getByRole("group", { name: "Space for files" })
   ).toBeVisible()
