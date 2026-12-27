@@ -31,6 +31,10 @@ import {
   requests,
   signInTries,
   statusHistory,
+  taskEvents,
+  taskFollowers,
+  tasks,
+  taskViews,
   userRoles,
   users,
   usualTasks,
@@ -51,6 +55,9 @@ const history = [
   checklists.employeeId,
   checklistTasks.assigneeId,
   usualTasks.personId,
+  tasks.assigneeId,
+  taskFollowers.employeeId,
+  taskEvents.assigneeId,
   jobHistory.managerId,
 ]
 
@@ -104,7 +111,10 @@ export async function hasNoHistory(
           and(eq(users.employeeId, employeeId), isNotNull(users.authUserId))
         ),
         sql`exists (select 1 from ${users} inner join ${userRoles} on ${eq(userRoles.userId, users.id)} where ${eq(users.employeeId, employeeId)})`,
-        sql`exists (select 1 from ${users} inner join ${activityLog} on ${eq(activityLog.actorId, users.id)} where ${eq(users.employeeId, employeeId)})`
+        ...[activityLog.actorId, tasks.givenBy, taskEvents.userId].map(
+          (column) =>
+            sql`exists (select 1 from ${users} inner join ${column.table} on ${eq(column, users.id)} where ${eq(users.employeeId, employeeId)})`
+        )
       )}`,
     })
     .from(employees)
@@ -128,6 +138,7 @@ export async function deleteRecord(context: Context): Promise<void> {
     await tx.delete(emails).where(inArray(emails.userId, logins))
     await tx.delete(signInTries).where(inArray(signInTries.userId, logins))
     await tx.delete(noticeReads).where(inArray(noticeReads.userId, logins))
+    await tx.delete(taskViews).where(inArray(taskViews.userId, logins))
     await tx.delete(users).where(eq(users.employeeId, id))
     await tx.delete(employees).where(eq(employees.id, id))
     await log(tx, context.actor, id, "employee.deleted", { field: code })

@@ -1,0 +1,477 @@
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
+import { z } from "zod"
+
+import {
+  employees,
+  holidays,
+  officeSettings,
+  taskEvents,
+  taskFollowers,
+  tasks,
+  taskSteps,
+  taskViews,
+  users,
+} from "../db/schema"
+import {
+  isClosed,
+  movesFor,
+  type TaskDay,
+  type TaskDetails,
+  type TaskLists,
+  type TaskPart,
+  type TaskSummary,
+  type TaskTeam,
+  type TeamTasks,
+} from "../shared/tasks"
+import type { Actor } from "./actor"
+import { currentJobs, currentStatuses } from "./current"
+import type { Database } from "./database"
+import { worksForIt } from "./has-role"
+import { parseInput } from "./input"
+import { findAway } from "./leave-calendar"
+import { Refusal } from "./refusal"
+import { userName } from "./user-name"
+
+// Who sees a task, and what they may do with it. The changes themselves are in
+// worker/task-changes.ts. A task is seen by whoever gave it, whoever does it,
+// the people who follow it, and the manager of whoever does it unless it is
+// private. Nobody else learns that it exists, not even HR or admins.
+
+export type Context = { db: Database; actor: Actor; today: string }
+
+const closedShown = 100
+const daysOfClosedInTeam = 30
+
+const assignee = alias(employees, "task_assignee")
+const giverPerson = alias(employees, "task_giver")
+
+/** The teams whose tasks this person can take. */
+export async function teamsOf({
+  db,
+  actor,
+  today,
+}: Context): Promise<TaskTeam[]> {
+  // Whoever takes a task becomes responsible for it, as an employee.
+  if (!actor.employeeId) return []
+  return [
+    ...(actor.roles.includes("hr") ? (["hr"] as const) : []),
+    ...((await worksForIt(db, actor, today)) ? (["it"] as const) : []),
+  ]
+}
+
+const follows = (actor: Actor): SQL<boolean> =>
+  actor.employeeId
+    ? sql<boolean>`exists (select 1 from ${taskFollowers}
+        where ${taskFollowers.taskId} = ${tasks.id}
+          and ${taskFollowers.employeeId} = ${actor.employeeId})`
+    : sql<boolean>`false`
+
+/**
+ * The last thing that others did and this person hasn't seen, if it concerns
+ * them. That someone started, or that a detail changed, is no news for whoever
+ * only follows it or gave it.
+ */
+const newsFor = (actor: Actor) => {
+  const own = sql`${actor.employeeId}::uuid`
+  return sql<TaskSummary["news"]>`(
+    select case when ${own} = any(${taskEvents.mentions}) then 'mentioned'
+      else ${taskEvents.kind}::text end
+    from ${taskEvents}
+    where ${taskEvents.taskId} = ${tasks.id}
+      and ${taskEvents.userId} <> ${actor.userId}
+      and ${taskEvents.id} > coalesce((
+        select ${taskViews.seenEvent} from ${taskViews}
+        where ${taskViews.taskId} = ${tasks.id}
+          and ${taskViews.userId} = ${actor.userId}
+      ), 0)
+      and (${own} = any(${taskEvents.mentions})
+        or (${tasks.assigneeId} = ${own}
+          and ${taskEvents.kind} not in ('started', 'stopped', 'taken')
+          and not (${tasks.status} in ('done', 'cancelled')
+            and ${taskEvents.kind} in ('created', 'assigned')))
+        or (${tasks.givenBy} = ${actor.userId}
+          and ${taskEvents.kind} in ('comment', 'sent_to_check', 'handed_back', 'done', 'reopened'))
+        or (${follows(actor)}
+          and ${taskEvents.kind} in ('created', 'assigned', 'comment', 'done', 'reopened', 'cancelled')))
+    order by ${taskEvents.id} desc
+    limit 1
+  )`
+}
+
+const countSteps = (condition: SQL) =>
+  sql<number>`(select count(*)::int from ${taskSteps}
+    where ${taskSteps.taskId} = ${tasks.id} and ${condition})`
+
+function rowsOf({ db, actor, today }: Context) {
+  const jobs = currentJobs(db, today)
+  const statuses = currentStatuses(db, today)
+  return {
+    managerId: jobs.managerId,
+    query: db
+      .select({
+        id: tasks.id,
+        title: tasks.title,
+        status: tasks.status,
+        priority: tasks.priority,
+        dueOn: tasks.dueOn,
+        assigneeId: tasks.assigneeId,
+        assignee: { code: assignee.code, fullName: assignee.fullName },
+        managerId: jobs.managerId,
+        team: tasks.team,
+        givenBy: tasks.givenBy,
+        giverId: users.employeeId,
+        giver: userName(giverPerson),
+        /** They can't sign in anymore, so nobody waits for them. */
+        isGiverGone: sql<boolean>`(${users.disabledAt} is not null
+          or coalesce(${statuses.status} = 'left', false))`,
+        needsCheck: tasks.needsCheck,
+        isPrivate: tasks.isPrivate,
+        steps: {
+          done: countSteps(sql`${taskSteps.isDone}`),
+          total: countSteps(sql`true`),
+        },
+        closedAt: tasks.closedAt,
+        news: newsFor(actor),
+        follows: follows(actor),
+      })
+      .from(tasks)
+      .innerJoin(users, eq(users.id, tasks.givenBy))
+      .leftJoin(giverPerson, eq(giverPerson.id, users.employeeId))
+      .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
+      .leftJoin(assignee, eq(assignee.id, tasks.assigneeId))
+      .leftJoin(jobs, eq(jobs.employeeId, tasks.assigneeId))
+      .$dynamic(),
+  }
+}
+
+export type TaskRow = Awaited<ReturnType<typeof rowsOf>["query"]>[number]
+
+export type Roles = TaskPart & {
+  isMine: boolean
+  canTake: boolean
+  isManager: boolean
+  follows: boolean
+}
+
+/** What this person has to do with a task. */
+export function rolesIn(
+  actor: Actor,
+  teams: TaskTeam[],
+  task: Pick<
+    TaskRow,
+    | "assigneeId"
+    | "team"
+    | "status"
+    | "givenBy"
+    | "managerId"
+    | "isPrivate"
+    | "follows"
+  >
+): Roles {
+  const own = actor.employeeId
+  const isMine = own !== null && task.assigneeId === own
+  const isOurs = task.team !== null && teams.includes(task.team)
+  const canTake = isOurs && task.assigneeId === null && !isClosed(task.status)
+  return {
+    works: isMine || canTake,
+    gives: task.givenBy === actor.userId,
+    isMine,
+    canTake,
+    isManager: own !== null && task.managerId === own && !task.isPrivate,
+    // The team still sees what one of them took.
+    follows: task.follows || isOurs,
+  }
+}
+
+/** Whether whoever gave it still can check the result. */
+const isChecked = ({ needsCheck, isGiverGone }: TaskRow) =>
+  needsCheck && !isGiverGone
+
+export const movesOf = (row: TaskRow, roles: Roles) =>
+  movesFor({ status: row.status, needsCheck: isChecked(row) }, roles)
+
+function toSummary(row: TaskRow, roles: Roles): TaskSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    status: row.status,
+    priority: row.priority,
+    dueOn: row.dueOn,
+    assignee: row.assignee,
+    team: row.team,
+    giver: row.giver,
+    needsCheck: isChecked(row),
+    isPrivate: row.isPrivate,
+    steps: row.steps,
+    closedAt: row.closedAt?.toISOString() ?? null,
+    news: row.news,
+    isMine: roles.isMine,
+    isGiver: roles.gives,
+    canTake: roles.canTake,
+    moves: movesOf(row, roles),
+  }
+}
+
+const isOpen = notInArray(tasks.status, ["done", "cancelled"])
+const isFinished = inArray(tasks.status, ["done", "cancelled"])
+
+/** What is most urgent first. Tasks without a date come after the others. */
+const byDate = [
+  sql`${tasks.dueOn} asc nulls last`,
+  desc(tasks.priority),
+  asc(tasks.createdAt),
+]
+
+const waitsForTeam = (teams: TaskTeam[]) =>
+  teams.length > 0
+    ? and(isNull(tasks.assigneeId), inArray(tasks.team, teams), isOpen)
+    : undefined
+
+/** Everything open, and what was closed last. */
+export async function listTasks(context: Context): Promise<TaskLists> {
+  const { actor } = context
+  const teams = await teamsOf(context)
+  const isTheirs = or(
+    eq(tasks.givenBy, actor.userId),
+    actor.employeeId ? eq(tasks.assigneeId, actor.employeeId) : undefined,
+    follows(actor),
+    waitsForTeam(teams)
+  )
+  const open = await rowsOf(context)
+    .query.where(and(isOpen, isTheirs))
+    .orderBy(...byDate)
+  const closed = await rowsOf(context)
+    .query.where(and(isFinished, isTheirs))
+    .orderBy(desc(tasks.closedAt))
+    .limit(closedShown)
+
+  const lists: TaskLists = { mine: [], given: [], following: [] }
+  for (const row of [...open, ...closed]) {
+    const roles = rolesIn(actor, teams, row)
+    const list = roles.works ? "mine" : roles.gives ? "given" : "following"
+    lists[list].push(toSummary(row, roles))
+  }
+  return lists
+}
+
+/** For the bell and the home page: news, what is due, and what to check. */
+export async function listWaitingTasks(
+  context: Context
+): Promise<TaskSummary[]> {
+  const { db, actor, today } = context
+  const teams = await teamsOf(context)
+  const isDue = actor.employeeId
+    ? and(
+        eq(tasks.assigneeId, actor.employeeId),
+        inArray(tasks.status, ["todo", "in_progress"]),
+        sql`${tasks.dueOn} <= ${today}::date`
+      )
+    : undefined
+  const isToCheck = and(
+    eq(tasks.givenBy, actor.userId),
+    eq(tasks.status, "to_check")
+  )
+  const concerns = db
+    .select({ id: taskEvents.taskId })
+    .from(taskEvents)
+    .where(
+      actor.employeeId
+        ? sql`${actor.employeeId}::uuid = any(${taskEvents.mentions})`
+        : sql`false`
+    )
+  const rows = await rowsOf(context)
+    .query.where(
+      or(
+        isDue,
+        isToCheck,
+        waitsForTeam(teams),
+        and(
+          or(
+            eq(tasks.givenBy, actor.userId),
+            actor.employeeId
+              ? eq(tasks.assigneeId, actor.employeeId)
+              : undefined,
+            follows(actor),
+            inArray(tasks.id, concerns)
+          ),
+          sql`${newsFor(actor)} is not null`
+        )
+      )
+    )
+    .orderBy(...byDate)
+  // Someone named in a comment may have stopped following it since.
+  return rows.flatMap((row) => {
+    const roles = rolesIn(actor, teams, row)
+    return sees(roles) ? [toSummary(row, roles)] : []
+  })
+}
+
+/** What the people who report to someone have to do, without private tasks. */
+export async function listTeamTasks(context: Context): Promise<TeamTasks> {
+  const { db, actor, today } = context
+  if (!actor.employeeId) throw new Refusal("not_allowed")
+  const jobs = currentJobs(db, today)
+  const statuses = currentStatuses(db, today)
+  const people = await db
+    .select({ code: employees.code, fullName: employees.fullName })
+    .from(jobs)
+    .innerJoin(employees, eq(employees.id, jobs.employeeId))
+    .innerJoin(statuses, eq(statuses.employeeId, jobs.employeeId))
+    .where(
+      and(eq(jobs.managerId, actor.employeeId), ne(statuses.status, "left"))
+    )
+    .orderBy(asc(employees.fullName))
+
+  const teams = await teamsOf(context)
+  const { query, managerId } = rowsOf(context)
+  const rows = await query
+    .where(
+      and(
+        eq(managerId, actor.employeeId),
+        eq(tasks.isPrivate, false),
+        or(
+          isOpen,
+          gte(
+            tasks.closedAt,
+            sql`now() - make_interval(days => ${daysOfClosedInTeam})`
+          )
+        )
+      )
+    )
+    .orderBy(...byDate)
+  return {
+    people,
+    tasks: rows.map((row) => toSummary(row, rolesIn(actor, teams, row))),
+  }
+}
+
+const sees = ({ works, gives, isManager, follows }: Roles) =>
+  works || gives || isManager || follows
+
+/** Refuses as if the task didn't exist when this person may not see it. */
+export async function findTask(
+  context: Context,
+  id: string
+): Promise<{ row: TaskRow; roles: Roles }> {
+  const [row] = await rowsOf(context).query.where(eq(tasks.id, id))
+  if (!row) throw new Refusal("not_found")
+  const roles = rolesIn(context.actor, await teamsOf(context), row)
+  if (!sees(roles)) throw new Refusal("not_found")
+  return { row, roles }
+}
+
+/** Handed back, it returns to the team, or else to whoever gave it. */
+export const canHandBack = (row: TaskRow, { isMine, gives }: Roles) =>
+  isMine &&
+  !gives &&
+  !isClosed(row.status) &&
+  (row.team !== null || (row.giverId !== null && !row.isGiverGone))
+
+export function whomCanAssign(
+  row: TaskRow,
+  { gives, isManager }: Roles
+): TaskDetails["canAssign"] {
+  if (isClosed(row.status)) return null
+  return gives ? "anyone" : isManager ? "team" : null
+}
+
+export async function getTask(
+  context: Context,
+  id: string
+): Promise<TaskDetails> {
+  const { db } = context
+  const { row, roles } = await findTask(context, id)
+  const [more] = await db
+    .select({ details: tasks.details, createdAt: tasks.createdAt })
+    .from(tasks)
+    .where(eq(tasks.id, id))
+  const steps = await db
+    .select({
+      id: taskSteps.id,
+      title: taskSteps.title,
+      isDone: taskSteps.isDone,
+    })
+    .from(taskSteps)
+    .where(eq(taskSteps.taskId, id))
+    .orderBy(asc(taskSteps.id))
+  const followers = await db
+    .select({ code: employees.code, fullName: employees.fullName })
+    .from(taskFollowers)
+    .innerJoin(employees, eq(employees.id, taskFollowers.employeeId))
+    .where(eq(taskFollowers.taskId, id))
+    .orderBy(asc(employees.fullName))
+  const events = await db
+    .select({
+      id: taskEvents.id,
+      kind: taskEvents.kind,
+      at: taskEvents.at,
+      by: userName(employees),
+      message: taskEvents.message,
+      changed: taskEvents.changed,
+      assignee: { code: assignee.code, fullName: assignee.fullName },
+      team: taskEvents.team,
+    })
+    .from(taskEvents)
+    .innerJoin(users, eq(users.id, taskEvents.userId))
+    .leftJoin(employees, eq(employees.id, users.employeeId))
+    .leftJoin(assignee, eq(assignee.id, taskEvents.assigneeId))
+    .where(eq(taskEvents.taskId, id))
+    .orderBy(asc(taskEvents.id))
+
+  const isOpenNow = !isClosed(row.status)
+  return {
+    ...toSummary(row, roles),
+    details: more.details,
+    createdAt: more.createdAt.toISOString(),
+    steps,
+    followers,
+    events: events.map((event) => ({ ...event, at: event.at.toISOString() })),
+    canEdit: roles.gives && isOpenNow,
+    canChangeSteps: (roles.works || roles.gives) && isOpenNow,
+    canAssign: whomCanAssign(row, roles),
+    canHandBack: canHandBack(row, roles),
+    canUnfollow: row.follows,
+  }
+}
+
+const dayInput = z.strictObject({ person: z.string(), date: z.iso.date() })
+
+/**
+ * Whether a day suits someone. Leave is only told to those who also see it on
+ * the leave calendar.
+ */
+export async function checkTaskDay(
+  { db, actor, today }: Context,
+  input: unknown
+): Promise<TaskDay> {
+  const { person, date } = parseInput(dayInput, input)
+  const [{ weekend }] = await db
+    .select({ weekend: officeSettings.weekend })
+    .from(officeSettings)
+  const [holiday] = await db
+    .select({ name: holidays.name })
+    .from(holidays)
+    .where(eq(holidays.date, date))
+  const away = await findAway(db, actor, today, date, date)
+  const isWeekend = weekend.includes(new Date(`${date}T00:00:00Z`).getUTCDay())
+  return {
+    dayOff: holiday?.name ?? (isWeekend ? "Weekend" : null),
+    isAway: away.some(
+      ({ employee, isWaiting }) => employee.code === person && !isWaiting
+    ),
+  }
+}

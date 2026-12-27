@@ -65,7 +65,7 @@ const read = async (id: string) =>
 const all = async () =>
   (await send(hr, "GET", "/checklists")).body as Checklists
 const waitingFor = async (person: number) =>
-  (await send(person, "GET", "/tasks")).body as WaitingTask[]
+  (await send(person, "GET", "/checklist-tasks")).body as WaitingTask[]
 const idOf = ({ body }: { body: unknown }) => (body as { id: string }).id
 
 let id = ""
@@ -141,8 +141,10 @@ it("is for HR only", async () => {
         dueOn: today,
         person: null,
       }),
-      await send(person, "PATCH", `/tasks/${taskId}`, { title: "Other" }),
-      await send(person, "DELETE", `/tasks/${taskId}`),
+      await send(person, "PATCH", `/checklist-tasks/${taskId}`, {
+        title: "Other",
+      }),
+      await send(person, "DELETE", `/checklist-tasks/${taskId}`),
     ]
     expect(answers.map(({ status }) => status)).toEqual(answers.map(() => 403))
   }
@@ -156,38 +158,50 @@ it("shows people only their own tasks", async () => {
 
   const { tasks } = await read(id)
   for (const { id: taskId, assignee } of tasks) {
-    const answer = await send(3, "GET", `/tasks/${taskId}`)
+    const answer = await send(3, "GET", `/checklist-tasks/${taskId}`)
     const isOwn = assignee?.code === "NZ-0003"
     expect(answer.status).toBe(isOwn ? 200 : 404)
     if (isOwn) {
       expect((answer.body as TaskDetails).checklistId).toBeUndefined()
     } else {
-      expect((await send(3, "POST", `/tasks/${taskId}/done`)).status).toBe(404)
+      expect(
+        (await send(3, "POST", `/checklist-tasks/${taskId}/done`)).status
+      ).toBe(404)
     }
   }
 })
 
 it("finishes a task and opens it again", async () => {
   const [{ id: taskId }] = await waitingFor(3)
-  expect((await send(3, "POST", `/tasks/${taskId}/done`)).status).toBe(204)
-  expect((await send(3, "POST", `/tasks/${taskId}/done`)).status).toBe(409)
+  expect(
+    (await send(3, "POST", `/checklist-tasks/${taskId}/done`)).status
+  ).toBe(204)
+  expect(
+    (await send(3, "POST", `/checklist-tasks/${taskId}/done`)).status
+  ).toBe(409)
   expect(await waitingFor(3)).toEqual([])
-  const done = (await send(hr, "GET", `/tasks/${taskId}`)).body as TaskDetails
+  const done = (await send(hr, "GET", `/checklist-tasks/${taskId}`))
+    .body as TaskDetails
   expect(done.doneBy).toEqual({ name: "Champa Testwala", code: "NZ-0003" })
   expect(done.checklistId).toBe(id)
   // A finished task stays as it was.
   expect(
-    (await send(hr, "PATCH", `/tasks/${taskId}`, { title: "Other" })).status
+    (await send(hr, "PATCH", `/checklist-tasks/${taskId}`, { title: "Other" }))
+      .status
   ).toBe(409)
-  expect((await send(hr, "DELETE", `/tasks/${taskId}`)).status).toBe(409)
+  expect((await send(hr, "DELETE", `/checklist-tasks/${taskId}`)).status).toBe(
+    409
+  )
 
-  expect((await send(3, "POST", `/tasks/${taskId}/reopen`)).status).toBe(204)
+  expect(
+    (await send(3, "POST", `/checklist-tasks/${taskId}/reopen`)).status
+  ).toBe(204)
   expect(await waitingFor(3)).toHaveLength(1)
 })
 
 it("moves only the tasks that aren't done", async () => {
   const [{ id: taskId, dueOn }] = await waitingFor(5)
-  await send(5, "POST", `/tasks/${taskId}/done`)
+  await send(5, "POST", `/checklist-tasks/${taskId}/done`)
   const before = (await read(id)).tasks
   const date = addDays(today, 40)
   const answer = await send(hr, "PATCH", `/checklists/${id}`, { date })
@@ -213,14 +227,18 @@ it("adds, changes and removes a task", async () => {
   const [added] = await waitingFor(2)
 
   const change = { person: null, dueOn: today }
-  expect((await send(hr, "PATCH", `/tasks/${added.id}`, change)).status).toBe(
-    204
-  )
+  expect(
+    (await send(hr, "PATCH", `/checklist-tasks/${added.id}`, change)).status
+  ).toBe(204)
   expect(await waitingFor(2)).toEqual([])
   expect((await read(id)).overdue).toBe(0)
 
-  expect((await send(hr, "DELETE", `/tasks/${added.id}`)).status).toBe(204)
-  expect((await send(hr, "GET", `/tasks/${added.id}`)).status).toBe(404)
+  expect(
+    (await send(hr, "DELETE", `/checklist-tasks/${added.id}`)).status
+  ).toBe(204)
+  expect((await send(hr, "GET", `/checklist-tasks/${added.id}`)).status).toBe(
+    404
+  )
   // Someone who has left can't get a task.
   const left = { ...task, person: "NZ-0007" }
   expect((await send(hr, "POST", path, left)).status).toBe(422)
@@ -230,7 +248,9 @@ it("hides the tasks of a cancelled checklist", async () => {
   const [{ id: taskId }] = await waitingFor(3)
   expect((await send(hr, "POST", `/checklists/${id}/cancel`)).status).toBe(204)
   expect(await waitingFor(3)).toEqual([])
-  expect((await send(3, "POST", `/tasks/${taskId}/done`)).status).toBe(409)
+  expect(
+    (await send(3, "POST", `/checklist-tasks/${taskId}/done`)).status
+  ).toBe(409)
   expect((await send(hr, "POST", `/checklists/${id}/cancel`)).status).toBe(409)
   const lists = await all()
   expect(lists.open.map((one) => one.id)).not.toContain(id)
@@ -277,7 +297,9 @@ it("keeps a checklist about someone in HR from that person", async () => {
     "Hand over your work and files",
   ])
   const hrTask = (await read(own)).tasks.find(({ assignee }) => !assignee)!
-  expect((await send(5, "GET", `/tasks/${hrTask.id}`)).status).toBe(404)
+  expect((await send(5, "GET", `/checklist-tasks/${hrTask.id}`)).status).toBe(
+    404
+  )
 })
 
 it("never starts with overdue tasks", async () => {

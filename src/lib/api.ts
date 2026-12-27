@@ -656,13 +656,14 @@ export const checklistQuery = (id: string) =>
 /** The tasks that wait for the person who is signed in. */
 export const waitingTasksQuery = queryOptions({
   queryKey: ["tasks"],
-  queryFn: () => request<WaitingTask[]>("/tasks"),
+  queryFn: () => request<WaitingTask[]>("/checklist-tasks"),
 })
 
 export const taskQuery = (id: string) =>
   queryOptions({
     queryKey: ["tasks", id],
-    queryFn: () => request<TaskDetails>(`/tasks/${encodeURIComponent(id)}`),
+    queryFn: () =>
+      request<TaskDetails>(`/checklist-tasks/${encodeURIComponent(id)}`),
   })
 
 function useChecklistMutation<T, R>(save: (change: T) => Promise<R>) {
@@ -711,14 +712,14 @@ type TaskChange =
 export const useChangeTask = (id: string) =>
   useChecklistMutation((change: TaskChange) =>
     change.type === "change"
-      ? request<void>(`/tasks/${id}`, "PATCH", change.values)
-      : request<void>(`/tasks/${id}/${change.type}`, "POST")
+      ? request<void>(`/checklist-tasks/${id}`, "PATCH", change.values)
+      : request<void>(`/checklist-tasks/${id}/${change.type}`, "POST")
   )
 
 export function useRemoveTask(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => request<void>(`/tasks/${id}`, "DELETE"),
+    mutationFn: () => request<void>(`/checklist-tasks/${id}`, "DELETE"),
     // The removed task itself isn't asked for again.
     onSuccess: () =>
       Promise.all([
