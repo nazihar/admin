@@ -4,3 +4,17 @@
   X-Frame-Options: DENY
   Referrer-Policy: same-origin
   X-Robots-Tag: noindex
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+# LibreOffice runs in a worker of its own, which needs shared memory (the two
+# rules above) and builds some of its code itself. Only its worker may do that,
+# and nothing in it can reach our server or any other: it gets what it needs
+# from the page. See src/lib/convert.ts.
+/converter/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' blob: 'unsafe-eval'; worker-src 'self' blob:; connect-src blob:
+  Cache-Control: public, max-age=31536000, immutable
+
+/pdf/*
+  Cache-Control: public, max-age=31536000, immutable

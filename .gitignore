@@ -28,6 +28,9 @@ dist-local
 worker-configuration.d.ts
 test-results
 playwright-report
+# By scripts/prepare-converter.ts
+public/converter
+public/pdf
 
 # Secrets
 .env*
