@@ -1,7 +1,8 @@
 import { expect, it } from "vitest"
 
 import { encryptedSize, typeOfName } from "../../shared/files"
-import { decryptFile, encryptFile, formatFileSize } from "./files"
+import { decryptFile, encryptFile } from "../../shared/file-encryption"
+import { formatFileSize } from "./files"
 
 const key = btoa("k".repeat(32))
 const content = new TextEncoder().encode("a made-up contract").buffer

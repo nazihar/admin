@@ -17,7 +17,8 @@ export type WithSecret = {
   secret: string | undefined
 }
 
-const placeOf = (id: string) => `signatures/${id}`
+/** What its encryption belongs to, so nobody can exchange two of them. */
+export const placeOfSignature = (id: string) => `signatures/${id}`
 
 function requireEmployee({ employeeId }: Actor): string {
   if (!employeeId) throw new Refusal("not_allowed")
@@ -56,7 +57,7 @@ export async function getOwnSignature({
   return {
     image: await decrypt(
       secret,
-      placeOf(signature.id),
+      placeOfSignature(signature.id),
       signature.imageEncrypted
     ),
     savedAt: signature.createdAt.toISOString(),
@@ -74,7 +75,7 @@ export async function readSignature(
     .from(signatures)
     .where(eq(signatures.id, id))
   if (!signature) throw new Refusal("not_found")
-  return decrypt(secret, placeOf(id), signature.imageEncrypted)
+  return decrypt(secret, placeOfSignature(id), signature.imageEncrypted)
 }
 
 /** Takes the place of the one from before, for memos signed from now on. */
@@ -104,7 +105,7 @@ export async function saveSignature(
         employeeId,
         imageEncrypted: await encrypt(
           secret,
-          placeOf(id),
+          placeOfSignature(id),
           `data:image/png;base64,${toBase64(image)}`
         ),
       })

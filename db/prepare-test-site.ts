@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm"
 
 import { officeToday } from "../shared/today"
 import type { Database } from "../worker/database"
+import { neonFiles } from "../worker/file-store"
+import type { Files } from "../worker/files"
 import {
   addNotices,
   addOfficeWork,
@@ -11,6 +13,7 @@ import {
   fillTestSite,
 } from "./fill-test-site"
 import { hasEmail, prepare } from "./prepare"
+import { addMemos } from "./sample-memos"
 import { addSampleData, addSamplePunches } from "./sample-data"
 import { employees, userRoles, users } from "./schema"
 
@@ -40,8 +43,20 @@ await prepare(process.env.TEST_DATABASE_URL ?? "", async (db) => {
   }
   if (await addTasks(db, officeToday())) console.log("Added tasks.")
   if (await addProjects(db, officeToday())) console.log("Added projects.")
+  if (await addMemos(db, officeToday(), filesFor(idKey))) {
+    console.log("Added memos.")
+  }
   await addPunchesUntil(db, new Date())
 })
+
+/** Null while the storage isn't connected. */
+function filesFor(secret: string | undefined): Files | null {
+  const [address, keyId, key] = ["ADDRESS", "KEY_ID", "KEY"].map((name) =>
+    (process.env[`FILES_${name}`] ?? "").trim()
+  )
+  if (!address || !keyId || !key || !secret) return null
+  return { store: neonFiles({ address, keyId, key }), secret }
+}
 
 async function giveOwnerLogin(db: Database) {
   const adminEmail = (process.env.TEST_ADMIN_EMAIL ?? "").trim()

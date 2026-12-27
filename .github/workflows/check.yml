@@ -121,8 +121,12 @@ jobs:
         env:
           TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
           TEST_ADMIN_EMAIL: ${{ secrets.TEST_ADMIN_EMAIL }}
-          # Encrypts the made-up NID numbers.
+          # Encrypts the made-up NID numbers and files.
           ID_ENCRYPTION_KEY: ${{ secrets.TEST_ID_KEY }}
+          # For the files of the made-up memos.
+          FILES_ADDRESS: ${{ secrets.TEST_FILES_ADDRESS }}
+          FILES_KEY_ID: ${{ secrets.TEST_FILES_KEY_ID }}
+          FILES_KEY: ${{ secrets.TEST_FILES_KEY }}
       - name: Publish, with the server's secrets
         if: steps.connection.outputs.ready
         run: |
