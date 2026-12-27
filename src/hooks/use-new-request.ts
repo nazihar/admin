@@ -1,25 +1,15 @@
-import { useLocation } from "react-router"
+import { usePageDrawer } from "@/hooks/use-page-drawer"
 
-const name = "new"
-
-/**
- * The drawer for a new request opens over any page, so it is an addition to
- * the page's own address: "?new" to choose a type, and "?new=leave" for one.
- */
+/** "?new" to choose a type of request, and "?new=leave" for one of them. */
 export function useNewRequest() {
-  const { pathname, search } = useLocation()
-  const address = new URLSearchParams(search)
-  const chosen = address.get(name)
-  address.delete(name)
-  const page = address.size > 0 ? `${pathname}?${address}` : pathname
+  const { value, page, path } = usePageDrawer("new")
 
   return {
     /** Empty while nothing is chosen, and null while the drawer is closed. */
-    chosen,
+    chosen: value,
     /** The address of the page behind the drawer. */
     page,
     /** Opens the drawer over this page. */
-    pathTo: (type?: string) =>
-      `${page}${address.size > 0 ? "&" : "?"}${name}${type ? `=${type}` : ""}`,
+    pathTo: (type?: string) => (type ? `${path}=${type}` : path),
   }
 }

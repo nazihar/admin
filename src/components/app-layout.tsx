@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/sidebar"
 import { meQuery, Refused } from "@/lib/api"
 import { NewRequest } from "@/pages/new-request"
+import { OwnSignatureDrawer } from "@/pages/own-signature"
 import { appName } from "../../shared/brand"
 import type { Me } from "../../shared/employees"
 
@@ -224,6 +225,7 @@ export function AppLayout() {
         </div>
       </SidebarInset>
       <NewRequest me={me} />
+      <OwnSignatureDrawer me={me} />
     </SidebarProvider>
   )
 }

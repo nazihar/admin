@@ -128,12 +128,12 @@ export async function request<T>(
 }
 
 /** Sends the picture itself, or removes the one that is there. */
-const sendPhoto = async (path: string, photo: Blob | null) =>
+export const sendPicture = async (path: string, picture: Blob | null) =>
   answerOf<void>(
     await fetch(`/api${path}`, {
-      method: photo ? "PUT" : "DELETE",
-      headers: photo ? { "Content-Type": "image/jpeg" } : {},
-      body: photo,
+      method: picture ? "PUT" : "DELETE",
+      headers: picture ? { "Content-Type": picture.type } : {},
+      body: picture,
     })
   )
 
@@ -1028,7 +1028,7 @@ export function useChangeRecord(code: string) {
           await request(`${path}/officialIds`, "PATCH", change.changes)
           break
         case "photo":
-          await sendPhoto(`${path}/photo`, change.photo)
+          await sendPicture(`${path}/photo`, change.photo)
           break
         case "emergencyContacts":
           await request(`${path}/emergency-contacts`, "PUT", change.contacts)
