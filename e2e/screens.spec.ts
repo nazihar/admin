@@ -13,7 +13,11 @@ let problems: string[]
 test.beforeEach(({ page }) => {
   problems = []
   page.on("console", (message) => {
-    if (message.type() === "error") problems.push(message.text())
+    if (message.type() !== "error") return
+    // Another test can take a photo away while a page still shows it.
+    const isPhoto = message.location().url.includes("/api/photos/")
+    if (isPhoto && message.text().includes("404")) return
+    problems.push(message.text())
   })
   page.on("pageerror", (error) => problems.push(error.message))
 })
