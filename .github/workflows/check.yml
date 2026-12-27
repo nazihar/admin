@@ -137,6 +137,14 @@ jobs:
           NEON_AUTH_URL: ${{ secrets.TEST_NEON_AUTH_URL }}
           ID_ENCRYPTION_KEY: ${{ secrets.TEST_ID_KEY }}
           RESEND_API_KEY: ${{ secrets.TEST_RESEND_API_KEY }}
+      - name: Prepare and check the storage for files
+        if: steps.connection.outputs.ready
+        run: npx tsx db/prepare-files.ts
+        env:
+          FILES_ADDRESS: ${{ secrets.TEST_FILES_ADDRESS }}
+          FILES_KEY_ID: ${{ secrets.TEST_FILES_KEY_ID }}
+          FILES_KEY: ${{ secrets.TEST_FILES_KEY }}
+          SITE_ADDRESS: https://admin-test.licence-7e7.workers.dev
       - name: Check that emails can be sent
         if: steps.connection.outputs.ready
         run: |
