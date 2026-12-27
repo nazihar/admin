@@ -20,6 +20,7 @@ import {
   employees,
   holidays,
   officeSettings,
+  projects,
   taskEvents,
   tasks,
   taskViews,
@@ -61,6 +62,18 @@ const taskEmailsToday = (db: Database) =>
     )
   )
 
+/** HR and IT don't handle their own joining or leaving. */
+const isNotAbout = ({
+  assigneeId,
+  aboutId,
+}: {
+  assigneeId: string | null
+  aboutId: string | null
+}) =>
+  !assigneeId && aboutId
+    ? sql`${users.employeeId} is distinct from ${aboutId}::uuid`
+    : undefined
+
 /** Tells whoever has to do it, or the whole team while nobody took it. */
 export async function emailUrgentTask(
   db: Database,
@@ -70,8 +83,13 @@ export async function emailUrgentTask(
   how: "given" | "handed back" = "given"
 ): Promise<void> {
   const [task] = await db
-    .select({ assigneeId: tasks.assigneeId, team: tasks.team })
+    .select({
+      assigneeId: tasks.assigneeId,
+      team: tasks.team,
+      aboutId: projects.aboutId,
+    })
     .from(tasks)
+    .leftJoin(projects, eq(projects.id, tasks.projectId))
     .where(
       // Whoever sent it to be checked has nothing to do now.
       and(eq(tasks.id, taskId), inArray(tasks.status, ["todo", "in_progress"]))
@@ -96,6 +114,7 @@ export async function emailUrgentTask(
     and(
       isForThem,
       ne(users.id, actor.userId),
+      isNotAbout(task),
       // Changing the priority back and forth doesn't send it again.
       sql`not exists (
         select 1 from ${emails}
@@ -181,7 +200,8 @@ function listFor(
   const isOurs =
     task.assigneeId === null &&
     task.team !== null &&
-    person.teams.includes(task.team)
+    person.teams.includes(task.team) &&
+    (task.aboutId === null || task.aboutId !== person.employeeId)
   if (kind === "sent_back") {
     const waits = task.status === "todo" || task.status === "in_progress"
     return isMine && waits ? news.sentBack : null
@@ -414,10 +434,12 @@ const findEvents = (db: Database, since: Date) =>
         team: tasks.team,
         givenBy: tasks.givenBy,
         status: tasks.status,
+        aboutId: projects.aboutId,
       },
     })
     .from(taskEvents)
     .innerJoin(tasks, eq(tasks.id, taskEvents.taskId))
+    .leftJoin(projects, eq(projects.id, tasks.projectId))
     .innerJoin(users, eq(users.id, taskEvents.userId))
     .leftJoin(employees, eq(employees.id, users.employeeId))
     .where(

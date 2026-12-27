@@ -5,6 +5,7 @@ import { useParams } from "react-router"
 import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
+import { EmployeeField } from "@/components/employee-field"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -12,7 +13,6 @@ import { FormSection } from "@/components/form-section"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { SearchSelect } from "@/components/search-select"
-import { TaskPersonField } from "@/components/task-fields"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -436,9 +436,11 @@ function GiveForm({ equipment }: { equipment: EquipmentDetails }) {
     >
       <FormSection title={equipment.name}>
         {/* Someone else in HR records what HR staff get themselves. */}
-        <TaskPersonField
-          people={people.filter(({ code }) => code !== me.employee?.code)}
-          code={null}
+        <EmployeeField
+          people={people.filter(
+            ({ code, status }) =>
+              code !== me.employee?.code && status !== "left"
+          )}
           error={error}
         />
         <DateField label="Given on" error={error} />

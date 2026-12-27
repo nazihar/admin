@@ -27,11 +27,10 @@ import type { Database } from "../worker/database"
 import { encrypt } from "../worker/encryption"
 import { bringAllUpToDate } from "../worker/leave-entries"
 import { getLeaveSettings } from "../worker/leave-settings"
+import { startFromTemplate } from "../worker/start-project"
 import {
   activityLog,
   attendanceCorrections,
-  checklists,
-  checklistTasks,
   consents,
   customFields,
   customValues,
@@ -77,7 +76,7 @@ import {
   taskSteps,
   userRoles,
   users,
-  usualTasks,
+  templates,
 } from "./schema"
 import {
   morePeople,
@@ -141,7 +140,7 @@ export async function fillTestSite(
     await addLeave(tx, team, hr.userId, today)
     await addCorrections(tx, team, hr.userId, today)
     await addProfileChanges(tx, team, hr.userId, today)
-    await addChecklists(tx, team, hr.userId, today)
+    await addJoiningAndLeaving(tx, team, hr, today)
     await addEquipment(tx, team, today)
     await addLetters(tx, team, hr.userId, today)
   })
@@ -150,7 +149,7 @@ export async function fillTestSite(
 
 async function findHr(db: Database) {
   const [hr] = await db
-    .select({ userId: users.id })
+    .select({ id: employees.id, userId: users.id })
     .from(users)
     .innerJoin(userRoles, eq(userRoles.userId, users.id))
     .innerJoin(employees, eq(employees.id, users.employeeId))
@@ -332,7 +331,7 @@ async function addOfficeRequests(db: Database, ownerId: string, today: string) {
 
 /** Once: tasks are never removed, so later runs find some. */
 export async function addTasks(db: Database, today: string): Promise<boolean> {
-  if ((await db.$count(tasks)) > 0) return false
+  if ((await db.$count(tasks, isNull(tasks.projectId))) > 0) return false
   const team = await findTeam(db)
   await db.transaction((tx) => saveTasks(tx, team, today, sampleTasks))
   return true
@@ -343,7 +342,7 @@ export async function addProjects(
   db: Database,
   today: string
 ): Promise<boolean> {
-  if ((await db.$count(projects)) > 0) return false
+  if ((await db.$count(projects, isNull(projects.kind))) > 0) return false
   const team = await findTeam(db)
   await db.transaction(async (tx) => {
     for (const { owner, members, ends, tasks, ...values } of sampleProjects) {
@@ -1114,12 +1113,13 @@ async function addProfileChanges(
   }
 }
 
-async function addChecklists(
+async function addJoiningAndLeaving(
   db: Database,
-  { of, all }: Team,
-  hrId: string,
+  { of }: Team,
+  hr: { id: string; userId: string },
   today: string
 ) {
+  const actor = { userId: hr.userId, employeeId: hr.id, roles: ["hr" as const] }
   const plans = [
     { who: "Quazi Newperson", kind: "joining", done: 1 },
     { who: "Rima Placeholder", kind: "joining", done: 5 },
@@ -1133,38 +1133,45 @@ async function addChecklists(
       kind === "joining"
         ? person.joiningDate
         : addDays(today, plan.leavesIn ?? 0)
-    const tasks = await db
-      .select()
-      .from(usualTasks)
-      .where(and(eq(usualTasks.kind, kind), eq(usualTasks.active, true)))
-      .orderBy(usualTasks.days, usualTasks.title)
-    if (tasks.length === 0) continue
-    const [{ id: checklistId }] = await db
-      .insert(checklists)
-      .values({ employeeId: person.id, kind, date, startedBy: hrId })
-      .returning({ id: checklists.id })
-    const manager = all.find(({ id }) => id === person.managerId)
-    await db.insert(checklistTasks).values(
-      tasks.map(({ title, details, days, doer, personId }, index) => {
-        const dueOn = addDays(date, days)
-        const isDone = index < done
-        const doneOn = [dueOn, addDays(today, -1)].sort()[0]
-        return {
-          checklistId,
-          title,
-          details,
-          dueOn,
-          assigneeId:
-            doer === "self"
-              ? person.id
-              : doer === "manager"
-                ? (manager?.id ?? null)
-                : personId,
-          doneAt: isDone ? at(doneOn, "15:30") : null,
-          doneBy: isDone ? hrId : null,
-        }
-      })
+    const [template] = await db
+      .select({ id: templates.id })
+      .from(templates)
+      .where(eq(templates.kind, kind))
+    // HR started well before, so its tasks have their usual days.
+    const startedOn = [addDays(date, -30), addDays(today, -3)].sort()[0]
+    const projectId = await startFromTemplate(
+      { db, actor, today: startedOn },
+      template.id,
+      { name: null, date, person: person.code, members: [], isOpen: false }
     )
+    const isInIt = eq(tasks.projectId, projectId)
+    const createdAt = at(startedOn, "11:00")
+    await db.update(tasks).set({ createdAt }).where(isInIt)
+    const added = await db
+      .select({ id: tasks.id, dueOn: tasks.dueOn })
+      .from(tasks)
+      .where(isInIt)
+      .orderBy(tasks.dueOn, tasks.title)
+    for (const [index, { id, dueOn }] of added.entries()) {
+      await db
+        .update(taskEvents)
+        .set({ at: createdAt })
+        .where(eq(taskEvents.taskId, id))
+      if (index >= done) continue
+      const doneOn = [dueOn ?? today, addDays(today, -1)].sort()[0]
+      const closedAt = at(doneOn, "15:30")
+      await db
+        .update(tasks)
+        .set({ status: "done", closedAt })
+        .where(eq(tasks.id, id))
+      await db
+        .insert(taskEvents)
+        .values({ taskId: id, userId: hr.userId, kind: "done", at: closedAt })
+    }
+    await db
+      .update(projects)
+      .set({ createdAt, closedAt: done === Infinity ? new Date() : null })
+      .where(eq(projects.id, projectId))
   }
 }
 

@@ -3,7 +3,6 @@ import { PageHeader, type PageHeaderProps } from "@/components/page-header"
 const parts = {
   leave: "Leave",
   attendance: "Attendance",
-  checklists: "Joining and leaving",
   letters: "Letters",
 }
 

@@ -53,7 +53,8 @@ import { userName } from "./user-name"
 // the people who follow it, and the manager of whoever does it unless it is
 // private. In a project, the owner and the members see it too, and everyone
 // can read it if the project is open. Nobody else learns that it exists, not
-// even HR or admins.
+// even HR or admins. When someone joins or leaves, all of HR owns the project,
+// except that person, and the managers of whoever does a task don't see it.
 
 export type Context = { db: Database; actor: Actor; today: string }
 
@@ -84,8 +85,21 @@ const follows = (actor: Actor): SQL<boolean> =>
           and ${taskFollowers.employeeId} = ${actor.employeeId})`
     : sql<boolean>`false`
 
-/** For a query with projects. Whoever owns one works on it too. */
+/** For a query with projects, about someone who joins or leaves. */
+const isAboutOther = (actor: Actor): SQL<boolean> =>
+  sql<boolean>`(${projects.aboutId} is not null
+    and ${projects.aboutId} is distinct from ${actor.employeeId}::uuid)`
+
+/**
+ * For a query with projects. Whoever owns one works on it too. If someone
+ * joins or leaves, that is everyone in HR except that person.
+ */
 export const isInProject = (actor: Actor): SQL<boolean> =>
+  sql<boolean>`(case when ${projects.kind} is null
+    then ${worksOnProject(actor)}
+    else ${actor.roles.includes("hr") ? isAboutOther(actor) : sql`false`} end)`
+
+const worksOnProject = (actor: Actor) =>
   actor.employeeId
     ? sql<boolean>`(${projects.ownerId} = ${actor.employeeId}
         or exists (select 1 from ${projectMembers}
@@ -165,6 +179,8 @@ function rowsOf({ db, actor, today }: Context) {
           name: projects.name,
           ownerId: projects.ownerId,
           isOpen: projects.isOpen,
+          kind: projects.kind,
+          aboutId: projects.aboutId,
         },
         isInProject: sql<boolean>`coalesce(${isInProject(actor)}, false)`,
       })
@@ -210,18 +226,26 @@ export function rolesIn(
 ): Roles {
   const own = actor.employeeId
   const isMine = own !== null && task.assigneeId === own
-  const isOurs = task.team !== null && teams.includes(task.team)
+  // HR and IT don't handle their own joining or leaving.
+  const isAboutThem = own !== null && task.project?.aboutId === own
+  const isOurs = task.team !== null && teams.includes(task.team) && !isAboutThem
   const canTake = isOurs && task.assigneeId === null && !isClosed(task.status)
   const works = isMine || canTake
   const isGiver = task.givenBy === actor.userId
-  const isOwner = own !== null && task.project?.ownerId === own
+  const isOwner = task.project?.kind
+    ? task.isInProject
+    : own !== null && task.project?.ownerId === own
   return {
     works,
     isGiver,
     gives: isGiver || isOwner,
     isMine,
     canTake,
-    isManager: own !== null && task.managerId === own && !task.isPrivate,
+    isManager:
+      own !== null &&
+      task.managerId === own &&
+      !task.isPrivate &&
+      !task.project?.kind,
     // The team still sees what one of them took.
     follows: task.follows || isOurs,
     isInProject: task.isInProject,
@@ -273,9 +297,14 @@ const byDate = [
   asc(tasks.createdAt),
 ]
 
-const waitsForTeam = (teams: TaskTeam[]) =>
+const waitsForTeam = (actor: Actor, teams: TaskTeam[]) =>
   teams.length > 0
-    ? and(isNull(tasks.assigneeId), inArray(tasks.team, teams), isOpen)
+    ? and(
+        isNull(tasks.assigneeId),
+        inArray(tasks.team, teams),
+        isOpen,
+        or(isNull(projects.aboutId), isAboutOther(actor))
+      )
     : undefined
 
 /** Everything open, and what was closed last. */
@@ -286,7 +315,7 @@ export async function listTasks(context: Context): Promise<TaskLists> {
     eq(tasks.givenBy, actor.userId),
     actor.employeeId ? eq(tasks.assigneeId, actor.employeeId) : undefined,
     follows(actor),
-    waitsForTeam(teams)
+    waitsForTeam(actor, teams)
   )
   const open = await rowsOf(context)
     .query.where(and(isOpen, isTheirs))
@@ -318,6 +347,8 @@ export async function listWaitingTasks(
         sql`${tasks.dueOn} <= ${today}::date`
       )
     : undefined
+  // Nothing, for whoever is in no team.
+  const waitsForUs = waitsForTeam(actor, teams)
   const isToCheck = and(
     eq(tasks.givenBy, actor.userId),
     eq(tasks.status, "to_check")
@@ -335,7 +366,13 @@ export async function listWaitingTasks(
       or(
         isDue,
         isToCheck,
-        waitsForTeam(teams),
+        waitsForUs &&
+          and(
+            waitsForUs,
+            // Everything for someone who joins or leaves starts at once, so
+            // each task only counts from its day on.
+            or(isNull(projects.kind), sql`${tasks.dueOn} <= ${today}::date`)
+          ),
         and(
           or(
             eq(tasks.givenBy, actor.userId),
@@ -392,6 +429,7 @@ export async function listTeamTasks(context: Context): Promise<TeamTasks> {
       and(
         eq(managerId, actor.employeeId),
         eq(tasks.isPrivate, false),
+        isNull(projects.kind),
         or(
           isOpen,
           gte(

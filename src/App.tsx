@@ -17,14 +17,6 @@ import { AttendanceTeamPage } from "@/pages/attendance-team"
 import { CorrectTeamPage } from "@/pages/correct-team"
 import { AttendanceReportPage } from "@/pages/attendance-report"
 import { ActivityPage } from "@/pages/activity"
-import {
-  EditTaskPage,
-  MoveChecklistPage,
-  NewChecklistPage,
-  NewTaskPage,
-} from "@/pages/checklist-forms"
-import { ChecklistPage } from "@/pages/checklist"
-import { ChecklistsPage } from "@/pages/checklists"
 import { CorrectLeavePage } from "@/pages/correct-leave"
 import { CustomFieldPage } from "@/pages/custom-field"
 import { EditBackgroundPage, EditRecordPage } from "@/pages/edit-record"
@@ -74,15 +66,26 @@ import { ApprovalPage } from "@/pages/approval"
 import { OwnRequestPage } from "@/pages/own-request"
 import { ApprovalsPage } from "@/pages/approvals"
 import { ProjectPage } from "@/pages/project"
-import { EditProjectPage, NewProjectPage } from "@/pages/project-forms"
+import {
+  EditProjectPage,
+  MoveProjectPage,
+  NewProjectPage,
+} from "@/pages/project-forms"
 import { ProjectsPage } from "@/pages/projects"
+import { StartProjectPage } from "@/pages/start-project"
+import { TemplatePage } from "@/pages/template"
+import {
+  EditTemplatePage,
+  NewTemplatePage,
+  TemplateTaskPage,
+} from "@/pages/template-forms"
+import { TemplatesPage } from "@/pages/templates"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsLayout, SettingsPage } from "@/components/settings-layout"
 import { CompanyListsPage } from "@/pages/company-lists"
 import { CustomFieldsPage } from "@/pages/custom-fields"
 import { SetPasswordPage } from "@/pages/set-password"
 import { SignInPage } from "@/pages/sign-in"
-import { TaskPage } from "@/pages/task"
 import { TaskDetailsPage } from "@/pages/task-details"
 import {
   AssignTaskPage,
@@ -95,8 +98,6 @@ import { TeamTasksPage } from "@/pages/team-tasks"
 import { UsagePage } from "@/pages/usage"
 import { UserPage } from "@/pages/user"
 import { UsersPage } from "@/pages/users"
-import { UsualTaskPage } from "@/pages/usual-task"
-import { UsualTasksPage } from "@/pages/usual-tasks"
 
 /** A page or drawer, with room for what opens over it. */
 const Page = ({ children }: { children: ReactNode }) => (
@@ -121,11 +122,7 @@ export function App() {
                   <HomePage />
                 </Page>
               }
-            >
-              <Route path="checklist-tasks/:id" element={<TaskPage />}>
-                <Route path="edit" element={<EditTaskPage />} />
-              </Route>
-            </Route>
+            />
             <Route
               path="/employees"
               element={
@@ -295,6 +292,29 @@ export function App() {
               }
             >
               <Route path="new" element={<NewProjectPage />} />
+              <Route path="start/:templateId" element={<StartProjectPage />} />
+            </Route>
+            <Route
+              path="/projects/templates"
+              element={
+                <Page>
+                  <TemplatesPage />
+                </Page>
+              }
+            >
+              <Route path="new" element={<NewTemplatePage />} />
+            </Route>
+            <Route
+              path="/projects/templates/:templateId"
+              element={
+                <Page>
+                  <TemplatePage />
+                </Page>
+              }
+            >
+              <Route path="edit" element={<EditTemplatePage />} />
+              <Route path="tasks/new" element={<TemplateTaskPage />} />
+              <Route path="tasks/:taskId" element={<TemplateTaskPage />} />
             </Route>
             <Route
               path="/projects/:projectId"
@@ -305,34 +325,11 @@ export function App() {
               }
             >
               <Route path="edit" element={<EditProjectPage />} />
+              <Route path="date" element={<MoveProjectPage />} />
               <Route path="tasks/new" element={<NewTaskFormPage />} />
               <Route path="tasks/:id" element={<TaskDetailsPage />}>
                 <Route path="edit" element={<EditTaskFormPage />} />
                 <Route path="assign" element={<AssignTaskPage />} />
-              </Route>
-            </Route>
-            <Route
-              path="/checklists"
-              element={
-                <Page>
-                  <ChecklistsPage />
-                </Page>
-              }
-            >
-              <Route path="new" element={<NewChecklistPage />} />
-            </Route>
-            <Route
-              path="/checklists/:id"
-              element={
-                <Page>
-                  <ChecklistPage />
-                </Page>
-              }
-            >
-              <Route path="date" element={<MoveChecklistPage />} />
-              <Route path="tasks/new" element={<NewTaskPage />} />
-              <Route path="tasks/:taskId" element={<TaskPage />}>
-                <Route path="edit" element={<EditTaskPage />} />
               </Route>
             </Route>
             <Route
@@ -427,17 +424,6 @@ export function App() {
                   <Route path="edit" element={<EditShiftPage />} />
                   <Route path="times" element={<ShiftTimesPage />} />
                 </Route>
-              </Route>
-              <Route
-                path="/settings/checklists"
-                element={
-                  <Page>
-                    <UsualTasksPage />
-                  </Page>
-                }
-              >
-                <Route path="new/:kind" element={<UsualTaskPage />} />
-                <Route path=":id" element={<UsualTaskPage />} />
               </Route>
               <Route
                 path="/settings/letters"

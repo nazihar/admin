@@ -93,7 +93,7 @@ it("adds projects only once, for the owner to try", async () => {
   expect(await addProjects(db, today)).toBe(true)
   expect(await addProjects(db, today)).toBe(false)
   const context = { db, actor: await owner(), today }
-  const found = await listProjects(context)
+  const found = (await listProjects(context)).filter(({ kind }) => !kind)
   expect(found.map(({ isOwner, isMember }) => [isOwner, isMember])).toEqual([
     [true, true],
     [false, true],
@@ -102,6 +102,17 @@ it("adds projects only once, for the owner to try", async () => {
   expect(new Set(tasks.map(({ status }) => status))).toEqual(
     new Set(["todo", "in_progress", "to_check", "done"])
   )
+})
+
+it("has projects for people who join and leave", async () => {
+  const context = { db, actor: await owner(), today }
+  const found = (await listProjects(context)).filter(({ kind }) => kind)
+  expect(found.map(({ name, closedAt }) => [name, closedAt !== null])).toEqual([
+    ["Joining: Quazi Newperson", false],
+    ["Joining: Rima Placeholder", false],
+    ["Joining: Zahid Testperson", true],
+    ["Leaving: Omar Exampleson", false],
+  ])
 })
 
 it("adds office requests and shared equipment only once", async () => {

@@ -7,7 +7,6 @@ import {
   GaugeIcon,
   HistoryIcon,
   KeyRoundIcon,
-  ListChecksIcon,
   ListIcon,
   TextCursorInputIcon,
 } from "lucide-react"
@@ -62,12 +61,6 @@ const hrParts = [
     title: "Attendance",
     icon: ClockIcon,
     about: "Shifts, working hours and the device",
-  },
-  {
-    to: "/settings/checklists",
-    title: "Joining and leaving",
-    icon: ListChecksIcon,
-    about: "The usual tasks for each",
   },
   {
     to: "/settings/letters",

@@ -7,6 +7,7 @@ import {
 import { request } from "@/lib/api"
 import { tasksKey } from "@/lib/task-api"
 import type {
+  ExpectedPerson,
   NewProject,
   ProjectChanges,
   ProjectDetails,
@@ -18,6 +19,12 @@ import type {
 export const projectsQuery = queryOptions({
   queryKey: [tasksKey, "projects"],
   queryFn: () => request<ProjectSummary[]>("/projects"),
+})
+
+/** For HR: who joins or leaves soon, without a project for it. */
+export const expectedPeopleQuery = queryOptions({
+  queryKey: [tasksKey, "expected"],
+  queryFn: () => request<ExpectedPerson[]>("/projects/expected"),
 })
 
 const pathOf = (id: string) => `/projects/${encodeURIComponent(id)}`
@@ -38,15 +45,21 @@ export function useAddProject() {
 }
 
 export type ProjectChange =
-  { type: "edit"; changes: ProjectChanges } | { type: "close" | "reopen" }
+  | { type: "edit"; changes: ProjectChanges }
+  | { type: "move"; date: string }
+  | { type: "close" | "reopen" }
 
 export function useChangeProject(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (change: ProjectChange) =>
-      change.type === "edit"
+    mutationFn: ({ type, ...change }: ProjectChange) =>
+      "changes" in change
         ? request<void>(pathOf(id), "PATCH", change.changes)
-        : request<void>(`${pathOf(id)}/${change.type}`, "POST"),
+        : request<void>(
+            `${pathOf(id)}/${type}`,
+            "POST",
+            "date" in change ? change : undefined
+          ),
     onSettled: () => queryClient.invalidateQueries({ queryKey: [tasksKey] }),
   })
 }

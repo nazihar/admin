@@ -1,9 +1,16 @@
 import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArchiveIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react"
+import {
+  ArchiveIcon,
+  CalendarIcon,
+  PencilIcon,
+  PlusIcon,
+  RotateCcwIcon,
+} from "lucide-react"
 import { Link, useParams } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
+import type { Column } from "@/components/data-table"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LinkedText } from "@/components/linked-text"
 import { LoadProblem } from "@/components/load-problem"
@@ -13,7 +20,9 @@ import {
   ProjectProgress,
   ProjectStatusBadges,
 } from "@/components/project-parts"
+import { RowCard } from "@/components/row-card"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
+import { TableSection } from "@/components/table-section"
 import { TaskBoard } from "@/components/task-board"
 import { TaskCalendar } from "@/components/task-calendar"
 import { openTasks, TaskFilterBar, TaskTable } from "@/components/task-list"
@@ -25,6 +34,8 @@ import { formatDate } from "@/lib/format"
 import { projectQuery, useChangeProject } from "@/lib/project-api"
 import { statuses } from "@/lib/status"
 import { findTasks, isOverdue } from "@/lib/task-words"
+import { mainDayLabel } from "@/lib/template-words"
+import type { HeldEquipment } from "../../shared/equipment"
 import type { ProjectDetails } from "../../shared/projects"
 import { officeToday } from "../../shared/today"
 
@@ -66,6 +77,9 @@ export function ProjectPage() {
               <DetailsSkeleton />
             </Loading>
           )}
+          {project?.about && project.about.equipment.length > 0 && (
+            <EquipmentToReturn equipment={project.about.equipment} />
+          )}
           <Tasks project={project} />
         </>
       )}
@@ -73,8 +87,41 @@ export function ProjectPage() {
   )
 }
 
+const equipmentColumns: Column<HeldEquipment>[] = [
+  { title: "Name", isLink: true, cell: ({ name }) => name },
+  { title: "Type", from: "medium", cell: ({ type }) => type },
+  { title: "Sticker number", cell: ({ tag }) => tag },
+  { title: "Has it since", cell: ({ givenOn }) => formatDate(givenOn) },
+]
+
+function EquipmentToReturn({ equipment }: { equipment: HeldEquipment[] }) {
+  return (
+    <TableSection
+      title="Equipment to give back"
+      empty=""
+      columns={equipmentColumns}
+      rows={equipment}
+      keyOf={({ id }) => id}
+      linkTo={({ id }) => `/equipment/${id}`}
+      card={({ id, name, type, tag, givenOn }) => (
+        <RowCard
+          to={`/equipment/${id}`}
+          title={name}
+          description={
+            <>
+              {[type, tag].filter(Boolean).join(", ")}
+              <br />
+              Since {formatDate(givenOn)}
+            </>
+          }
+        />
+      )}
+    />
+  )
+}
+
 function OwnerButtons({ project }: { project: ProjectDetails }) {
-  const { id, closedAt } = project
+  const { id, closedAt, kind } = project
   const { mutate, error, isPending, reset } = useChangeProject(id)
   const [isOpen, setIsOpen] = useState(false)
   const close = () => {
@@ -90,13 +137,25 @@ function OwnerButtons({ project }: { project: ProjectDetails }) {
         {closedAt ? <RotateCcwIcon /> : <ArchiveIcon />}
         {closedAt ? "Open again" : "Close project"}
       </Button>
-      <Link
-        to={`/projects/${id}/edit`}
-        className={buttonVariants({ variant: "outline" })}
-      >
-        <PencilIcon />
-        Edit
-      </Link>
+      {kind ? (
+        !closedAt && (
+          <Link
+            to={`/projects/${id}/date`}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <CalendarIcon />
+            Change date
+          </Link>
+        )
+      ) : (
+        <Link
+          to={`/projects/${id}/edit`}
+          className={buttonVariants({ variant: "outline" })}
+        >
+          <PencilIcon />
+          Edit
+        </Link>
+      )}
       {closedAt ? (
         <AskDialog
           isOpen={isOpen}
@@ -108,7 +167,9 @@ function OwnerButtons({ project }: { project: ProjectDetails }) {
           isPending={isPending}
           onYes={() => mutate({ type: "reopen" }, { onSuccess: close })}
         >
-          Its members can add tasks again.
+          {kind
+            ? "Everyone in HR can add tasks again. Tasks that were cancelled stay cancelled."
+            : "Its members can add tasks again."}
         </AskDialog>
       ) : (
         <AskDialog
@@ -120,9 +181,9 @@ function OwnerButtons({ project }: { project: ProjectDetails }) {
           isPending={isPending}
           onYes={() => mutate({ type: "close" }, { onSuccess: close })}
         >
-          Nobody can add tasks to it anymore. Tasks that are still open stay
-          with whoever does them, and nothing is deleted. You can open it again
-          later.
+          {kind
+            ? "Tasks that are still open are cancelled, so nobody has to do them anymore. Nothing is deleted."
+            : "Nobody can add tasks to it anymore. Tasks that are still open stay with whoever does them, and nothing is deleted. You can open it again later."}
         </AskDialog>
       )}
     </>
@@ -139,7 +200,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function About({ project }: { project: ProjectDetails }) {
-  const { description, owner, members, endsOn, isOpen } = project
+  const { description, owner, members, endsOn, isOpen, kind, about } = project
   const today = officeToday()
   const wanted = project.tasks.filter(({ status }) => status !== "cancelled")
   const tasks = {
@@ -156,15 +217,39 @@ function About({ project }: { project: ProjectDetails }) {
           <Detail label="Progress">
             <ProjectProgress tasks={tasks} />
           </Detail>
-          <Detail label="Owner">
-            <PersonName name={owner.fullName} code={owner.code} />
-          </Detail>
-          <Detail label="Ends">
-            {endsOn ? formatDate(endsOn) : "No date"}
-          </Detail>
-          <Detail label="Who can see it">
-            {isOpen ? "Everyone in the company" : "Only its members"}
-          </Detail>
+          {about ? (
+            <>
+              <Detail label="Employee">
+                <Link
+                  to={`/employees/${about.employee.code}`}
+                  className="underline"
+                >
+                  <PersonName
+                    name={about.employee.fullName}
+                    code={about.employee.code}
+                  />
+                </Link>
+              </Detail>
+              <Detail label={mainDayLabel(kind)}>
+                {formatDate(about.date)}
+              </Detail>
+              <Detail label="Who can see it">
+                Only HR. Others see just their own tasks.
+              </Detail>
+            </>
+          ) : (
+            <>
+              <Detail label="Owner">
+                <PersonName name={owner.fullName} code={owner.code} />
+              </Detail>
+              <Detail label="Ends">
+                {endsOn ? formatDate(endsOn) : "No date"}
+              </Detail>
+              <Detail label="Who can see it">
+                {isOpen ? "Everyone in the company" : "Only its members"}
+              </Detail>
+            </>
+          )}
           {members.length > 0 && (
             <div className="col-span-full">
               <Detail label="Members">

@@ -3,8 +3,6 @@ import type { PgColumn } from "drizzle-orm/pg-core"
 
 import {
   activityLog,
-  checklists,
-  checklistTasks,
   consents,
   customValues,
   deviceNumbers,
@@ -39,7 +37,7 @@ import {
   taskViews,
   userRoles,
   users,
-  usualTasks,
+  templateTasks,
 } from "../db/schema"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
@@ -54,12 +52,11 @@ const history = [
   hrNotes.employeeId,
   letters.employeeId,
   equipmentHolders.employeeId,
-  checklists.employeeId,
-  checklistTasks.assigneeId,
-  usualTasks.personId,
+  templateTasks.personId,
   tasks.assigneeId,
   taskFollowers.employeeId,
   projects.ownerId,
+  projects.aboutId,
   projectMembers.employeeId,
   taskEvents.assigneeId,
   jobHistory.managerId,

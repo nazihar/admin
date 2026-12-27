@@ -17,20 +17,6 @@ import {
   withdrawConsent,
 } from "./background"
 import {
-  addTask as addChecklistTask,
-  cancelChecklist,
-  changeTask as changeChecklistTask,
-  finishTask,
-  getChecklist,
-  getTask as getChecklistTask,
-  listChecklists,
-  listWaitingTasks as listWaitingChecklistTasks,
-  moveChecklist,
-  removeTask,
-  reopenTask,
-  startChecklist,
-} from "./checklists"
-import {
   addCustomField,
   changeCustomField,
   listCustomFields,
@@ -202,13 +188,25 @@ import {
   closeProject,
   getProject,
   listProjects,
+  listExpectedPeople,
+  moveProject,
 } from "./projects"
+import { startFromTemplate } from "./start-project"
+import {
+  addTemplate,
+  addTemplateTask,
+  changeTemplate,
+  changeTemplateTask,
+  getTemplate,
+  listTemplates,
+  removeTemplate,
+  removeTemplateTask,
+} from "./templates"
 import {
   changeTaskEmails,
   emailTaskSummaries,
   getTaskEmails,
 } from "./task-emails"
-import { addUsualTask, changeUsualTask, listUsualTasks } from "./usual-tasks"
 import { moveWaiting } from "./waiting-punches"
 import { officeToday } from "../shared/today"
 
@@ -737,49 +735,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.body(null, 204)
   })
 
-  app.get("/usual-tasks", async (c) =>
-    c.json(await listUsualTasks(c.var.db, c.var.actor))
-  )
-
-  app.post("/usual-tasks", async (c) => {
-    const { db, actor, today } = c.var
-    await addUsualTask(db, actor, today, await input(c))
-    return c.body(null, 204)
-  })
-
-  app.patch("/usual-tasks/:id", async (c) => {
-    const id = parseInput(z.uuid(), c.req.param("id"))
-    const { db, actor, today } = c.var
-    await changeUsualTask(db, actor, today, id, await input(c))
-    return c.body(null, 204)
-  })
-
   const idOf = (c: AppContext) => parseInput(z.uuid(), c.req.param("id"))
-
-  app.get("/checklists", async (c) => c.json(await listChecklists(c.var)))
-
-  app.post("/checklists", async (c) =>
-    c.json({ id: await startChecklist(c.var, await input(c)) }, 201)
-  )
-
-  app.get("/checklists/:id", async (c) =>
-    c.json(await getChecklist(c.var, idOf(c)))
-  )
-
-  app.patch("/checklists/:id", async (c) => {
-    await moveChecklist(c.var, idOf(c), await input(c))
-    return c.body(null, 204)
-  })
-
-  app.post("/checklists/:id/cancel", async (c) => {
-    await cancelChecklist(c.var, idOf(c))
-    return c.body(null, 204)
-  })
-
-  app.post("/checklists/:id/tasks", async (c) => {
-    await addChecklistTask(c.var, idOf(c), await input(c))
-    return c.body(null, 204)
-  })
 
   app.get("/equipment", async (c) => c.json(await listEquipment(c.var)))
 
@@ -870,34 +826,6 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.body(null, 204)
   })
 
-  app.get("/checklist-tasks", async (c) =>
-    c.json(await listWaitingChecklistTasks(c.var))
-  )
-
-  app.get("/checklist-tasks/:id", async (c) =>
-    c.json(await getChecklistTask(c.var, idOf(c)))
-  )
-
-  app.patch("/checklist-tasks/:id", async (c) => {
-    await changeChecklistTask(c.var, idOf(c), await input(c))
-    return c.body(null, 204)
-  })
-
-  app.delete("/checklist-tasks/:id", async (c) => {
-    await removeTask(c.var, idOf(c))
-    return c.body(null, 204)
-  })
-
-  app.post("/checklist-tasks/:id/done", async (c) => {
-    await finishTask(c.var, idOf(c))
-    return c.body(null, 204)
-  })
-
-  app.post("/checklist-tasks/:id/reopen", async (c) => {
-    await reopenTask(c.var, idOf(c))
-    return c.body(null, 204)
-  })
-
   app.get("/requests", async (c) =>
     c.json(await listRequests(c.var.db, c.var.actor, c.var.today))
   )
@@ -914,12 +842,21 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     c.json({ id: await addProject(c.var, await input(c)) }, 201)
   )
 
+  app.get("/projects/expected", async (c) =>
+    c.json(await listExpectedPeople(c.var))
+  )
+
   app.get("/projects/:id", async (c) =>
     c.json(await getProject(c.var, idOf(c)))
   )
 
   app.patch("/projects/:id", async (c) => {
     await changeProject(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/projects/:id/move", async (c) => {
+    await moveProject(c.var, idOf(c), await input(c))
     return c.body(null, 204)
   })
 
@@ -930,6 +867,48 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.post("/projects/:id/reopen", async (c) => {
     await closeProject(c.var, idOf(c), false)
+    return c.body(null, 204)
+  })
+
+  app.get("/templates", async (c) => c.json(await listTemplates(c.var)))
+
+  app.post("/templates", async (c) =>
+    c.json({ id: await addTemplate(c.var, await input(c)) }, 201)
+  )
+
+  app.get("/templates/:id", async (c) =>
+    c.json(await getTemplate(c.var, idOf(c)))
+  )
+
+  app.patch("/templates/:id", async (c) => {
+    await changeTemplate(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/templates/:id", async (c) => {
+    await removeTemplate(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/templates/:id/start", async (c) =>
+    c.json({ id: await startFromTemplate(c.var, idOf(c), await input(c)) }, 201)
+  )
+
+  app.post("/templates/:id/tasks", async (c) => {
+    await addTemplateTask(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  const taskIdOf = (c: AppContext) =>
+    parseInput(z.uuid(), c.req.param("taskId"))
+
+  app.put("/templates/:id/tasks/:taskId", async (c) => {
+    await changeTemplateTask(c.var, idOf(c), taskIdOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/templates/:id/tasks/:taskId", async (c) => {
+    await removeTemplateTask(c.var, idOf(c), taskIdOf(c))
     return c.body(null, 204)
   })
 
