@@ -1,0 +1,143 @@
+import { useState, type ReactNode } from "react"
+import { PenLineIcon, Undo2Icon } from "lucide-react"
+import { Link } from "react-router"
+
+import { AskDialog } from "@/components/ask-dialog"
+import { FormField } from "@/components/form-field"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
+import { useChangeMemo } from "@/lib/memo-api"
+import { memoProblem, pathToMemo } from "@/lib/memo-words"
+import { buttonTones } from "@/lib/status"
+import { cn } from "@/lib/utils"
+import { longestNote, type MemoDetails } from "../../shared/memos"
+
+/** For the one whose turn it is. */
+export function AnswerMemo({ memo }: { memo: MemoDetails }) {
+  if (!memo.isMyTurn) return null
+  return (
+    <>
+      <Link
+        to={pathToMemo(memo.id, "return")}
+        className={cn(buttonVariants(), buttonTones.orange)}
+      >
+        <Undo2Icon />
+        Return
+      </Link>
+      <Link
+        to={pathToMemo(memo.id, "sign")}
+        className={cn(buttonVariants(), buttonTones.green)}
+      >
+        <PenLineIcon />
+        Sign
+      </Link>
+    </>
+  )
+}
+
+/** What the initiator can do with a memo that was published. */
+export function OwnMemoActions({ memo }: { memo: MemoDetails }) {
+  const { id, status, canPrepare, canTakeBack, canCancel } = memo
+  const hasDraft = canPrepare && status !== "draft"
+
+  return (
+    <>
+      {canCancel && <CancelMemo id={id} />}
+      {canTakeBack && <TakeBack id={id} />}
+      {hasDraft && (
+        <Link to={pathToMemo(id, "prepare")} className={buttonVariants()}>
+          Prepare version {memo.versions[0].version}
+        </Link>
+      )}
+    </>
+  )
+}
+
+function Ask({
+  id,
+  label,
+  title,
+  yes,
+  tone,
+  details,
+  change,
+  children,
+}: {
+  id: string
+  label: string
+  title: string
+  yes: string
+  tone?: "violet"
+  details?: ReactNode
+  change: Parameters<ReturnType<typeof useChangeMemo>["mutate"]>[0]
+  children: ReactNode
+}) {
+  const [isAsking, setIsAsking] = useState(false)
+  const { mutate, error, isPending, reset } = useChangeMemo(id)
+  const close = () => {
+    setIsAsking(false)
+    reset()
+  }
+
+  return (
+    <>
+      <Button variant="outline" onClick={() => setIsAsking(true)}>
+        {label}
+      </Button>
+      <AskDialog
+        isOpen={isAsking}
+        close={close}
+        title={title}
+        details={details}
+        yes={yes}
+        tone={tone}
+        problem={memoProblem(error)}
+        isPending={isPending}
+        onYes={() => mutate(change, { onSuccess: close })}
+      >
+        {children}
+      </AskDialog>
+    </>
+  )
+}
+
+const TakeBack = ({ id }: { id: string }) => (
+  <Ask
+    id={id}
+    label="Take back"
+    title="Take this memo back?"
+    yes="Take back"
+    tone="violet"
+    change={{ type: "take-back" }}
+  >
+    Nobody can sign it anymore. You can then prepare the next version and
+    publish that one.
+  </Ask>
+)
+
+function CancelMemo({ id }: { id: string }) {
+  const [reason, setReason] = useState("")
+  return (
+    <Ask
+      id={id}
+      label="Cancel memo"
+      title="Cancel this memo?"
+      yes="Cancel the memo"
+      details={
+        <FormField id="cancel-reason" label="Reason (optional)">
+          <Textarea
+            id="cancel-reason"
+            placeholder="Such as: no longer needed"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={longestNote}
+          />
+        </FormField>
+      }
+      change={{ type: "cancel", reason: reason.trim() || null }}
+    >
+      Nobody can sign it anymore. It stays in the list with its number and
+      history.
+    </Ask>
+  )
+}

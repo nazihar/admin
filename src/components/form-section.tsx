@@ -28,7 +28,12 @@ export function FormSection({
     )
   }
   return (
-    <Card role="group" aria-labelledby={titleId}>
+    <Card
+      role="group"
+      aria-labelledby={titleId}
+      // Otherwise nothing in it could stay in sight while the page scrolls.
+      className="has-data-sticky:overflow-visible"
+    >
       <CardHeader className="border-b">
         <CardTitle id={titleId}>{title}</CardTitle>
       </CardHeader>

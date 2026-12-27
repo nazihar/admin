@@ -2,8 +2,8 @@ import { BadFile, prepareFile, type ReadyFile } from "@/lib/files"
 import { BadPdf, openPdf } from "@/lib/pdf"
 import { typeOfName } from "../../shared/files"
 
-/** A memo's Word file and the PDF that everyone reads and signs. */
-export type MemoFiles = { word: ReadyFile; pdf: ReadyFile }
+/** The server has to know how many pages people can sign on. */
+export type ReadyPdf = ReadyFile & { pages: number }
 
 export type MemoFileProblem =
   "type" | "size" | "unreadable" | "locked" | "too_long" | "not_converted"
@@ -16,12 +16,12 @@ export async function prepareWord(file: File): Promise<ReadyFile> {
 }
 
 /** Also opens it, so a file that nobody can read is never sent. */
-export async function preparePdf(file: File): Promise<ReadyFile> {
+export async function preparePdf(file: File): Promise<ReadyPdf> {
   if (typeOfName(file.name) !== "application/pdf") throw new BadFile("type")
   const ready = await prepareFile(file)
-  const { close } = await openPdf(ready.content)
+  const { pages, close } = await openPdf(ready.content)
   close()
-  return ready
+  return { ...ready, pages: pages.length }
 }
 
 export const pdfNameFor = (name: string) =>

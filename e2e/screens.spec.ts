@@ -125,6 +125,8 @@ for (const path of [
   "/tasks/team?view=calendar",
   "/tasks/team/new",
   "/projects",
+  "/memos",
+  "/memos/new",
   "/projects/new",
   "/settings",
   "/settings/lists",
