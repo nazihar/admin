@@ -1,3 +1,5 @@
+import type { UserName } from "./users"
+
 export const largestFile = 10 * 1024 * 1024
 
 /** Encrypting a file adds a version byte, a nonce and a check at the end. */
@@ -51,3 +53,28 @@ export type OpenedFile = {
   address: string
   key: string
 }
+
+/** What files can belong to, besides the record of an employee. */
+export const filePlaces = [
+  "leave",
+  "equipment",
+  "office",
+  "notice",
+  "task",
+] as const
+export type FilePlace = (typeof filePlaces)[number]
+
+/** For one request, thing, notice or task. */
+export const mostAttached = 10
+
+export type AttachedFile = {
+  id: string
+  name: string
+  type: FileType
+  size: number
+  addedAt: string
+  addedBy: UserName
+  canRemove: boolean
+}
+
+export type AttachedFiles = { files: AttachedFile[]; canAdd: boolean }

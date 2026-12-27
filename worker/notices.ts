@@ -10,6 +10,7 @@ import {
 } from "../db/schema"
 import type { NoticeDetails, NoticeSummary } from "../shared/notices"
 import { requireHr, type Actor } from "./actor"
+import { removeFilesOf } from "./attached-files"
 import type { Database } from "./database"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
@@ -186,6 +187,7 @@ export async function removeNotice(
 ): Promise<void> {
   requireHr(actor)
   await db.transaction(async (tx) => {
+    await removeFilesOf(tx, { place: "notice", id })
     const [notice] = await tx
       .delete(notices)
       .where(eq(notices.id, id))

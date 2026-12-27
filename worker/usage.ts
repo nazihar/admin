@@ -1,14 +1,66 @@
-import { desc } from "drizzle-orm"
+import { count, desc, eq, sql } from "drizzle-orm"
 
-import { backups, usageReadings } from "../db/schema"
-import { limitNames, type Usage } from "../shared/limits"
+import { attachedFiles, backups, files, usageReadings } from "../db/schema"
+import {
+  limitNames,
+  type FileOwner,
+  type FilesUsage,
+  type Usage,
+} from "../shared/limits"
 import { requireAdmin, type Actor } from "./actor"
 import type { Database } from "./database"
+import { isThere } from "./files"
 
 /** The latest reading of each free limit, and the latest good backup. */
-export async function getUsage(db: Database, actor: Actor): Promise<Usage> {
+export async function getUsage(
+  db: Database,
+  actor: Actor
+): Promise<Usage & { files: FilesUsage }> {
   requireAdmin(actor)
-  return readUsage(db)
+  return { ...(await readUsage(db)), files: await readFiles(db) }
+}
+
+const largestShown = 5
+
+/** Counted now, unlike the readings of the night. */
+async function readFiles(db: Database): Promise<FilesUsage> {
+  const place = sql<FileOwner>`case
+    when ${files.removedAt} is not null then 'removed'
+    when ${attachedFiles.leaveRequestId} is not null then 'leave'
+    when ${attachedFiles.equipmentId} is not null then 'equipment'
+    when ${attachedFiles.officeRequestId} is not null then 'office'
+    when ${attachedFiles.noticeId} is not null then 'notice'
+    when ${attachedFiles.taskId} is not null then 'task'
+    else 'document' end`
+  const places = await db
+    .select({
+      place,
+      count: count(),
+      size: sql`sum(${files.size})`.mapWith(Number),
+    })
+    .from(files)
+    .leftJoin(attachedFiles, eq(attachedFiles.fileId, files.id))
+    .groupBy(sql`1`)
+    .orderBy(sql`3 desc`)
+  const largest = await db
+    .select({
+      id: files.id,
+      place,
+      size: files.size,
+      addedAt: files.createdAt,
+    })
+    .from(files)
+    .leftJoin(attachedFiles, eq(attachedFiles.fileId, files.id))
+    .where(isThere)
+    .orderBy(desc(files.size))
+    .limit(largestShown)
+  return {
+    places,
+    largest: largest.map((file) => ({
+      ...file,
+      addedAt: file.addedAt.toISOString(),
+    })),
+  }
 }
 
 /** They run every night, and GitHub can start them a few hours late. */

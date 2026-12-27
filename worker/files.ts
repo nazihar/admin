@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { files } from "../db/schema"
@@ -41,6 +41,9 @@ const keyLength = 32
 /** Ties the key to its file, so it can't be moved to another one. */
 const placeOf = (id: string) => `files/${id}`
 
+/** Neither removed nor still being sent. */
+export const isThere = and(isNotNull(files.storedAt), isNull(files.removedAt))
+
 /** In bytes, with those that are removed but still kept. */
 export async function spaceUsed(db: Database): Promise<number> {
   const [{ used }] = await db
@@ -51,8 +54,46 @@ export async function spaceUsed(db: Database): Promise<number> {
   return Number(used)
 }
 
-/** Writes the file down before the browser sends it. */
-export async function startFile(
+/** The files of one place, such as a record, that nobody removed. */
+export type PlaceFile = Pick<
+  typeof files.$inferSelect,
+  "id" | "addedBy" | "fingerprint" | "size" | "storedAt"
+>
+export const placeFile = {
+  id: files.id,
+  addedBy: files.addedBy,
+  fingerprint: files.fingerprint,
+  size: files.size,
+  storedAt: files.storedAt,
+}
+
+/**
+ * Writes a file down before the browser sends it. The caller locks its place,
+ * and connects the file to it if it is new.
+ */
+export async function addFile(
+  tx: Database,
+  context: Files,
+  actor: Actor,
+  { others, most }: { others: PlaceFile[]; most: number },
+  file: NewFile
+): Promise<{ upload: Upload; isNew: boolean }> {
+  const same = others.filter((one) => one.fingerprint === file.fingerprint)
+  if (same.some(({ storedAt }) => storedAt)) throw new Refusal("already_added")
+
+  const failed = same.find(
+    ({ addedBy, size }) => addedBy === actor.userId && size === file.size
+  )
+  if (failed) {
+    const upload = await restartFile(tx, context, failed.id, file)
+    return { upload, isNew: false }
+  }
+  // Those that were never sent count too, or they could fill the space.
+  if (others.length >= most) throw new Refusal("too_many_files")
+  return { upload: await startFile(tx, context, actor, file), isNew: true }
+}
+
+async function startFile(
   tx: Database,
   { store, secret }: Files,
   actor: Actor,
@@ -80,7 +121,7 @@ export async function startFile(
 }
 
 /** The same file once more, after sending it failed. */
-export async function restartFile(
+async function restartFile(
   tx: Database,
   { store, secret }: Files,
   id: string,
@@ -103,10 +144,11 @@ export async function finishFile(
   tx: Database,
   { store }: Files,
   actor: Actor,
-  id: string
+  id: string,
+  others: PlaceFile[]
 ): Promise<void> {
   const [file] = await tx
-    .select({ size: files.size })
+    .select({ size: files.size, fingerprint: files.fingerprint })
     .from(files)
     .where(
       and(
@@ -119,6 +161,15 @@ export async function finishFile(
   if (!file) throw new Refusal("not_found")
   if ((await store.sizeOf(id)) !== encryptedSize(file.size)) {
     throw new Refusal("invalid", ["file"])
+  }
+  // Two people can send the same file at once.
+  if (
+    others.some(
+      ({ storedAt, fingerprint }) =>
+        storedAt && fingerprint === file.fingerprint
+    )
+  ) {
+    throw new Refusal("already_added")
   }
   await tx.update(files).set({ storedAt: new Date() }).where(eq(files.id, id))
 }

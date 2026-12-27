@@ -2127,6 +2127,9 @@ test("an admin sees the free limits and backups", async ({ page, context }) => {
   await expect(page.getByText("The nightly backup is missing")).toBeVisible()
   await openSettings(page, "Limits and backups")
   await expect(page.getByText("Database running time")).toBeVisible()
+  await expect(
+    page.getByRole("group", { name: "Space for files" })
+  ).toBeVisible()
   await expect(page.getByText("Not read yet").first()).toBeVisible()
   await expectNoSidewaysScroll(page)
 })
@@ -2267,6 +2270,70 @@ test("the menu keeps one's own things apart from others'", async ({
     )
     await expect(menu.locator("[data-active]")).toHaveText("My requests")
   }
+})
+
+test("a sick note is for HR, and the manager doesn't learn about it", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const isPhone = testInfo.project.name === "phone"
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  const day = addDays(officeToday(), isPhone ? 150 : 170)
+  const { types } = (await (
+    await page.request.get("/api/leave-settings")
+  ).json()) as { types: { id: string; grant: string }[] }
+  await signInAs(3)
+  const sent = await page.request.post("/api/leave-requests", {
+    data: {
+      typeId: types.find(({ grant }) => grant === "none")!.id,
+      startsOn: day,
+      endsOn: addDays(day, 3),
+      halfDay: null,
+      note: null,
+    },
+  })
+  expect(sent.status()).toBe(201)
+  const { id } = (await sent.json()) as { id: string }
+
+  await page.goto(`/requests/${id}`)
+  const files = page.getByRole("group", { name: "Files" })
+  await files.getByRole("button", { name: "Add file" }).click()
+  const form = page.getByRole("dialog", { name: "Add a file" })
+  await form.getByLabel("File").setInputFiles({
+    name: "sick-note.png",
+    mimeType: "image/png",
+    buffer: await page.screenshot(),
+  })
+  await expect(form.getByRole("img")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await form.getByRole("button", { name: "Add file" }).click()
+  await expect(form).toHaveCount(0)
+  await expect(files.getByText("sick-note.jpg")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await signInAs(5)
+  const asked = page.waitForResponse(`**/api/files/leave/${id}`)
+  await page.goto(`/approvals/${id}`)
+  expect(await (await asked).json()).toBeNull()
+  await expect(
+    page.getByRole("button", { name: "Approve", exact: true })
+  ).toBeVisible()
+  await expect(files).toHaveCount(0)
+
+  await signInAs(1)
+  await page.goto(`/approvals/${id}`)
+  await files.getByRole("button", { name: /sick-note/ }).click()
+  const note = page.getByRole("dialog", { name: "sick-note.jpg" })
+  await expect(note.getByRole("img", { name: "sick-note.jpg" })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await note.getByRole("button", { name: "Remove" }).click()
+  await answer(page, "Remove")
+  await expect(files.getByText("No files yet")).toBeVisible()
 })
 
 test("HR writes a notice, and everyone sees it until they read it", async ({

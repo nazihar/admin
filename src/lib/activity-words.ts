@@ -5,6 +5,7 @@ import {
 } from "../../shared/activity"
 import {
   backgroundLabels,
+  documentKindLabels,
   officialIdLabels,
   roleLabels,
   suggestSectionLabels,
@@ -51,6 +52,9 @@ const actionWords: Record<ActivityAction, string> = {
   "task.done": "Finished a task on a checklist",
   "task.reopened": "Opened a finished task again",
   "letter.viewed": "Opened a letter",
+  "file.opened": "Opened a file",
+  "file.added": "Added a file",
+  "file.removed": "Removed a file",
   "document.opened": "Opened a document",
   "document.added": "Added a document",
   "document.accepted": "Accepted a document",
@@ -133,6 +137,8 @@ const names: Record<string, string> = {
   locations: "Locations",
   equipmentTypes: "Equipment types",
   office: "Office request",
+  equipment: "Equipment",
+  notice: "Notice",
 }
 
 /** Such as "Changed the record: Full name, Work phone". */
@@ -141,8 +147,12 @@ export function describeActivity({
   about,
 }: Pick<ActivityEntry, "action" | "about">): string {
   const words = actionWords[action]
+  // "nid" is a copy of the card here, and the number itself elsewhere.
+  const known: Record<string, string> = action.startsWith("document.")
+    ? documentKindLabels
+    : names
   if (about.length > 0) {
-    return `${words}: ${about.map((name) => names[name] ?? name).join(", ")}`
+    return `${words}: ${about.map((name) => known[name] ?? name).join(", ")}`
   }
   return action === "user.roles_changed" ? `${words}: None` : words
 }

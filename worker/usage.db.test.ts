@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
-import { backups, usageReadings } from "../db/schema"
+import {
+  attachedFiles,
+  backups,
+  employeeDocuments,
+  files,
+  notices,
+  usageReadings,
+} from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { officeToday } from "../shared/today"
 import { findActor } from "./actor"
@@ -40,4 +47,52 @@ it("shows admins the latest reading, and warns from 70%", async () => {
 
 it("shows nobody else", async () => {
   await expect(getUsage(db, await actorOf(hr))).rejects.toThrow("not_allowed")
+})
+
+it("tells how much space each feature uses, without names", async () => {
+  const { userId, employeeId } = await actorOf(hr)
+  const add = async (size: number, removedAt: Date | null = null) => {
+    const [file] = await db
+      .insert(files)
+      .values({
+        name: "Private name.pdf",
+        type: "application/pdf",
+        size,
+        fingerprint: "0".repeat(64),
+        keyEncrypted: Buffer.from("made up"),
+        addedBy: userId,
+        storedAt: new Date(),
+        removedAt,
+      })
+      .returning({ id: files.id })
+    return file.id
+  }
+  const document = { employeeId: employeeId!, kind: "nid" as const }
+  for (const fileId of [await add(10), await add(20), await add(5, new Date())])
+    await db.insert(employeeDocuments).values({ ...document, fileId })
+  const [notice] = await db
+    .insert(notices)
+    .values({
+      title: "a",
+      body: "b",
+      shownUntil: "2030-01-01",
+      writtenBy: userId,
+    })
+    .returning({ id: notices.id })
+  await db
+    .insert(attachedFiles)
+    .values({ fileId: await add(25), noticeId: notice.id })
+
+  const usage = (await getUsage(db, await actorOf(admin))).files
+  expect(usage.places).toEqual([
+    { place: "document", count: 2, size: 30 },
+    { place: "notice", count: 1, size: 25 },
+    { place: "removed", count: 1, size: 5 },
+  ])
+  expect(usage.largest.map(({ place, size }) => [place, size])).toEqual([
+    ["notice", 25],
+    ["document", 20],
+    ["document", 10],
+  ])
+  expect(JSON.stringify(usage)).not.toContain("Private")
 })

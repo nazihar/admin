@@ -1,3 +1,5 @@
+import type { FilePlace } from "./files"
+
 export const limitUnits = ["hours", "bytes", "requests", "emails"] as const
 
 /** What each free plan allows, read from its pages on 25 December 2026. */
@@ -53,6 +55,16 @@ export const limitConsequences: Record<LimitName, string> = {
 }
 
 export const percent = (share: number) => `${Math.floor(share * 100)}%`
+
+/** What a file belongs to. Removed ones wait to be deleted. */
+export type FileOwner = FilePlace | "document" | "removed"
+
+/** Without names or people: an admin may not know about a sick note. */
+export type FilesUsage = {
+  /** The most first. Removed files count until they are deleted. */
+  places: { place: FileOwner; count: number; size: number }[]
+  largest: { id: string; place: FileOwner; size: number; addedAt: string }[]
+}
 
 export type Usage = {
   /** Empty if it couldn't be read yet. */
