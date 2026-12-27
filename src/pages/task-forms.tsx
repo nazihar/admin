@@ -272,6 +272,7 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
   const [needsCheck, setNeedsCheck] = useState(false)
   const [isShared, setIsShared] = useState(false)
   const { mutate, error, isPending, reset } = useAddTask()
+  const { data: reports } = useQuery({ ...teamTasksQuery, enabled: isTeam })
   const isOwn = doer !== null && doer === own
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -292,7 +293,14 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
       followers: followers.map(({ code }) => code),
     }
     // Back to where the new task is.
-    const to = isTeam ? list : isOwn ? "/tasks" : "/tasks?list=given"
+    const team = teamOf(doer)
+    const isForMe =
+      isOwn ||
+      (team === "hr" && me.roles.includes("hr")) ||
+      (team === "it" && me.handlesOffice)
+    const isInTeam = reports?.people.some(({ code }) => code === doer)
+    const to =
+      isTeam && isInTeam ? list : isForMe ? "/tasks" : "/tasks?list=given"
     mutate(task, { onSuccess: () => leave(to) })
   }
 
@@ -336,11 +344,13 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
           id="steps"
           label="Steps (optional)"
           help="One on each line. They can be ticked one by one."
-          problem={fieldProblem(
-            error,
-            "steps",
-            `Enter at most ${mostSteps} steps of ${longestTitle} letters.`
-          )}
+          problem={
+            error instanceof Refused &&
+            // It names the step, such as "steps.0".
+            error.fields.some((field) => field.startsWith("steps"))
+              ? `Enter at most ${mostSteps} steps of ${longestTitle} letters.`
+              : null
+          }
         >
           <Textarea
             id="steps"
@@ -479,13 +489,18 @@ export function AssignTaskPage() {
   const { pathOf } = useTasksPlace()
   const { me, people, ...data } = useFormData()
   const task = useQuery(taskQuery(id))
+  // Kept here, because a manager who takes the task can't give it on anymore.
+  const change = useChangeTask(id)
+  const isSaving = change.isPending || change.isSuccess
   const range = task.data?.canAssign
   const team = useQuery({ ...teamTasksQuery, enabled: range === "team" })
   const error =
     data.error ??
     task.error ??
     team.error ??
-    (task.data && !range ? new Refused({ error: "not_allowed" }) : null)
+    (task.data && !range && !isSaving
+      ? new Refused({ error: "not_allowed" })
+      : null)
   const choices =
     range === "anyone"
       ? people
@@ -505,6 +520,7 @@ export function AssignTaskPage() {
         />
       ) : task.data && choices ? (
         <AssignForm
+          change={change}
           task={task.data}
           people={choices}
           withTeams={range === "anyone"}
@@ -519,10 +535,12 @@ export function AssignTaskPage() {
 }
 
 function AssignForm({
+  change: { mutate, error, isPending, reset },
   task,
   people,
   withTeams,
 }: {
+  change: ReturnType<typeof useChangeTask>
   task: TaskDetails
   people: PersonLink[]
   withTeams: boolean
@@ -530,7 +548,6 @@ function AssignForm({
   const leave = useLeave()
   const { pathOf } = useTasksPlace()
   const backTo = pathOf(task.id)
-  const { mutate, error, isPending, reset } = useChangeTask(task.id)
   const now = task.assignee?.code ?? task.team
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

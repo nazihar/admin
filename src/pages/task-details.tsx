@@ -81,7 +81,8 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function TaskCard({ task }: { task: TaskDetails }) {
-  const { pathOf } = useTasksPlace()
+  const leave = useLeave()
+  const { list, pathOf } = useTasksPlace()
   const { id, canEdit, canAssign, canHandBack, canTake, moves } = task
   const hasFooter =
     canEdit || canAssign || canHandBack || canTake || moves.length > 0
@@ -136,9 +137,9 @@ function TaskCard({ task }: { task: TaskDetails }) {
         )}
         {task.isPrivate && (
           <p className="text-muted-foreground">
-            {task.followers.length > 0
-              ? "Only you and the people who follow it can see this."
-              : "Only you can see this."}
+            {task.isMine && task.followers.length === 0
+              ? "Only you can see this."
+              : `Only ${task.isMine ? "you" : task.giver.name} and the people who follow it can see this.`}
           </p>
         )}
         {task.canUnfollow && <Unfollow id={id} />}
@@ -154,7 +155,7 @@ function TaskCard({ task }: { task: TaskDetails }) {
               Give to someone else
             </Link>
           )}
-          {canHandBack && <HandBackButton id={id} />}
+          {canHandBack && <HandBackButton id={id} onDone={() => leave(list)} />}
           {canTake && <TakeButton task={task} />}
           <TaskSteps task={task} />
         </CardFooter>

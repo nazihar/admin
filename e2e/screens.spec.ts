@@ -2484,6 +2484,7 @@ test("a manager sees the tasks of the team, and gives one", async ({
   await assign.getByRole("button", { name: "Give task" }).click()
   await expect(assign).toHaveCount(0)
   await expect(drawer.getByText(/^Gave it to Esha Demo/)).toBeVisible()
+  await expectNoSidewaysScroll(page)
   await drawer.getByRole("button", { name: "Cancel task" }).click()
   await answer(page, "Cancel task")
   await drawer.getByRole("button", { name: "Close" }).click()

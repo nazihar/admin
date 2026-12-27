@@ -32,8 +32,18 @@ export function TeamTasksPage() {
     )
   }
 
-  const people = data?.people ?? []
+  const team = data?.people ?? []
   const everything = data?.tasks ?? []
+  // Someone who left can still have tasks, which need someone else now.
+  const gone = everything.flatMap(({ assignee }) =>
+    assignee && !team.some(({ code }) => code === assignee.code)
+      ? [assignee]
+      : []
+  )
+  const people = [
+    ...team,
+    ...new Map(gone.map((person) => [person.code, person])).values(),
+  ]
   const open = everything.filter(({ status }) => !isClosed(status))
   const overdue = open.filter((task) => isOverdue(task, today))
   const isFor = (code: string) => (task: (typeof open)[number]) =>
@@ -43,7 +53,7 @@ export function TeamTasksPage() {
   const shown = people
     .filter(({ code }) => chosen.length === 0 || chosen.includes(code))
     .flatMap(({ code }) => found.filter(isFor(code)))
-  const free = people.filter(({ code }) => !open.some(isFor(code)))
+  const free = team.filter(({ code }) => !open.some(isFor(code)))
 
   return (
     <>

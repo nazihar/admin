@@ -103,12 +103,21 @@ export function useChangeTask(id: string) {
   return useMutation({
     mutationFn: (change: TaskChange) => send(id, change),
     // Also after a refusal, which often means someone else was first.
-    onSettled: (_, error, { type }) =>
-      queryClient.invalidateQueries({
-        queryKey: [tasksKey],
-        // Whoever stops following a task may not see it anymore.
-        predicate: ({ queryKey }) =>
-          type !== "unfollow" || !!error || queryKey[1] !== "one",
-      }),
+    onSettled: (_, error, { type }) => {
+      const mayBeGone = type === "unfollow" || type === "hand-back"
+      if (error || !mayBeGone) return reload(queryClient)
+      // They may not see this task anymore, so it isn't asked for again until
+      // they open it.
+      return Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: taskQuery(id).queryKey,
+          refetchType: "none",
+        }),
+        queryClient.invalidateQueries({
+          queryKey: [tasksKey],
+          predicate: ({ queryKey }) => queryKey[1] !== "one",
+        }),
+      ])
+    },
   })
 }

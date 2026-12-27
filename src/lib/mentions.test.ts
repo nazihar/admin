@@ -34,6 +34,8 @@ test("names only who is meant", () => {
   ])
   expect(mentionsIn("@Sara Islam", people, ["NZ-4"])).toEqual(["NZ-4"])
   expect(mentionsIn("@Sara Islam", people, [])).toEqual(["NZ-3", "NZ-4"])
+  expect(mentionsIn("@sara islam, look", people, ["NZ-3"])).toEqual(["NZ-3"])
+  expect(mentionsIn("@Abdul Karimov had it", people, [])).toEqual([])
   // Chosen first, and then taken out of the text again.
   expect(mentionsIn("Thanks", people, ["NZ-3"])).toEqual([])
 })

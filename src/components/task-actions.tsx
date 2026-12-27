@@ -238,6 +238,7 @@ function ButtonWithMessage({
   yes,
   yesClassName,
   changeWith,
+  onDone,
   onClick,
   ...button
 }: {
@@ -247,6 +248,7 @@ function ButtonWithMessage({
   yes: ReactNode
   yesClassName?: string
   changeWith: (message: string | null) => TaskChange
+  onDone?: () => void
 } & ComponentProps<typeof Button>) {
   const [isOpen, setIsOpen] = useState(false)
 
@@ -266,6 +268,7 @@ function ButtonWithMessage({
               yesVariant={label === "Cancel task" ? "destructive" : "default"}
               changeWith={changeWith}
               close={() => setIsOpen(false)}
+              onDone={onDone}
             />
           </DialogContent>
         </Dialog>
@@ -282,6 +285,7 @@ function MessageForm({
   yesVariant,
   changeWith,
   close,
+  onDone,
 }: {
   id: string
   ask: NonNullable<Step["ask"]>
@@ -290,13 +294,19 @@ function MessageForm({
   yesVariant: "default" | "destructive"
   changeWith: (message: string | null) => TaskChange
   close: () => void
+  onDone?: () => void
 }) {
   const { mutate, error, isPending } = useChangeTask(id)
   const [message, setMessage] = useState("")
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    mutate(changeWith(message.trim() || null), { onSuccess: close })
+    mutate(changeWith(message.trim() || null), {
+      onSuccess: () => {
+        close()
+        onDone?.()
+      },
+    })
   }
 
   return (
@@ -337,11 +347,18 @@ function MessageForm({
 }
 
 /** For someone who can't do a task that was given to them. */
-export function HandBackButton({ id }: { id: string }) {
+export function HandBackButton({
+  id,
+  onDone,
+}: {
+  id: string
+  onDone: () => void
+}) {
   return (
     <ButtonWithMessage
       id={id}
       label="Hand back"
+      onDone={onDone}
       variant="outline"
       ask={{
         title: "Hand this task back?",

@@ -65,7 +65,7 @@ export function TaskTitle({ task }: { task: TaskSummary }) {
       )}
       {isPrivate && (
         <LockIcon
-          aria-label="Only you can see this"
+          aria-label="Private"
           className="size-3.5 text-muted-foreground"
         />
       )}

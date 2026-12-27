@@ -36,7 +36,12 @@ export function mentionsIn(
   )
   let rest = text
   return names.flatMap((name) => {
-    const without = rest.replaceAll(`@${name}`, " ")
+    // Only where the name ends, so "@Abdul Karimov" isn't Abdul Karim.
+    const pattern = new RegExp(
+      `@${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+      "giu"
+    )
+    const without = rest.replace(pattern, " ")
     if (without === rest) return []
     rest = without
     const codes = people

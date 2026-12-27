@@ -18,7 +18,7 @@ import { longestComment } from "../../shared/tasks"
 /** A comment on a task. After an "@", it offers the names of people. */
 export function CommentForm({ id }: { id: string }) {
   const { mutate, error, isPending } = useChangeTask(id)
-  const { data: everyone = [] } = useQuery(employeesQuery)
+  const { data: everyone } = useQuery(employeesQuery)
   const input = useRef<HTMLTextAreaElement>(null)
   const [message, setMessage] = useState("")
   const [cursor, setCursor] = useState(0)
@@ -26,7 +26,9 @@ export function CommentForm({ id }: { id: string }) {
   const [active, setActive] = useState(0)
   const [isListClosed, setIsListClosed] = useState(false)
 
-  const people = everyone.filter(({ status }) => status !== "left")
+  const people = (everyone ?? []).filter(({ status }) => status !== "left")
+  // Without the names, nobody would hear that they were named.
+  const isWaitingForNames = !everyone && message.includes("@")
   const typed = nameBeingTyped(message, cursor)
   const found =
     typed && !isListClosed ? findNamed(people, typed.search.trimEnd()) : []
@@ -71,11 +73,15 @@ export function CommentForm({ id }: { id: string }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    // Someone who left still has their own name, but can't be told.
+    const named = mentionsIn(message, everyone ?? [], chosen)
     mutate(
       {
         type: "comments",
         message,
-        mentions: mentionsIn(message, people, chosen),
+        mentions: named.filter((code) =>
+          people.some((person) => person.code === code)
+        ),
       },
       {
         onSuccess: () => {
@@ -152,7 +158,7 @@ export function CommentForm({ id }: { id: string }) {
         type="submit"
         variant="outline"
         className="self-end"
-        disabled={isPending}
+        disabled={isPending || isWaitingForNames}
       >
         <SendIcon />
         Send
