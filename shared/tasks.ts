@@ -152,6 +152,11 @@ export type NewTask = {
 
 export type TaskChanges = Partial<Omit<NewTask, "person" | "team" | "steps">>
 
+export type TaskEmails = {
+  /** One email in the morning, only when there is something to tell. */
+  morning: boolean
+}
+
 /** Why a day may not suit someone. */
 export type TaskDay = {
   /** "Weekend", or the name of the holiday. */

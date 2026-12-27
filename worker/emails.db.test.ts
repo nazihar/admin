@@ -542,11 +542,13 @@ describe("sending", () => {
     from: "Nazihar Group <admin@office.test>",
     site: "https://office.test/",
   }
-  const answers = vi.fn<(body: { to: string }) => number>()
+  const answers = vi.fn<(body: { to: string; subject: string }) => number>()
   beforeEach(() => {
     answers.mockReset().mockReturnValue(200)
     vi.stubGlobal("fetch", (_url: string, { body }: { body: string }) => {
-      const status = answers(JSON.parse(body) as { to: string })
+      const status = answers(
+        JSON.parse(body) as { to: string; subject: string }
+      )
       return Promise.resolve(new Response("{}", { status }))
     })
     vi.spyOn(console, "error").mockImplementation(() => undefined)
@@ -610,6 +612,20 @@ describe("sending", () => {
     const tomorrow = new Date("2027-03-08T00:10:00Z")
     await sendWaitingEmails(db, settings, tomorrow)
     expect(answers).toHaveBeenCalledTimes(8)
+  })
+
+  it("sends emails about tasks last, and only on the same day", async () => {
+    await add(1, { kind: "task", subject: "Task" })
+    await add(1, { subject: "Leave", createdAt: now })
+    await add(1, {
+      kind: "task",
+      createdAt: new Date(now.getTime() - 20 * 60 * 60 * 1000),
+    })
+    await send()
+    expect(answers.mock.calls.map(([{ subject }]) => subject)).toEqual([
+      "Leave",
+      "Task",
+    ])
   })
 
   it("sends a whole day's invitations in the morning run", async () => {

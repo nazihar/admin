@@ -14,3 +14,7 @@ export const officeTime = (moment: Date) =>
     dateStyle: "short",
     timeStyle: "medium",
   }).format(moment)
+
+/** When the office's day of a moment began. */
+export const startOfOfficeDay = (moment: Date) =>
+  new Date(`${officeToday(moment)}T00:00:00+06:00`)

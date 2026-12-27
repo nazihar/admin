@@ -47,10 +47,12 @@ export async function saveFor(
   db: Database,
   today: string,
   who: SQL | undefined,
-  email: Email
+  email: Email,
+  /** How many people can get it. */
+  most?: number
 ): Promise<number> {
   const statuses = currentStatuses(db, today)
-  const people = await db
+  const query = db
     .select({ userId: users.id })
     .from(users)
     .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
@@ -63,6 +65,8 @@ export async function saveFor(
         notLike(users.email, "%@example.com")
       )
     )
+    .$dynamic()
+  const people = await (most === undefined ? query : query.limit(most))
   if (people.length > 0) {
     await db
       .insert(emails)

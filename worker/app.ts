@@ -196,6 +196,11 @@ import {
   listTeamTasks,
   listWaitingTasks,
 } from "./tasks"
+import {
+  changeTaskEmails,
+  emailTaskSummaries,
+  getTaskEmails,
+} from "./task-emails"
 import { addUsualTask, changeUsualTask, listUsualTasks } from "./usual-tasks"
 import { moveWaiting } from "./waiting-punches"
 import { officeToday } from "../shared/today"
@@ -270,6 +275,7 @@ export const runDaily = (
     await emailLateOfficeRequests(db, officeToday())
     await emailEndingWarranties(db, officeToday())
     await remindApprovers(db, officeToday())
+    await emailTaskSummaries(db, officeToday())
     const settings = emailSettings(env)
     if (settings) await sendWaitingEmails(db, settings)
   })
@@ -895,18 +901,28 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.get("/tasks/team", async (c) => c.json(await listTeamTasks(c.var)))
 
+  app.get("/tasks/emails", async (c) => c.json(await getTaskEmails(c.var)))
+
+  app.put("/tasks/emails", async (c) => {
+    await changeTaskEmails(c.var, await input(c))
+    return c.body(null, 204)
+  })
+
   app.get("/tasks/day", async (c) =>
     c.json(await checkTaskDay(c.var, c.req.query()))
   )
 
-  app.post("/tasks", async (c) =>
-    c.json({ id: await addTask(c.var, await input(c)) }, 201)
-  )
+  app.post("/tasks", async (c) => {
+    const id = await addTask(c.var, await input(c))
+    sendEmails(c)
+    return c.json({ id }, 201)
+  })
 
   app.get("/tasks/:id", async (c) => c.json(await getTask(c.var, idOf(c))))
 
   app.patch("/tasks/:id", async (c) => {
     await changeTask(c.var, idOf(c), await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 
@@ -922,6 +938,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.post("/tasks/:id/assign", async (c) => {
     await assignTask(c.var, idOf(c), await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 

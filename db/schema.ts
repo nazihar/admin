@@ -593,6 +593,10 @@ export const users = pgTable(
       .unique()
       .references(() => employees.id),
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    /** Whether they want an email in the morning about their tasks. */
+    wantsTaskSummary: boolean("wants_task_summary").notNull().default(true),
+    /** Until when that email told what is new. */
+    tasksSummedAt: timestamp("tasks_summed_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [uniqueIndex("users_email_key").on(sql`lower(${table.email})`)]
@@ -605,6 +609,7 @@ export const emailKindEnum = pgEnum("email_kind", [
   "request_answered",
   "warning",
   "sign_in_code",
+  "task",
 ])
 
 /**

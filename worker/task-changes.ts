@@ -26,6 +26,7 @@ import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
+import { emailUrgentTask } from "./task-emails"
 import {
   canHandBack,
   findTask,
@@ -203,6 +204,9 @@ export async function addTask(
       await findPeople(tx, followers, today, "followers")
     )
     await addEvent(tx, actor, id, { kind: "created" })
+    if (values.priority === "urgent") {
+      await emailUrgentTask(tx, today, actor, id)
+    }
     return id
   })
 }
@@ -278,6 +282,9 @@ export async function changeTask(
       })
       .where(eq(tasks.id, id))
     await addEvent(tx, actor, id, { kind: "changed", changed })
+    if (wanted.priority === "urgent" && changed.includes("priority")) {
+      await emailUrgentTask(tx, today, actor, id)
+    }
   })
 }
 
@@ -328,6 +335,9 @@ export async function assignTask(
       await addFollowers(tx, id, [row.assigneeId])
     }
     await addEvent(tx, actor, id, { kind: "assigned", ...forWhom })
+    if (row.priority === "urgent") {
+      await emailUrgentTask(tx, today, actor, id)
+    }
   })
 }
 
@@ -388,6 +398,9 @@ export async function handBackTask(
     // They still know how it ends.
     if (row.team === null) await addFollowers(tx, id, [actor.employeeId!])
     await addEvent(tx, actor, id, { kind: "handed_back", message })
+    if (row.priority === "urgent") {
+      await emailUrgentTask(tx, context.today, actor, id, "handed back")
+    }
   })
 }
 

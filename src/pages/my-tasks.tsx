@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { PlusIcon } from "lucide-react"
+import { MailIcon, PlusIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 
 import { ListCount } from "@/components/list-count"
@@ -62,10 +62,19 @@ export function MyTasksPage() {
           />
         }
         actions={
-          <Link to={`/tasks/new${search}`} className={buttonVariants()}>
-            <PlusIcon />
-            New task
-          </Link>
+          <>
+            <Link
+              to={`/tasks/emails${search}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <MailIcon />
+              Emails
+            </Link>
+            <Link to={`/tasks/new${search}`} className={buttonVariants()}>
+              <PlusIcon />
+              New task
+            </Link>
+          </>
         }
       />
       {error ? (

@@ -86,6 +86,7 @@ import {
   EditTaskFormPage,
   NewTaskFormPage,
 } from "@/pages/task-forms"
+import { TaskEmailsPage } from "@/pages/task-emails"
 import { MyTasksPage } from "@/pages/my-tasks"
 import { TeamTasksPage } from "@/pages/team-tasks"
 import { UsagePage } from "@/pages/usage"
@@ -262,6 +263,7 @@ export function App() {
               }
             >
               <Route path="new" element={<NewTaskFormPage />} />
+              <Route path="emails" element={<TaskEmailsPage />} />
               <Route path=":id" element={<TaskDetailsPage />}>
                 <Route path="edit" element={<EditTaskFormPage />} />
                 <Route path="assign" element={<AssignTaskPage />} />

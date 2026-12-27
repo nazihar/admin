@@ -1,7 +1,19 @@
-import { and, count, eq, gte, inArray, isNull, lt } from "drizzle-orm"
+import {
+  and,
+  count,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm"
 
 import { emails, users } from "../db/schema"
 import { freeLimits } from "../shared/limits"
+import { startOfOfficeDay } from "../shared/today"
 import type { Database } from "./database"
 
 export type EmailSettings = {
@@ -72,7 +84,8 @@ async function countToday(db: Database, now: Date, onlyInvitations: boolean) {
 }
 
 /**
- * Sends what is waiting, oldest first, inside the free limits. Two runs at the
+ * Sends what is waiting, oldest first, inside the free limits. Emails about
+ * tasks come last, so they never hold up a login or an answer to leave. Two runs at the
  * same time never take the same email. What can't be sent now stays.
  */
 export async function sendWaitingEmails(
@@ -103,6 +116,11 @@ export async function sendWaitingEmails(
             isNull(emails.failedAt),
             isNull(users.disabledAt),
             gte(emails.createdAt, new Date(now.getTime() - daysToTry * day)),
+            or(
+              ne(emails.kind, "task"),
+              // What it says about today is wrong tomorrow.
+              gte(emails.createdAt, startOfOfficeDay(now))
+            ),
             invitationsLeft > 0
               ? undefined
               : inArray(
@@ -111,7 +129,7 @@ export async function sendWaitingEmails(
                 )
           )
         )
-        .orderBy(emails.createdAt)
+        .orderBy(sql`${emails.kind} = 'task'`, emails.createdAt)
         .limit(1)
         .for("update", { of: emails, skipLocked: true })
       if (!email) return false

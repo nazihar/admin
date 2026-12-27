@@ -118,6 +118,7 @@ for (const path of [
   "/tasks",
   "/tasks?list=given",
   "/tasks/new",
+  "/tasks/emails",
   "/tasks/team",
   "/tasks/team/new",
   "/settings",
@@ -2494,6 +2495,17 @@ test("a manager sees the tasks of the team, and gives one", async ({
 
 test("an own task needs no questions", async ({ page }, testInfo) => {
   const title = `Read the rules on the ${testInfo.project.name}`
+  await page.goto("/tasks")
+  await page.getByRole("link", { name: "Emails" }).click()
+  const emails = page.getByRole("dialog", { name: "Emails about tasks" })
+  const morning = emails.getByRole("checkbox")
+  const isOn = await morning.isChecked()
+  await morning.click()
+  await emails.getByRole("button", { name: "Save changes" }).click()
+  await expect(emails).toHaveCount(0)
+  await page.getByRole("link", { name: "Emails" }).click()
+  await expect(morning).toBeChecked({ checked: !isOn })
+
   await page.goto("/tasks/new")
   const form = page.getByRole("dialog", { name: "New task" })
   await form.getByLabel("Task", { exact: true }).fill(title)
