@@ -97,10 +97,26 @@ async function prepareFiles() {
         "Access-Control-Allow-Origin"
       )
     )
+    check(
+      "the site's own rules let its pages reach it",
+      await isAllowed(site, bucket)
+    )
   } finally {
     await store.remove(id)
   }
   check("a removed file is gone", (await store.sizeOf(id)) === null)
+}
+
+/** Browsers follow the Content-Security-Policy in public/_headers. */
+async function isAllowed(site: string, address: string): Promise<boolean> {
+  const { headers } = await fetch(site)
+  const policy = headers.get("Content-Security-Policy") ?? ""
+  const [, allowed = ""] = /connect-src ([^;]+)/.exec(policy) ?? []
+  const { origin, hostname } = new URL(address)
+  return allowed.split(" ").some((source) => {
+    const [, end] = /^https:\/\/\*(\..+)$/.exec(source) ?? []
+    return source === origin || (end !== undefined && hostname.endsWith(end))
+  })
 }
 
 function must(what: string, { ok, status }: Response) {
