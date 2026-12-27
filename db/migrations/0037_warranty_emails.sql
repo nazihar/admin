@@ -1,0 +1,1 @@
+ALTER TABLE "equipment" ADD COLUMN "warranty_emailed_for" date;

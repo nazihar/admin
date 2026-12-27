@@ -140,8 +140,10 @@ import {
   savePhoto,
 } from "./photos"
 import { addPunches, getUnknownNumbers } from "./punches"
+import { emailEndingWarranties } from "./office-emails"
 import {
   decideOfficeRequest,
+  emailLateOfficeRequests,
   finishOfficeRequest,
   getOfficeRequest,
   giveForOfficeRequest,
@@ -245,6 +247,8 @@ export const runDaily = (
     await forgetOldEmails(db)
     await emailWarnings(db, officeToday())
     await emailLateRequests(db, officeToday())
+    await emailLateOfficeRequests(db, officeToday())
+    await emailEndingWarranties(db, officeToday())
     await remindApprovers(db, officeToday())
     const settings = emailSettings(env)
     if (settings) await sendWaitingEmails(db, settings)
@@ -865,9 +869,11 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     c.json(await listOfficeRequests(c.var))
   )
 
-  app.post("/office-requests", async (c) =>
-    c.json({ id: await sendOfficeRequest(c.var, await input(c)) }, 201)
-  )
+  app.post("/office-requests", async (c) => {
+    const id = await sendOfficeRequest(c.var, await input(c))
+    sendEmails(c)
+    return c.json({ id }, 201)
+  })
 
   app.get("/office-requests/:id", async (c) =>
     c.json(await getOfficeRequest(c.var, idOf(c)))
@@ -880,6 +886,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.post("/office-requests/:id/decision", async (c) => {
     await decideOfficeRequest(c.var, idOf(c), await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 
@@ -890,21 +897,25 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.post("/office-requests/:id/done", async (c) => {
     await finishOfficeRequest(c.var, idOf(c), await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 
   app.post("/office-requests/:id/give", async (c) => {
     await giveForOfficeRequest(c.var, idOf(c), await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 
   app.post("/office-requests/:id/messages", async (c) => {
     await writeOnOfficeRequest(c.var, idOf(c), await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 
   app.post("/office-requests/:id/reopen", async (c) => {
     await reopenOfficeRequest(c.var, idOf(c), await input(c))
+    sendEmails(c)
     return c.body(null, 204)
   })
 

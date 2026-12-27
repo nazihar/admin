@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, asc, between, desc, eq, isNull, sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -208,7 +208,8 @@ export function getHeldEquipment(
 /** The soonest first. The caller checks who may know. */
 export async function findEndingWarranties(
   db: Database,
-  today: string
+  today: string,
+  where?: SQL
 ): Promise<EndingWarranty[]> {
   const until = addDays(today, warrantyDays)
   const rows = await db
@@ -222,7 +223,8 @@ export async function findEndingWarranties(
     .where(
       and(
         between(equipment.warrantyEndsOn, today, until),
-        eq(equipment.state, "in_use")
+        eq(equipment.state, "in_use"),
+        where
       )
     )
     .orderBy(asc(equipment.warrantyEndsOn), asc(equipment.name))

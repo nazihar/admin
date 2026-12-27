@@ -955,6 +955,8 @@ export const equipment = pgTable(
     price: integer(),
     supplier: text(),
     warrantyEndsOn: date("warranty_ends_on"),
+    /** The end that IT got an email about, so that they get one for each. */
+    warrantyEmailedFor: date("warranty_emailed_for"),
     createdAt: createdAt(),
   },
   (table) => [uniqueIndex("equipment_tag_key").on(sql`lower(${table.tag})`)]

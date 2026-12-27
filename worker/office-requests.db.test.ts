@@ -10,7 +10,6 @@ import {
 } from "../db/sample-data"
 import {
   activityLog,
-  emails,
   employees,
   officeEvents,
   officeRequests,
@@ -402,12 +401,10 @@ it("comes to HR while nobody is in IT", async () => {
   expect((await send(admin, "GET", "/office-requests")).status).toBe(403)
 })
 
-it("sends no emails, and logs no words", async () => {
-  const before = await db.$count(emails)
+it("logs no words", async () => {
   const id = idOf(await ask(employee, { subject: "A secret wish" }))
   await move(it4, id, "messages", { message: "A secret answer" })
   await move(it4, id, "done", { message: "A secret end" })
-  expect(await db.$count(emails)).toBe(before)
   const log = await db.select().from(activityLog)
   expect(JSON.stringify(log)).not.toContain("secret")
   expect(log.at(-1)).toMatchObject({ action: "office_request.done" })

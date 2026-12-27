@@ -3,6 +3,7 @@ import { and, eq, inArray, isNotNull, isNull, not, sql } from "drizzle-orm"
 import {
   emails,
   holidays,
+  officeRequests,
   officeSettings,
   requests,
   userRoles,
@@ -13,6 +14,9 @@ import { officeToday } from "../shared/today"
 import { isAwayOn } from "./approvers"
 import type { Database } from "./database"
 import { emailReminder, pathToAnswer } from "./emails"
+import { worksForIt } from "./has-role"
+import { asksToAnswerOffice, officeListPath } from "./office-emails"
+import { findOfficeWork } from "./office-requests"
 import { listRequests } from "./request-lists"
 
 /** Whole working days to answer, after the day of the first email. */
@@ -41,6 +45,12 @@ export async function remindApprovers(
 
   // The time counts from the email, so nobody is reminded of news they didn't
   // get. The latest one counts, because a manager can be asked again as HR.
+  const isAsking = and(
+    eq(emails.kind, "request_sent"),
+    isNotNull(emails.sentAt),
+    isNull(users.disabledAt),
+    not(isAwayOn(users.employeeId, today))
+  )
   const asked = await db
     .select({
       userId: users.id,
@@ -51,16 +61,27 @@ export async function remindApprovers(
     .from(emails)
     .innerJoin(users, eq(users.id, emails.userId))
     .innerJoin(requests, eq(emails.path, pathToAnswer(requests.id)))
-    .where(
-      and(
-        eq(emails.kind, "request_sent"),
-        isNotNull(emails.sentAt),
-        eq(requests.status, "pending"),
-        isNull(users.disabledAt),
-        not(isAwayOn(users.employeeId, today))
-      )
-    )
+    .where(and(isAsking, eq(requests.status, "pending")))
     .groupBy(users.id, requests.id)
+  asked.push(
+    ...(await db
+      .select({
+        userId: users.id,
+        employeeId: users.employeeId,
+        requestId: officeRequests.id,
+        askedAt: sql`max(${emails.sentAt})`.mapWith(emails.sentAt),
+      })
+      .from(emails)
+      .innerJoin(users, eq(users.id, emails.userId))
+      .innerJoin(officeRequests, asksToAnswerOffice(officeRequests.id))
+      .where(
+        and(
+          isAsking,
+          inArray(officeRequests.status, ["pending", "new", "in_progress"])
+        )
+      )
+      .groupBy(users.id, officeRequests.id))
+  )
   if (asked.length === 0) return
 
   const isLate = (askedAt: Date) =>
@@ -82,7 +103,7 @@ export async function remindApprovers(
     const late = theirs.filter(({ askedAt }) => isLate(askedAt))
     if (late.length === 0) continue
 
-    // The same list as on their page, so it follows who has to answer now.
+    // The same lists as on their pages, so it follows who has to answer now.
     const actor = {
       userId,
       employeeId: theirs[0].employeeId,
@@ -91,22 +112,23 @@ export async function remindApprovers(
         .map(({ role }) => role),
     }
     const { toDecide } = await listRequests(db, actor, today)
-    const canAnswer = new Set(toDecide.map(({ id }) => id))
-    const waiting = late.filter(({ requestId }) => canAnswer.has(requestId))
+    const officeWork = (await worksForIt(db, actor, today))
+      ? await findOfficeWork(db, today)
+      : []
+    const isLateFor = new Set(late.map(({ requestId }) => requestId))
+    const waiting = [
+      ...toDecide.map((request) => ({ ...request, list: "/approvals" })),
+      ...officeWork.map((request) => ({ ...request, list: officeListPath })),
+    ].filter(({ id }) => isLateFor.has(id))
 
     const reminded = new Set(
       reminders
         .filter((reminder) => reminder.userId === userId)
         .flatMap(({ requestIds }) => requestIds)
     )
-    const isNew = waiting.some(({ requestId }) => !reminded.has(requestId))
+    const isNew = waiting.some(({ id }) => !reminded.has(id))
     if (isNew) {
-      await emailReminder(
-        db,
-        today,
-        userId,
-        waiting.map(({ requestId }) => requestId)
-      )
+      await emailReminder(db, today, userId, waiting)
     }
   }
 }
