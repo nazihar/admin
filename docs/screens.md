@@ -37,5 +37,5 @@ Set by the owner on 24 to 26 December 2026.
 - **Settings:** each part has a page of its own in `SettingsLayout`, with a sidebar of its own on a computer that floats like the main one and a list of the parts on a phone. A part shows cards with rows, and adding or changing something always opens a drawer or dialog, never a form in the page.
 - **Notices:** HR writes them from the Notices card on the home page, not from the sidebar. A notice stays on everyone's home page until its last day, and under the bell until the person opens it. `/notices` lists all of them, with each one in a drawer.
 - **Home:** a short summary. Each card shows at most 5 rows (`shownOnHome`), such as the 5 requests that waited the longest, and "View all" leads to the rest: to its page, or to a drawer for a list without a page (`HomeListCard`). Answering several requests at once is only on Approvals.
-- **Company lists:** one list at a time, chosen with tabs on a computer and a select on a phone. The address names the list.
+- **Company lists:** one list at a time, chosen with tabs, or with a select where they do not fit. The address names the list.
 - **Brand:** the tool is called by `appName` from `shared/brand.ts`, never "Admin". Use `LogoMark` where it is small, and the whole `Logo` before sign-in. In the dark theme the logo is white.

@@ -152,7 +152,7 @@ export function CompanyListsPage() {
   )
 }
 
-/** Tabs, or a select on a phone, where the names don't fit next to each other. */
+/** Tabs, or a select where the names don't fit next to each other. */
 function ListChoice({
   lists,
   shown,
@@ -171,7 +171,7 @@ function ListChoice({
         value={list}
         onValueChange={(name) => name && open(name)}
       >
-        <SelectTrigger aria-label="List" className="w-full md:hidden">
+        <SelectTrigger aria-label="List" className="w-full @2xl:hidden">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -182,7 +182,7 @@ function ListChoice({
           ))}
         </SelectContent>
       </Select>
-      <TabsList aria-label="List" className="hidden md:inline-flex">
+      <TabsList aria-label="List" className="hidden @2xl:inline-flex">
         {shown.map((name) => (
           <TabsTrigger key={name} value={name}>
             {words[name].title}

@@ -654,6 +654,10 @@ test("managing the department list", async ({ page }, testInfo) => {
   await expect(listRow(page, "Head office")).toBeVisible()
   await expect(page.getByRole("button", { name: "Add location" })).toBeVisible()
   await expectNoSidewaysScroll(page)
+  // The tabs don't fit beside the menu on a tablet.
+  await page.setViewportSize({ width: 768, height: 800 })
+  await expect(page.getByRole("combobox", { name: "List" })).toBeVisible()
+  await expectNoSidewaysScroll(page)
 
   await page.goto("/employees/new")
   await page.getByLabel("Department").fill(name)
