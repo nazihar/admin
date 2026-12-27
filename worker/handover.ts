@@ -1,4 +1,14 @@
-import { and, asc, eq, inArray, isNull, ne, notInArray } from "drizzle-orm"
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notInArray,
+  or,
+} from "drizzle-orm"
 
 import {
   employees,
@@ -16,7 +26,8 @@ import { stillWorking } from "./find-people"
  * Every morning: whoever left the company hands their open tasks and projects
  * to their manager. What was given to HR or IT waits for that team again, and
  * so does everything for someone who joins or leaves. Private tasks stay as
- * they are, so nobody else ever sees them.
+ * they are, so nobody else ever sees them. A repeating task that they gave
+ * belongs to whoever does it from now on, who can then change or stop it.
  */
 export async function handOverWork(db: Database, today: string): Promise<void> {
   const statuses = currentStatuses(db, today)
@@ -24,6 +35,10 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
     .select({ id: statuses.employeeId })
     .from(statuses)
     .where(eq(statuses.status, "left"))
+  const goneGivers = db
+    .select({ id: users.id })
+    .from(users)
+    .where(inArray(users.employeeId, left))
   await db.transaction(async (tx) => {
     const open = await tx
       .select({
@@ -38,7 +53,16 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
       .where(
         and(
           inArray(tasks.assigneeId, left),
-          notInArray(tasks.status, ["done", "cancelled"]),
+          or(
+            inArray(tasks.status, ["todo", "in_progress"]),
+            // What they finished still waits for its check, if there is anyone
+            // left who does that.
+            and(
+              eq(tasks.status, "to_check"),
+              isNull(tasks.projectId),
+              inArray(tasks.givenBy, goneGivers)
+            )
+          ),
           eq(tasks.isPrivate, false)
         )
       )
@@ -55,7 +79,22 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
         )
       )
       .for("update")
-    if (open.length + owned.length === 0) return
+    const repeating = await tx
+      .select({ id: tasks.id, assigneeId: tasks.assigneeId })
+      .from(tasks)
+      .where(
+        and(
+          isNotNull(tasks.repeats),
+          isNotNull(tasks.assigneeId),
+          inArray(tasks.givenBy, goneGivers),
+          notInArray(tasks.status, ["done", "cancelled"]),
+          eq(tasks.isPrivate, false),
+          // Its owner, or HR, can change what is in a project.
+          isNull(tasks.projectId)
+        )
+      )
+      .for("update")
+    if (open.length + owned.length + repeating.length === 0) return
 
     const heirs = await findHeirs(tx, today)
     const logins = new Map(
@@ -66,11 +105,13 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
       ).map(({ id, employeeId }) => [employeeId, id])
     )
 
+    const nowWith = new Map<string, string | null>()
     for (const task of open) {
       const from = task.assigneeId!
       const heir = heirs(from)
       const team = task.team ?? (task.projectKind || !heir ? "hr" : null)
       const to = { assigneeId: team ? null : heir, team }
+      nowWith.set(task.id, to.assigneeId)
       await tx
         .update(tasks)
         .set({
@@ -90,6 +131,15 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
         userId: logins.get(from) ?? task.givenBy,
         kind: "handed_over",
       })
+    }
+    for (const { id, assigneeId } of repeating) {
+      const doer = nowWith.has(id) ? nowWith.get(id) : assigneeId
+      const givenBy = doer && logins.get(doer)
+      if (!givenBy) continue
+      await tx
+        .update(tasks)
+        .set({ givenBy, needsCheck: false })
+        .where(eq(tasks.id, id))
     }
     for (const { id, ownerId } of owned) {
       const heir = heirs(ownerId) ?? (await findMember(tx, id, today))

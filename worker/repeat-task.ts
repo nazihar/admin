@@ -22,7 +22,8 @@ export async function repeatTask(
   tx: Database,
   actor: Actor,
   today: string,
-  id: string
+  id: string,
+  isGiverGone: boolean
 ): Promise<void> {
   const [{ task, projectClosedAt }] = await tx
     .select({ task: tasks, projectClosedAt: projects.closedAt })
@@ -56,8 +57,9 @@ export async function repeatTask(
       // What was given to a team waits for anyone in it again.
       assigneeId: task.team ? null : task.assigneeId,
       team: task.team,
-      givenBy: task.givenBy,
-      needsCheck: task.needsCheck,
+      // Otherwise nobody could change or stop it anymore.
+      givenBy: isGiverGone ? actor.userId : task.givenBy,
+      needsCheck: task.needsCheck && !isGiverGone,
       isPrivate: task.isPrivate && !task.team,
       projectId: task.projectId,
     })

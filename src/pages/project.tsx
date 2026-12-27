@@ -290,8 +290,10 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
 
   const tasksIn = (view: TaskView) =>
     findTasks(tasks, filtersOf(view), today).filter(
-      ({ assignee }) =>
-        chosen.length === 0 || (assignee && chosen.includes(assignee.code))
+      ({ assignee, status }) =>
+        (chosen.length === 0 || (assignee && chosen.includes(assignee.code))) &&
+        // A board has no column for them.
+        !(view === "board" && status === "cancelled")
     )
 
   return (

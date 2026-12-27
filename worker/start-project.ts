@@ -23,7 +23,7 @@ import type { Database } from "./database"
 import { log } from "./editing"
 import { findPeople, stillWorking } from "./find-people"
 import { hasRole } from "./has-role"
-import { parseInput } from "./input"
+import { parseInput, plannedDate } from "./input"
 import { refuseSecond } from "./projects"
 import { Refusal } from "./refusal"
 import { emailUrgentTask } from "./task-emails"
@@ -32,7 +32,7 @@ import { findTemplate } from "./templates"
 
 const startInput = z.strictObject({
   name: z.string().trim().min(1).max(longestProjectName).nullable(),
-  date: z.iso.date(),
+  date: plannedDate,
   person: z.string().nullable(),
   members: z.array(z.string()).max(mostMembers),
   isOpen: z.boolean(),

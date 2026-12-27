@@ -1,6 +1,11 @@
-import type { z } from "zod"
+import { z } from "zod"
 
 import { Refusal } from "./refusal"
+
+/** A day for planning work. A typing mistake in the year is refused. */
+export const plannedDate = z.iso
+  .date()
+  .refine((date) => date >= "2000-01-01" && date <= "2099-12-31")
 
 /** Checks what was sent, and names the fields that are wrong. */
 export function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {

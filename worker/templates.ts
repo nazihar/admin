@@ -222,9 +222,16 @@ async function copyTasks(
         eq(tasks.projectId, projectId),
         sql`${tasks.status} <> 'cancelled'`,
         // One that repeats is in the template once, however often it was done.
-        sql`not exists (select 1 from ${taskEvents}
-          where ${taskEvents.taskId} = ${tasks.id}
-            and ${taskEvents.kind} = 'repeated')`
+        sql`not (
+          exists (select 1 from ${taskEvents}
+            where ${taskEvents.taskId} = ${tasks.id}
+              and ${taskEvents.kind} = 'repeated')
+          and exists (select 1 from ${tasks} as earlier
+            where earlier.project_id = ${tasks.projectId}
+              and earlier.title = ${tasks.title}
+              and earlier.status <> 'cancelled'
+              and earlier.created_at < ${tasks.createdAt})
+        )`
       )
     )
   if (rows.length > mostTemplateTasks) {

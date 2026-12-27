@@ -166,6 +166,7 @@ it("needs a date to repeat, and starts counting again from a new one", async () 
     (await send(hr, "PATCH", `/tasks/${id}`, values)).status
   expect(await change({ repeats: "day" })).toBe(204)
   expect(await change({ dueOn: null })).toBe(422)
+  expect(await change({ dueOn: "9999-12-31" })).toBe(422)
   expect(await change({ repeats: "week", dueOn: addDays(today, 3) })).toBe(204)
   expect(await move(hr, id, "done")).toBe(204)
   const next = await nextOf(id, title)
@@ -208,5 +209,21 @@ it("waits for anyone in the team again", async () => {
   expect(await nextOf(id, title)).toMatchObject({
     team: "hr",
     assigneeId: null,
+  })
+})
+
+it("keeps the check for the team when whoever gave it does it once", async () => {
+  const title = "Count the stationery"
+  const id = await give(hr, null, {
+    title,
+    team: "hr",
+    dueOn: today,
+    repeats: "week",
+    needsCheck: true,
+  })
+  expect(await move(hr, id, "done")).toBe(204)
+  expect(await nextOf(id, title)).toMatchObject({
+    assigneeId: null,
+    needsCheck: true,
   })
 })

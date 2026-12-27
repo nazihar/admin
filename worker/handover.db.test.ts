@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import {
@@ -104,6 +104,13 @@ const leaves = async (person: number, from: string) => {
   await db
     .insert(statusHistory)
     .values({ employeeId: id, effectiveFrom: from, status: "left" })
+  return async () => {
+    await db
+      .delete(statusHistory)
+      .where(
+        and(eq(statusHistory.employeeId, id), eq(statusHistory.status, "left"))
+      )
+  }
 }
 
 it("gives the open tasks and projects of someone who left to their manager", async () => {
@@ -159,6 +166,35 @@ it("gives the open tasks and projects of someone who left to their manager", asy
   const before = await db.$count(taskEvents)
   await handOverWork(db, tomorrow)
   expect(await db.$count(taskEvents)).toBe(before)
+})
+
+it("leaves finished work for its check, and repeating work to its doer", async () => {
+  const waits = await give(babul, dipu, { needsCheck: true })
+  await move(dipu, waits, "to_check")
+  const repeats = await give(farid, esha, {
+    dueOn: today,
+    repeats: "week",
+    needsCheck: true,
+  })
+  const once = await give(farid, esha)
+  const comeBack = [await leaves(farid, today), await leaves(dipu, today)]
+  await handOverWork(db, today)
+
+  const checking = await read(babul, waits)
+  expect(checking).toMatchObject({
+    status: "to_check",
+    assignee: { code: codeOf(dipu) },
+  })
+  expect(checking.moves).toContain("done")
+  const theirs = await read(esha, repeats)
+  expect(theirs).toMatchObject({
+    giver: { code: codeOf(esha) },
+    needsCheck: false,
+    repeats: "week",
+  })
+  expect(theirs.moves).toContain("cancelled")
+  expect((await read(esha, once)).giver.code).toBe(codeOf(farid))
+  for (const back of comeBack) await back()
 })
 
 it("goes one higher when the manager left too, and to HR without anyone", async () => {
