@@ -28,9 +28,9 @@ import {
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { log } from "./editing"
+import { findPeople } from "./find-people"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
-import { findPerson } from "./usual-tasks"
 
 type Context = { db: Database; actor: Actor; today: string }
 
@@ -370,7 +370,7 @@ export async function giveTo(
   if (date > today || (latest?.returnedOn && date < latest.returnedOn)) {
     throw new Refusal("invalid", ["date"])
   }
-  const employeeId = await findPerson(tx, code, today)
+  const [employeeId] = await findPeople(tx, [code], today, "person")
   // As on the rest of the record, nobody changes their own.
   if (employeeId === actor.employeeId) throw new Refusal("not_allowed")
   await tx

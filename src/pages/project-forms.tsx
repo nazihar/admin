@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useParams } from "react-router"
+import { Link, useParams } from "react-router"
 
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
@@ -15,6 +15,7 @@ import { FormSkeleton, Loading } from "@/components/skeletons"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { employeesQuery, fieldProblem, Refused } from "@/lib/api"
+import { mainDayLabel } from "@/lib/template-words"
 import {
   projectQuery,
   useAddProject,
@@ -31,7 +32,7 @@ import {
 import { longestText } from "../../shared/tasks"
 
 /** Everyone who works here now. */
-function usePeople() {
+export function usePeople() {
   const { data, ...query } = useQuery(employeesQuery)
   return { ...query, people: data?.filter(({ status }) => status !== "left") }
 }
@@ -44,7 +45,16 @@ export function NewProjectPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : people ? (
-        <NewProjectForm people={people} />
+        <>
+          <p className="text-sm text-muted-foreground">
+            For work that comes back,{" "}
+            <Link to="/projects/templates" className="underline">
+              start from a template
+            </Link>
+            .
+          </p>
+          <NewProjectForm people={people} />
+        </>
       ) : (
         <Loading>
           <FormSkeleton fields={4} />
@@ -81,7 +91,7 @@ export function EditProjectPage() {
   const error =
     everyone.error ??
     project.error ??
-    (project.data && !project.data.isOwner && !isSaving
+    (project.data && (!project.data.isOwner || project.data.kind) && !isSaving
       ? new Refused({ error: "not_allowed" })
       : null)
 
@@ -133,6 +143,80 @@ function EditProjectForm({
         )
       }
     />
+  )
+}
+
+/** When someone joins or leaves on another day. */
+export function MoveProjectPage() {
+  const { projectId = "" } = useParams()
+  const { data: project, ...query } = useQuery(projectQuery(projectId))
+  const backTo = `/projects/${projectId}`
+  const error =
+    query.error ??
+    (project && !project.about ? new Refused({ error: "not_found" }) : null)
+
+  return (
+    <Modal title="Change date" parent={backTo} kind="dialog">
+      {error ? (
+        <LoadProblem error={error} retry={query.refetch} />
+      ) : project ? (
+        <MoveProjectForm project={project} backTo={backTo} />
+      ) : (
+        <Loading>
+          <FormSkeleton fields={1} />
+        </Loading>
+      )}
+    </Modal>
+  )
+}
+
+function MoveProjectForm({
+  project: { id, kind, about },
+  backTo,
+}: {
+  project: ProjectDetails
+  backTo: string
+}) {
+  const leave = useLeave()
+  const { mutate, error, isPending, reset } = useChangeProject(id)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const date = readText(new FormData(event.currentTarget), "date")
+    mutate({ type: "move", date }, { onSuccess: () => leave(backTo) })
+  }
+
+  return (
+    <Form
+      className="flex flex-col gap-4"
+      onSubmit={handleSubmit}
+      onChange={() => {
+        if (error) reset()
+      }}
+    >
+      <FormSection title="Change date">
+        <FormField
+          id="date"
+          label={mainDayLabel(kind)}
+          help="Tasks that aren't done move by the same number of days. This doesn't change the employee's record."
+          problem={fieldProblem(error, "date", "Enter another date.")}
+        >
+          <Input
+            id="date"
+            name="date"
+            type="date"
+            defaultValue={about?.date}
+            required
+          />
+        </FormField>
+      </FormSection>
+      <FormFooter
+        label="Save date"
+        error={error}
+        isPending={isPending}
+        cancelTo={backTo}
+      />
+    </Form>
   )
 }
 

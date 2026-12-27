@@ -843,90 +843,6 @@ export const leaveEntries = pgTable(
   ]
 )
 
-// Joining and leaving. HR keeps a list of usual tasks for each, and starting a
-// checklist for someone makes a copy of it.
-
-export const checklistKindEnum = pgEnum("checklist_kind", [
-  "joining",
-  "leaving",
-])
-
-/** "self" is the person who joins or leaves, and "manager" is their manager. */
-export const taskDoerEnum = pgEnum("task_doer", [
-  "hr",
-  "manager",
-  "self",
-  "someone",
-])
-
-export const usualTasks = pgTable(
-  "usual_tasks",
-  {
-    id: uuid().primaryKey().defaultRandom(),
-    kind: checklistKindEnum().notNull(),
-    title: text().notNull(),
-    details: text(),
-    /** Days after the joining date or last day. Below zero is before it. */
-    days: smallint().notNull(),
-    doer: taskDoerEnum().notNull(),
-    /** For "someone" only. */
-    personId: uuid("person_id").references(() => employees.id),
-    active: boolean().notNull().default(true),
-    createdAt: createdAt(),
-  },
-  (table) => [
-    check(
-      "usual_tasks_person",
-      sql`(${table.doer} = 'someone') = (${table.personId} is not null)`
-    ),
-  ]
-)
-
-/** The tasks for one person who joins or leaves. */
-export const checklists = pgTable(
-  "checklists",
-  {
-    id: uuid().primaryKey().defaultRandom(),
-    employeeId: employeeId(),
-    kind: checklistKindEnum().notNull(),
-    /** The joining date, or the last day at work. */
-    date: date().notNull(),
-    startedBy: uuid("started_by")
-      .notNull()
-      .references(() => users.id),
-    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
-    createdAt: createdAt(),
-  },
-  (table) => [index("checklists_employee_idx").on(table.employeeId)]
-)
-
-export const checklistTasks = pgTable(
-  "checklist_tasks",
-  {
-    id: uuid().primaryKey().defaultRandom(),
-    checklistId: uuid("checklist_id")
-      .notNull()
-      .references(() => checklists.id),
-    title: text().notNull(),
-    details: text(),
-    dueOn: date("due_on").notNull(),
-    /** Empty when anyone in HR can do it. */
-    assigneeId: uuid("assignee_id").references(() => employees.id),
-    doneAt: timestamp("done_at", { withTimezone: true }),
-    doneBy: uuid("done_by").references(() => users.id),
-  },
-  (table) => [
-    index("checklist_tasks_checklist_idx").on(table.checklistId),
-    index("checklist_tasks_open_idx")
-      .on(table.assigneeId)
-      .where(sql`${table.doneAt} is null`),
-    check(
-      "checklist_tasks_done",
-      sql`(${table.doneAt} is null) = (${table.doneBy} is null)`
-    ),
-  ]
-)
-
 // Company equipment. Who has a thing is its own dated entry, so its history
 // stays when it moves on to the next person.
 
@@ -1191,6 +1107,9 @@ export const taskPriorityEnum = pgEnum("task_priority", [
 ])
 export const taskTeamEnum = pgEnum("task_team", ["hr", "it"])
 
+/** Joining and leaving are the same for everyone, so HR does them alike. */
+export const projectKindEnum = pgEnum("project_kind", ["joining", "leaving"])
+
 /** Tasks that belong together, with the people who work on them. */
 export const projects = pgTable(
   "projects",
@@ -1207,8 +1126,22 @@ export const projects = pgTable(
     endsOn: date("ends_on"),
     createdAt: createdAt(),
     closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** For someone who joins or leaves. Then only HR sees all of it. */
+    kind: projectKindEnum(),
+    aboutId: uuid("about_id").references(() => employees.id),
+    /** The joining date, or the last day at work. */
+    aboutDate: date("about_date"),
   },
-  (table) => [index("projects_owner_idx").on(table.ownerId)]
+  (table) => [
+    index("projects_owner_idx").on(table.ownerId),
+    index("projects_about_idx").on(table.aboutId),
+    check(
+      "projects_about",
+      sql`(${table.kind} is null) = (${table.aboutId} is null)
+        and (${table.kind} is null) = (${table.aboutDate} is null)
+        and (${table.kind} is null or not ${table.isOpen})`
+    ),
+  ]
 )
 
 export const projectMembers = pgTable(
@@ -1269,6 +1202,54 @@ export const tasks = pgTable(
     check(
       "tasks_closed",
       sql`(${table.closedAt} is not null) = (${table.status} in ('done', 'cancelled'))`
+    ),
+  ]
+)
+
+/** The tasks of work that comes back. Starting a project copies them. */
+export const templates = pgTable("templates", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  description: text(),
+  /** There is one for joining and one for leaving, and only HR uses them. */
+  kind: projectKindEnum().unique(),
+  createdAt: createdAt(),
+})
+
+/**
+ * "self" is whoever starts the project, or the person who joins or leaves, and
+ * "manager" is their manager.
+ */
+export const templateDoerEnum = pgEnum("template_doer", [
+  "self",
+  "manager",
+  "hr",
+  "it",
+  "someone",
+])
+
+export const templateTasks = pgTable(
+  "template_tasks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => templates.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    details: text(),
+    /** Days after the main date. Below zero is before it. */
+    days: smallint(),
+    doer: templateDoerEnum().notNull(),
+    /** For "someone" only. */
+    personId: uuid("person_id").references(() => employees.id),
+    priority: taskPriorityEnum().notNull().default("normal"),
+    steps: text().array().notNull().default([]),
+  },
+  (table) => [
+    index("template_tasks_template_idx").on(table.templateId),
+    check(
+      "template_tasks_person",
+      sql`(${table.doer} = 'someone') = (${table.personId} is not null)`
     ),
   ]
 )

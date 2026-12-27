@@ -13,6 +13,10 @@ export function addDays(date: string, days: number): string {
   return asDate(day)
 }
 
+/** How many days after the first date the other one is. */
+export const daysBetween = (first: string, other: string) =>
+  (asDay(other).getTime() - asDay(first).getTime()) / 86_400_000
+
 /** From 29 February, a year without that day gives 1 March. */
 export function addYears(date: string, years: number): string {
   const day = asDay(date)

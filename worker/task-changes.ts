@@ -382,10 +382,13 @@ export async function handBackTask(
   const { actor } = context
   await change(context, id, async (tx, row, roles) => {
     if (!canHandBack(row, roles)) throw new Refusal("not_allowed")
+    // If someone joins or leaves, it was given for all of HR.
+    const team = row.team ?? (row.project?.kind ? "hr" : null)
     await tx
       .update(tasks)
       .set({
-        assigneeId: row.team === null ? row.giverId : null,
+        assigneeId: team === null ? row.giverId : null,
+        team,
         status: "todo",
         ...(row.team === null && { needsCheck: false }),
       })

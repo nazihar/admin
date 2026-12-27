@@ -10,12 +10,13 @@ import {
 } from "../db/sample-data"
 import { userRoles } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
-import type { Checklist } from "../shared/checklists"
 import type { EmployeeRecord } from "../shared/employees"
 import type { EquipmentDetails, EquipmentSummary } from "../shared/equipment"
 import { addDays } from "../shared/leave-days"
 import type { Home } from "../shared/home"
 import type { Lists } from "../shared/lists"
+import type { ProjectDetails } from "../shared/projects"
+import type { Templates } from "../shared/templates"
 import { officeToday } from "../shared/today"
 import { createApp } from "./app"
 
@@ -117,7 +118,7 @@ it("gives IT no other access than anyone else", async () => {
   for (const section of ["equipment", "personal", "leave", "officialIds"]) {
     expect(body).not.toHaveProperty(section)
   }
-  for (const path of ["/users", "/activity", "/checklists", "/leave-balances"])
+  for (const path of ["/users", "/activity", "/leave-balances"])
     expect((await send(itPerson, "GET", path)).status).toBe(403)
   const add = (list: string) =>
     send(itPerson, "POST", `/lists/${list}`, { name: "Sample entry" })
@@ -355,12 +356,22 @@ it("shows on the record to the person, their manager and HR", async () => {
   expect(await seen(2)).toBeUndefined()
 })
 
-it("shows on the checklist of someone who leaves", async () => {
+it("shows in the project of someone who leaves", async () => {
   const start = async (kind: string) => {
-    const checklist = { person: "NZ-0003", kind, date: today }
-    const id = idOf(await send(hr, "POST", "/checklists", checklist))
-    const { body } = await send(hr, "GET", `/checklists/${id}`)
-    return (body as Checklist).equipment.map(({ name }) => name)
+    const { body } = await send(hr, "GET", "/templates")
+    const template = (body as Templates).all.find((one) => one.kind === kind)!
+    const id = idOf(
+      await send(hr, "POST", `/templates/${template.id}/start`, {
+        name: null,
+        person: "NZ-0003",
+        date: today,
+        members: [],
+        isOpen: false,
+      })
+    )
+    const project = (await send(hr, "GET", `/projects/${id}`))
+      .body as ProjectDetails
+    return project.about?.equipment.map(({ name }) => name)
   }
   expect(await start("leaving")).toEqual(["Sample Phone"])
   expect(await start("joining")).toEqual([])

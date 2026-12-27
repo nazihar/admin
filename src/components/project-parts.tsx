@@ -4,11 +4,14 @@ import { formatCount } from "@/lib/format"
 import type { ProjectSummary } from "../../shared/projects"
 import { officeToday } from "../../shared/today"
 
-/** Its end date has passed, and it isn't closed. */
-const isLate = ({ endsOn, closedAt }: ProjectBadges) =>
-  !closedAt && endsOn !== null && endsOn < officeToday()
+/**
+ * Its end date has passed, and it isn't closed. Some tasks come after the day
+ * that someone joins or leaves.
+ */
+const isLate = ({ endsOn, closedAt, kind }: ProjectBadges) =>
+  !closedAt && kind === null && endsOn !== null && endsOn < officeToday()
 
-type ProjectBadges = Pick<ProjectSummary, "endsOn" | "closedAt">
+type ProjectBadges = Pick<ProjectSummary, "endsOn" | "closedAt" | "kind">
 
 export function ProjectStatusBadges({ project }: { project: ProjectBadges }) {
   return (

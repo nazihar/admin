@@ -98,10 +98,6 @@ for (const path of [
   "/equipment/new",
   "/notices",
   "/notices/new",
-  "/checklists",
-  "/checklists/new",
-  "/settings/checklists",
-  "/settings/checklists/new/leaving",
   "/leave",
   "/leave/new",
   "/leave/holidays",
@@ -125,6 +121,8 @@ for (const path of [
   "/tasks/team/new",
   "/projects",
   "/projects/new",
+  "/projects/templates",
+  "/projects/templates/new",
   "/settings",
   "/settings/lists",
   "/settings/fields",
@@ -1646,25 +1644,25 @@ test("the monthly attendance report", async ({ page }) => {
   expect(first[0]).toBe("NZ-0001")
 })
 
-test("changing the usual tasks for joining and leaving", async ({
+test("changing the template for people who leave", async ({
   page,
 }, testInfo) => {
   const title = `Return the ${testInfo.project.name} key`
-  await openSettings(page, "Joining and leaving")
-  await page
-    .getByRole("group", { name: "When someone leaves" })
-    .getByRole("link", { name: "Add task" })
-    .click()
-  await page.getByLabel("Task", { exact: true }).fill(title)
-  await page.getByLabel("Who does it").click()
+  await page.goto("/projects")
+  await page.getByRole("link", { name: "Templates" }).click()
+  await listRow(page, "Leaving").getByRole("link").click()
+  await page.getByRole("link", { name: "Add task" }).click()
+  const form = page.getByRole("dialog", { name: "New task" })
+  await form.getByLabel("Task", { exact: true }).fill(title)
+  await form.getByRole("combobox", { name: "Who does it" }).click()
   await page.getByRole("option", { name: "A certain person" }).click()
-  await page.getByLabel("Person", { exact: true }).fill("Farid")
+  await form.getByLabel("Person", { exact: true }).fill("Farid")
   await page.getByRole("option", { name: /Farid Specimen/ }).click()
-  await page.getByRole("combobox", { name: "When" }).click()
+  await form.getByRole("combobox", { name: "When" }).click()
   await page.getByRole("option", { name: "Before the last day" }).click()
-  await page.getByLabel("Days before").fill("2")
+  await form.getByLabel("Days before").fill("2")
   await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: "Add task" }).click()
+  await form.getByRole("button", { name: "Add task" }).click()
 
   const task = listRow(page, title)
   await expect(task).toContainText("2 days before the last day")
@@ -1672,12 +1670,49 @@ test("changing the usual tasks for joining and leaving", async ({
   await expectNoSidewaysScroll(page)
 
   await task.getByRole("link").click()
-  await page.getByRole("checkbox", { name: "In use" }).click()
-  await page.getByRole("button", { name: "Save changes" }).click()
-  await expect(task).toContainText("Off")
+  await page.getByRole("button", { name: "Remove task" }).click()
+  await answer(page, "Remove from template")
+  await expect(task).toHaveCount(0)
 })
 
-test("a checklist for someone who leaves", async ({
+test("a template of one's own, and a project from it", async ({
+  page,
+}, testInfo) => {
+  const name = `Picnic on the ${testInfo.project.name}`
+  await page.goto("/projects/templates")
+  await page.getByRole("link", { name: "New template" }).first().click()
+  await page.getByLabel("Name", { exact: true }).fill(name)
+  await page.getByRole("button", { name: "Add template" }).click()
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
+  // Without tasks, there is nothing to start.
+  await expect(page.getByRole("link", { name: "Start project" })).toHaveCount(0)
+  await page.getByRole("link", { name: "Add task" }).click()
+  await page.getByLabel("Task", { exact: true }).fill("Book the bus")
+  await page.getByRole("button", { name: "Add task" }).click()
+  await expect(listRow(page, "Book the bus")).toContainText(
+    "Whoever starts the project"
+  )
+
+  await page.getByRole("link", { name: "Start project" }).click()
+  const form = page.getByRole("dialog", { name: "Start project" })
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue(name)
+  await form.getByRole("button", { name: "Start project" }).click()
+  await expect(page.locator("#date-problem")).toBeVisible()
+  await form.getByLabel("Ends", { exact: true }).fill(addDays(officeToday(), 9))
+  await expectNoSidewaysScroll(page)
+  await form.getByRole("button", { name: "Start project" }).click()
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/)
+  await expect(listRow(page, "Book the bus")).toBeVisible()
+
+  await page.goto("/projects/templates")
+  await listRow(page, name).getByRole("link").click()
+  await page.getByRole("button", { name: "Remove" }).click()
+  await answer(page, "Remove template")
+  await expect(page).toHaveURL("/projects/templates")
+  await expect(listRow(page, name)).toHaveCount(0)
+})
+
+test("a project for someone who leaves", async ({
   page,
   baseURL,
 }, testInfo) => {
@@ -1688,64 +1723,56 @@ test("a checklist for someone who leaves", async ({
         { name: "sample-person", value: `sample-${person}`, url: baseURL },
       ])
   // Each width takes another person, because both share the database.
-  const name = testInfo.project.name === "phone" ? "Champa" : "Farid"
+  const [name, fullName] =
+    testInfo.project.name === "phone"
+      ? ["Champa", "Champa Testwala"]
+      : ["Farid", "Farid Specimen"]
   const lastDay = addDays(officeToday(), 20)
 
-  await page.goto("/checklists")
-  await page.getByRole("link", { name: "Start checklist" }).first().click()
-  await page.getByLabel("Person", { exact: true }).fill(name)
-  await page.getByRole("option", { name: new RegExp(name) }).click()
-  await page.getByRole("combobox", { name: "Joining or leaving" }).click()
-  await page.getByRole("option", { name: "Leaving" }).click()
-  await page.getByLabel("Last day").fill(lastDay)
+  await page.goto("/projects/templates")
+  await listRow(page, "Leaving").getByRole("link").click()
+  await page.getByRole("link", { name: "Start project" }).click()
+  const form = page.getByRole("dialog", { name: "Start project" })
+  await form.getByLabel("Employee", { exact: true }).fill(name)
+  await page.getByRole("option", { name: fullName }).click()
+  await form.getByLabel("Last day").fill(lastDay)
   await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: "Start checklist" }).click()
+  await form.getByRole("button", { name: "Start project" }).click()
+  await expect(
+    page.getByRole("heading", { name: `Leaving: ${fullName}`, level: 1 })
+  ).toBeVisible()
   await expect(page.getByText(/^0 of \d+ tasks done$/)).toBeVisible()
+  await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
   await expectNoSidewaysScroll(page)
-  const checklist = page.url()
-
-  await page.getByRole("link", { name: "Add task" }).click()
-  await page
-    .getByRole("textbox", { name: "Task" })
-    .fill("Return the parking card")
-  await page.getByLabel("Do it by").fill(lastDay)
-  await page.getByRole("button", { name: "Add task" }).click()
-  await page.getByRole("link", { name: /Return the parking card/ }).click()
-  await page.getByRole("button", { name: "Remove" }).click()
-  await page.getByRole("button", { name: "Remove task" }).click()
-  await expect(page).toHaveURL(checklist)
-  await expect(page.getByText("Return the parking card")).toHaveCount(0)
+  const project = page.url()
 
   // Their manager sees only what is theirs to do.
   await signInAs(5)
-  await page.goto("/")
-  await page
-    .getByRole("group", { name: "Joining and leaving" })
-    .getByRole("link", { name: new RegExp(`${name}.*Agree who takes over`) })
-    .click()
-  await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
-  await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: "Mark as done" }).click()
-  await answer(page, "Mark as done")
-  await expect(page.getByText("Done", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Not done yet" }).click()
-  await answer(page, "Not done yet")
-  await page.getByRole("button", { name: "Mark as done" }).click()
-  await answer(page, "Mark as done")
-  await expect(page.getByText("Done", { exact: true })).toBeVisible()
+  await page.goto("/tasks")
+  const task = listRow(page, "Agree who takes over their work").filter({
+    hasText: fullName,
+  })
+  await task.getByRole("link").first().click()
+  const details = page.getByRole("dialog").first()
+  await expect(details).toContainText(`Leaving: ${fullName}`)
+  await expect(details.getByRole("link", { name: /^Leaving/ })).toHaveCount(0)
+  await details.getByRole("button", { name: "Done", exact: true }).click()
+  await answer(page, "Done")
+  await page.goto("/projects")
+  await expect(page.getByLabel("Loading")).toHaveCount(0)
+  await expect(listRow(page, `Leaving: ${fullName}`)).toHaveCount(0)
 
   await signInAs(1)
-  await page.goto(checklist)
+  await page.goto(project)
   await expect(page.getByText(/^1 of \d+ tasks done$/)).toBeVisible()
   await page.getByRole("link", { name: "Change date" }).click()
   await page.getByLabel("Last day").fill(addDays(lastDay, 1))
   await page.getByRole("button", { name: "Save date" }).click()
-  await page.getByRole("button", { name: "Cancel checklist" }).click()
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Cancel checklist" })
-    .click()
-  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.getByRole("button", { name: "Close project" }).click()
+  await answer(page, "Close project")
+  await expect(page.getByText("Closed", { exact: true })).toBeVisible()
+  await expect(page.getByText(/^1 of 1 task done$/)).toBeVisible()
 })
 
 test("IT looks after equipment and its types, and admins only look", async ({
@@ -2141,7 +2168,6 @@ test("the menu keeps one's own things apart from others'", async ({
     "Attendance",
     "Leave",
     "Team tasks",
-    "Checklists",
     "Equipment",
     "Settings",
   ]
@@ -2349,7 +2375,7 @@ test("every list is a table from the same width on, and fits", async ({
   page,
 }) => {
   const lists = ["/employees", "/requests", "/approvals", "/leave/team"]
-  for (const path of [...lists, "/checklists", "/settings/leave"]) {
+  for (const path of [...lists, "/projects/templates", "/settings/leave"]) {
     await page.setViewportSize({ width: 768, height: 900 })
     await page.goto(path)
     const table = page.locator("[data-slot=table-container]").first()

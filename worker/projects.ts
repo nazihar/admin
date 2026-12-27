@@ -1,18 +1,43 @@
-import { and, asc, eq, isNull, or, sql, type SQL } from "drizzle-orm"
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  gte,
+  isNotNull,
+  isNull,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm"
 import { z } from "zod"
 
-import { employees, projectMembers, projects, tasks } from "../db/schema"
+import {
+  employees,
+  projectMembers,
+  projects,
+  statusHistory,
+  taskEvents,
+  tasks,
+  templates,
+} from "../db/schema"
 import {
   longestProjectName,
   mostMembers,
   type ProjectDetails,
+  type ExpectedPerson,
+  type ProjectKind,
   type ProjectSummary,
 } from "../shared/projects"
 import { longestText } from "../shared/tasks"
 import type { Database } from "./database"
+import { log } from "./editing"
+import { getHeldEquipment } from "./equipment"
 import { findPeople } from "./find-people"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
+import { addDays } from "../shared/leave-days"
 import { isInProject, listProjectTasks, type Context } from "./tasks"
 
 // A project is seen by its owner and members, and by everyone if it is open.
@@ -36,6 +61,8 @@ const projectChanges = z
   .strictObject({ ...fields, owner: z.string() })
   .partial()
 
+const isOpenTask = notInArray(tasks.status, ["done", "cancelled"])
+
 const countTasks = (condition: SQL) =>
   sql<number>`(select count(*)::int from ${tasks}
     where ${tasks.projectId} = ${projects.id} and ${condition})`
@@ -53,6 +80,9 @@ function projectRows({ db, actor, today }: Context) {
       createdAt: projects.createdAt,
       closedAt: projects.closedAt,
       isMember: isInProject(actor),
+      kind: projects.kind,
+      aboutId: projects.aboutId,
+      aboutDate: projects.aboutDate,
       tasks: {
         done: countTasks(sql`${tasks.status} = 'done'`),
         total: countTasks(sql`${tasks.status} <> 'cancelled'`),
@@ -66,22 +96,23 @@ function projectRows({ db, actor, today }: Context) {
     .$dynamic()
 }
 
+type ProjectRow = Awaited<ReturnType<typeof projectRows>>[number]
+
 const seesProject = (context: Context) =>
   or(eq(projects.isOpen, true), isInProject(context.actor))
 
-const toSummary = (
-  context: Context,
-  row: Awaited<ReturnType<typeof projectRows>>[number]
-): ProjectSummary => ({
+const toSummary = (context: Context, row: ProjectRow): ProjectSummary => ({
   id: row.id,
   name: row.name,
   owner: row.owner,
   isOpen: row.isOpen,
-  endsOn: row.endsOn,
+  endsOn: row.aboutDate ?? row.endsOn,
   closedAt: row.closedAt?.toISOString() ?? null,
   tasks: row.tasks,
-  isOwner: row.ownerId === context.actor.employeeId,
+  // Whoever sees a project about someone who joins or leaves is in HR.
+  isOwner: row.kind ? row.isMember : row.ownerId === context.actor.employeeId,
   isMember: row.isMember,
+  kind: row.kind,
 })
 
 export async function listProjects(
@@ -120,6 +151,23 @@ export async function getProject(
     members,
     tasks: await listProjectTasks(context, id),
     canAddTasks: row.isMember && row.closedAt === null,
+    about: await findAbout(context, row),
+  }
+}
+
+async function findAbout(
+  { db }: Context,
+  { kind, aboutId, aboutDate }: ProjectRow
+): Promise<ProjectDetails["about"]> {
+  if (!aboutId || !aboutDate) return null
+  const [employee] = await db
+    .select({ code: employees.code, fullName: employees.fullName })
+    .from(employees)
+    .where(eq(employees.id, aboutId))
+  return {
+    employee,
+    date: aboutDate,
+    equipment: kind === "leaving" ? await getHeldEquipment(db, aboutId) : [],
   }
 }
 
@@ -175,10 +223,7 @@ export async function addProject(
 async function changeOwn(
   context: Context,
   id: string,
-  work: (
-    tx: Database,
-    row: Awaited<ReturnType<typeof findProject>>
-  ) => Promise<void>
+  work: (tx: Database, row: ProjectRow) => Promise<void>
 ): Promise<void> {
   await context.db.transaction(async (tx) => {
     await tx
@@ -187,9 +232,7 @@ async function changeOwn(
       .where(eq(projects.id, id))
       .for("update")
     const row = await findProject({ ...context, db: tx }, id)
-    if (row.ownerId !== context.actor.employeeId) {
-      throw new Refusal("not_allowed")
-    }
+    if (!toSummary(context, row).isOwner) throw new Refusal("not_allowed")
     await work(tx, row)
   })
 }
@@ -201,6 +244,8 @@ export async function changeProject(
 ): Promise<void> {
   const { owner, members, ...values } = parseInput(projectChanges, input)
   await changeOwn(context, id, async (tx, row) => {
+    // Its name, date and people come from whoever joins or leaves.
+    if (row.kind) throw new Refusal("not_allowed")
     const earlier = await tx
       .select({ id: employees.id, code: employees.code })
       .from(projectMembers)
@@ -230,7 +275,35 @@ export async function changeProject(
   })
 }
 
-/** Its open tasks stay with their people. Only new ones can't be added. */
+/** There is one open project at a time for someone who joins, or leaves. */
+export async function refuseSecond(
+  tx: Database,
+  employeeId: string,
+  kind: ProjectKind
+): Promise<void> {
+  // Locked, so that two people can't start or open them at once.
+  await tx
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.id, employeeId))
+    .for("update")
+  const [open] = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(
+      and(
+        eq(projects.aboutId, employeeId),
+        eq(projects.kind, kind),
+        isNull(projects.closedAt)
+      )
+    )
+  if (open) throw new Refusal("already_pending", ["person"])
+}
+
+/**
+ * Its open tasks stay with their people. Only new ones can't be added. If
+ * someone doesn't join or leave after all, nobody has to do them anymore.
+ */
 export async function closeProject(
   context: Context,
   id: string,
@@ -240,9 +313,143 @@ export async function closeProject(
     if ((row.closedAt !== null) === isClosing) {
       throw new Refusal("already_decided")
     }
+    if (row.kind && !isClosing) await refuseSecond(tx, row.aboutId!, row.kind)
     await tx
       .update(projects)
       .set({ closedAt: isClosing ? new Date() : null })
       .where(eq(projects.id, id))
+    if (!row.kind) return
+    await log(
+      tx,
+      context.actor,
+      row.aboutId!,
+      isClosing ? "project.closed" : "project.reopened",
+      { projectId: id, field: row.kind }
+    )
+    if (!isClosing) return
+    const cancelled = await tx
+      .update(tasks)
+      .set({ status: "cancelled", closedAt: new Date() })
+      .where(and(eq(tasks.projectId, id), isOpenTask))
+      .returning({ taskId: tasks.id })
+    if (cancelled.length > 0) {
+      await tx.insert(taskEvents).values(
+        cancelled.map(({ taskId }) => ({
+          taskId,
+          userId: context.actor.userId,
+          kind: "cancelled" as const,
+        }))
+      )
+    }
   })
+}
+
+const dateInput = z.strictObject({ date: z.iso.date() })
+
+/** When someone joins or leaves on another day, its open tasks move along. */
+export async function moveProject(
+  context: Context,
+  id: string,
+  input: unknown
+): Promise<void> {
+  const { date } = parseInput(dateInput, input)
+  await changeOwn(context, id, async (tx, row) => {
+    if (!row.kind || row.closedAt) throw new Refusal("not_allowed")
+    if (row.aboutDate === date) throw new Refusal("nothing_changed", ["date"])
+    await tx
+      .update(projects)
+      .set({ aboutDate: date })
+      .where(eq(projects.id, id))
+    const moved = await tx
+      .update(tasks)
+      .set({
+        dueOn: sql`${tasks.dueOn} + (${date}::date - ${row.aboutDate}::date)`,
+      })
+      .where(and(eq(tasks.projectId, id), isOpenTask, isNotNull(tasks.dueOn)))
+      .returning({ taskId: tasks.id })
+    if (moved.length > 0) {
+      await tx.insert(taskEvents).values(
+        moved.map(({ taskId }) => ({
+          taskId,
+          userId: context.actor.userId,
+          kind: "changed" as const,
+          changed: ["dueOn"],
+        }))
+      )
+    }
+    await log(tx, context.actor, row.aboutId!, "project.moved", {
+      projectId: id,
+      field: row.kind,
+      date,
+    })
+  })
+}
+
+/** Around the date of a closed project, it isn't suggested again. */
+const daysAround = 30
+
+/** A new person is suggested for this long. */
+const daysToStart = 14
+
+/** For HR: who joins or leaves soon, without a project for that yet. */
+export async function listExpectedPeople({
+  db,
+  actor,
+  today,
+}: Context): Promise<ExpectedPerson[]> {
+  // Whoever starts a project owns it, which takes an employee record.
+  if (!actor.roles.includes("hr") || !actor.employeeId) return []
+  const kinds = await db
+    .select({ id: templates.id, kind: templates.kind })
+    .from(templates)
+    .where(isNotNull(templates.kind))
+  const templateFor = (kind: ProjectKind) =>
+    kinds.find((one) => one.kind === kind)!.id
+  // A date can be corrected in the project only. But who stayed after all and
+  // leaves much later is suggested again.
+  const isMissing = (kind: ProjectKind, date: SQL) =>
+    and(
+      sql`${employees.id} is distinct from ${actor.employeeId}::uuid`,
+      sql`not exists (select 1 from ${projects}
+        where ${projects.aboutId} = ${employees.id}
+          and ${projects.kind} = ${kind}
+          and (${projects.closedAt} is null or abs(${projects.aboutDate} - (${date})) <= ${daysAround}))`
+    )
+  const employee = { code: employees.code, fullName: employees.fullName }
+  const joining = await db
+    .select({ employee, date: employees.joiningDate })
+    .from(employees)
+    .where(
+      and(
+        gte(employees.joiningDate, addDays(today, -daysToStart)),
+        isMissing("joining", sql`${employees.joiningDate}`)
+      )
+    )
+    .orderBy(asc(employees.joiningDate))
+  // The status "Left" starts on the day after the last one.
+  const leaving = await db
+    .select({ employee, leftFrom: statusHistory.effectiveFrom })
+    .from(statusHistory)
+    .innerJoin(employees, eq(employees.id, statusHistory.employeeId))
+    .where(
+      and(
+        eq(statusHistory.status, "left"),
+        gt(statusHistory.effectiveFrom, today),
+        isMissing("leaving", sql`${statusHistory.effectiveFrom} - 1`)
+      )
+    )
+    .orderBy(asc(statusHistory.effectiveFrom))
+  return [
+    ...joining.map((one) => ({
+      ...one,
+      kind: "joining" as const,
+      templateId: templateFor("joining"),
+    })),
+    ...leaving.map(({ employee, leftFrom }) => ({
+      employee,
+      kind: "leaving" as const,
+      date: addDays(leftFrom, -1),
+      templateId: templateFor("leaving"),
+    })),
+  ]
 }

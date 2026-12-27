@@ -33,6 +33,12 @@ export function WaitingTaskItem({ task }: { task: TaskSummary }) {
           <ItemDescription className="line-clamp-none">
             {whyWaiting(task, officeToday())}
             {!task.isGiver && `, from ${task.giver.name}`}
+            {task.project && (
+              <>
+                <br />
+                {task.project.name}
+              </>
+            )}
           </ItemDescription>
         </ItemContent>
         <ItemActions className="flex-col items-end gap-1">
