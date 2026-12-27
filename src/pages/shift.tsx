@@ -55,7 +55,7 @@ export function ShiftPage() {
 }
 
 function ShiftDetails({ shift, isUsual }: { shift: Shift; isUsual: boolean }) {
-  const { mutate, error } = useChangeAttendanceSettings()
+  const { mutate, error, isPending, reset } = useChangeAttendanceSettings()
   const path = `/settings/attendance/shifts/${shift.id}`
 
   return (
@@ -86,9 +86,16 @@ function ShiftDetails({ shift, isUsual }: { shift: Shift; isUsual: boolean }) {
         </CardHeader>
         <CardContent>
           <History
-            onCancel={(effectiveFrom) =>
-              mutate({ type: "cancelTimes", id: shift.id, effectiveFrom })
-            }
+            cancel={{
+              run: (effectiveFrom, onSuccess) =>
+                mutate(
+                  { type: "cancelTimes", id: shift.id, effectiveFrom },
+                  { onSuccess }
+                ),
+              error,
+              isPending,
+              reset,
+            }}
             entries={shift.times.map((times) => ({
               effectiveFrom: times.effectiveFrom,
               content: describeTimes(times),
@@ -96,11 +103,6 @@ function ShiftDetails({ shift, isUsual }: { shift: Shift; isUsual: boolean }) {
           />
         </CardContent>
       </Card>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          The change wasn't cancelled. Reload the page, then try again.
-        </p>
-      )}
     </>
   )
 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { EllipsisIcon } from "lucide-react"
 
+import { AskDialog } from "@/components/ask-dialog"
 import { EmptyState } from "@/components/empty-state"
 import { ListSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
@@ -40,6 +41,7 @@ import {
   useChangeList,
   useIsHr,
 } from "@/lib/api"
+import { statuses } from "@/lib/status"
 import { listNames, type ListEntry, type ListName } from "../../shared/lists"
 
 const words: Record<ListName, { title: string; one: string; example: string }> =
@@ -117,6 +119,12 @@ function EntriesCard({
 }) {
   const { title, one } = words[list]
   const toggle = useChangeList(list)
+  const [asked, setAsked] = useState<ListEntry>()
+  const [isAsking, setIsAsking] = useState(false)
+  const stopAsking = () => {
+    setIsAsking(false)
+    toggle.reset()
+  }
   const [naming, setNaming] = useState<ListEntry | "new" | null>(null)
   const addButton = (
     <Button
@@ -161,13 +169,10 @@ function EntriesCard({
                       Rename
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      onClick={() =>
-                        toggle.mutate({
-                          type: "change",
-                          id: entry.id,
-                          active: !entry.active,
-                        })
-                      }
+                      onClick={() => {
+                        setAsked(entry)
+                        setIsAsking(true)
+                      }}
                     >
                       {entry.active ? "Switch off" : "Switch on"}
                     </DropdownMenuItem>
@@ -176,11 +181,6 @@ function EntriesCard({
               </li>
             ))}
           </ul>
-        )}
-        {toggle.error && (
-          <p role="alert" className="mt-2 text-sm text-destructive">
-            {problemWith(toggle.error)}
-          </p>
         )}
       </CardContent>
       <Dialog
@@ -197,6 +197,27 @@ function EntriesCard({
           )}
         </DialogContent>
       </Dialog>
+      {asked && (
+        <AskDialog
+          isOpen={isAsking}
+          close={stopAsking}
+          title={`Switch ${asked.active ? "off" : "on"} ${asked.name}?`}
+          yes={asked.active ? "Switch off" : "Switch on"}
+          tone={(asked.active ? statuses.disabled : statuses.active).tone}
+          problem={problemWith(toggle.error)}
+          isPending={toggle.isPending}
+          onYes={() =>
+            toggle.mutate(
+              { type: "change", id: asked.id, active: !asked.active },
+              { onSuccess: stopAsking }
+            )
+          }
+        >
+          {asked.active
+            ? "Nobody can choose it for something new. Records that use it keep it."
+            : "People can choose it again."}
+        </AskDialog>
+      )}
     </Card>
   )
 }

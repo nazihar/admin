@@ -1,17 +1,9 @@
 import type { ReactNode } from "react"
 
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { AskDialog } from "@/components/ask-dialog"
 import { useAnswerRequest, type RequestLink } from "@/lib/api"
 import { answerProblem } from "@/lib/request-words"
-import { buttonTones, statuses } from "@/lib/status"
+import { statuses } from "@/lib/status"
 
 type QuestionProps = {
   request: RequestLink
@@ -69,31 +61,18 @@ function Question({
   }
 
   return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(open) => (open ? onOpenChange(true) : close())}
+    <AskDialog
+      isOpen={isOpen}
+      close={close}
+      title={title}
+      no="Keep it"
+      yes={yes}
+      tone={statuses.cancelled.tone}
+      problem={answerProblem(error)}
+      isPending={isPending}
+      onYes={() => mutate({ type }, { onSuccess: close })}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{children}</DialogDescription>
-        </DialogHeader>
-        <p role="alert" className="text-sm text-destructive empty:hidden">
-          {answerProblem(error)}
-        </p>
-        <DialogFooter>
-          <Button variant="outline" onClick={close}>
-            Keep it
-          </Button>
-          <Button
-            className={buttonTones[statuses.cancelled.tone]}
-            disabled={isPending}
-            onClick={() => mutate({ type }, { onSuccess: close })}
-          >
-            {yes}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      {children}
+    </AskDialog>
   )
 }

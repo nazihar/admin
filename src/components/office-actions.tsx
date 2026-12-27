@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { CheckIcon, PlayIcon } from "lucide-react"
 
+import { AskDialog } from "@/components/ask-dialog"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
@@ -26,8 +27,13 @@ export function OfficeSteps({
   request: OfficeSummary
   size?: "sm"
 }) {
-  const { mutate, isPending } = useMoveOfficeRequest(request.id)
+  const { mutate, error, isPending, reset } = useMoveOfficeRequest(request.id)
+  const [isStarting, setIsStarting] = useState(false)
   const [isFinishing, setIsFinishing] = useState(false)
+  const stopAsking = () => {
+    setIsStarting(false)
+    reset()
+  }
   const about = `${request.subject}, ${request.employee.fullName}`
 
   return (
@@ -37,8 +43,7 @@ export function OfficeSteps({
           size={size}
           className={buttonTones[statuses.inProgress.tone]}
           aria-label={`In progress: ${about}`}
-          disabled={isPending}
-          onClick={() => mutate({ type: "start" })}
+          onClick={() => setIsStarting(true)}
         >
           <PlayIcon />
           In progress
@@ -53,6 +58,23 @@ export function OfficeSteps({
         <CheckIcon />
         Done
       </Button>
+      <AskDialog
+        isOpen={isStarting}
+        close={stopAsking}
+        title="Start on this request?"
+        yes={
+          <>
+            <PlayIcon />
+            In progress
+          </>
+        }
+        tone={statuses.inProgress.tone}
+        problem={answerProblem(error)}
+        isPending={isPending}
+        onYes={() => mutate({ type: "start" }, { onSuccess: stopAsking })}
+      >
+        {request.employee.fullName} hears that someone is working on it.
+      </AskDialog>
       <Dialog open={isFinishing} onOpenChange={setIsFinishing}>
         <DialogContent>
           <FinishForm request={request} close={() => setIsFinishing(false)} />
