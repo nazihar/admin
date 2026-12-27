@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest"
 
 import {
   addSampleData,
+  giveRole,
   sampleSignIn,
   noAuth,
   testIdentify,
@@ -17,7 +18,10 @@ import { createApp } from "./app"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
-beforeAll(() => addSampleData(db))
+beforeAll(async () => {
+  await addSampleData(db)
+  await giveRole(db, itPerson, "it")
+})
 
 const app = createApp({
   connectAuth: noAuth,
@@ -26,7 +30,9 @@ const app = createApp({
 })
 
 const hr = 1
-const others = [2, 3, 5, 6]
+const itPerson = 4
+const admin = 6
+const others = [2, 3, 5]
 const today = officeToday()
 const daysAgo = (days: number) => addDays(today, -days)
 
@@ -76,7 +82,38 @@ const give = (id: string, person: string, date = today) =>
 const takeBack = (id: string, date = today, note: string | null = null) =>
   send(hr, "POST", `/equipment/${id}/return`, { date, note })
 
-it("is for HR only", async () => {
+it("is for IT and HR, and admins only look", async () => {
+  const id = idOf(await add())
+  for (const person of [hr, itPerson, admin]) {
+    expect((await send(person, "GET", "/equipment")).status).toBe(200)
+    expect((await send(person, "GET", `/equipment/${id}`)).status).toBe(200)
+  }
+  const change = (person: number) =>
+    send(person, "PATCH", `/equipment/${id}`, { name: "Sample Book 15" })
+  expect((await change(admin)).status).toBe(403)
+  expect((await change(itPerson)).status).toBe(204)
+  const giving = { person: "NZ-0002", date: today }
+  const giveAs = (person: number) =>
+    send(person, "POST", `/equipment/${id}/give`, giving)
+  expect((await giveAs(admin)).status).toBe(403)
+  expect((await giveAs(itPerson)).status).toBe(204)
+})
+
+it("gives IT no other access than anyone else", async () => {
+  const { body } = await send(itPerson, "GET", "/employees/NZ-0003")
+  expect(body).toMatchObject({ relation: "other" })
+  for (const section of ["equipment", "personal", "leave", "officialIds"]) {
+    expect(body).not.toHaveProperty(section)
+  }
+  for (const path of ["/users", "/activity", "/checklists", "/leave-balances"])
+    expect((await send(itPerson, "GET", path)).status).toBe(403)
+  const add = (list: string) =>
+    send(itPerson, "POST", `/lists/${list}`, { name: "Sample entry" })
+  expect((await add("departments")).status).toBe(403)
+  expect((await add("equipmentTypes")).status).toBe(201)
+})
+
+it("is closed to everyone else", async () => {
   const id = idOf(await add())
   for (const person of others) {
     const answers = [

@@ -32,7 +32,7 @@ const createdAt = () =>
 const updatedAt = () =>
   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 
-export const roleEnum = pgEnum("role", ["hr", "admin"])
+export const roleEnum = pgEnum("role", ["hr", "admin", "it"])
 export const employmentTypeEnum = pgEnum("employment_type", [
   "permanent",
   "contract",

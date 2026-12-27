@@ -1660,6 +1660,35 @@ test("a checklist for someone who leaves", async ({
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible()
 })
 
+test("IT looks after equipment and its types, and admins only look", async ({
+  page,
+  baseURL,
+}) => {
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  await signInAs(2)
+  await page.goto("/equipment")
+  await expect(
+    page.getByRole("link", { name: "Add equipment" }).first()
+  ).toBeVisible()
+  await openSettings(page, "Company lists")
+  await expect(
+    page.getByRole("group", { name: "Equipment types" })
+  ).toBeVisible()
+  await expect(page.getByRole("group", { name: "Departments" })).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+
+  await signInAs(6)
+  await page.goto("/equipment")
+  await expect(page.getByLabel("Search equipment")).toBeVisible()
+  await expect(page.getByLabel("Loading")).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Add equipment" })).toHaveCount(0)
+})
+
 test("giving equipment to someone and taking it back", async ({
   page,
 }, testInfo) => {
@@ -1893,7 +1922,8 @@ test("the menu keeps one's own things apart from others'", async ({
     [3, own, null],
     [5, [...own, ...team], "My team"],
     [1, [...own, ...hr], "HR"],
-    [6, [...own, "Approvals", "Settings"], "Admin"],
+    [2, [...own, "Equipment", "Settings"], "IT"],
+    [6, [...own, "Approvals", "Equipment", "Settings"], "Admin"],
   ] as const) {
     await page
       .context()

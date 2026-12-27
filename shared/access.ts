@@ -25,7 +25,7 @@ export type Section = (typeof sections)[number]
 /** Each level includes the ones before it. "suggest" waits for HR's approval. */
 export type Level = "none" | "view" | "suggest" | "edit"
 
-export type Role = "hr" | "admin"
+export type Role = "hr" | "it" | "admin"
 
 /** How the person looking is related to the record they are looking at. */
 export type Relation = "self" | "manager" | "hr" | "other"
@@ -66,6 +66,16 @@ const levels: Record<Section, Record<Relation, Level>> = {
   equipment: { self: "view", manager: "view", hr: "edit", other: "none" },
   hrOnly: { self: "none", manager: "none", hr: "edit", other: "none" },
 }
+
+type HasRoles = { roles: readonly Role[] }
+
+/** IT looks after the company's equipment. HR needs it for people who leave. */
+export const managesEquipment = ({ roles }: HasRoles): boolean =>
+  roles.includes("it") || roles.includes("hr")
+
+/** Everyone else sees only what they have themselves. */
+export const seesEquipment = (viewer: HasRoles): boolean =>
+  managesEquipment(viewer) || viewer.roles.includes("admin")
 
 /** Fields that are more private than the rest of their section. */
 const hiddenFields: Partial<

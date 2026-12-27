@@ -10,7 +10,7 @@ import {
 import { formatDate } from "@/lib/format"
 import type { HeldEquipment } from "../../shared/equipment"
 
-/** What a person has from the company. Only HR can open the details. */
+/** What a person has from the company. Few can open the details. */
 export function EquipmentItems({
   equipment,
   canOpen,

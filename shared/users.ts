@@ -1,6 +1,6 @@
 import type { Role } from "./access"
 
-export const roles = ["hr", "admin"] as const satisfies readonly Role[]
+export const roles = ["hr", "it", "admin"] as const satisfies readonly Role[]
 
 export const loginStates = ["active", "invited", "disabled", "none"] as const
 export type LoginState = (typeof loginStates)[number]

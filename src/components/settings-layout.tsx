@@ -97,9 +97,21 @@ const adminParts = [
   },
 ]
 
+const itParts = [
+  {
+    to: "/settings/lists",
+    title: "Company lists",
+    icon: ListIcon,
+    about: "Types of equipment",
+  },
+]
+
 /** The parts of the settings that someone's roles open. */
 const groupsFor = ({ roles }: Me) => [
   ...(roles.includes("hr") ? [{ label: "HR", parts: hrParts }] : []),
+  ...(roles.includes("it") && !roles.includes("hr")
+    ? [{ label: "IT", parts: itParts }]
+    : []),
   ...(roles.includes("admin") ? [{ label: "Admin", parts: adminParts }] : []),
 ]
 

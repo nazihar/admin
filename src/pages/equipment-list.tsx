@@ -24,7 +24,7 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
-import { equipmentListQuery } from "@/lib/api"
+import { equipmentListQuery, useManagesEquipment } from "@/lib/api"
 import { findEquipment, type EquipmentFilters } from "@/lib/find-equipment"
 import { badgeTones, statuses } from "@/lib/status"
 import { cn } from "@/lib/utils"
@@ -35,7 +35,7 @@ import {
 
 const noFilters: EquipmentFilters = { search: "", types: [], statuses: [] }
 
-/** HR's list of everything that belongs to the company. */
+/** The list of everything that belongs to the company. */
 export function EquipmentListPage() {
   const { data: everything, error, refetch } = useQuery(equipmentListQuery)
 
@@ -68,6 +68,7 @@ function EquipmentList({
   everything: EquipmentSummary[] | undefined
 }) {
   const everything = loaded ?? []
+  const canManage = useManagesEquipment()
   const [filters, setFilters] = useState(noFilters)
   const shown = findEquipment(everything, filters)
   const change = (changes: Partial<EquipmentFilters>) =>
@@ -85,10 +86,12 @@ function EquipmentList({
           <ListCount count={loaded && shown.length} one="item" many="items" />
         }
         actions={
-          <Link to="/equipment/new" className={cn(buttonVariants())}>
-            <PlusIcon />
-            Add equipment
-          </Link>
+          canManage && (
+            <Link to="/equipment/new" className={cn(buttonVariants())}>
+              <PlusIcon />
+              Add equipment
+            </Link>
+          )
         }
       />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
@@ -179,7 +182,7 @@ function EquipmentList({
             ? {
                 title: "No equipment yet",
                 help: "Add laptops, phones, ID cards and other things that people get.",
-                action: (
+                action: canManage && (
                   <Link
                     to="/equipment/new"
                     className={cn(

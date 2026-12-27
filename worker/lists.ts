@@ -8,8 +8,14 @@ import {
   equipmentTypes,
   locations,
 } from "../db/schema"
+import { managesEquipment } from "../shared/access"
 import { listNames, type ListName, type Lists } from "../shared/lists"
-import { requireHr, requireHrOrAdmin, type Actor } from "./actor"
+import {
+  requireHr,
+  requireHrOrAdmin,
+  requireManagesEquipment,
+  type Actor,
+} from "./actor"
 import type { Database } from "./database"
 import { explainRefusals, parseInput } from "./input"
 import { Refusal } from "./refusal"
@@ -28,6 +34,12 @@ const entryChange = z.strictObject({
   active: z.boolean().optional(),
 })
 
+/** HR changes every list, and IT only the types of equipment. */
+function requireMayChange(actor: Actor, list: string) {
+  if (list === "equipmentTypes") requireManagesEquipment(actor)
+  else requireHr(actor)
+}
+
 function tableFor(list: string) {
   const known = listNames.find((name) => name === list)
   if (!known) throw new Refusal("not_found")
@@ -35,7 +47,8 @@ function tableFor(list: string) {
 }
 
 export async function getLists(db: Database, actor: Actor): Promise<Lists> {
-  requireHrOrAdmin(actor)
+  // Only names. IT needs the types of equipment.
+  if (!managesEquipment(actor)) requireHrOrAdmin(actor)
 
   const entries = (list: ListName) => {
     const table = tables[list]
@@ -58,7 +71,7 @@ export async function addListEntry(
   list: string,
   input: unknown
 ): Promise<{ id: string }> {
-  requireHr(actor)
+  requireMayChange(actor, list)
   const table = tableFor(list)
   const values = parseInput(newEntry, input)
 
@@ -86,7 +99,7 @@ export async function changeListEntry(
   id: string,
   input: unknown
 ): Promise<void> {
-  requireHr(actor)
+  requireMayChange(actor, list)
   const table = tableFor(list)
   const entryId = parseInput(z.uuid(), id)
   const changes = parseInput(entryChange, input)
