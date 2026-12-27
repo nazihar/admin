@@ -25,6 +25,11 @@ import {
 
 import { documentKinds } from "../shared/documents"
 import type { FileType } from "../shared/files"
+import {
+  memoEventKinds,
+  memoStatuses,
+  type MemoMarkShape,
+} from "../shared/memos"
 
 // One table per section of the employee record, so a query for a public section
 // can never return a private one by accident.
@@ -663,6 +668,9 @@ export const emailKindEnum = pgEnum("email_kind", [
   "warning",
   "sign_in_code",
   "task",
+  "memo",
+  /** Apart from the others, because several in a row are one email. */
+  "memo_comment",
 ])
 
 /**
@@ -1455,4 +1463,278 @@ export const attachedFiles = pgTable(
       sql`num_nonnulls(${table.leaveRequestId}, ${table.equipmentId}, ${table.officeRequestId}, ${table.noticeId}, ${table.taskId}) = 1`
     ),
   ]
+)
+
+// Office memos. People sign them one after the other.
+
+/** Someone's own signature, encrypted. A new one never changes old memos. */
+export const signatures = pgTable(
+  "signatures",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    imageEncrypted: bytea("image_encrypted").notNull(),
+    createdAt: createdAt(),
+    /** Empty for the one that is used now. */
+    replacedAt: timestamp("replaced_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("signatures_current_key")
+      .on(table.employeeId)
+      .where(sql`${table.replacedAt} is null`),
+  ]
+)
+
+export const memoStatusEnum = pgEnum("memo_status", memoStatuses)
+
+export const memos = pgTable(
+  "memos",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Such as NZ/MEMO/2026/0001, from the first publishing on. */
+    number: text().unique(),
+    /** Of the last published version. */
+    subject: text().notNull(),
+    status: memoStatusEnum().notNull().default("draft"),
+    initiatorId: uuid("initiator_id")
+      .notNull()
+      .references(() => employees.id),
+    createdAt: createdAt(),
+    changedAt: timestamp("changed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("memos_initiator_idx").on(table.initiatorId),
+    check(
+      "memos_number",
+      sql`(${table.status} = 'draft') = (${table.number} is null)`
+    ),
+  ]
+)
+
+/** The last number of each year. A number is never given twice. */
+export const memoNumbers = pgTable("memo_numbers", {
+  year: integer().primaryKey(),
+  last: integer().notNull(),
+})
+
+export const memoOutcomeEnum = pgEnum("memo_outcome", [
+  "returned",
+  "taken_back",
+  "approved",
+  "cancelled",
+])
+
+/** A published version never changes. The next one is prepared beside it. */
+export const memoVersions = pgTable(
+  "memo_versions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    memoId: uuid("memo_id")
+      .notNull()
+      .references(() => memos.id, { onDelete: "cascade" }),
+    version: integer().notNull(),
+    subject: text().notNull(),
+    note: text(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    outcome: memoOutcomeEnum(),
+  },
+  (table) => [
+    unique("memo_versions_key").on(table.memoId, table.version),
+    check(
+      "memo_versions_outcome",
+      sql`${table.outcome} is null or ${table.publishedAt} is not null`
+    ),
+  ]
+)
+
+export const memoFileKindEnum = pgEnum("memo_file_kind", [
+  "word",
+  "pdf",
+  "attachment",
+])
+
+/** Versions share the files that stayed the same. */
+export const memoFiles = pgTable(
+  "memo_files",
+  {
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => memoVersions.id, { onDelete: "cascade" }),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+    kind: memoFileKindEnum().notNull(),
+    /** Of a PDF, so that no signature is placed behind the last one. */
+    pages: integer(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.versionId, table.fileId] }),
+    index("memo_files_file_idx").on(table.fileId),
+    check(
+      "memo_files_pages",
+      sql`(${table.kind} = 'pdf') = (${table.pages} is not null)`
+    ),
+  ]
+)
+
+/** Who signs a version, in this order. The first is its initiator. */
+export const memoSteps = pgTable(
+  "memo_steps",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => memoVersions.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    employeeId: employeeId(),
+    role: text().notNull(),
+    page: integer(),
+    /** In shares of the page. */
+    x: doublePrecision(),
+    y: doublePrecision(),
+    width: doublePrecision(),
+    height: doublePrecision(),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    returnedAt: timestamp("returned_at", { withTimezone: true }),
+    reason: text(),
+    signatureId: uuid("signature_id").references(() => signatures.id),
+    /** SHA-256 of the exact PDF that they signed. */
+    signedFingerprint: text("signed_fingerprint"),
+  },
+  (table) => [
+    unique("memo_steps_position_key").on(table.versionId, table.position),
+    unique("memo_steps_person_key").on(table.versionId, table.employeeId),
+    index("memo_steps_person_idx").on(table.employeeId),
+    check(
+      "memo_steps_box",
+      sql`num_nulls(${table.page}, ${table.x}, ${table.y}, ${table.width}, ${table.height}) in (0, 5)`
+    ),
+    check(
+      "memo_steps_signed",
+      sql`num_nulls(${table.signedAt}, ${table.signatureId}, ${table.signedFingerprint}) in (0, 3)`
+    ),
+    check(
+      "memo_steps_returned",
+      sql`${table.returnedAt} is null or (${table.signedAt} is null and length(trim(coalesce(${table.reason}, ''))) > 0)`
+    ),
+  ]
+)
+
+/** They can read it once it is approved. */
+export const memoCopies = pgTable(
+  "memo_copies",
+  {
+    memoId: uuid("memo_id")
+      .notNull()
+      .references(() => memos.id, { onDelete: "cascade" }),
+    employeeId: employeeId(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.memoId, table.employeeId] }),
+    index("memo_copies_person_idx").on(table.employeeId),
+  ]
+)
+
+/** When someone last saw it, so the bell knows what is new. */
+export const memoViews = pgTable(
+  "memo_views",
+  {
+    memoId: uuid("memo_id")
+      .notNull()
+      .references(() => memos.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.memoId, table.userId] })]
+)
+
+export const memoEventEnum = pgEnum("memo_event", memoEventKinds)
+
+/** What happened, for good. Nobody can change it. */
+export const memoEvents = pgTable(
+  "memo_events",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    memoId: uuid("memo_id")
+      .notNull()
+      .references(() => memos.id),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => memoVersions.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    kind: memoEventEnum().notNull(),
+    message: text(),
+    /** For "replaced" and "handed_over": who had it, and who has it now. */
+    fromId: uuid("from_id").references(() => employees.id),
+    toId: uuid("to_id").references(() => employees.id),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("memo_events_memo_idx").on(table.memoId, table.id),
+    check(
+      "memo_events_message",
+      sql`${table.kind} not in ('returned', 'replaced') or length(trim(coalesce(${table.message}, ''))) > 0`
+    ),
+  ]
+)
+
+/** What people mark on a page, beside the memo itself. */
+export const memoMarks = pgTable(
+  "memo_marks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => memoVersions.id),
+    memoId: uuid("memo_id")
+      .notNull()
+      .references(() => memos.id),
+    page: integer().notNull(),
+    shape: jsonb().$type<MemoMarkShape>().notNull(),
+    text: text(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    /** Until then, only whoever made it knows it. */
+    sharedAt: timestamp("shared_at", { withTimezone: true }),
+    /** Counted in each memo. */
+    number: integer(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: uuid("resolved_by").references(() => users.id),
+  },
+  (table) => [
+    unique("memo_marks_number_key").on(table.memoId, table.number),
+    check(
+      "memo_marks_shared",
+      sql`(${table.sharedAt} is null) = (${table.number} is null)`
+    ),
+    check(
+      "memo_marks_resolved",
+      sql`(${table.resolvedAt} is null) = (${table.resolvedBy} is null)
+        and (${table.resolvedAt} is null or ${table.sharedAt} is not null)`
+    ),
+  ]
+)
+
+export const memoReplies = pgTable(
+  "memo_replies",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    markId: uuid("mark_id")
+      .notNull()
+      .references(() => memoMarks.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    text: text().notNull(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("memo_replies_mark_idx").on(table.markId, table.id)]
 )
