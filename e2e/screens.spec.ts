@@ -2790,7 +2790,9 @@ test("a task that repeats comes back, and the list goes to Excel", async ({
   expect(rows.map(([task]) => task)).toContain(title)
 })
 
-test("the filters of tasks are still there after a task", async ({ page }) => {
+test("the filters of tasks are still there after a task", async ({
+  page,
+}, testInfo) => {
   await page.goto("/tasks/team/new?person=NZ-0008")
   const title = "Sort the old invoices"
   const form = page.getByRole("dialog", { name: "New task" })
@@ -2815,6 +2817,14 @@ test("the filters of tasks are still there after a task", async ({ page }) => {
     "Hasan"
   )
   await expectNoSidewaysScroll(page)
+
+  // The menu starts again without them.
+  if (testInfo.project.name === "phone") return
+  await page
+    .getByRole("link", { name: "Team tasks", exact: true })
+    .first()
+    .click()
+  await expect(search).toHaveValue("")
 })
 
 test("a project shows its tasks as a list, a board and a calendar", async ({

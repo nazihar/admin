@@ -41,6 +41,11 @@ import type { TaskDetails } from "../../shared/tasks"
 /** Everything about one task, on a page of its own. */
 export function TaskDetailsPage() {
   const { id = "" } = useParams()
+  // A comment that isn't sent yet never moves along to another task.
+  return <TaskPage key={id} id={id} />
+}
+
+function TaskPage({ id }: { id: string }) {
   const { data: task, error, refetch } = useQuery(taskQuery(id))
   const { mutate } = useChangeTask(id)
   const isNews = !!task?.news

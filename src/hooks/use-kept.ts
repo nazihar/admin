@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useSearchParams } from "react-router"
+import { useLocation, useNavigationType, useSearchParams } from "react-router"
 
 /**
  * Something that a page of tasks remembers behind a task, such as a filter. It
@@ -14,6 +14,16 @@ export function useKept<T>(
   const [address, setAddress] = useSearchParams()
   // The address follows a moment later, which is too late for typing.
   const [value, setValue] = useState(() => read(address))
+
+  // A link to the same page, such as in the menu, starts with its own address.
+  // What this page writes itself only replaces the address.
+  const { key } = useLocation()
+  const isReplaced = useNavigationType() === "REPLACE"
+  const [seen, setSeen] = useState(key)
+  if (key !== seen) {
+    setSeen(key)
+    if (!isReplaced) setValue(read(address))
+  }
 
   function change(next: T) {
     setValue(next)
