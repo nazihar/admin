@@ -1,7 +1,8 @@
 import type { ReactNode } from "react"
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router"
+import { BrowserRouter, Navigate, Outlet, Route } from "react-router"
 
 import { AppLayout } from "@/components/app-layout"
+import { PageRoutes } from "@/components/page-routes"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   AttendanceOfficePage,
@@ -119,7 +120,7 @@ export function App() {
   return (
     <TooltipProvider>
       <BrowserRouter>
-        <Routes>
+        <PageRoutes>
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/set-password" element={<SetPasswordPage />} />
           <Route element={<AppLayout />}>
@@ -510,7 +511,7 @@ export function App() {
             />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        </PageRoutes>
       </BrowserRouter>
     </TooltipProvider>
   )

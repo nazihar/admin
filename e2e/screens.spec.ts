@@ -1164,6 +1164,60 @@ test("moving around with the menu", async ({ page }, testInfo) => {
   await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
+test("another page starts at the top, and going back returns", async ({
+  page,
+}) => {
+  // Little room, so that every page here is longer than the screen.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 })
+  const top = () => page.evaluate(() => Math.round(window.scrollY))
+  const title = (name: string) =>
+    page.getByRole("heading", { name, level: 1, exact: true })
+  await page.goto("/employees")
+  const link = page
+    .getByRole("link", { name: /Hasan/ })
+    .filter({ visible: true })
+    .first()
+  await link.evaluate((row) => row.scrollIntoView({ block: "center" }))
+  await expect.poll(top).toBeGreaterThan(100)
+  const before = await top()
+
+  await link.click()
+  await expect(page).toHaveURL("/employees/NZ-0008")
+  await expect(page.getByRole("tab", { name: "Profile" })).toBeVisible()
+  expect(await top()).toBe(0)
+
+  // A drawer leaves the page behind it where it is.
+  const edit = page.locator(
+    'a[href="/employees/NZ-0008/edit/emergency-contacts"]'
+  )
+  await edit.evaluate((button) => button.scrollIntoView({ block: "center" }))
+  await expect.poll(top).toBeGreaterThan(50)
+  const onRecord = await top()
+  await edit.click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL("/employees/NZ-0008")
+  expect(await top()).toBe(onRecord)
+
+  // Reloading loads everything again, so the place is only there later.
+  await page.reload()
+  await expect.poll(top).toBe(onRecord)
+
+  await page.goBack()
+  await expect(page).toHaveURL("/employees/NZ-0008")
+  await page.goBack()
+  await expect(title("Employees")).toBeVisible()
+  await expect.poll(top).toBe(before)
+
+  // An address that someone types is another page too.
+  await page.goto("/employees/NZ-0008")
+  await expect(page.getByRole("tab", { name: "Profile" })).toBeVisible()
+  expect(await top()).toBe(0)
+  await page.goBack()
+  await expect(title("Employees")).toBeVisible()
+  await expect.poll(top).toBe(before)
+})
+
 test("finding someone in everyone's leave balances", async ({ page }) => {
   await page.goto("/leave/team")
   await expect(page.getByRole("status")).toContainText(/\d+ people/)
