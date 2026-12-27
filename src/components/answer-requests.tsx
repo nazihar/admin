@@ -24,7 +24,7 @@ export function AnswerBar({
   answers: Answers
   chooseAllClassName?: string
 }) {
-  const { quick, chosen, failed, isPending, chooseAll, approve } = answers
+  const { quick, chosen, isPending, chooseAll, approve } = answers
 
   return (
     <>
@@ -59,16 +59,23 @@ export function AnswerBar({
           )}
         </div>
       )}
-      {failed.length > 0 && (
-        <ul role="alert" className="text-sm text-destructive">
-          {failed.map(({ request, error }) => (
-            <li key={request.id}>
-              {request.employee.fullName}: {answerProblem(error)}
-            </li>
-          ))}
-        </ul>
-      )}
+      <AnswerProblems answers={answers} />
     </>
+  )
+}
+
+/** The answers that could not be saved. */
+export function AnswerProblems({ answers: { failed } }: { answers: Answers }) {
+  if (failed.length === 0) return null
+
+  return (
+    <ul role="alert" className="text-sm text-destructive">
+      {failed.map(({ request, error }) => (
+        <li key={request.id}>
+          {request.employee.fullName}: {answerProblem(error)}
+        </li>
+      ))}
+    </ul>
   )
 }
 

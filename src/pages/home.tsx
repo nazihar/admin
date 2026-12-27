@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { TriangleAlertIcon } from "lucide-react"
 import { Link } from "react-router"
@@ -6,20 +5,25 @@ import { Link } from "react-router"
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { PageHeader } from "@/components/page-header"
 import { AwayItem } from "@/components/away-item"
+import { CardColumns } from "@/components/card-columns"
+import { HomeListCard, ViewAll } from "@/components/home-card"
+import {
+  IncompleteItem,
+  MissingDetails,
+  UpcomingItem,
+} from "@/components/home-items"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { NewRequestLink } from "@/components/new-request-link"
 import { NoticeItem } from "@/components/notice-item"
 import { OfficeRequestItem } from "@/components/office-request-item"
-import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem } from "@/components/request-item"
-import { StatusBadge } from "@/components/status-badge"
 import { ExpectedPeople } from "@/components/expected-people"
 import { WaitingTaskItem } from "@/components/waiting-task-item"
 import { WarrantyItem } from "@/components/warranty-item"
 import { WaitingRequests } from "@/components/waiting-requests"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardAction,
@@ -34,28 +38,14 @@ import {
   requestsQuery,
   useIsHr,
 } from "@/lib/api"
-import { formatDate, formatDay, formatDays } from "@/lib/format"
-import { recordDetailLabels } from "@/lib/labels"
+import { formatDay, formatDays } from "@/lib/format"
+import { shownOnHome } from "@/lib/home-lists"
 import { ownActions } from "@/lib/request-words"
 import { waitingTasksQuery } from "@/lib/task-api"
 import { cn } from "@/lib/utils"
 import { limitLabels, percent } from "../../shared/limits"
 import type { TaskSummary } from "../../shared/tasks"
-import type { Home, RecordDetail, UpcomingDate } from "../../shared/home"
-import { officeToday } from "../../shared/today"
-
-const firstShown = 5
-
-const upcomingLabels: Record<UpcomingDate["kind"], string> = {
-  probation_ends: "Probation ends",
-  contract_ends: "Contract ends",
-  joins: "Joins",
-  job_change: "Job change",
-  status_change: "Status change",
-}
-
-const names = (missing: RecordDetail[]) =>
-  missing.map((detail) => recordDetailLabels[detail]).join(", ")
+import type { Home } from "../../shared/home"
 
 export function HomePage() {
   const { data: me } = useQuery(meQuery)
@@ -88,9 +78,11 @@ function HomeCards() {
   }
   if (!me || !home.data || !requests.data || !tasks.data) {
     return (
-      <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
-        <DetailsSkeleton title="Your leave" rows={2} />
-        <ListSkeleton title="Away today" withAvatar />
+      <Loading>
+        <CardColumns>
+          <DetailsSkeleton title="Your leave" rows={2} />
+          <ListSkeleton title="Away today" withAvatar />
+        </CardColumns>
       </Loading>
     )
   }
@@ -110,9 +102,9 @@ function HomeCards() {
   const waiting = mine.filter((request) => ownActions(request).canWithdraw)
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2">
+    <>
       {missedBackup && (
-        <Alert variant="destructive" className="lg:col-span-2">
+        <Alert variant="destructive">
           <TriangleAlertIcon />
           <AlertTitle>The nightly backup is missing</AlertTitle>
           <AlertDescription>
@@ -124,7 +116,7 @@ function HomeCards() {
         </Alert>
       )}
       {nearLimits && nearLimits.length > 0 && (
-        <Alert variant="destructive" className="lg:col-span-2">
+        <Alert variant="destructive">
           <TriangleAlertIcon />
           <AlertTitle>A free plan is getting full</AlertTitle>
           <AlertDescription>
@@ -137,103 +129,118 @@ function HomeCards() {
           </AlertDescription>
         </Alert>
       )}
-      {notices.length > 0 && <Notices notices={notices} />}
-      {/* What others wait for comes first. */}
-      {me.employee && toDecide.length === 0 && (
-        <YourLeave code={me.employee.code} />
-      )}
-      {decides && <WaitingRequests requests={toDecide} />}
-      {me.employee && toDecide.length > 0 && (
-        <YourLeave code={me.employee.code} />
-      )}
-      {officeWork.length > 0 && (
+      <CardColumns>
+        {notices.length > 0 && <Notices notices={notices} />}
+        {/* What others wait for comes first. */}
+        {me.employee && toDecide.length === 0 && (
+          <YourLeave code={me.employee.code} />
+        )}
+        {decides && <WaitingRequests requests={toDecide} />}
+        {me.employee && toDecide.length > 0 && (
+          <YourLeave code={me.employee.code} />
+        )}
+        {officeWork.length > 0 && (
+          <ListCard
+            title="Office requests"
+            empty=""
+            action={<ViewAll to="/office-requests" count={officeWork.length} />}
+          >
+            {officeWork.slice(0, shownOnHome).map((request) => (
+              <OfficeRequestItem key={request.id} request={request} />
+            ))}
+          </ListCard>
+        )}
+        {tasks.data.length > 0 && <TasksToSee tasks={tasks.data} />}
+        <ExpectedPeople />
+        {waiting.length > 0 && (
+          <ListCard
+            title="Your requests"
+            empty=""
+            action={<ViewAll to="/requests" />}
+          >
+            {waiting.slice(0, shownOnHome).map((request) => (
+              <OwnRequestItem key={request.id} request={request} />
+            ))}
+          </ListCard>
+        )}
+        {me.employee && myMissing.length > 0 && (
+          <Card role="group" aria-label="Missing from your record">
+            <CardHeader className="border-b">
+              <CardTitle>Missing from your record</CardTitle>
+              <CardAction>
+                <Link
+                  to={`/employees/${me.employee.code}`}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" })
+                  )}
+                >
+                  Open your record
+                </Link>
+              </CardAction>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground">
+              <MissingDetails missing={myMissing} />
+            </CardContent>
+          </Card>
+        )}
         <ListCard
-          title="Office requests"
-          empty=""
+          title="Away today"
+          empty="Nobody is on leave today"
           action={
             <Link
-              to="/office-requests"
+              to={
+                me.isManager || me.roles.includes("hr")
+                  ? "/leave/team/calendar"
+                  : "/away"
+              }
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
-              See all
+              {awayToday.length > shownOnHome
+                ? `View all ${awayToday.length}`
+                : "Calendar"}
             </Link>
           }
         >
-          {officeWork.map((request) => (
-            <OfficeRequestItem key={request.id} request={request} />
+          {awayToday.slice(0, shownOnHome).map((away) => (
+            <AwayItem key={away.requestId} away={away} />
           ))}
         </ListCard>
-      )}
-      {tasks.data.length > 0 && <TasksToSee tasks={tasks.data} />}
-      <ExpectedPeople />
-      {waiting.length > 0 && (
-        <ListCard title="Your requests" empty="">
-          {waiting.map((request) => (
-            <OwnRequestItem key={request.id} request={request} />
-          ))}
-        </ListCard>
-      )}
-      {me.employee && myMissing.length > 0 && (
-        <Card role="group" aria-label="Missing from your record">
-          <CardHeader className="border-b">
-            <CardTitle>Missing from your record</CardTitle>
-            <CardAction>
-              <Link
-                to={`/employees/${me.employee.code}`}
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" })
-                )}
-              >
-                Open your record
-              </Link>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            {names(myMissing)}
-          </CardContent>
-        </Card>
-      )}
-      <ListCard
-        title="Away today"
-        empty="Nobody is on leave today"
-        action={
-          <Link
-            to={
-              me.isManager || me.roles.includes("hr")
-                ? "/leave/team/calendar"
-                : "/away"
-            }
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        {endingWarranties.length > 0 && (
+          <HomeListCard list="warranties" rows={endingWarranties}>
+            {(warranty) => (
+              <WarrantyItem key={warranty.id} warranty={warranty} />
+            )}
+          </HomeListCard>
+        )}
+        {(incomplete || upcoming.length > 0) && (
+          <HomeListCard
+            list="dates"
+            empty="Nothing in the next 30 days"
+            rows={upcoming}
           >
-            Calendar
-          </Link>
-        }
-      >
-        {awayToday.map((away) => (
-          <AwayItem key={away.requestId} away={away} />
-        ))}
-      </ListCard>
-      {endingWarranties.length > 0 && (
-        <ListCard title="Warranties that end soon" empty="">
-          {endingWarranties.map((warranty) => (
-            <WarrantyItem key={warranty.id} warranty={warranty} />
-          ))}
-        </ListCard>
-      )}
-      {(incomplete || upcoming.length > 0) && (
-        <ListCard title="Upcoming dates" empty="Nothing in the next 30 days">
-          {upcoming.map((entry) => (
-            <UpcomingItem
-              key={`${entry.kind} ${entry.date} ${entry.employee.code}`}
-              entry={entry}
-            />
-          ))}
-        </ListCard>
-      )}
-      {/* Without any, it is only the way to older ones or to write one. */}
-      {notices.length === 0 && <Notices notices={notices} />}
-      {incomplete && <IncompleteRecords people={incomplete} />}
-    </div>
+            {(entry) => (
+              <UpcomingItem
+                key={`${entry.kind} ${entry.date} ${entry.employee.code}`}
+                entry={entry}
+              />
+            )}
+          </HomeListCard>
+        )}
+        {/* Without any, it is only the way to older ones or to write one. */}
+        {notices.length === 0 && <Notices notices={notices} />}
+        {incomplete && (
+          <HomeListCard
+            list="missing"
+            empty="Every record is complete"
+            rows={incomplete}
+          >
+            {(record) => (
+              <IncompleteItem key={record.employee.code} record={record} />
+            )}
+          </HomeListCard>
+        )}
+      </CardColumns>
+    </>
   )
 }
 
@@ -264,7 +271,7 @@ function Notices({ notices }: { notices: Home["notices"] }) {
         </div>
       }
     >
-      {notices.map((notice) => (
+      {notices.slice(0, shownOnHome).map((notice) => (
         <NoticeItem key={notice.id} notice={notice} />
       ))}
     </ListCard>
@@ -313,78 +320,9 @@ function YourLeave({ code }: { code: string }) {
 /** What is due, what has news, and what waits for a check. */
 function TasksToSee({ tasks }: { tasks: TaskSummary[] }) {
   return (
-    <ListCard
-      title="Your tasks"
-      empty=""
-      action={
-        <Link
-          to="/tasks"
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-        >
-          See all
-        </Link>
-      }
-    >
-      {tasks.slice(0, firstShown).map((task) => (
+    <ListCard title="Your tasks" empty="" action={<ViewAll to="/tasks" />}>
+      {tasks.slice(0, shownOnHome).map((task) => (
         <WaitingTaskItem key={task.id} task={task} />
-      ))}
-    </ListCard>
-  )
-}
-
-function UpcomingItem({ entry }: { entry: UpcomingDate }) {
-  const { kind, date, employee } = entry
-  const isPast = date < officeToday()
-
-  return (
-    <PersonItem
-      name={employee.fullName}
-      code={employee.code}
-      to={`/employees/${employee.code}`}
-      description={`${upcomingLabels[kind]}, ${formatDate(date)}`}
-      badge={
-        kind === "status_change" ? (
-          <StatusBadge status={entry.status} />
-        ) : (
-          isPast && <StatusBadge status="passed" />
-        )
-      }
-    />
-  )
-}
-
-function IncompleteRecords({
-  people,
-}: {
-  people: NonNullable<Home["incomplete"]>
-}) {
-  const [showsAll, setShowsAll] = useState(false)
-  const shown = showsAll ? people : people.slice(0, firstShown)
-
-  return (
-    <ListCard
-      title="Records with missing details"
-      empty="Every record is complete"
-      action={
-        people.length > firstShown && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowsAll(!showsAll)}
-          >
-            {showsAll ? "Show fewer" : `Show all ${people.length}`}
-          </Button>
-        )
-      }
-    >
-      {shown.map(({ employee, missing }) => (
-        <PersonItem
-          key={employee.code}
-          name={employee.fullName}
-          code={employee.code}
-          to={`/employees/${employee.code}`}
-          description={names(missing)}
-        />
       ))}
     </ListCard>
   )
