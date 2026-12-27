@@ -122,7 +122,7 @@ jobs:
       - name: Publish, with the server's secrets
         run: |
           umask 077
-          jq -n '{DATABASE_URL: env.DATABASE_URL, NEON_AUTH_URL: env.NEON_AUTH_URL, ID_ENCRYPTION_KEY: env.ID_ENCRYPTION_KEY, RESEND_API_KEY: env.RESEND_API_KEY}' > "$RUNNER_TEMP/secrets.json"
+          jq -n '{DATABASE_URL: env.DATABASE_URL, NEON_AUTH_URL: env.NEON_AUTH_URL, ID_ENCRYPTION_KEY: env.ID_ENCRYPTION_KEY, RESEND_API_KEY: env.RESEND_API_KEY, FILES_ADDRESS: env.FILES_ADDRESS, FILES_KEY_ID: env.FILES_KEY_ID, FILES_KEY: env.FILES_KEY}' > "$RUNNER_TEMP/secrets.json"
           if jq -e 'any(.[]; . == "")' "$RUNNER_TEMP/secrets.json" > /dev/null; then
             echo "::error::Some secrets of the production environment are missing. See docs/releases.md."
             exit 1
@@ -134,6 +134,16 @@ jobs:
           NEON_AUTH_URL: ${{ secrets.NEON_AUTH_URL }}
           ID_ENCRYPTION_KEY: ${{ secrets.ID_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          FILES_ADDRESS: ${{ secrets.FILES_ADDRESS }}
+          FILES_KEY_ID: ${{ secrets.FILES_KEY_ID }}
+          FILES_KEY: ${{ secrets.FILES_KEY }}
+      - name: Prepare and check the storage for files
+        run: npx tsx db/prepare-files.ts
+        env:
+          FILES_ADDRESS: ${{ secrets.FILES_ADDRESS }}
+          FILES_KEY_ID: ${{ secrets.FILES_KEY_ID }}
+          FILES_KEY: ${{ secrets.FILES_KEY }}
+          SITE_ADDRESS: https://admin.naziharitsolution.com
       - name: Publish the screens at the live address
         run: scripts/address.sh publish
       - name: Check that the live site answers

@@ -16,6 +16,7 @@ const tabOfForm: Record<string, RecordTab> = {
   consent: "documents",
   "withdraw-consent": "documents",
   letters: "documents",
+  document: "documents",
   note: "notes",
 }
 

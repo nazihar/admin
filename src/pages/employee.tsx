@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/empty-state"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
 import { BackgroundList } from "@/components/background-lists"
+import { DocumentItems } from "@/components/document-items"
 import { EquipmentItems } from "@/components/equipment-items"
 import { History, type CancelChange } from "@/components/history"
 import { LoadProblem } from "@/components/load-problem"
@@ -401,6 +402,22 @@ function Record({ record }: { record: EmployeeRecord }) {
           </Section>
         )}
 
+        {record.documents && (
+          <Section
+            title="Files"
+            edit={
+              (isHr || record.relation === "self") &&
+              link("document", isHr ? "Add" : "Send to HR")
+            }
+            empty={record.documents.length === 0 && "No files yet"}
+          >
+            <DocumentItems code={identity.code} documents={record.documents} />
+            <p className="mt-3 text-xs text-muted-foreground">
+              Each time someone opens a file, it is recorded.
+            </p>
+          </Section>
+        )}
+
         {record.consents && (
           <Section
             title="Consent"
@@ -487,9 +504,10 @@ function Record({ record }: { record: EmployeeRecord }) {
       })[name]
   )
   const [address, setAddress] = useSearchParams()
-  // A form that is open over the record shows the tab it belongs to.
+  // What is open over the record shows the tab it belongs to.
   const form = useMatch("/employees/:code/edit/:form")?.params.form
-  const wanted = address.get("tab") ?? tabOf(form)
+  const isDocumentOpen = useMatch("/employees/:code/documents/:id") !== null
+  const wanted = address.get("tab") ?? tabOf(isDocumentOpen ? "document" : form)
   const tab = tabs.find((name) => name === wanted) ?? "profile"
   const openTab = (name: RecordTab) =>
     setAddress(name === "profile" ? {} : { tab: name }, { replace: true })

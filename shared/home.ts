@@ -1,3 +1,4 @@
+import type { DocumentKind } from "./documents"
 import type { UserName } from "./users"
 import type { EndingWarranty } from "./equipment"
 import type { PersonLink } from "./employees"
@@ -45,6 +46,8 @@ export type Home = {
   incomplete?: { employee: PersonLink; missing: RecordDetail[] }[]
   /** HR only: people who changed these parts of their own record lately. */
   ownChanges?: { employee: PersonLink; parts: OwnPart[]; changedAt: string }[]
+  /** HR only: people who sent documents that wait. The oldest first. */
+  waitingDocuments?: { employee: PersonLink; id: string; kind: DocumentKind }[]
   /** For whoever looks after equipment: the soonest first. */
   endingWarranties?: EndingWarranty[]
   /** For whoever answers office requests: what they have to do. */

@@ -1,3 +1,4 @@
+import type { DocumentKind } from "../../shared/documents"
 import type { OfficeKind } from "../../shared/office-requests"
 import type { CorrectionKind } from "../../shared/requests"
 import type { CustomFieldKind } from "../../shared/custom-fields"
@@ -15,6 +16,16 @@ export const employmentTypeLabels: Record<EmploymentType, string> = {
   contract: "Contract",
   part_time: "Part-time",
   intern: "Intern",
+}
+
+export const documentKindLabels: Record<DocumentKind, string> = {
+  contract: "Contract",
+  nid: "NID copy",
+  passport: "Passport copy",
+  tin: "TIN certificate",
+  certificate: "Certificate",
+  letter: "Signed letter",
+  other: "Other document",
 }
 
 export const officialIdLabels: Record<OfficialIdField, string> = {

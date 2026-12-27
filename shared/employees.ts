@@ -9,6 +9,7 @@ import {
   type EmploymentStatus,
   type EmploymentType,
 } from "./employment"
+import type { EmployeeDocument } from "./documents"
 import type { HeldEquipment } from "./equipment"
 import type { LetterSummary } from "./letters"
 import type { Lists } from "./lists"
@@ -119,6 +120,8 @@ export type EmployeeRecord = {
   background?: Background
   /** Newest first, like the notes. */
   consents?: Consent[]
+  /** Newest first. Opening one is a separate, logged request. */
+  documents?: EmployeeDocument[]
   hrNotes?: HrNote[]
   /** Only HR gets these, newest first. */
   letters?: LetterSummary[]

@@ -25,6 +25,7 @@ import type {
 } from "../../shared/employees"
 import type { ActivityPage } from "../../shared/activity"
 import type { CustomField } from "../../shared/custom-fields"
+import type { DocumentKind } from "../../shared/documents"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { Home } from "../../shared/home"
 import type {
@@ -95,6 +96,8 @@ import type { Usage } from "../../shared/limits"
 import type { UserEntry } from "../../shared/users"
 import { managesEquipment, seesEquipment, type Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
+
+import { readFile, sendFile, type ReadyFile } from "./files"
 
 /** The server refused, and said why. */
 export class Refused extends Error {
@@ -1006,6 +1009,8 @@ type RecordChange =
   | { type: "note"; note: string }
   | { type: "job"; change: JobChange }
   | { type: "status"; change: StatusChange }
+  | { type: "document"; kind: DocumentKind; file: ReadyFile }
+  | { type: "acceptDocument" | "removeDocument"; id: string }
   | { type: "cancel"; kind: "job" | "status"; effectiveFrom: string }
 
 /** Every way to change a record. Answers with its code, which HR can change. */
@@ -1053,6 +1058,18 @@ export function useChangeRecord(code: string) {
         case "status":
           await request(`${path}/status`, "POST", change.change)
           break
+        case "document":
+          await sendFile(`${path}/documents`, change.file, {
+            kind: change.kind,
+            file: change.file.about,
+          })
+          break
+        case "acceptDocument":
+          await request(`${path}/documents/${change.id}/accept`, "POST")
+          break
+        case "removeDocument":
+          await request(`${path}/documents/${change.id}`, "DELETE")
+          break
         case "cancel":
           await request(
             `${path}/${change.kind}/${change.effectiveFrom}`,
@@ -1079,3 +1096,13 @@ export function fieldProblem(
 ): string | null {
   return error instanceof Refused && error.fields.includes(field) ? words : null
 }
+
+/** Fetching it is written down, so it happens once each time it is opened. */
+export const documentQuery = (code: string, id: string) =>
+  queryOptions({
+    queryKey: ["opened-file", id],
+    queryFn: () =>
+      readFile(`/employees/${encodeURIComponent(code)}/documents`, id),
+    staleTime: "static",
+    gcTime: 0,
+  })

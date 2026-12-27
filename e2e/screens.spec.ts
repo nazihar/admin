@@ -88,6 +88,7 @@ for (const path of [
   "/employees/NZ-0008/edit/background",
   "/employees/NZ-0008/edit/consent",
   "/employees/NZ-0008/edit/note",
+  "/employees/NZ-0008/edit/document",
   "/employees/NZ-0008/leave",
   "/employees/NZ-0008/leave/correct",
   "/employees/NZ-0008/leave/new",
@@ -507,6 +508,77 @@ test("changing one's own contacts and photo at once", async ({
     page.getByText(/Changed their photo, personal contact/).first()
   ).toBeVisible()
   await expectNoSidewaysScroll(page)
+})
+
+test("sending a document, and HR opening and accepting it", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const number = testInfo.project.name === "phone" ? 3 : 6
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  const drawer = page.getByRole("dialog")
+
+  await signInAs(number)
+  await page.goto(`/employees/NZ-000${number}?tab=documents`)
+  await page.getByRole("link", { name: "Send to HR: Files" }).click()
+  const file = drawer.getByLabel("File")
+  await file.setInputFiles({
+    name: "program.exe",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("made up"),
+  })
+  await expect(drawer.getByText("Choose a PDF, photo,")).toBeVisible()
+  await file.setInputFiles({
+    name: "nid.png",
+    mimeType: "image/png",
+    buffer: await page.screenshot(),
+  })
+  await expect(
+    drawer.getByRole("img", { name: "The photo as it will be saved" })
+  ).toBeVisible()
+  await drawer.getByRole("combobox", { name: "What it is" }).click()
+  await page.getByRole("option", { name: "NID copy" }).click()
+  await expectNoSidewaysScroll(page)
+  await drawer.getByRole("button", { name: "Send to HR" }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(page.getByText(/^nid\.jpg, /)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await signInAs(1)
+  await page.goto("/")
+  await page.getByRole("button", { name: /^Notifications/ }).click()
+  await page
+    .locator(`a[href^="/employees/NZ-000${number}/documents/"]`)
+    .first()
+    .click()
+  await expect(drawer.getByRole("img", { name: "nid.jpg" })).toBeVisible()
+  await expect(
+    page.getByRole("tab", { name: "Documents", includeHidden: true })
+  ).toHaveAttribute("aria-selected", "true")
+  await expectNoSidewaysScroll(page)
+  const download = page.waitForEvent("download")
+  await drawer.getByRole("link", { name: "Download" }).click()
+  expect((await download).suggestedFilename()).toBe("nid.jpg")
+  await drawer.getByRole("button", { name: "Accept" }).click()
+  await answer(page, "Accept")
+  await expect(drawer.getByText("Waiting for HR")).toHaveCount(0)
+
+  await signInAs(number)
+  await page.reload()
+  await expect(drawer.getByRole("img", { name: "nid.jpg" })).toBeVisible()
+  await expect(drawer.getByRole("button", { name: "Remove" })).toHaveCount(0)
+
+  // HR removes it, so the test can run again.
+  await signInAs(1)
+  await page.reload()
+  await drawer.getByRole("button", { name: "Remove" }).click()
+  await answer(page, "Remove")
+  await expect(page.getByText("No files yet")).toBeVisible()
 })
 
 test("suggesting education, and HR approving", async ({

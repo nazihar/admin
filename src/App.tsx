@@ -20,6 +20,7 @@ import { ActivityPage } from "@/pages/activity"
 import { CorrectLeavePage } from "@/pages/correct-leave"
 import { CustomFieldPage } from "@/pages/custom-field"
 import { EditBackgroundPage, EditRecordPage } from "@/pages/edit-record"
+import { DocumentPage } from "@/pages/document"
 import { EmployeePage } from "@/pages/employee"
 import { EmployeesPage } from "@/pages/employees"
 import { EquipmentPage } from "@/pages/equipment"
@@ -144,6 +145,7 @@ export function App() {
               }
             >
               <Route path="edit/:form" element={<EditRecordPage />} />
+              <Route path="documents/:id" element={<DocumentPage />} />
             </Route>
             <Route
               path="/employees/:code/edit/background"

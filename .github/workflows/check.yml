@@ -127,7 +127,7 @@ jobs:
         if: steps.connection.outputs.ready
         run: |
           umask 077
-          jq -n '{DATABASE_URL: env.DATABASE_URL, NEON_AUTH_URL: env.NEON_AUTH_URL, ID_ENCRYPTION_KEY: env.ID_ENCRYPTION_KEY, RESEND_API_KEY: env.RESEND_API_KEY} | with_entries(select(.value != ""))' > "$RUNNER_TEMP/secrets.json"
+          jq -n '{DATABASE_URL: env.DATABASE_URL, NEON_AUTH_URL: env.NEON_AUTH_URL, ID_ENCRYPTION_KEY: env.ID_ENCRYPTION_KEY, RESEND_API_KEY: env.RESEND_API_KEY, FILES_ADDRESS: env.FILES_ADDRESS, FILES_KEY_ID: env.FILES_KEY_ID, FILES_KEY: env.FILES_KEY} | with_entries(select(.value != ""))' > "$RUNNER_TEMP/secrets.json"
           npx wrangler deploy --secrets-file "$RUNNER_TEMP/secrets.json"
           rm "$RUNNER_TEMP/secrets.json"
         env:
@@ -137,6 +137,9 @@ jobs:
           NEON_AUTH_URL: ${{ secrets.TEST_NEON_AUTH_URL }}
           ID_ENCRYPTION_KEY: ${{ secrets.TEST_ID_KEY }}
           RESEND_API_KEY: ${{ secrets.TEST_RESEND_API_KEY }}
+          FILES_ADDRESS: ${{ secrets.TEST_FILES_ADDRESS }}
+          FILES_KEY_ID: ${{ secrets.TEST_FILES_KEY_ID }}
+          FILES_KEY: ${{ secrets.TEST_FILES_KEY }}
       - name: Prepare and check the storage for files
         if: steps.connection.outputs.ready
         run: npx tsx db/prepare-files.ts

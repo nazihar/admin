@@ -36,6 +36,7 @@ import { shareUsed, usageLevels } from "../shared/limits"
 import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
+import { waitingDocuments } from "./documents"
 import { findEndingWarranties } from "./equipment"
 import { worksForIt } from "./has-role"
 import { findAway } from "./leave-calendar"
@@ -105,6 +106,8 @@ export async function getHome(
       .map(({ employee, missing }) => ({ employee, missing }))
     home.ownChanges = await ownChanges(db, actor)
   }
+  const documents = await waitingDocuments(db, actor)
+  if (documents.length > 0) home.waitingDocuments = documents
   if (actor.roles.includes("admin")) {
     home.exports = await recentExports(db, actor)
     home.manyReveals = await peopleWithManyReveals(db, actor)
