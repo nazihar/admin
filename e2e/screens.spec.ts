@@ -47,6 +47,14 @@ async function openSettings(page: Page, part: string) {
     .click()
 }
 
+/** Says yes to the question that asks once more, and waits until it's gone. */
+async function answer(page: Page, yes: string) {
+  const question = page.getByRole("dialog", { name: /\?$/ })
+  await expectNoSidewaysScroll(page)
+  await question.getByRole("button", { name: yes, exact: true }).click()
+  await expect(question).toHaveCount(0)
+}
+
 /** The question after every Approve button. */
 async function confirmApproval(page: Page) {
   const question = page.getByRole("dialog", { name: /^Approve/ })
@@ -299,10 +307,14 @@ test("planning a job change and cancelling it", async ({ page }, testInfo) => {
   await page.getByRole("option", { name: "Operations" }).click()
   await page.getByRole("button", { name: "Save job change" }).click()
 
-  await expect(page.getByText("Planned")).toBeVisible()
+  await expect(page.getByText("Planned", { exact: true })).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: /^Cancel the change/ }).click()
-  await expect(page.getByText("Planned")).toHaveCount(0)
+  await answer(page, "Keep it")
+  await expect(page.getByText("Planned", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: /^Cancel the change/ }).click()
+  await answer(page, "Cancel the change")
+  await expect(page.getByText("Planned", { exact: true })).toHaveCount(0)
 })
 
 test("saving, showing and removing an official ID", async ({
@@ -536,6 +548,7 @@ test("managing the department list", async ({ page }, testInfo) => {
 
   await card.getByRole("button", { name: `Change ${name} two` }).click()
   await page.getByRole("menuitem", { name: "Switch off" }).click()
+  await answer(page, "Switch off")
   await expect(
     card.getByRole("listitem").filter({ hasText: `${name} two` })
   ).toContainText("Off")
@@ -624,6 +637,7 @@ test("setting up leave", async ({ page, baseURL }, testInfo) => {
   await page
     .getByRole("button", { name: `Remove Sample feast, 1 March ${year}` })
     .click()
+  await answer(page, "Remove holiday")
   await expect(listRow(page, `1 March ${year}`)).toHaveCount(0)
   await expectNoSidewaysScroll(page)
 })
@@ -917,9 +931,11 @@ test("an admin switches a login off and on, and gives a role", async ({
     .click()
 
   await page.getByRole("button", { name: "Switch off login" }).click()
+  await answer(page, "Switch off login")
   const user = page.getByRole("dialog")
   await expect(user.getByText("Switched off")).toBeVisible()
   await page.getByRole("button", { name: "Switch on login" }).click()
+  await answer(page, "Switch on login")
   await expect(user.getByText("Active", { exact: true })).toBeVisible()
 
   await page.getByRole("checkbox", { name: "Admin" }).click()
@@ -1086,6 +1102,7 @@ test("setting up shifts", async ({ page }, testInfo) => {
   await expect(page.getByText("10:00 am to 4:00 pm.")).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: /Cancel the change/ }).click()
+  await answer(page, "Cancel the change")
   await expect(page.getByText("10:00 am to 4:00 pm.")).toBeHidden()
 
   const code = testInfo.project.name === "phone" ? "NZ-0004" : "NZ-0008"
@@ -1645,6 +1662,12 @@ test("a checklist for someone who leaves", async ({
   await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Mark as done" }).click()
+  await answer(page, "Mark as done")
+  await expect(page.getByText("Done", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Not done yet" }).click()
+  await answer(page, "Not done yet")
+  await page.getByRole("button", { name: "Mark as done" }).click()
+  await answer(page, "Mark as done")
   await expect(page.getByText("Done", { exact: true })).toBeVisible()
 
   await signInAs(1)
@@ -1817,6 +1840,7 @@ test("asking for equipment, and getting it from IT", async ({
   await listRow(page, subject)
     .getByRole("button", { name: /^In progress/ })
     .click()
+  await answer(page, "In progress")
   await expect(
     listRow(page, subject).getByRole("button", { name: /^In progress/ })
   ).toHaveCount(0)

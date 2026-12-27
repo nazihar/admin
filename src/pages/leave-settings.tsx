@@ -1,7 +1,9 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Trash2Icon } from "lucide-react"
 import { Link } from "react-router"
 
+import { AskDialog } from "@/components/ask-dialog"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
@@ -151,18 +153,26 @@ function WorkingWeek({ weekend, startsOn }: LeaveSettings) {
 }
 
 function Holidays({ holidays }: { holidays: Holiday[] }) {
-  const { mutate, error, isPending } = useChangeLeaveSettings()
+  const { mutate, error, isPending, reset } = useChangeLeaveSettings()
+  const [asked, setAsked] = useState<Holiday>()
+  const [isAsking, setIsAsking] = useState(false)
   const thisYear = officeToday().slice(0, 4)
   const shown = holidays.filter(({ date }) => date >= thisYear)
 
   const weekdayOf = (date: string) => weekdays[new Date(date).getUTCDay()]
-  const removeButton = ({ date, name }: Holiday) => (
+  const close = () => {
+    setIsAsking(false)
+    reset()
+  }
+  const removeButton = (holiday: Holiday) => (
     <Button
       variant="ghost"
       size="icon"
-      aria-label={`Remove ${name}, ${formatDate(date)}`}
-      disabled={isPending}
-      onClick={() => mutate({ type: "removeHoliday", date })}
+      aria-label={`Remove ${holiday.name}, ${formatDate(holiday.date)}`}
+      onClick={() => {
+        setAsked(holiday)
+        setIsAsking(true)
+      }}
     >
       <Trash2Icon />
     </Button>
@@ -197,10 +207,25 @@ function Holidays({ holidays }: { holidays: Holiday[] }) {
           />
         )}
       />
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          Not removed. Reload the page, then try again.
-        </p>
+      {asked && (
+        <AskDialog
+          isOpen={isAsking}
+          close={close}
+          title={`Remove ${asked.name}?`}
+          no="Keep it"
+          yes="Remove holiday"
+          problem={error && "Not removed. Reload the page, then try again."}
+          isPending={isPending}
+          onYes={() =>
+            mutate(
+              { type: "removeHoliday", date: asked.date },
+              { onSuccess: close }
+            )
+          }
+        >
+          {formatDate(asked.date)} becomes a normal day for everyone. Leave that
+          includes it is counted again.
+        </AskDialog>
       )}
     </>
   )

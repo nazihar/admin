@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router"
 
+import { AskDialog } from "@/components/ask-dialog"
 import { Modal } from "@/components/modal"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { LoadProblem } from "@/components/load-problem"
@@ -45,6 +46,27 @@ const loginHelp: Record<LoginState, string> = {
   invited: "They can sign in with this email, but haven't yet.",
   disabled: "They can't sign in until you switch the login on again.",
   none: "They can't sign in yet. Their company email will be their login.",
+}
+
+const loginQuestions = {
+  give: {
+    title: "Give a login?",
+    text: "They can sign in to the tool from now on, and get an email about it.",
+    yes: "Give a login",
+    tone: statuses.invited.tone,
+  },
+  on: {
+    title: "Switch on this login?",
+    text: "They can sign in to the tool again.",
+    yes: "Switch on login",
+    tone: statuses.active.tone,
+  },
+  off: {
+    title: "Switch off this login?",
+    text: "They can't use the tool until you switch it on again. Their record stays.",
+    yes: "Switch off login",
+    tone: statuses.disabled.tone,
+  },
 }
 
 export function UserPage() {
@@ -104,15 +126,18 @@ function Footer({
 }
 
 function LoginCard({ user }: { user: UserEntry }) {
-  const { mutate, error, isPending } = useChangeUser(user.id)
-
-  // Each button has the color of the status it leads to.
-  const action = {
-    none: { label: "Give a login", tone: statuses.invited.tone },
-    disabled: { label: "Switch on login", tone: statuses.active.tone },
-    active: { label: "Switch off login", tone: statuses.disabled.tone },
-    invited: { label: "Switch off login", tone: statuses.disabled.tone },
-  }[user.login]
+  const { mutate, error, isPending, reset } = useChangeUser(user.id)
+  const step = (
+    { none: "give", disabled: "on", active: "off", invited: "off" } as const
+  )[user.login]
+  // The question stays the same while it closes, after the login has changed.
+  const [asked, setAsked] = useState<keyof typeof loginQuestions>(step)
+  const [isAsking, setIsAsking] = useState(false)
+  const question = loginQuestions[asked]
+  const close = () => {
+    setIsAsking(false)
+    reset()
+  }
 
   return (
     <Card>
@@ -129,22 +154,37 @@ function LoginCard({ user }: { user: UserEntry }) {
         <span className="text-muted-foreground">{loginHelp[user.login]}</span>
       </CardContent>
       {!user.isMe && (
-        <Footer error={error}>
+        <CardFooter className="justify-end">
           <Button
-            className={buttonTones[action.tone]}
-            disabled={isPending}
-            onClick={() =>
-              mutate(
-                user.login === "none"
-                  ? { type: "giveLogin" }
-                  : { type: "change", disabled: user.login !== "disabled" }
-              )
-            }
+            className={buttonTones[loginQuestions[step].tone]}
+            onClick={() => {
+              setAsked(step)
+              setIsAsking(true)
+            }}
           >
-            {action.label}
+            {loginQuestions[step].yes}
           </Button>
-        </Footer>
+        </CardFooter>
       )}
+      <AskDialog
+        isOpen={isAsking}
+        close={close}
+        title={question.title}
+        yes={question.yes}
+        tone={question.tone}
+        problem={error && "Not saved. Reload the page, then try again."}
+        isPending={isPending}
+        onYes={() =>
+          mutate(
+            asked === "give"
+              ? { type: "giveLogin" }
+              : { type: "change", disabled: asked === "off" },
+            { onSuccess: close }
+          )
+        }
+      >
+        {question.text}
+      </AskDialog>
     </Card>
   )
 }

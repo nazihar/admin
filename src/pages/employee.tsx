@@ -14,7 +14,7 @@ import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
 import { BackgroundList } from "@/components/background-lists"
 import { EquipmentItems } from "@/components/equipment-items"
-import { History } from "@/components/history"
+import { History, type CancelChange } from "@/components/history"
 import { LoadProblem } from "@/components/load-problem"
 import { OfficialId } from "@/components/official-ids"
 import { PersonName } from "@/components/person"
@@ -158,7 +158,7 @@ function Record({ record }: { record: EmployeeRecord }) {
   const contact = record.personalContact
   const status = employmentDates?.current
   const isHr = record.relation === "hr"
-  const { mutate, error } = useChangeRecord(identity.code)
+  const { mutate, error, isPending, reset } = useChangeRecord(identity.code)
   const canOpenEquipment = useSeesEquipment()
 
   const link = (form: string, label = "Edit") => ({
@@ -170,10 +170,15 @@ function Record({ record }: { record: EmployeeRecord }) {
     isHr
       ? link(section)
       : record.relation === "self" && link(section, "Suggest a change")
-  const cancel = (kind: "job" | "status") =>
+  const cancel = (kind: "job" | "status"): CancelChange | undefined =>
     isHr
-      ? (effectiveFrom: string) =>
-          mutate({ type: "cancel", kind, effectiveFrom })
+      ? {
+          run: (effectiveFrom, onSuccess) =>
+            mutate({ type: "cancel", kind, effectiveFrom }, { onSuccess }),
+          error,
+          isPending,
+          reset,
+        }
       : undefined
 
   const contents: Record<RecordTab, ReactNode> = {
@@ -272,12 +277,6 @@ function Record({ record }: { record: EmployeeRecord }) {
     ),
     job: (
       <>
-        {error && (
-          <p role="alert" className="text-sm text-destructive lg:col-span-2">
-            The change wasn't cancelled. Reload the page, then try again.
-          </p>
-        )}
-
         {employmentDates && (
           <Section
             title="Employment dates"
@@ -302,7 +301,7 @@ function Record({ record }: { record: EmployeeRecord }) {
         {job.history && (
           <Section title="Job history" edit={isHr && link("job", "Change")}>
             <History
-              onCancel={cancel("job")}
+              cancel={cancel("job")}
               entries={job.history.map((entry) => ({
                 effectiveFrom: entry.effectiveFrom,
                 content: `${entry.designation}, ${entry.department}`,
@@ -317,7 +316,7 @@ function Record({ record }: { record: EmployeeRecord }) {
             edit={isHr && link("status", "Change")}
           >
             <History
-              onCancel={cancel("status")}
+              cancel={cancel("status")}
               entries={employmentDates.history.map((entry) => ({
                 effectiveFrom: entry.effectiveFrom,
                 content: (

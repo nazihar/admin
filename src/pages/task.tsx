@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { CheckIcon } from "lucide-react"
 import { Link, Outlet } from "react-router"
 
+import { AskDialog } from "@/components/ask-dialog"
 import { Modal, useLeave } from "@/components/modal"
 import { useTaskAddress } from "@/hooks/use-task-address"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
@@ -63,9 +64,19 @@ function problemWith(error: Error | null): string | null {
 
 function TaskCard({ task }: { task: TaskDetails }) {
   const { employee, kind, date, isCancelled, doneAt, checklistId } = task
-  const { mutate, error, isPending } = useChangeTask(task.id)
+  const { mutate, error, isPending, reset } = useChangeTask(task.id)
   const { path } = useTaskAddress()
   const [isRemoving, setIsRemoving] = useState(false)
+  const [asked, setAsked] = useState<"done" | "reopen">("done")
+  const [isAsking, setIsAsking] = useState(false)
+  const ask = (step: "done" | "reopen") => {
+    setAsked(step)
+    setIsAsking(true)
+  }
+  const stopAsking = () => {
+    setIsAsking(false)
+    reset()
+  }
   const canChange = checklistId !== undefined && !doneAt
 
   return (
@@ -131,9 +142,6 @@ function TaskCard({ task }: { task: TaskDetails }) {
       </CardContent>
       {!isCancelled && (
         <CardFooter className="flex-wrap justify-end gap-2">
-          <p role="alert" className="text-sm text-destructive">
-            {!isRemoving && problemWith(error)}
-          </p>
           {canChange && (
             <>
               <Button variant="outline" onClick={() => setIsRemoving(true)}>
@@ -148,18 +156,13 @@ function TaskCard({ task }: { task: TaskDetails }) {
             </>
           )}
           {doneAt ? (
-            <Button
-              variant="outline"
-              disabled={isPending}
-              onClick={() => mutate({ type: "reopen" })}
-            >
+            <Button variant="outline" onClick={() => ask("reopen")}>
               Not done yet
             </Button>
           ) : (
             <Button
               className={buttonTones[statuses.done.tone]}
-              disabled={isPending}
-              onClick={() => mutate({ type: "done" })}
+              onClick={() => ask("done")}
             >
               <CheckIcon />
               Mark as done
@@ -168,6 +171,22 @@ function TaskCard({ task }: { task: TaskDetails }) {
         </CardFooter>
       )}
 
+      <AskDialog
+        isOpen={isAsking}
+        close={stopAsking}
+        title={
+          asked === "done" ? "Mark this task as done?" : "Open this task again?"
+        }
+        yes={asked === "done" ? "Mark as done" : "Not done yet"}
+        tone={(asked === "done" ? statuses.done : statuses.todo).tone}
+        problem={problemWith(error)}
+        isPending={isPending}
+        onYes={() => mutate({ type: asked }, { onSuccess: stopAsking })}
+      >
+        {asked === "done"
+          ? "Your name and today's date are saved with it."
+          : "It goes back to the tasks that still have to be done."}
+      </AskDialog>
       <Dialog open={isRemoving} onOpenChange={setIsRemoving}>
         <DialogContent>
           <RemoveTask
