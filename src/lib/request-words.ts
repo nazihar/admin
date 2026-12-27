@@ -3,10 +3,12 @@ import { formatDate, formatDay, formatDays, formatLeave } from "@/lib/format"
 import {
   backgroundLabels,
   correctionLabels,
+  officeKindLabels,
   suggestSectionLabels,
 } from "@/lib/labels"
 import { recordForms } from "@/lib/record-fields"
 import { formatClock } from "@/lib/shifts"
+import { isOpen } from "../../shared/office-requests"
 import type {
   ProfileChangeSummary,
   RequestDetails,
@@ -23,6 +25,8 @@ export function titleOf(request: RequestSummary): string {
       return correctionLabels[request.correction]
     case "profile_change":
       return suggestSectionLabels[request.section]
+    case "office":
+      return officeKindLabels[request.officeKind]
   }
 }
 
@@ -39,6 +43,8 @@ export function detailsOf(request: RequestSummary): string {
     }
     case "profile_change":
       return `sent ${formatDay(request.sentAt)}`
+    case "office":
+      return request.subject
   }
 }
 
@@ -63,9 +69,20 @@ export function wordsOf(request: RequestSummary): string {
     .join(", ")
 }
 
+/** Where the person who sent it opens it. */
+export const ownPathOf = ({ id, kind }: RequestSummary) =>
+  kind === "office" ? `/requests/office/${id}` : `/requests/${id}`
+
+/** Where whoever approves it opens it. */
+export const approvalPathOf = ({ id, kind }: RequestSummary) =>
+  kind === "office" ? `/approvals/office/${id}` : `/approvals/${id}`
+
 /** What people can do with their own request. The server has the last word. */
 export const ownActions = (request: RequestSummary) => ({
-  canWithdraw: request.status === "pending",
+  canWithdraw:
+    request.kind === "office"
+      ? isOpen(request.status)
+      : request.status === "pending",
   // From the first day on, only HR can call leave off.
   canCancel:
     request.kind === "leave" &&

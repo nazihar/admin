@@ -67,6 +67,12 @@ import { EnterLeavePage, RequestLeavePage } from "@/pages/request-leave"
 import { NoticePage } from "@/pages/notice"
 import { NoticeFormPage } from "@/pages/notice-form"
 import { NoticesPage } from "@/pages/notices"
+import { OfficeRequestPage } from "@/pages/office-request"
+import {
+  GiveForRequestPage,
+  NewOfficeRequestPage,
+} from "@/pages/office-request-forms"
+import { OfficeRequestsPage } from "@/pages/office-requests"
 import { ApprovalPage } from "@/pages/approval"
 import { OwnRequestPage } from "@/pages/own-request"
 import { ApprovalsPage } from "@/pages/approvals"
@@ -207,6 +213,11 @@ export function App() {
                 </Page>
               }
             >
+              <Route path="office/new" element={<NewOfficeRequestPage />} />
+              <Route
+                path="office/:id"
+                element={<OfficeRequestPage parent="/requests" />}
+              />
               <Route path=":id" element={<OwnRequestPage />} />
             </Route>
             <Route
@@ -217,7 +228,26 @@ export function App() {
                 </Page>
               }
             >
+              <Route
+                path="office/:id"
+                element={<OfficeRequestPage parent="/approvals" />}
+              />
               <Route path=":id" element={<ApprovalPage />} />
+            </Route>
+            <Route
+              path="/office-requests"
+              element={
+                <Page>
+                  <OfficeRequestsPage />
+                </Page>
+              }
+            >
+              <Route
+                path=":id"
+                element={<OfficeRequestPage parent="/office-requests" />}
+              >
+                <Route path="give" element={<GiveForRequestPage />} />
+              </Route>
             </Route>
             <Route
               path="/checklists"

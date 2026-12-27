@@ -9,13 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { useAnswerRequest } from "@/lib/api"
+import { useAnswerRequest, type RequestLink } from "@/lib/api"
 import { answerProblem } from "@/lib/request-words"
 import { buttonTones, statuses } from "@/lib/status"
 
 type QuestionProps = {
-  /** The request's ID. */
-  id: string
+  request: RequestLink
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
 }
@@ -50,7 +49,7 @@ export function WithdrawDialog(props: QuestionProps) {
 }
 
 function Question({
-  id,
+  request,
   isOpen,
   onOpenChange,
   type,
@@ -63,7 +62,7 @@ function Question({
   yes: string
   children: ReactNode
 }) {
-  const { mutate, error, isPending, reset } = useAnswerRequest(id)
+  const { mutate, error, isPending, reset } = useAnswerRequest(request)
   const close = () => {
     onOpenChange(false)
     reset()

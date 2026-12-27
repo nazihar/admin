@@ -38,7 +38,7 @@ import { getCustomAnswers } from "./custom-fields"
 import type { Database } from "./database"
 import { hasNoHistory } from "./delete-record"
 import { getHeldEquipment } from "./equipment"
-import { isHrPerson, isInHr } from "./has-role"
+import { isHrPerson, isInHr, worksForIt } from "./has-role"
 import { explainRefusals, parseInput } from "./input"
 import { getLetters } from "./letters"
 import { getLists } from "./lists"
@@ -67,6 +67,7 @@ export async function getMe(
     email: row.email,
     roles: actor.roles,
     isManager: await managesSomeone(db, actor.employeeId, today),
+    handlesOffice: await worksForIt(db, actor, today),
     employee:
       row.code !== null && row.fullName !== null
         ? { code: row.code, fullName: row.fullName }

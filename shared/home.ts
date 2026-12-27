@@ -3,6 +3,7 @@ import type { EndingWarranty } from "./equipment"
 import type { PersonLink } from "./employees"
 import type { LimitName } from "./limits"
 import type { NoticeSummary } from "./notices"
+import type { OfficeSummary } from "./office-requests"
 import type { Away } from "./leave-calendar"
 import type { EmploymentStatus } from "./employment"
 
@@ -46,6 +47,8 @@ export type Home = {
   ownChanges?: { employee: PersonLink; parts: OwnPart[]; changedAt: string }[]
   /** For whoever looks after equipment: the soonest first. */
   endingWarranties?: EndingWarranty[]
+  /** For whoever answers office requests: what they have to do. */
+  officeWork?: OfficeSummary[]
   /** Admins only: exports to Excel by other people lately. */
   exports?: { id: number; person: UserName; exportedAt: string }[]
   /** Admins only: other people who showed many ID numbers within an hour. */

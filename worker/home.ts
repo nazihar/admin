@@ -40,6 +40,7 @@ import { findEndingWarranties } from "./equipment"
 import { worksForIt } from "./has-role"
 import { findAway } from "./leave-calendar"
 import { shownNotices } from "./notices"
+import { findOfficeWork } from "./office-requests"
 import { getUsage, isOverdue } from "./usage"
 import { busiestHour, manyReveals } from "./reveals"
 import { userName } from "./user-name"
@@ -96,6 +97,7 @@ export async function getHome(
   }
   if (await worksForIt(db, actor, today)) {
     home.endingWarranties = await findEndingWarranties(db, today)
+    home.officeWork = await findOfficeWork(db, today)
   }
   if (isHr) {
     home.incomplete = people

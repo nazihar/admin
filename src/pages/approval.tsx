@@ -87,7 +87,7 @@ export function ApprovalPage() {
 
 function RequestCard({ request }: { request: RequestDetails }) {
   const { employee } = request
-  const { mutate, error, isPending, reset } = useAnswerRequest(request.id)
+  const { mutate, error, isPending, reset } = useAnswerRequest(request)
   const [isApproving, setIsApproving] = useState(false)
   const [isRefusing, setIsRefusing] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
@@ -153,7 +153,7 @@ function RequestCard({ request }: { request: RequestDetails }) {
       )}
 
       <CancelLeaveDialog
-        id={request.id}
+        request={request}
         isOpen={isCancelling}
         onOpenChange={setIsCancelling}
       />
@@ -200,7 +200,7 @@ function ShortenForm({
   leave: LeaveDetails
   close: () => void
 }) {
-  const { mutate, error, isPending, reset } = useAnswerRequest(leave.id)
+  const { mutate, error, isPending, reset } = useAnswerRequest(leave)
   const latest = addDays(leave.endsOn, -1)
   const yesterday = addDays(officeToday(), -1)
   const [, likely] = [leave.startsOn, yesterday].sort()

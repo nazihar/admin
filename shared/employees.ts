@@ -44,6 +44,8 @@ export type Me = {
   roles: readonly Role[]
   /** Whether anyone reports to them now. */
   isManager: boolean
+  /** IT, or HR while nobody is in IT. */
+  handlesOffice: boolean
 }
 
 export type EmployeeSummary = {

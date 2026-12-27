@@ -78,6 +78,11 @@ import type {
   NoticeSummary,
   NoticeValues,
 } from "../../shared/notices"
+import type {
+  NewOfficeRequest,
+  OfficeDetails,
+  OfficeSummary,
+} from "../../shared/office-requests"
 import type { Photos } from "../../shared/photos"
 import type {
   RequestDetails,
@@ -350,14 +355,20 @@ type RequestAnswer =
   | { type: "decide"; approve: true; evenIfRecordChanged: boolean }
   | { type: "decide"; approve: false; reason: string }
 
-export function useAnswerRequest(id: string) {
+/** The kind says which of the two sorts of requests it is, if it is known. */
+export type RequestLink = { id: string; kind?: RequestSummary["kind"] }
+
+const requestPath = ({ id, kind }: RequestLink) =>
+  `/${kind === "office" ? "office-requests" : "requests"}/${encodeURIComponent(id)}`
+
+export function useAnswerRequest(which: RequestLink) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ type, ...details }: RequestAnswer) => {
       const action = type === "decide" ? "decision" : type
       const isEmpty = type === "withdraw" || type === "cancel"
       await request(
-        `/requests/${encodeURIComponent(id)}/${action}`,
+        `${requestPath(which)}/${action}`,
         "POST",
         isEmpty ? undefined : details
       )
@@ -375,17 +386,56 @@ export function useApproveRequests() {
       const failed: { request: RequestSummary; error: Error }[] = []
       for (const each of requests) {
         try {
-          await request(
-            `/requests/${encodeURIComponent(each.id)}/decision`,
-            "POST",
-            { approve: true }
-          )
+          await request(`${requestPath(each)}/decision`, "POST", {
+            approve: true,
+          })
         } catch (error) {
           failed.push({ request: each, error: error as Error })
         }
       }
       return failed
     },
+    onSettled: () => queryClient.invalidateQueries(),
+  })
+}
+
+export const officeRequestsQuery = queryOptions({
+  queryKey: ["office-requests"],
+  queryFn: () => request<OfficeSummary[]>("/office-requests"),
+})
+
+export const officeRequestQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["office-requests", id],
+    queryFn: () =>
+      request<OfficeDetails>(`/office-requests/${encodeURIComponent(id)}`),
+  })
+
+export function useSendOfficeRequest() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (values: NewOfficeRequest) =>
+      request<{ id: string }>("/office-requests", "POST", values),
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
+type OfficeMove =
+  | { type: "start" | "seen" }
+  | { type: "done"; message: string | null }
+  | { type: "messages" | "reopen"; message: string }
+  | { type: "give"; equipmentId: string; date: string }
+
+export function useMoveOfficeRequest(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ type, ...details }: OfficeMove) =>
+      request<void>(
+        `/office-requests/${encodeURIComponent(id)}/${type}`,
+        "POST",
+        type === "start" || type === "seen" ? undefined : details
+      ),
+    // Also after a refusal, which often means someone else answered first.
     onSettled: () => queryClient.invalidateQueries(),
   })
 }

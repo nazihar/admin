@@ -76,6 +76,8 @@ describe("signing in", () => {
       email: "person1@example.com",
       roles: ["hr"],
       isManager: true,
+      // Nobody is in IT.
+      handlesOffice: true,
       employee: { code: "NZ-0001", fullName: "Ayesha Sample" },
     })
   })

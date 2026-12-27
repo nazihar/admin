@@ -43,7 +43,7 @@ function RefuseForm({
   request: RequestSummary
   close: () => void
 }) {
-  const { mutate, error, isPending } = useAnswerRequest(request.id)
+  const { mutate, error, isPending } = useAnswerRequest(request)
   const [reason, setReason] = useState("")
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

@@ -1017,6 +1017,95 @@ export const equipmentRepairs = pgTable(
   ]
 )
 
+// Office requests: what employees ask of IT, such as a laptop or a repair.
+// They are apart from the requests above, which change someone's own record.
+
+export const officeKindEnum = pgEnum("office_kind", [
+  "equipment",
+  "repair",
+  "it_help",
+  "stationery",
+  "other",
+])
+
+export const officeStatusEnum = pgEnum("office_status", [
+  /** Waits for the manager. Only for new equipment. */
+  "pending",
+  /** Waits for IT. */
+  "new",
+  "in_progress",
+  "done",
+  "refused",
+  "withdrawn",
+])
+
+export const officeRequests = pgTable(
+  "office_requests",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    employeeId: employeeId(),
+    kind: officeKindEnum().notNull(),
+    subject: text().notNull(),
+    details: text(),
+    status: officeStatusEnum().notNull(),
+    /** What the person has and wants repaired. */
+    equipmentId: uuid("equipment_id").references(() => equipment.id),
+    /** What the person got because of it. */
+    givenEquipmentId: uuid("given_equipment_id").references(() => equipment.id),
+    /** When the person last opened it, so the bell knows what is new. */
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("office_requests_employee_idx").on(table.employeeId),
+    index("office_requests_open_idx")
+      .on(table.createdAt)
+      .where(sql`${table.status} in ('pending', 'new', 'in_progress')`),
+    check(
+      "office_requests_pending",
+      sql`${table.status} <> 'pending' or ${table.kind} = 'equipment'`
+    ),
+    check(
+      "office_requests_equipment",
+      sql`${table.equipmentId} is null or ${table.kind} = 'repair'`
+    ),
+  ]
+)
+
+export const officeEventEnum = pgEnum("office_event", [
+  "message",
+  "approved",
+  "started",
+  "done",
+  "refused",
+  "reopened",
+  "withdrawn",
+])
+
+/** What happened after it was sent, and what people wrote to each other. */
+export const officeEvents = pgTable(
+  "office_events",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => officeRequests.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    kind: officeEventEnum().notNull(),
+    message: text(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("office_events_request_idx").on(table.requestId, table.id),
+    check(
+      "office_events_message",
+      sql`${table.kind} not in ('message', 'refused', 'reopened') or length(trim(coalesce(${table.message}, ''))) > 0`
+    ),
+  ]
+)
+
 // Letters. HR writes one from a template, and the letter keeps its own text.
 
 export const letterTemplates = pgTable(

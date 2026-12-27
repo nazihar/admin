@@ -340,34 +340,44 @@ async function loseEquipment(
   })
 }
 
-export async function giveEquipment(
-  { db, actor, today }: Context,
+export const giveEquipment = (
+  context: Context,
   id: string,
   input: unknown
+): Promise<void> => {
+  const values = parseInput(giving, input)
+  return context.db.transaction((tx) =>
+    giveTo({ ...context, db: tx }, id, values)
+  )
+}
+
+/** Inside the caller's transaction. */
+export async function giveTo(
+  { db: tx, actor, today }: Context,
+  id: string,
+  { person: code, date }: z.output<typeof giving>
 ): Promise<void> {
-  const { person: code, date } = parseInput(giving, input)
-  await db.transaction(async (tx) => {
-    const { item, latest, holding, isInRepair } = await openEquipment(
-      tx,
-      actor,
-      id
-    )
-    if (holding || isInRepair || item.shared || item.state !== "in_use")
-      throw new Refusal("already_decided")
-    if (date > today || (latest?.returnedOn && date < latest.returnedOn)) {
-      throw new Refusal("invalid", ["date"])
-    }
-    const employeeId = await findPerson(tx, code, today)
-    // As on the rest of the record, nobody changes their own.
-    if (employeeId === actor.employeeId) throw new Refusal("not_allowed")
-    await tx
-      .insert(equipmentHolders)
-      .values({ equipmentId: id, employeeId, givenOn: date })
-    await log(tx, actor, employeeId, "equipment.given", {
-      id,
-      field: item.name,
-      date,
-    })
+  const { item, latest, holding, isInRepair } = await openEquipment(
+    tx,
+    actor,
+    id
+  )
+  if (holding || isInRepair || item.shared || item.state !== "in_use") {
+    throw new Refusal("already_decided")
+  }
+  if (date > today || (latest?.returnedOn && date < latest.returnedOn)) {
+    throw new Refusal("invalid", ["date"])
+  }
+  const employeeId = await findPerson(tx, code, today)
+  // As on the rest of the record, nobody changes their own.
+  if (employeeId === actor.employeeId) throw new Refusal("not_allowed")
+  await tx
+    .insert(equipmentHolders)
+    .values({ equipmentId: id, employeeId, givenOn: date })
+  await log(tx, actor, employeeId, "equipment.given", {
+    id,
+    field: item.name,
+    date,
   })
 }
 

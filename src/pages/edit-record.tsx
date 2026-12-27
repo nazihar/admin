@@ -256,7 +256,7 @@ function SuggestFields({
     section,
     waitingId
   )
-  const withdraw = useAnswerRequest(waitingId ?? "")
+  const withdraw = useAnswerRequest({ id: waitingId ?? "" })
   const backTo = recordPath(record.identity.code)
   // With the record's own values again, there is nothing left to ask for.
   async function sendNothing() {

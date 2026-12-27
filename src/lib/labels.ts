@@ -1,3 +1,4 @@
+import type { OfficeKind } from "../../shared/office-requests"
 import type { CorrectionKind } from "../../shared/requests"
 import type { CustomFieldKind } from "../../shared/custom-fields"
 import type { LeaveEntryKind } from "../../shared/leave"
@@ -82,4 +83,12 @@ export const leaveEntryLabels: Record<LeaveEntryKind, string> = {
 export const halfDayLabels: Record<HalfDay, string> = {
   morning: "Morning only",
   afternoon: "Afternoon only",
+}
+
+export const officeKindLabels: Record<OfficeKind, string> = {
+  equipment: "New equipment",
+  repair: "Repair",
+  it_help: "IT help",
+  stationery: "Stationery",
+  other: "Something else",
 }

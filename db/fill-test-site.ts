@@ -1,4 +1,15 @@
-import { and, eq, gte, inArray, isNull, lte, max, ne, sql } from "drizzle-orm"
+import {
+  and,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  like,
+  lte,
+  max,
+  ne,
+  sql,
+} from "drizzle-orm"
 
 import { appName } from "../shared/brand"
 import { formatDate } from "../shared/format-date"
@@ -35,6 +46,7 @@ import {
   employmentTerms,
   equipment,
   equipmentHolders,
+  equipmentRepairs,
   equipmentTypes,
   holidays,
   hrNotes,
@@ -45,6 +57,8 @@ import {
   letterTemplates,
   notices,
   locations,
+  officeEvents,
+  officeRequests,
   officeSettings,
   officialIds,
   personalContacts,
@@ -67,6 +81,8 @@ import {
   sampleLeave,
   sampleNotes,
   sampleNotices,
+  sampleOfficeRequests,
+  sampleSharedEquipment,
   type MorePerson,
   type Outcome,
 } from "./test-site-people"
@@ -166,6 +182,143 @@ export async function addNotices(
     }
   })
   return true
+}
+
+/** Prices, repairs and requests, once. They came after the first equipment. */
+export async function addOfficeWork(
+  db: Database,
+  today: string
+): Promise<boolean> {
+  const [first] = sampleSharedEquipment
+  if ((await db.$count(equipment, eq(equipment.tag, first.tag))) > 0) {
+    return false
+  }
+  const hr = await findHr(db)
+  if (!hr) return false
+
+  await db.transaction(async (tx) => {
+    // The owner can't change their own roles, and wants to try these pages.
+    await tx
+      .insert(userRoles)
+      .values({ userId: hr.userId, role: "it" })
+      .onConflictDoNothing()
+    await addPurchases(tx, today)
+    await addSharedEquipment(tx, today)
+    await addOfficeRequests(tx, hr.userId, today)
+  })
+  return true
+}
+
+const prices: Record<string, number> = {
+  Laptop: 85000,
+  "Desktop computer": 60000,
+  Monitor: 18000,
+  Phone: 22000,
+}
+
+/** Only for the made-up equipment, and only where nobody filled it in. */
+async function addPurchases(db: Database, today: string) {
+  const items = await db
+    .select({ id: equipment.id, type: equipmentTypes.name })
+    .from(equipment)
+    .innerJoin(equipmentTypes, eq(equipmentTypes.id, equipment.typeId))
+    .where(and(like(equipment.tag, "SAMPLE-%"), isNull(equipment.purchasedOn)))
+    .orderBy(equipment.tag)
+  for (const [index, { id, type }] of items.entries()) {
+    if (!prices[type]) continue
+    const purchasedOn = addDays(today, -200 - index * 40)
+    await db
+      .update(equipment)
+      .set({
+        purchasedOn,
+        price: prices[type] + index * 500,
+        supplier: "Example Computers",
+        warrantyEndsOn: addDays(purchasedOn, 730),
+      })
+      .where(eq(equipment.id, id))
+  }
+}
+
+async function addSharedEquipment(db: Database, today: string) {
+  await db
+    .insert(equipmentTypes)
+    .values(sampleSharedEquipment.map(({ type }) => ({ name: type })))
+    .onConflictDoNothing()
+  const types = await db.select().from(equipmentTypes)
+  for (const { type, repair, ...item } of sampleSharedEquipment) {
+    const typeId = types.find(
+      ({ name }) => name.toLowerCase() === type.toLowerCase()
+    )!.id
+    const [{ id }] = await db
+      .insert(equipment)
+      .values({
+        typeId,
+        name: item.name,
+        tag: item.tag,
+        location: item.location,
+        price: item.price,
+        shared: true,
+        supplier: "Example Office Shop",
+        purchasedOn: addDays(today, item.bought),
+        warrantyEndsOn: addDays(today, item.warrantyEnds),
+      })
+      .returning({ id: equipment.id })
+    await db.insert(equipmentRepairs).values({
+      equipmentId: id,
+      problem: repair.problem,
+      repairer: "Example Repairs",
+      startedOn: addDays(today, repair.started),
+      endedOn: repair.ended === undefined ? null : addDays(today, repair.ended),
+      work: repair.work,
+      cost: repair.cost,
+    })
+  }
+}
+
+async function addOfficeRequests(db: Database, ownerId: string, today: string) {
+  const { of, all } = await findTeam(db)
+  const time = (daysAgo: number, minutes: number) =>
+    new Date(at(addDays(today, -daysAgo), "00:01").getTime() + minutes * 60_000)
+  for (const {
+    who,
+    tag,
+    sent,
+    steps = [],
+    ...request
+  } of sampleOfficeRequests) {
+    const person = of(who)
+    if (!person?.userId) continue
+    const manager = all.find(({ id }) => id === person.managerId)
+    // Their own request is answered by someone else.
+    const itId = person.userId === ownerId ? of(6)?.userId : ownerId
+    const doers = { it: itId, asker: person.userId, manager: manager?.userId }
+    if (steps.some(({ by }) => !doers[by])) continue
+    const [item] = tag
+      ? await db
+          .select({ id: equipment.id })
+          .from(equipment)
+          .where(eq(equipment.tag, tag))
+      : []
+    const [{ id }] = await db
+      .insert(officeRequests)
+      .values({
+        ...request,
+        employeeId: person.id,
+        equipmentId: item?.id,
+        createdAt: time(sent, 0),
+        seenAt: time(sent, 0),
+      })
+      .returning({ id: officeRequests.id })
+    for (const [index, { by, kind, message, daysAgo }] of steps.entries()) {
+      await db.insert(officeEvents).values({
+        requestId: id,
+        userId: doers[by]!,
+        kind,
+        message,
+        at: time(daysAgo, index + 1),
+      })
+    }
+  }
 }
 
 const joiningDateOf = ({ joined }: MorePerson, today: string) =>

@@ -68,6 +68,9 @@ const actionWords: Record<ActivityAction, string> = {
   "request.manager_approved": "Approved a request as the manager",
   "request.approved": "Approved a request",
   "request.refused": "Refused a request",
+  "office_request.started": "Started on a request",
+  "office_request.done": "Finished a request",
+  "office_request.reopened": "Opened a finished request again",
   "user.invited": "Gave a login",
   "user.password_set": "Set their password",
   "user.sign_in_blocked": "Login paused after too many wrong tries",
@@ -118,6 +121,7 @@ const names: Record<string, string> = {
   designations: "Designations",
   locations: "Locations",
   equipmentTypes: "Equipment types",
+  office: "Office request",
 }
 
 /** Such as "Changed the record: Full name, Work phone". */

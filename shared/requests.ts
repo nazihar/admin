@@ -2,6 +2,7 @@ import type { UserName } from "./users"
 import type { AttendanceDay } from "./attendance"
 import type { PersonLink } from "./employees"
 import type { HalfDay } from "./leave-days"
+import type { OfficeSummary } from "./office-requests"
 import type { SuggestedValue, SuggestSection } from "./suggestions"
 
 export type RequestStatus =
@@ -62,7 +63,7 @@ export type CorrectionSummary = TeamRequest & {
   endedAt: string | null
 }
 export type RequestSummary =
-  ProfileChangeSummary | LeaveSummary | CorrectionSummary
+  ProfileChangeSummary | LeaveSummary | CorrectionSummary | OfficeSummary
 
 export type RequestLists = {
   /** Whether anyone's requests can come to this person. */
