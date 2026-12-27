@@ -1,24 +1,18 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { EllipsisIcon } from "lucide-react"
+import { EllipsisIcon, PlusIcon, SearchIcon } from "lucide-react"
+import { useSearchParams } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
-import { EmptyState } from "@/components/empty-state"
-import { ListSkeleton, Loading } from "@/components/skeletons"
-import { CardColumns } from "@/components/card-columns"
+import { DataTable } from "@/components/data-table"
+import { ResetFilters } from "@/components/empty-state"
+import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -35,6 +29,19 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
   fieldProblem,
   listsQuery,
   Refused,
@@ -42,7 +49,12 @@ import {
   useIsHr,
 } from "@/lib/api"
 import { statuses } from "@/lib/status"
-import { listNames, type ListEntry, type ListName } from "../../shared/lists"
+import {
+  listNames,
+  type ListEntry,
+  type ListName,
+  type Lists,
+} from "../../shared/lists"
 
 const words: Record<ListName, { title: string; one: string; example: string }> =
   {
@@ -83,106 +95,45 @@ export function CompanyListsPage() {
   const { data: lists, error, refetch } = useQuery(listsQuery)
   const isHr = useIsHr()
   // IT changes only what is about equipment.
-  const shown = isHr ? listNames : (["equipmentTypes"] as const)
+  const shown: readonly ListName[] = isHr ? listNames : ["equipmentTypes"]
+  const [address, setAddress] = useSearchParams()
+  const list = shown.find((name) => name === address.get("list")) ?? shown[0]
+  const open = (name: ListName) =>
+    setAddress(name === shown[0] ? {} : { list: name }, { replace: true })
+  const [naming, setNaming] = useState<ListEntry | "new" | null>(null)
 
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader
         page="Company lists"
         about="Switching one off hides it from new choices. Records that use it keep it."
+        actions={
+          !error && (
+            <Button onClick={() => setNaming("new")}>
+              <PlusIcon />
+              Add {words[list].one}
+            </Button>
+          )
+        }
       />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
-      ) : lists ? (
-        <CardColumns>
-          {shown.map((list) => (
-            <EntriesCard key={list} list={list} entries={lists[list]} />
-          ))}
-        </CardColumns>
       ) : (
-        <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
-          {shown.map((list) => (
-            <ListSkeleton key={list} title={words[list].title} />
-          ))}
-        </Loading>
+        <Tabs value={list} onValueChange={open} className="gap-4">
+          {shown.length > 1 && (
+            <ListChoice lists={lists} shown={shown} list={list} open={open} />
+          )}
+          <TabsContent value={list} className="flex flex-col gap-4">
+            {/* Each list starts with an empty search. */}
+            <Entries
+              key={list}
+              list={list}
+              entries={lists?.[list]}
+              setNaming={setNaming}
+            />
+          </TabsContent>
+        </Tabs>
       )}
-    </div>
-  )
-}
-
-function EntriesCard({
-  list,
-  entries,
-}: {
-  list: ListName
-  entries: ListEntry[]
-}) {
-  const { title, one } = words[list]
-  const toggle = useChangeList(list)
-  const [asked, setAsked] = useState<ListEntry>()
-  const [isAsking, setIsAsking] = useState(false)
-  const stopAsking = () => {
-    setIsAsking(false)
-    toggle.reset()
-  }
-  const [naming, setNaming] = useState<ListEntry | "new" | null>(null)
-  const addButton = (
-    <Button
-      variant="outline"
-      size="sm"
-      aria-label={`Add ${one}`}
-      onClick={() => setNaming("new")}
-    >
-      Add
-    </Button>
-  )
-
-  return (
-    <Card role="group" aria-label={title}>
-      <CardHeader className="border-b">
-        <CardTitle>{title}</CardTitle>
-        {entries.length > 0 && <CardAction>{addButton}</CardAction>}
-      </CardHeader>
-      <CardContent>
-        {entries.length === 0 ? (
-          <EmptyState title="Nothing here yet" action={addButton} />
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {entries.map((entry) => (
-              <li key={entry.id} className="flex items-center gap-2 text-sm">
-                <span className="min-w-0 flex-1 break-words">{entry.name}</span>
-                <StatusBadge status={entry.active ? "on" : "off"} />
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Change ${entry.name}`}
-                      />
-                    }
-                  >
-                    <EllipsisIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setNaming(entry)}>
-                      Rename
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setAsked(entry)
-                        setIsAsking(true)
-                      }}
-                    >
-                      {entry.active ? "Switch off" : "Switch on"}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
       <Dialog
         open={naming !== null}
         onOpenChange={(open) => !open && setNaming(null)}
@@ -197,6 +148,172 @@ function EntriesCard({
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+/** Tabs, or a select where the names don't fit next to each other. */
+function ListChoice({
+  lists,
+  shown,
+  list,
+  open,
+}: {
+  lists: Lists | undefined
+  shown: readonly ListName[]
+  list: ListName
+  open: (list: ListName) => void
+}) {
+  return (
+    <>
+      <Select
+        items={shown.map((name) => ({ value: name, label: words[name].title }))}
+        value={list}
+        onValueChange={(name) => name && open(name)}
+      >
+        <SelectTrigger aria-label="List" className="w-full @2xl:hidden">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {shown.map((name) => (
+            <SelectItem key={name} value={name}>
+              {words[name].title}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <TabsList aria-label="List" className="hidden @2xl:inline-flex">
+        {shown.map((name) => (
+          <TabsTrigger key={name} value={name}>
+            {words[name].title}
+            {lists && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {lists[name].length}
+              </span>
+            )}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </>
+  )
+}
+
+function Entries({
+  list,
+  entries,
+  setNaming,
+}: {
+  list: ListName
+  /** Left out while they load. */
+  entries: ListEntry[] | undefined
+  setNaming: (entry: ListEntry | "new") => void
+}) {
+  const { title, one } = words[list]
+  const [search, setSearch] = useState("")
+  const toggle = useChangeList(list)
+  const [asked, setAsked] = useState<ListEntry>()
+  const [isAsking, setIsAsking] = useState(false)
+  const stopAsking = () => {
+    setIsAsking(false)
+    toggle.reset()
+  }
+  const wanted = search.trim().toLowerCase()
+
+  const statusOf = ({ active }: ListEntry) => (
+    <StatusBadge status={active ? "on" : "off"} />
+  )
+  const menuOf = (entry: ListEntry) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Change ${entry.name}`}
+          />
+        }
+      >
+        <EllipsisIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setNaming(entry)}>
+          Rename
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            setAsked(entry)
+            setIsAsking(true)
+          }}
+        >
+          {entry.active ? "Switch off" : "Switch on"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
+  return (
+    <>
+      <InputGroup className="sm:max-w-xs">
+        <InputGroupAddon>
+          <SearchIcon />
+        </InputGroupAddon>
+        <InputGroupInput
+          type="search"
+          aria-label={`Search ${title.toLowerCase()}`}
+          placeholder={`Name of the ${one}`}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </InputGroup>
+      <DataTable
+        label={title}
+        columns={[
+          {
+            title: "Name",
+            isLong: true,
+            cell: ({ name }) => (
+              <span className="font-medium break-words">{name}</span>
+            ),
+          },
+          { title: "Status", cell: statusOf },
+          { title: "Actions", cell: menuOf },
+        ]}
+        rows={entries?.filter(({ name }) =>
+          name.toLowerCase().includes(wanted)
+        )}
+        keyOf={({ id }) => id}
+        linkTo={() => null}
+        card={(entry) => (
+          <RowCard
+            title={entry.name}
+            badge={
+              <>
+                {statusOf(entry)}
+                {menuOf(entry)}
+              </>
+            }
+          />
+        )}
+        empty={
+          entries?.length === 0
+            ? {
+                title: "Nothing here yet",
+                action: (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setNaming("new")}
+                  >
+                    Add {one}
+                  </Button>
+                ),
+              }
+            : {
+                title: "Nothing matches",
+                action: <ResetFilters onReset={() => setSearch("")} />,
+              }
+        }
+      />
       {asked && (
         <AskDialog
           isOpen={isAsking}
@@ -218,7 +335,7 @@ function EntriesCard({
             : "People can choose it again."}
         </AskDialog>
       )}
-    </Card>
+    </>
   )
 }
 

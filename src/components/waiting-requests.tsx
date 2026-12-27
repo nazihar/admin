@@ -1,11 +1,11 @@
 import { Link } from "react-router"
 
 import {
-  AnswerBar,
   AnswerButtons,
-  ChooseRequest,
   AnswerDialogs,
+  AnswerProblems,
 } from "@/components/answer-requests"
+import { ViewAll } from "@/components/home-card"
 import { ListCard } from "@/components/list-card"
 import { PersonAvatar } from "@/components/person"
 import { RequestItem } from "@/components/request-item"
@@ -18,21 +18,31 @@ import {
   ItemTitle,
 } from "@/components/ui/item"
 import { useAnswers, type Answers } from "@/hooks/use-answers"
-import { approvalPathOf, detailsOf, titleOf } from "@/lib/request-words"
+import { shownOnHome } from "@/lib/home-lists"
+import { approvalPathOf, detailsLineOf, titleOf } from "@/lib/request-words"
 import type { RequestSummary } from "../../shared/requests"
 
-/** What waits for this person's answer, with the answer in the list itself. */
+/**
+ * What waited the longest for this person's answer, with the answer in the list
+ * itself. The rest, and answering several at once, is on the page of approvals.
+ */
 export function WaitingRequests({ requests }: { requests: RequestSummary[] }) {
-  const answers = useAnswers(requests)
+  const shown = requests.slice(0, shownOnHome)
+  const answers = useAnswers(shown)
 
   return (
     <>
       <ListCard
         title="Waiting for you"
         empty="Nothing is waiting for you"
-        before={<AnswerBar answers={answers} />}
+        action={
+          requests.length > 0 && (
+            <ViewAll to="/approvals" count={requests.length} />
+          )
+        }
+        before={<AnswerProblems answers={answers} />}
       >
-        {requests.map((request) =>
+        {shown.map((request) =>
           answers.quick.includes(request) ? (
             <WaitingItem key={request.id} request={request} answers={answers} />
           ) : (
@@ -61,7 +71,6 @@ function WaitingItem({
         size="sm"
         className="relative has-[a:hover]:bg-muted"
       >
-        <ChooseRequest answers={answers} request={request} />
         <ItemMedia>
           <PersonAvatar name={employee.fullName} code={employee.code} />
         </ItemMedia>
@@ -75,7 +84,9 @@ function WaitingItem({
             </Link>
           </ItemTitle>
           <ItemDescription className="line-clamp-none">
-            {titleOf(request)}, {detailsOf(request)}
+            {titleOf(request)}
+            <br />
+            {detailsLineOf(request)}
           </ItemDescription>
         </ItemContent>
         <ItemActions className="relative z-10 w-full justify-end sm:w-auto">

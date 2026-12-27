@@ -33,6 +33,7 @@ import {
 import { EquipmentListPage } from "@/pages/equipment-list"
 import { ExportEmployeesPage } from "@/pages/export-employees"
 import { HomePage } from "@/pages/home"
+import { HomeListPage } from "@/pages/home-list"
 import { HolidaysPage } from "@/pages/holidays"
 import { ImportEmployeesPage } from "@/pages/import-employees"
 import {
@@ -120,7 +121,9 @@ export function App() {
                   <HomePage />
                 </Page>
               }
-            />
+            >
+              <Route path="home/:list" element={<HomeListPage />} />
+            </Route>
             <Route
               path="/employees"
               element={

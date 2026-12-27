@@ -34,7 +34,8 @@ export function titleOf(request: RequestSummary): string {
 export function detailsOf(request: RequestSummary): string {
   switch (request.kind) {
     case "leave":
-      return `${formatLeave(request)} (${formatDays(request.days)})`
+      // The number stays on the same line as its unit.
+      return `${formatLeave(request)} (${formatDays(request.days).replace(" ", "\u00a0")})`
     case "attendance_correction": {
       const { date, endsOn, startedAt, endedAt } = request
       return startedAt && endedAt
@@ -46,6 +47,12 @@ export function detailsOf(request: RequestSummary): string {
     case "office":
       return request.subject
   }
+}
+
+/** The same on a line of its own. */
+export function detailsLineOf(request: RequestSummary): string {
+  const details = detailsOf(request)
+  return details[0].toUpperCase() + details.slice(1)
 }
 
 /** The fields that a section can change, in the order of its form. */

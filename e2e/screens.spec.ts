@@ -72,6 +72,7 @@ async function expectNoSidewaysScroll(page: Page) {
 
 for (const path of [
   "/",
+  "/home/dates",
   "/employees",
   "/employees/new",
   "/employees/import",
@@ -618,24 +619,45 @@ test("suggesting education, and HR approving", async ({
 test("managing the department list", async ({ page }, testInfo) => {
   const name = `Department ${testInfo.project.name}`
   await openSettings(page, "Company lists")
-  const card = page.getByRole("group", { name: "Departments" })
-  await card.getByRole("button", { name: "Add department" }).click()
+  await page.getByRole("button", { name: "Add department" }).click()
   const form = page.getByRole("dialog", { name: "New department" })
   await form.getByLabel("Name").fill(name)
   await form.getByRole("button", { name: "Add department" }).click()
 
-  await card.getByRole("button", { name: `Change ${name}` }).click()
+  const change = (which: string) =>
+    listRow(page, which).getByRole("button", { name: `Change ${which}` })
+  await change(name).click()
   await page.getByRole("menuitem", { name: "Rename" }).click()
   await page.getByLabel("Name", { exact: true }).fill(`${name} two`)
   await page.getByRole("button", { name: "Save name" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
 
-  await card.getByRole("button", { name: `Change ${name} two` }).click()
+  await page.getByLabel("Search departments").fill("nothing like it")
+  await page.getByRole("button", { name: "Reset filters" }).click()
+  await page.getByLabel("Search departments").fill(`${name} TWO`)
+  await expect(page.getByRole("button", { name: /^Change / })).toHaveCount(1)
+  await change(`${name} two`).click()
   await page.getByRole("menuitem", { name: "Switch off" }).click()
   await answer(page, "Switch off")
-  await expect(
-    card.getByRole("listitem").filter({ hasText: `${name} two` })
-  ).toContainText("Off")
+  await expect(listRow(page, `${name} two`)).toContainText("Off")
+
+  // The address keeps the list, also after a reload.
+  if (testInfo.project.name === "phone") {
+    await page.getByRole("combobox", { name: "List" }).click()
+    await page.getByRole("option", { name: "Work locations" }).click()
+  } else {
+    await page.getByRole("tab", { name: /^Work locations/ }).click()
+  }
+  await expect(listRow(page, "Head office")).toContainText("On")
+  await expect(page.getByLabel("Search work locations")).toHaveValue("")
+  await page.reload()
+  await expect(listRow(page, "Head office")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Add location" })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  // The tabs don't fit beside the menu on a tablet.
+  await page.setViewportSize({ width: 768, height: 800 })
+  await expect(page.getByRole("combobox", { name: "List" })).toBeVisible()
+  await expectNoSidewaysScroll(page)
 
   await page.goto("/employees/new")
   await page.getByLabel("Department").fill(name)
@@ -957,6 +979,15 @@ test("the home page leads to a record that needs details", async ({
 }, testInfo) => {
   await page.goto("/")
   const card = page.getByRole("group", { name: "Records with missing details" })
+  await expect(card.getByRole("listitem")).toHaveCount(5)
+  await card.getByRole("link", { name: /^View all \d+$/ }).click()
+  const drawer = page.getByRole("dialog", {
+    name: "Records with missing details",
+  })
+  await expect(drawer.getByRole("listitem").nth(5)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await drawer.getByRole("button", { name: "Close" }).click()
+  await expect(page).toHaveURL("/")
   await card.getByRole("link", { name: /Champa Testwala/ }).click()
   await expect(page).toHaveURL("/employees/NZ-0003")
 
@@ -1652,6 +1683,10 @@ test("HR enters leave and corrects a day for someone", async ({
   await page.getByRole("button", { name: "Came back early" }).click()
   await page.getByLabel("Last day of leave").fill(date)
   await page.getByRole("button", { name: "Shorten leave" }).click()
+  // A click on what is behind it is lost while it closes.
+  await expect(
+    page.getByRole("dialog", { name: "Shorten this leave" })
+  ).toHaveCount(0)
   await expect(drawer.getByText("1 day", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Cancel this leave" }).click()
   await page
@@ -1908,9 +1943,11 @@ test("IT looks after equipment and its types, and admins only look", async ({
   ).toBeVisible()
   await openSettings(page, "Company lists")
   await expect(
-    page.getByRole("group", { name: "Equipment types" })
+    page.getByRole("button", { name: "Add equipment type" })
   ).toBeVisible()
-  await expect(page.getByRole("group", { name: "Departments" })).toHaveCount(0)
+  await expect(listRow(page, "Laptop")).toBeVisible()
+  await expect(page.getByRole("tab")).toHaveCount(0)
+  await expect(page.getByRole("combobox", { name: "List" })).toHaveCount(0)
   await expectNoSidewaysScroll(page)
 
   await signInAs(6)

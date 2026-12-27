@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/item"
 import {
   approvalPathOf,
-  detailsOf,
+  detailsLineOf,
   ownPathOf,
   titleOf,
 } from "@/lib/request-words"
@@ -27,7 +27,13 @@ export function RequestItem({ request }: { request: RequestSummary }) {
       name={employee.fullName}
       code={employee.code}
       to={approvalPathOf(request)}
-      description={`${titleOf(request)}, ${detailsOf(request)}`}
+      description={
+        <>
+          {titleOf(request)}
+          <br />
+          {detailsLineOf(request)}
+        </>
+      }
       badge={<StatusBadge status={requestStatus(request)} />}
     />
   )
@@ -35,8 +41,6 @@ export function RequestItem({ request }: { request: RequestSummary }) {
 
 /** The signed-in person's own request, so it doesn't say whose it is. */
 export function OwnRequestItem({ request }: { request: RequestSummary }) {
-  const details = detailsOf(request)
-
   return (
     <div role="listitem">
       <Item
@@ -47,7 +51,7 @@ export function OwnRequestItem({ request }: { request: RequestSummary }) {
         <ItemContent className="min-w-0">
           <ItemTitle>{titleOf(request)}</ItemTitle>
           <ItemDescription className="line-clamp-none">
-            {details[0].toUpperCase() + details.slice(1)}
+            {detailsLineOf(request)}
           </ItemDescription>
         </ItemContent>
         <ItemActions>

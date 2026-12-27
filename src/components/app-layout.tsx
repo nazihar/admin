@@ -133,7 +133,7 @@ function AppMenu({ groups }: { groups: ReturnType<typeof menuFor> }) {
   const shown = inSettings.some((to) => isWithin(pathname, to))
     ? "/settings"
     : // Opened from the home page, and not in the menu.
-      ["/away", "/notices"].some((to) => isWithin(pathname, to))
+      ["/home", "/away", "/notices"].some((to) => isWithin(pathname, to))
       ? "/"
       : pathname
   // A page that is not in the menu belongs to the link its address starts with.
