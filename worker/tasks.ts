@@ -117,7 +117,7 @@ const newsFor = (actor: Actor) => {
           and not (${tasks.status} in ('done', 'cancelled')
             and ${taskEvents.kind} in ('created', 'assigned')))
         or (${tasks.givenBy} = ${actor.userId}
-          and ${taskEvents.kind} in ('comment', 'sent_to_check', 'handed_back', 'done', 'reopened'))
+          and ${taskEvents.kind} in ('comment', 'sent_to_check', 'handed_back', 'done', 'reopened', 'cancelled'))
         or (${follows(actor)}
           and ${taskEvents.kind} in ('created', 'assigned', 'comment', 'done', 'reopened', 'cancelled')))
     order by ${taskEvents.id} desc
@@ -182,7 +182,6 @@ function rowsOf({ db, actor, today }: Context) {
 export type TaskRow = Awaited<ReturnType<typeof rowsOf>["query"]>[number]
 
 export type Roles = TaskPart & {
-  isGiver: boolean
   isMine: boolean
   canTake: boolean
   isManager: boolean
@@ -205,7 +204,6 @@ export function rolesIn(
     | "managerId"
     | "isPrivate"
     | "follows"
-    | "needsCheck"
     | "project"
     | "isInProject"
   >
@@ -220,8 +218,7 @@ export function rolesIn(
   return {
     works,
     isGiver,
-    // Owners of a project don't check their own work for someone else.
-    gives: isGiver || (isOwner && !(works && task.needsCheck)),
+    gives: isGiver || isOwner,
     isMine,
     canTake,
     isManager: own !== null && task.managerId === own && !task.isPrivate,

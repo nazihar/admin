@@ -213,7 +213,7 @@ function History({ task }: { task: TaskDetails }) {
             )
           })}
         </ol>
-        <CommentForm id={task.id} />
+        {task.canComment && <CommentForm id={task.id} />}
       </CardContent>
     </Card>
   )

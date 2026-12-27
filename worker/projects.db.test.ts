@@ -64,7 +64,6 @@ async function start(
   const { status, body } = await send(owner, "POST", "/projects", {
     name: "Move the office",
     description: null,
-    owner: codeOf(owner),
     members: members.map(codeOf),
     isOpen: false,
     endsOn: null,
@@ -200,10 +199,11 @@ describe("tasks in a project", () => {
   it("aren't checked by the owner who did them for someone else", async () => {
     const id = await start(babul, [champa])
     const task = await giveIn(champa, babul, id, { needsCheck: true })
-    expect((await taskAs(babul, task)).moves).toEqual([
-      "in_progress",
-      "to_check",
-    ])
+    expect(await taskAs(babul, task)).toMatchObject({
+      moves: ["in_progress", "to_check", "cancelled"],
+      canEdit: true,
+      canAssign: "anyone",
+    })
   })
 
   it("don't open the project for someone who isn't a member", async () => {

@@ -27,13 +27,14 @@ const fields = {
     .max(longestText)
     .nullable()
     .transform((text) => text || null),
-  owner: z.string(),
   members: z.array(z.string()).max(mostMembers),
   isOpen: z.boolean(),
   endsOn: z.iso.date().nullable(),
 }
 const newProject = z.strictObject(fields)
-const projectChanges = newProject.partial()
+const projectChanges = z
+  .strictObject({ ...fields, owner: z.string() })
+  .partial()
 
 const countTasks = (condition: SQL) =>
   sql<number>`(select count(*)::int from ${tasks}
@@ -153,12 +154,13 @@ async function setMembers(
 }
 
 export async function addProject(
-  { db, today }: Context,
+  { db, actor, today }: Context,
   input: unknown
 ): Promise<string> {
-  const { owner, members, ...values } = parseInput(newProject, input)
+  const ownerId = actor.employeeId
+  if (!ownerId) throw new Refusal("not_allowed")
+  const { members, ...values } = parseInput(newProject, input)
   return db.transaction(async (tx) => {
-    const [ownerId] = await findPeople(tx, [owner], today, "owner")
     const people = await findPeople(tx, members, today, "members")
     const [{ id }] = await tx
       .insert(projects)

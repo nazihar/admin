@@ -384,7 +384,7 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
 export function EditTaskFormPage() {
   const { id = "" } = useParams()
   const { pathOf } = useTasksPlace()
-  const { me, people, ...data } = useFormData()
+  const { people, ...data } = useFormData()
   const task = useQuery(taskQuery(id))
   const error =
     data.error ??
@@ -400,8 +400,8 @@ export function EditTaskFormPage() {
           error={error}
           retry={() => Promise.all([data.refetch(), task.refetch()])}
         />
-      ) : me && people && task.data ? (
-        <EditTaskForm me={me} people={people} task={task.data} />
+      ) : people && task.data ? (
+        <EditTaskForm people={people} task={task.data} />
       ) : (
         <Loading>
           <FormSkeleton fields={5} />
@@ -412,11 +412,9 @@ export function EditTaskFormPage() {
 }
 
 function EditTaskForm({
-  me,
   people,
   task,
 }: {
-  me: Me
   people: EmployeeSummary[]
   task: TaskDetails
 }) {
@@ -424,8 +422,8 @@ function EditTaskForm({
   const { pathOf } = useTasksPlace()
   const backTo = pathOf(task.id)
   const [followers, setFollowers] = useState(task.followers)
-  const isOwn =
-    task.assignee !== null && task.assignee.code === me.employee?.code
+  // The owner of a project also changes tasks between two other people.
+  const isOwn = task.assignee !== null && task.assignee.code === task.giver.code
   const [isOn, setIsOn] = useState(isOwn ? !task.isPrivate : task.needsCheck)
   const { mutate, error, isPending, reset } = useChangeTask(task.id)
 
@@ -475,7 +473,7 @@ function EditTaskForm({
           setFollowers={setFollowers}
         />
         {/* Everyone in HR or IT sees what was given to them. */}
-        {!(isOwn && task.team) && (
+        {!(isOwn && (task.team || task.project)) && (
           <CheckOrShare isOwn={isOwn} isOn={isOn} setIsOn={setIsOn} />
         )}
       </FormSection>

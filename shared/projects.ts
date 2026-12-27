@@ -28,14 +28,13 @@ export type ProjectDetails = Omit<ProjectSummary, "tasks"> & {
   canAddTasks: boolean
 }
 
-/** People are employee IDs. */
+/** People are employee IDs. Whoever starts a project owns it. */
 export type NewProject = {
   name: string
   description: string | null
-  owner: string
   members: string[]
   isOpen: boolean
   endsOn: string | null
 }
 
-export type ProjectChanges = Partial<NewProject>
+export type ProjectChanges = Partial<NewProject & { owner: string }>

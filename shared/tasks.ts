@@ -31,6 +31,7 @@ export type TaskPart = {
   works: boolean
   /** They gave it, or its project is theirs. */
   gives: boolean
+  isGiver: boolean
 }
 
 /**
@@ -39,15 +40,17 @@ export type TaskPart = {
  */
 export function movesFor(
   { status, needsCheck }: { status: TaskStatus; needsCheck: boolean },
-  { works, gives }: TaskPart
+  { works, gives, isGiver }: TaskPart
 ): TaskStatus[] {
   if (!works && !gives) return []
+  // The owner of a project doesn't check their own work for someone else.
+  const canFinish = !needsCheck || isGiver || (gives && !works)
   if (status === "cancelled") return gives ? ["todo"] : []
   // Nobody opens again what someone else checked.
-  if (status === "done" && needsCheck && !gives) return []
+  if (status === "done" && !canFinish) return []
   const moves: TaskStatus[] = ["todo", "in_progress"]
-  if (works && needsCheck && !gives) moves.push("to_check")
-  if (gives || !needsCheck) moves.push("done")
+  if (works && !canFinish) moves.push("to_check")
+  if (canFinish) moves.push("done")
   if (gives && status !== "done") moves.push("cancelled")
   return moves.filter((move) => move !== status)
 }
