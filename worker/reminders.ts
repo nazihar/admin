@@ -1,8 +1,13 @@
-import { and, eq, inArray, isNotNull, isNull, not, sql } from "drizzle-orm"
+import { and, eq, gte, inArray, isNotNull, isNull, not, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 
 import {
   emails,
+  employees,
   holidays,
+  memoSteps,
+  memos,
+  memoVersions,
   officeRequests,
   officeSettings,
   requests,
@@ -15,6 +20,7 @@ import { isAwayOn } from "./approvers"
 import type { Database } from "./database"
 import { emailReminder, pathToAnswer } from "./emails"
 import { worksForIt } from "./has-role"
+import { memoPathOf } from "./memo-emails"
 import { asksToAnswerOffice, officeListPath } from "./office-emails"
 import { findOfficeWork } from "./office-requests"
 import { listRequests } from "./request-lists"
@@ -23,7 +29,7 @@ import { listRequests } from "./request-lists"
 const daysToAnswer = 2
 
 /**
- * Reminds people once about each request that they were asked to answer and
+ * Reminds people once about each request or memo that they were asked to answer and
  * still can. They get one email for all of them, on a working day.
  */
 export async function remindApprovers(
@@ -82,6 +88,58 @@ export async function remindApprovers(
       )
       .groupBy(users.id, officeRequests.id))
   )
+  const newer = alias(memoVersions, "newer")
+  const earlier = alias(memoSteps, "earlier")
+  const askedToSign = await db
+    .select({
+      userId: users.id,
+      employeeId: users.employeeId,
+      requestId: memoVersions.id,
+      memoId: memos.id,
+      initiator: employees.fullName,
+      askedAt: sql`max(${emails.sentAt})`.mapWith(emails.sentAt),
+    })
+    .from(memoSteps)
+    .innerJoin(memoVersions, eq(memoVersions.id, memoSteps.versionId))
+    .innerJoin(memos, eq(memos.id, memoVersions.memoId))
+    .innerJoin(employees, eq(employees.id, memos.initiatorId))
+    .innerJoin(users, eq(users.employeeId, memoSteps.employeeId))
+    .innerJoin(
+      emails,
+      and(
+        eq(emails.userId, users.id),
+        eq(emails.kind, "memo"),
+        eq(emails.path, memoPathOf(memos.id)),
+        // Not the one about an earlier version. The two clocks can differ.
+        gte(
+          emails.createdAt,
+          sql`${memoVersions.publishedAt} - interval '1 minute'`
+        )
+      )
+    )
+    .where(
+      and(
+        isNotNull(emails.sentAt),
+        isNull(users.disabledAt),
+        not(isAwayOn(users.employeeId, today)),
+        eq(memos.status, "waiting"),
+        // Only the last version, and the first who hasn't signed it.
+        isNull(memoSteps.signedAt),
+        sql`not exists (
+          select 1 from ${memoVersions} as newer
+          where ${newer.memoId} = ${memos.id}
+            and ${newer.version} > ${memoVersions.version}
+        )`,
+        sql`not exists (
+          select 1 from ${memoSteps} as earlier
+          where ${earlier.versionId} = ${memoVersions.id}
+            and ${earlier.position} < ${memoSteps.position}
+            and ${earlier.signedAt} is null
+        )`
+      )
+    )
+    .groupBy(users.id, memoVersions.id, memos.id, employees.fullName)
+  asked.push(...askedToSign)
   if (asked.length === 0) return
 
   const isLate = (askedAt: Date) =>
@@ -119,6 +177,15 @@ export async function remindApprovers(
     const waiting = [
       ...toDecide.map((request) => ({ ...request, list: "/approvals" })),
       ...officeWork.map((request) => ({ ...request, list: officeListPath })),
+      ...askedToSign
+        .filter((memo) => memo.userId === userId)
+        .map(({ requestId, memoId, initiator }) => ({
+          kind: "memo" as const,
+          id: requestId,
+          memoId,
+          initiator,
+          list: "/memos",
+        })),
     ].filter(({ id }) => isLateFor.has(id))
 
     const reminded = new Set(

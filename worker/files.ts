@@ -39,7 +39,8 @@ export const newFile = z
 const keyLength = 32
 
 /** Ties the key to its file, so it can't be moved to another one. */
-const placeOf = (id: string) => `files/${id}`
+/** What its encryption belongs to, so nobody can exchange two of them. */
+export const placeOfFile = (id: string) => `files/${id}`
 
 /** Neither removed nor still being sent. */
 export const isThere = and(isNotNull(files.storedAt), isNull(files.removedAt))
@@ -114,7 +115,7 @@ async function startFile(
   await tx.insert(files).values({
     ...file,
     id,
-    keyEncrypted: await encrypt(secret, placeOf(id), key),
+    keyEncrypted: await encrypt(secret, placeOfFile(id), key),
     addedBy: actor.userId,
   })
   return { id, key, address: await store.uploadAddress(id, size) }
@@ -134,7 +135,7 @@ async function restartFile(
     .returning()
   return {
     id,
-    key: await decrypt(secret, placeOf(id), keyEncrypted),
+    key: await decrypt(secret, placeOfFile(id), keyEncrypted),
     address: await store.uploadAddress(id, encryptedSize(size)),
   }
 }
@@ -185,7 +186,7 @@ export async function openFile(
     name: file.name,
     type: file.type,
     fingerprint: file.fingerprint,
-    key: await decrypt(secret, placeOf(id), file.keyEncrypted),
+    key: await decrypt(secret, placeOfFile(id), file.keyEncrypted),
     address: await store.openAddress(id),
   }
 }

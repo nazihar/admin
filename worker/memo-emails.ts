@@ -1,4 +1,5 @@
 import { and, eq, gt, sql } from "drizzle-orm"
+import type { AnyPgColumn } from "drizzle-orm/pg-core"
 
 import { emails, memoViews, users } from "../db/schema"
 import type { Actor } from "./actor"
@@ -9,6 +10,9 @@ import { nameOfActor, saveFor, type Email } from "./emails"
 // subject. Replies, copies and everything else only show under the bell.
 
 export const memoPath = (id: string) => `/memos/${id}`
+
+/** The same for a column, to find the emails about a memo. */
+export const memoPathOf = (id: AnyPgColumn) => sql<string>`'/memos/' || ${id}`
 
 const send = (
   db: Database,

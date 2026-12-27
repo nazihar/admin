@@ -142,38 +142,60 @@ async function requestEmail(
 export const pathToAnswer = (requestId: typeof requests.id) =>
   sql<string>`'/approvals/' || ${requestId}`
 
+const tooLong = "has waited for your answer for more than two working days"
+
+/** A memo that waits for someone's signature. */
+export type WaitingMemo = {
+  kind: "memo"
+  /** Of the version, because each asks everyone again. */
+  id: string
+  memoId: string
+  initiator: string
+}
+
+/** Like the first email, it doesn't say what the memo is about. */
+const memoReminder = ({ memoId, initiator }: WaitingMemo) => ({
+  subject: `A memo from ${initiator} is waiting for your signature`,
+  text: `A memo from ${initiator} ${tooLong}.`,
+  button: "Open the memo",
+  path: `/memos/${memoId}`,
+})
+
 /** One email for everything that waited too long for this person. */
 export async function emailReminder(
   db: Database,
   today: string,
   userId: string,
-  waiting: (RequestSummary & { list: string })[]
+  waiting: ((RequestSummary | WaitingMemo) & { list: string })[]
 ): Promise<void> {
   const [first] = waiting
   // Someone who answers for a team and for IT sees both on the home page.
   const isOneList = waiting.every(({ list }) => list === first.list)
+  const hasMemo = waiting.some(({ kind }) => kind === "memo")
+  const what = !hasMemo
+    ? "requests"
+    : waiting.every(({ kind }) => kind === "memo")
+      ? "memos"
+      : "requests and memos"
   const many = {
-    subject: `${waiting.length} requests are waiting for your answer`,
-    text: `${waiting.length} requests have waited for your answer for more than two working days. Open the list to see and answer them.`,
+    subject: `${waiting.length} ${what} are waiting for your answer`,
+    text: `${waiting.length} ${what} have waited for your answer for more than two working days. Open the list to see and answer them.`,
     button: isOneList ? "Open the list" : "Open the home page",
     path: isOneList ? first.list : "/",
   }
   const email =
     waiting.length > 1
       ? many
-      : first.kind === "office"
-        ? officeReminder(first)
-        : (
-            await requestEmail(
-              db,
-              first.id,
-              " and has waited for your answer for more than two working days"
-            )
-          ).email
+      : first.kind === "memo"
+        ? memoReminder(first)
+        : first.kind === "office"
+          ? officeReminder(first)
+          : (await requestEmail(db, first.id, ` and ${tooLong}`)).email
   await saveFor(db, today, eq(users.id, userId), {
     ...email,
     kind: "reminder",
     subject: `Reminder: ${email.subject}`,
+    // For a memo, the ID of its version.
     requestIds: waiting.map(({ id }) => id),
   })
 }

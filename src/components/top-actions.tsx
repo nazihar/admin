@@ -19,6 +19,7 @@ import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem, RequestItem } from "@/components/request-item"
 import { StatusBadge } from "@/components/status-badge"
+import { WaitingMemoItem } from "@/components/waiting-memo-item"
 import { WaitingTaskItem } from "@/components/waiting-task-item"
 import { WarrantyItem } from "@/components/warranty-item"
 import { useTheme } from "@/components/theme-provider"
@@ -48,6 +49,7 @@ import { usePageDrawer } from "@/hooks/use-page-drawer"
 import { homeQuery, requestsQuery, useSignOut } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { documentKindLabels, ownPartLabels } from "@/lib/labels"
+import { waitingMemosQuery } from "@/lib/memo-api"
 import { waitingTasksQuery } from "@/lib/task-api"
 import { requestTypesFor } from "@/lib/request-types"
 import type { Me } from "../../shared/employees"
@@ -129,16 +131,17 @@ function isRecent(moment: string | null) {
 }
 
 /**
- * New notices, what waits for this person, tasks that are due, and recent
- * answers to their own requests. IT also hears about office requests and
- * warranties that end soon, HR about contacts and photos that people changed,
- * and admins about exports and people who showed many ID numbers.
+ * New notices, what waits for this person, memos, tasks that are due, and
+ * recent answers to their own requests. IT also hears about office requests
+ * and warranties that end soon, HR about contacts and photos that people
+ * changed, and admins about exports and people who showed many ID numbers.
  */
 function Notifications() {
   const [open, setOpen] = useState(false)
   const { data: lists } = useQuery(requestsQuery)
   const { data: home } = useQuery(homeQuery)
   const { data: tasks = [] } = useQuery(waitingTasksQuery)
+  const { data: memos = [] } = useQuery(waitingMemosQuery)
   const notices = (home?.notices ?? []).filter(({ isNew }) => isNew)
   const exports = home?.exports ?? []
   const manyReveals = home?.manyReveals ?? []
@@ -165,6 +168,7 @@ function Notifications() {
     documents.length +
     officeWork.length +
     officeNews.length +
+    memos.length +
     tasks.length
   const count =
     needed +
@@ -232,6 +236,9 @@ function Notifications() {
                 description={`Sent a file: ${documentKindLabels[kind]}`}
                 badge={<StatusBadge status="waitingHr" />}
               />
+            ))}
+            {memos.map((memo) => (
+              <WaitingMemoItem key={memo.id} memo={memo} />
             ))}
             {officeWork.map((request) => (
               <OfficeRequestItem key={`work-${request.id}`} request={request} />

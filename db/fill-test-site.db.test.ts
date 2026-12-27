@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm"
-import { afterAll, beforeAll, expect, it } from "vitest"
+import { afterAll, beforeAll, expect, it, vi } from "vitest"
 
 import { addDays, workingDates } from "../shared/leave-days"
 import { officeToday } from "../shared/today"
@@ -8,6 +8,7 @@ import { getAttendanceTeam } from "../worker/attendance"
 import { getHome } from "../worker/home"
 import { getBalanceSheet } from "../worker/leave-import"
 import { getLeaveSettings } from "../worker/leave-settings"
+import { getMemo, listMemos, listWaitingMemos } from "../worker/memos"
 import { getProject, listProjects } from "../worker/projects"
 import { listTasks, listTeamTasks } from "../worker/tasks"
 import { emailLateRequests, listRequests } from "../worker/request-lists"
@@ -19,6 +20,7 @@ import {
   addTasks,
   fillTestSite,
 } from "./fill-test-site"
+import { addMemos } from "./sample-memos"
 import { addSampleData, addSamplePunches, sampleSignIn } from "./sample-data"
 import { emails, employees, notices, punches, requests, users } from "./schema"
 import { freshDatabase } from "./test-database"
@@ -159,4 +161,48 @@ it("adds the attendance of later days", async () => {
   })
   const present = people.filter(({ day }) => day.firstAt !== null)
   expect(present.length).toBeGreaterThan(people.length / 2)
+})
+
+it("gives the owner memos to sign, to change and to read", async () => {
+  const sent = new Map<string, Uint8Array>()
+  const storage = {
+    secret: idKey,
+    store: {
+      uploadAddress: (id: string) =>
+        Promise.resolve(`https://files.test/${id}`),
+      openAddress: (id: string) => Promise.resolve(`https://files.test/${id}`),
+      sizeOf: (id: string) => Promise.resolve(sent.get(id)?.length ?? null),
+      remove: () => Promise.resolve(),
+    },
+  }
+  vi.stubGlobal("fetch", (address: string, { body }: { body: Uint8Array }) => {
+    sent.set(address.slice(-36), body)
+    return Promise.resolve(new Response())
+  })
+  try {
+    expect(await addMemos(db, today, null)).toBe(false)
+    expect(await addMemos(db, today, storage)).toBe(true)
+    expect(await addMemos(db, today, storage)).toBe(false)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+  // Three documents, and the owner's Word file.
+  expect(sent.size).toBe(4)
+
+  const context = { db, actor: await owner(), today }
+  const all = await listMemos(context)
+  expect(all.map(({ status }) => status).sort()).toEqual([
+    "approved",
+    "returned",
+    "waiting",
+  ])
+  const waiting = await listWaitingMemos(context)
+  const toSign = waiting.find(({ isMyTurn }) => isMyTurn)!
+  expect(toSign.subject).toBe("Twelve chairs for the training room")
+  const returned = all.find(({ status }) => status === "returned")!
+  expect(await getMemo(context, returned.id)).toMatchObject({
+    isMine: true,
+    canPrepare: true,
+    canReview: true,
+  })
 })

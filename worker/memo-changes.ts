@@ -712,7 +712,7 @@ export const returnMemo = (
       kind: "returned",
       message: reason,
     })
-    await startNextVersion(tx, found)
+    await startNextVersion(tx, found.memo, found.latest!)
     await emailMemoAnswer(
       tx,
       context.today,
@@ -736,12 +736,16 @@ export const takeBackMemo = (context: Context, id: string): Promise<void> =>
       versionId: latest.id,
       kind: "taken_back",
     })
-    await startNextVersion(tx, found)
+    await startNextVersion(tx, found.memo, found.latest!)
   })
 
 /** Prepared with the same people, places and files as the last one. */
-async function startNextVersion(tx: Database, { memo, latest }: FoundMemo) {
-  const { id: from, version, subject } = latest!
+export async function startNextVersion(
+  tx: Database,
+  memo: { id: string; initiatorId: string },
+  latest: { id: string; version: number; subject: string }
+) {
+  const { id: from, version, subject } = latest
   const [{ id: to }] = await tx
     .insert(memoVersions)
     .values({ memoId: memo.id, version: version + 1, subject })
