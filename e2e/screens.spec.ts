@@ -2790,6 +2790,33 @@ test("a task that repeats comes back, and the list goes to Excel", async ({
   expect(rows.map(([task]) => task)).toContain(title)
 })
 
+test("the filters of tasks are still there after a task", async ({ page }) => {
+  await page.goto("/tasks/team/new?person=NZ-0008")
+  const title = "Sort the old invoices"
+  const form = page.getByRole("dialog", { name: "New task" })
+  await form.getByLabel("Task", { exact: true }).fill(title)
+  await form.getByRole("button", { name: "Give task" }).click()
+  await expect(form).toHaveCount(0)
+
+  await page.goto("/tasks/team")
+  const search = page.getByLabel("Search tasks")
+  await search.pressSequentially("old invoices")
+  await expect(search).toHaveValue("old invoices")
+  await page.getByRole("button", { name: "Person" }).click()
+  await page.getByRole("option", { name: /Hasan/ }).click()
+  await page.keyboard.press("Escape")
+  await listRow(page, title).getByRole("link").first().click()
+  await expect(
+    page.getByRole("heading", { name: title, level: 1 })
+  ).toBeVisible()
+  await page.goBack()
+  await expect(search).toHaveValue("old invoices")
+  await expect(page.getByRole("button", { name: /^Person/ })).toContainText(
+    "Hasan"
+  )
+  await expectNoSidewaysScroll(page)
+})
+
 test("a project shows its tasks as a list, a board and a calendar", async ({
   page,
   baseURL,
