@@ -140,6 +140,7 @@ type News = {
   due: number
   overdue: number
   fresh: string[]
+  handedOver: string[]
   toCheck: string[]
   sentBack: string[]
   named: string[]
@@ -157,7 +158,7 @@ function listNames(all: string[]): string {
 
 /** One sentence for each kind of news, the most pressing first. */
 function sentencesFor(news: News): string[] {
-  const { due, overdue, fresh, toCheck, sentBack, named } = news
+  const { due, overdue, fresh, handedOver, toCheck, sentBack, named } = news
   const sentences: string[] = []
   if (overdue > 0) {
     sentences.push(`${count(overdue)} ${overdue === 1 ? "is" : "are"} overdue`)
@@ -172,6 +173,11 @@ function sentencesFor(news: News): string[] {
   }
   if (fresh.length > 0) {
     sentences.push(`${listNames(fresh)} gave you ${count(fresh.length)}`)
+  }
+  if (handedOver.length > 0) {
+    sentences.push(
+      `${count(handedOver.length)} of ${listNames(handedOver)}, who left, ${handedOver.length === 1 ? "is" : "are"} yours now`
+    )
   }
   if (toCheck.length > 0) {
     sentences.push(
@@ -206,9 +212,12 @@ function listFor(
     const waits = task.status === "todo" || task.status === "in_progress"
     return isMine && waits ? news.sentBack : null
   }
+  // Whoever has it knows that it comes back.
+  if (kind === "repeated") return null
   // Whoever started on it knows it already.
   const waits = (isMine || isOurs) && task.status === "todo"
-  return waits && !(toldAt && toldAt >= at) ? news.fresh : null
+  if (!waits || (toldAt && toldAt >= at)) return null
+  return kind === "handed_over" ? news.handedOver : news.fresh
 }
 
 /** One email in the morning of a working day, only if there is something. */
@@ -288,6 +297,7 @@ export async function emailTaskSummaries(
       ),
       due: countDue((dueOn) => dueOn === today),
       fresh: [],
+      handedOver: [],
       toCheck: [],
       sentBack: [],
       named: [],
@@ -451,6 +461,7 @@ const findEvents = (db: Database, since: Date) =>
             "created",
             "assigned",
             "handed_back",
+            "handed_over",
             "sent_to_check",
             "sent_back",
           ]),

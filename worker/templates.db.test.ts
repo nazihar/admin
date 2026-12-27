@@ -212,6 +212,7 @@ it("copies the tasks of a project, for whoever works on it", async () => {
       priority: "normal",
       needsCheck: false,
       isPrivate: false,
+      repeats: null,
       steps: [],
       followers: [],
       projectId,
@@ -232,8 +233,14 @@ it("copies the tasks of a project, for whoever works on it", async () => {
     message: "Not needed",
   })
 
+  // One that came back several times is copied once.
+  const weekly = { title: "W", dueOn: today, repeats: "week" } as const
+  const first = idOf(await give({ ...weekly, person: codeOf(champa) }))
+  await send(champa, "POST", `/tasks/${first}/status`, { status: "done" })
+
   const copy = await read(esha, idOf(await add(esha, projectId)))
   expect(copy.tasks).toMatchObject([
+    { title: "W", days: -20 },
     {
       title: "A",
       days: -5,

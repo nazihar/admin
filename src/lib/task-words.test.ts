@@ -16,6 +16,7 @@ const task = (values: Partial<TaskSummary>): TaskSummary => ({
   giver: { name: "Abdul Karim", code: "NZ-2" },
   needsCheck: false,
   isPrivate: false,
+  repeats: null,
   steps: { done: 0, total: 0 },
   closedAt: null,
   news: null,

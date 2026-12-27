@@ -191,6 +191,7 @@ import {
   listExpectedPeople,
   moveProject,
 } from "./projects"
+import { handOverWork } from "./handover"
 import { startFromTemplate } from "./start-project"
 import {
   addTemplate,
@@ -280,6 +281,7 @@ export const runDaily = (
     await emailLateOfficeRequests(db, officeToday())
     await emailEndingWarranties(db, officeToday())
     await remindApprovers(db, officeToday())
+    await handOverWork(db, officeToday())
     await emailTaskSummaries(db, officeToday())
     const settings = emailSettings(env)
     if (settings) await sendWaitingEmails(db, settings)

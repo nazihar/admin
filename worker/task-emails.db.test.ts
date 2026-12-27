@@ -4,10 +4,12 @@ import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
 import { addSampleData, sampleSignIn } from "../db/sample-data"
 import {
   emails,
+  employees,
   leaveRequests,
   leaveTypes,
   officeSettings,
   requests,
+  statusHistory,
   taskEvents,
   tasks,
   users,
@@ -26,6 +28,7 @@ import {
   markTaskSeen,
   moveTask,
 } from "./task-changes"
+import { handOverWork } from "./handover"
 import { changeTaskEmails, emailTaskSummaries } from "./task-emails"
 import { getTask } from "./tasks"
 
@@ -70,6 +73,7 @@ const give = async (
     priority: "normal",
     needsCheck: false,
     isPrivate: false,
+    repeats: null,
     steps: [],
     followers: [],
     projectId: null,
@@ -229,6 +233,26 @@ it("tells about an urgent task that was handed back", async () => {
   await moveTask(await as(champa), checked, { status: "to_check" })
   await changeTask(await as(hr), checked, { priority: "urgent" })
   expect(await sent()).toEqual([])
+})
+
+it("tells a manager about the tasks of someone who left", async () => {
+  await give(babul, champa)
+  const [{ id }] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.number, champa))
+  await db
+    .insert(statusHistory)
+    .values({ employeeId: id, effectiveFrom: today, status: "left" })
+  await handOverWork(db, today)
+  await morning()
+  expect(await sent()).toMatchObject([
+    {
+      person: esha,
+      subject: "1 task of Champa Testwala, who left, is yours now",
+    },
+  ])
+  await db.delete(statusHistory).where(eq(statusHistory.status, "left"))
 })
 
 it("sends nothing on a day off, on leave, or when switched off", async () => {

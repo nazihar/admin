@@ -1,14 +1,16 @@
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import {
   employees,
+  projects,
   taskEvents,
   taskFollowers,
   tasks,
   taskSteps,
   taskViews,
 } from "../db/schema"
+import { taskRepeats } from "../shared/repeats"
 import {
   isClosed,
   longestComment,
@@ -25,9 +27,10 @@ import type { Actor } from "./actor"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { findPeople } from "./find-people"
-import { parseInput } from "./input"
+import { parseInput, plannedDate } from "./input"
 import { Refusal } from "./refusal"
 import { requireProject } from "./projects"
+import { repeatTask } from "./repeat-task"
 import { emailUrgentTask } from "./task-emails"
 import {
   canComment,
@@ -58,10 +61,11 @@ const who = {
 const editable = {
   title,
   details,
-  dueOn: z.iso.date().nullable(),
+  dueOn: plannedDate.nullable(),
   priority: z.enum(taskPriorities),
   needsCheck: z.boolean(),
   isPrivate: z.boolean(),
+  repeats: z.enum(taskRepeats).nullable(),
   followers: codes,
   projectId: z.uuid().nullable(),
 }
@@ -69,6 +73,7 @@ const newTask = z.strictObject({
   ...editable,
   ...who,
   projectId: editable.projectId.default(null),
+  repeats: editable.repeats.default(null),
   steps: z.array(title).max(mostSteps),
 })
 const taskChanges = z.strictObject(editable).partial()
@@ -147,6 +152,18 @@ async function change(
   work: (tx: Database, row: TaskRow, roles: Roles) => Promise<void>
 ): Promise<void> {
   await context.db.transaction(async (tx) => {
+    // First its project, as whoever closes that does, so that nothing gets
+    // added while it closes and neither waits for the other.
+    await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(
+        inArray(
+          projects.id,
+          tx.select({ id: tasks.projectId }).from(tasks).where(eq(tasks.id, id))
+        )
+      )
+      .for("share")
     await tx
       .select({ id: tasks.id })
       .from(tasks)
@@ -166,6 +183,7 @@ export async function addTask(
     newTask,
     input
   )
+  if (values.repeats && !values.dueOn) throw new Refusal("invalid", ["dueOn"])
   return db.transaction(async (tx) => {
     const forWhom = await findWho(tx, { person, team }, today)
     const isOwn = isOwnTask(actor, forWhom.assigneeId ?? null)
@@ -177,6 +195,7 @@ export async function addTask(
       .values({
         ...values,
         ...forWhom,
+        repeatsFrom: values.repeats && values.dueOn,
         givenBy: actor.userId,
         // Nobody checks their own work, and only an own task can be private.
         needsCheck: values.needsCheck && !isOwn,
@@ -235,6 +254,10 @@ export async function changeTask(
       throw new Refusal("invalid", ["isPrivate"])
     if (wanted.needsCheck && isOwn) throw new Refusal("invalid", ["needsCheck"])
 
+    const { dueOn = before.dueOn, repeats = before.repeats } = wanted
+    if (repeats && !dueOn) throw new Refusal("invalid", ["dueOn"])
+    const isMoved = dueOn !== before.dueOn || repeats !== before.repeats
+
     const changed = Object.entries(wanted).flatMap(([field, value]) =>
       value !== undefined && value !== before[field as keyof typeof wanted]
         ? [field]
@@ -274,6 +297,7 @@ export async function changeTask(
           ? { status: "in_progress" }
           : {}),
         title: wanted.title ?? before.title,
+        ...(isMoved && { repeatsFrom: repeats && dueOn }),
       })
       .where(eq(tasks.id, id))
     await addEvent(tx, actor, id, { kind: "changed", changed })
@@ -354,20 +378,25 @@ async function reportsTo(
 }
 
 /** Nobody checks their own work. */
-const takenBy = ({ employeeId }: Actor, { isGiver }: Roles) => ({
+const takenBy = (
+  { employeeId }: Actor,
+  { isGiver }: Roles,
+  { repeats }: TaskRow
+) => ({
   assigneeId: employeeId,
-  ...(isGiver && { needsCheck: false }),
+  // The next one can be someone else's, who does need the check.
+  ...(isGiver && !repeats && { needsCheck: false }),
 })
 
 /** Someone in HR or IT becomes the one who does it. */
 export async function takeTask(context: Context, id: string): Promise<void> {
-  await change(context, id, async (tx, _, roles) => {
+  await change(context, id, async (tx, row, roles) => {
     if (!roles.canTake) {
       throw new Refusal(roles.follows ? "already_decided" : "not_allowed")
     }
     await tx
       .update(tasks)
-      .set(takenBy(context.actor, roles))
+      .set(takenBy(context.actor, roles, row))
       .where(eq(tasks.id, id))
     await addEvent(tx, context.actor, id, { kind: "taken" })
   })
@@ -436,13 +465,16 @@ export async function moveTask(
         // Whoever starts on something for the team takes it.
         ...(roles.canTake &&
           status !== "cancelled" &&
-          takenBy(context.actor, roles)),
+          takenBy(context.actor, roles, row)),
       })
       .where(eq(tasks.id, id))
     await addEvent(tx, context.actor, id, {
       kind: eventOf(row.status, status, isSentBack),
       message,
     })
+    if (status === "done") {
+      await repeatTask(tx, context.actor, context.today, id, row.isGiverGone)
+    }
   })
 }
 

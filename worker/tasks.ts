@@ -127,13 +127,13 @@ const newsFor = (actor: Actor) => {
       ), 0)
       and (${own} = any(${taskEvents.mentions})
         or (${tasks.assigneeId} = ${own}
-          and ${taskEvents.kind} not in ('started', 'stopped', 'taken')
+          and ${taskEvents.kind} not in ('started', 'stopped', 'taken', 'repeated')
           and not (${tasks.status} in ('done', 'cancelled')
-            and ${taskEvents.kind} in ('created', 'assigned')))
+            and ${taskEvents.kind} in ('created', 'assigned', 'handed_over')))
         or (${tasks.givenBy} = ${actor.userId}
           and ${taskEvents.kind} in ('comment', 'sent_to_check', 'handed_back', 'done', 'reopened', 'cancelled'))
         or (${follows(actor)}
-          and ${taskEvents.kind} in ('created', 'assigned', 'comment', 'done', 'reopened', 'cancelled')))
+          and ${taskEvents.kind} in ('created', 'assigned', 'handed_over', 'comment', 'done', 'reopened', 'cancelled')))
     order by ${taskEvents.id} desc
     limit 1
   )`
@@ -167,6 +167,7 @@ function rowsOf({ db, actor, today }: Context) {
           or coalesce(${statuses.status} = 'left', false))`,
         needsCheck: tasks.needsCheck,
         isPrivate: tasks.isPrivate,
+        repeats: tasks.repeats,
         steps: {
           done: countSteps(sql`${taskSteps.isDone}`),
           total: countSteps(sql`true`),
@@ -274,6 +275,7 @@ function toSummary(row: TaskRow, roles: Roles): TaskSummary {
     giver: row.giver,
     needsCheck: isChecked(row),
     isPrivate: row.isPrivate,
+    repeats: row.repeats,
     steps: row.steps,
     closedAt: row.closedAt?.toISOString() ?? null,
     news: row.news,

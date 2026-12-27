@@ -88,6 +88,7 @@ const give = (
     priority: "normal",
     needsCheck: false,
     isPrivate: false,
+    repeats: null,
     steps: [],
     followers: [],
     projectId,

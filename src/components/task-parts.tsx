@@ -4,7 +4,12 @@ import { Badge } from "@/components/ui/badge"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { formatDate } from "@/lib/format"
 import { taskStatus } from "@/lib/status"
-import { isOverdue, taskPriorityLabels, taskTeamLabels } from "@/lib/task-words"
+import {
+  isOverdue,
+  taskPriorityLabels,
+  taskRepeatLabels,
+  taskTeamLabels,
+} from "@/lib/task-words"
 import type { TaskSummary } from "../../shared/tasks"
 import { officeToday } from "../../shared/today"
 
@@ -56,11 +61,12 @@ export function TaskTitle({
   /** Off where the priority has a place of its own. */
   hasPriority?: boolean
 }) {
-  const { title, priority, isPrivate, steps, news, project } = task
+  const { title, priority, isPrivate, repeats, steps, news, project } = task
   const { projectId } = useTasksPlace()
   const more = [
     project && project.id !== projectId && project.name,
     steps.total > 0 && `${steps.done} of ${steps.total} steps done`,
+    repeats && taskRepeatLabels[repeats],
     isPrivate && "Private",
   ].filter(Boolean)
 
