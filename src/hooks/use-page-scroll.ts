@@ -3,10 +3,16 @@ import { useLocation, useNavigationType } from "react-router"
 
 const storedAs = "scroll-positions"
 
-/** How far down each entry of the browser's history was, by its key. */
+/** How far down each entry of the browser's history was, by key and page. */
 const positions = new Map<string, number>(
   JSON.parse(sessionStorage.getItem(storedAs) ?? "[]") as [string, number][]
 )
+
+/** Reloaded, or come back from another site. Not a new address or link. */
+function isReturning() {
+  const [load] = performance.getEntriesByType("navigation")
+  return (load as PerformanceNavigationTiming | undefined)?.type !== "navigate"
+}
 
 /** What people do to scroll or use the page themselves. */
 const ownMoves = ["wheel", "touchstart", "pointerdown", "keydown"]
@@ -54,16 +60,20 @@ export function usePageScroll(page: string | undefined) {
 
   useLayoutEffect(() => {
     const before = shown.current
+    // The first page of every visit has the same key, "default".
+    const entry = `${key} ${page}`
     shown.current = { key, page }
     const isSamePage =
       before !== null && before.key !== key && before.page === page
-    if (isSamePage) positions.set(key, window.scrollY)
+    const isBack = type === "POP" && (before !== null || isReturning())
+    if (isSamePage) positions.set(entry, window.scrollY)
+    else if (!isBack) positions.set(entry, 0)
 
     const scroll = isSamePage
       ? null
-      : scrollWhenPossible(type === "POP" ? (positions.get(key) ?? 0) : 0)
+      : scrollWhenPossible(positions.get(entry) ?? 0)
     const remember = () => {
-      if (!scroll?.isWaiting()) positions.set(key, window.scrollY)
+      if (!scroll?.isWaiting()) positions.set(entry, window.scrollY)
     }
     window.addEventListener("scroll", remember, { passive: true })
     return () => {

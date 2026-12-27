@@ -1208,6 +1208,14 @@ test("another page starts at the top, and going back returns", async ({
   await page.goBack()
   await expect(title("Employees")).toBeVisible()
   await expect.poll(top).toBe(before)
+
+  // An address that someone types is another page too.
+  await page.goto("/employees/NZ-0008")
+  await expect(page.getByRole("tab", { name: "Profile" })).toBeVisible()
+  expect(await top()).toBe(0)
+  await page.goBack()
+  await expect(title("Employees")).toBeVisible()
+  await expect.poll(top).toBe(before)
 })
 
 test("finding someone in everyone's leave balances", async ({ page }) => {
