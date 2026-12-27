@@ -10,8 +10,10 @@ import type { ReadyPdf } from "@/lib/memo-files"
 import type {
   MemoDetails,
   MemoDraft,
+  MemoMark,
   MemoPerson,
   MemoSummary,
+  NewMemoMark,
   OwnSignature,
 } from "../../shared/memos"
 
@@ -180,6 +182,45 @@ export function useChangeMemoCopies(id: string) {
     mutationFn: (copied: string[]) =>
       request<void>(`${pathOf(id)}/copied`, "PUT", { copied }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["memos"] }),
+  })
+}
+
+/** What people marked and wrote, in every version. */
+export const memoMarksQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["memos", id, "marks"],
+    queryFn: () => request<MemoMark[]>(`${pathOf(id)}/marks`),
+    staleTime: 0,
+  })
+
+export function useAddMark(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (mark: NewMemoMark) =>
+      request<{ id: string }>(`${pathOf(id)}/marks`, "POST", mark),
+    onSuccess: () => queryClient.invalidateQueries(memoMarksQuery(id)),
+  })
+}
+
+export type MarkChange =
+  | { type: "share" | "delete" }
+  | { type: "resolve"; isResolved: boolean }
+  | { type: "replies"; text: string }
+
+export function useChangeMark(id: string, markId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ type, ...details }: MarkChange) => {
+      const path = `${pathOf(id)}/marks/${markId}`
+      return type === "delete"
+        ? request<void>(path, "DELETE")
+        : request<void>(
+            `${path}/${type}`,
+            "POST",
+            type === "share" ? undefined : details
+          )
+    },
+    onSettled: () => queryClient.invalidateQueries(memoMarksQuery(id)),
   })
 }
 

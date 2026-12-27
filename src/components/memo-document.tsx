@@ -16,11 +16,13 @@ export function MemoDocument({
   memo,
   version,
   zoom,
+  onZoom,
   children,
 }: {
   memo: MemoDetails
   version: MemoVersion
   zoom: number
+  onZoom: (zoom: number) => void
   /** What else lies on a page, such as the review. */
   children?: (page: number) => ReactNode
 }) {
@@ -51,7 +53,7 @@ export function MemoDocument({
       {signatures.error && (
         <LoadProblem error={signatures.error} retry={signatures.refetch} />
       )}
-      <PdfPages pdf={pdf} zoom={zoom} hasText>
+      <PdfPages pdf={pdf} zoom={zoom} onZoom={onZoom} hasText>
         {(page) => (
           <>
             {version.steps.map(({ id, box, person, status, answeredAt }) => {

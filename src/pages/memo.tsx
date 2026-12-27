@@ -1,15 +1,25 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ZoomInIcon, ZoomOutIcon } from "lucide-react"
-import { Link, Navigate, useParams, useSearchParams } from "react-router"
+import { MessagesSquareIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react"
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router"
 
 import { LinkedText } from "@/components/linked-text"
 import { LoadProblem } from "@/components/load-problem"
 import { AnswerMemo, OwnMemoActions } from "@/components/memo-actions"
 import { MemoDocument } from "@/components/memo-document"
 import { MemoFilesCard } from "@/components/memo-files-card"
+import { Modal, useLeave } from "@/components/modal"
 import { PageHeader } from "@/components/page-header"
 import { PersonName } from "@/components/person"
+import { ReviewMarks } from "@/components/review-marks"
+import { ReviewPanel } from "@/components/review-panel"
+import { ReviewTools, toolHelp } from "@/components/review-tools"
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { StatusBadge } from "@/components/status-badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -28,8 +38,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useMediaQuery } from "@/hooks/use-media-query"
+import { useMemoReview, type MemoReview } from "@/hooks/use-memo-review"
+import { usePageDrawer } from "@/hooks/use-page-drawer"
+import { largestZoom } from "@/hooks/use-pinch"
 import { formatMoment } from "@/lib/format"
 import { memoQuery, useSeeMemo } from "@/lib/memo-api"
+import { countOpen } from "@/lib/memo-review"
 import {
   awayWords,
   describeMemoEvent,
@@ -37,8 +53,10 @@ import {
   pathToMemo,
 } from "@/lib/memo-words"
 import { memoStatus, type Status } from "@/lib/status"
+import { selectedWords } from "@/lib/selected-words"
 import type {
   MemoDetails,
+  MemoMark,
   MemoStepStatus,
   MemoVersion,
 } from "../../shared/memos"
@@ -100,13 +118,60 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
   const chosen = Number(address.get("version"))
   const version =
     published.find((one) => one.version === chosen) ?? published[0]
+  const review = useMemoReview(memo, version)
+  const { marks, draft, tool } = review
+  // Beside the page there is only room for the panel on a computer.
+  const isWide = useMediaQuery("(min-width: 1024px)")
+  const [tab, setTab] = useState("details")
+  const navigate = useNavigate()
+  const drawer = usePageDrawer("review")
+  const isDrawerOpen = memo.canReview && !isWide && drawer.value !== null
 
-  function choose(next: number) {
+  function withVersion(next: number) {
     const changed = new URLSearchParams(address)
+    changed.delete("review")
     if (next === published[0].version) changed.delete("version")
     else changed.set("version", String(next))
-    setAddress(changed, { replace: true })
+    return changed
   }
+  const choose = (next: number) =>
+    setAddress(withVersion(next), { replace: true })
+
+  function showPanel() {
+    if (isWide) setTab("review")
+    else if (!isDrawerOpen) void navigate(drawer.path)
+  }
+
+  const place: MemoReview["place"] = (page, shape) => {
+    review.place(page, shape)
+    // A drawing can have more lines, so on a phone the drawer waits.
+    if (isWide || shape.kind !== "pen") showPanel()
+  }
+
+  const details = (
+    <>
+      {version.note && (
+        <Card role="group" aria-label="What changed">
+          <CardHeader className="border-b">
+            <CardTitle>What changed</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm">
+            <LinkedText text={version.note} />
+          </CardContent>
+        </Card>
+      )}
+      <StepsCard
+        memo={memo}
+        version={version}
+        isLatest={version === published[0]}
+      />
+      <MemoFilesCard memoId={memo.id} files={version.attachments} />
+      <CopiesCard memo={memo} />
+      <HistoryCard memo={memo} />
+    </>
+  )
+  const open = countOpen(marks)
+  const hasBar = memo.isMyTurn || memo.canReview
 
   return (
     <>
@@ -120,7 +185,7 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
           <>
             <OwnMemoActions memo={memo} />
             {memo.isMyTurn && (
-              <div className="hidden gap-2 md:flex">
+              <div className="hidden gap-2 lg:flex">
                 <AnswerMemo memo={memo} />
               </div>
             )}
@@ -134,57 +199,182 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
             version={version}
             published={published}
             choose={choose}
-          />
+            tools={isWide && memo.canMark && <ReviewTools review={review} />}
+          >
+            {(page) =>
+              memo.canReview && (
+                <ReviewMarks
+                  review={{ ...review, place }}
+                  page={page}
+                  canMove={!isDrawerOpen}
+                  onOpen={(mark) => {
+                    review.choose(mark)
+                    showPanel()
+                  }}
+                />
+              )
+            }
+          </DocumentPart>
+          {tool === "highlight" && <SelectionWatcher place={place} />}
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          {version.note && (
-            <Card role="group" aria-label="What changed">
-              <CardHeader className="border-b">
-                <CardTitle>What changed</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm">
-                <LinkedText text={version.note} />
-              </CardContent>
-            </Card>
-          )}
-          <StepsCard
-            memo={memo}
-            version={version}
-            isLatest={version === published[0]}
-          />
-          <MemoFilesCard memoId={memo.id} files={version.attachments} />
-          <CopiesCard memo={memo} />
-          <HistoryCard memo={memo} />
-        </div>
+        {isWide && memo.canReview ? (
+          <Tabs
+            value={tab}
+            onValueChange={(next: string) => setTab(next)}
+            className="sticky top-16 -m-1 max-h-[calc(100svh-5rem)] min-w-0 gap-4 overflow-y-auto p-1"
+          >
+            <TabsList>
+              <TabsTrigger value="details">Details</TabsTrigger>
+              <TabsTrigger value="review">
+                Review
+                {open > 0 && (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {open}
+                  </span>
+                )}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="details" className="flex flex-col gap-4">
+              {details}
+            </TabsContent>
+            <TabsContent value="review" className="flex flex-col gap-4">
+              <ReviewPanel
+                review={review}
+                onSaved={() => {}}
+                onGoTo={(mark) => {
+                  review.goTo(mark)
+                  if (mark.version !== version.version) choose(mark.version)
+                }}
+              />
+            </TabsContent>
+          </Tabs>
+        ) : (
+          <div className="flex min-w-0 flex-col gap-4">{details}</div>
+        )}
       </div>
-      {memo.isMyTurn && (
-        <div className="sticky bottom-0 z-10 -mx-3 -mb-3 grid grid-cols-2 gap-2 border-t bg-background p-3 md:hidden">
-          <AnswerMemo memo={memo} />
+      {hasBar && (
+        <div className="sticky bottom-0 z-10 -mx-3 -mb-3 flex flex-col gap-2 border-t bg-background p-3 lg:hidden">
+          {memo.canReview && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {draft && !isDrawerOpen ? (
+                <>
+                  <Button variant="outline" onClick={review.discard}>
+                    Discard
+                  </Button>
+                  <Button onClick={showPanel}>Continue</Button>
+                </>
+              ) : (
+                <>
+                  {memo.canMark && <ReviewTools review={review} />}
+                  <Button
+                    variant="outline"
+                    className="ml-auto"
+                    onClick={showPanel}
+                  >
+                    <MessagesSquareIcon />
+                    Review
+                    {open > 0 && (
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {open}
+                      </span>
+                    )}
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+          {tool && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {toolHelp[tool]}
+            </p>
+          )}
+          {memo.isMyTurn && (
+            <div className="grid grid-cols-2 gap-2">
+              <AnswerMemo memo={memo} />
+            </div>
+          )}
         </div>
+      )}
+      {isDrawerOpen && (
+        <Modal title="Review" parent={drawer.page} isDetails>
+          <DrawerPanel
+            review={review}
+            page={drawer.page}
+            pathTo={(mark) => `?${withVersion(mark.version)}`}
+          />
+        </Modal>
       )}
     </>
   )
 }
 
-const zooms = [1, 1.25, 1.5, 2, 3]
+/** The panel on a phone. It closes to show a mark on its page. */
+function DrawerPanel({
+  review,
+  page,
+  pathTo,
+}: {
+  review: MemoReview
+  /** The address behind the drawer. */
+  page: string
+  pathTo: (mark: MemoMark) => string
+}) {
+  const leave = useLeave()
+  const { pathname } = new URL(page, window.location.origin)
+  return (
+    <ReviewPanel
+      review={review}
+      onSaved={() => leave(page)}
+      onGoTo={(mark) => {
+        review.goTo(mark)
+        leave(pathname + pathTo(mark))
+      }}
+    />
+  )
+}
+
+/** Highlights the words that someone selects, once they let go. */
+function SelectionWatcher({ place }: { place: MemoReview["place"] }) {
+  useEffect(() => {
+    const handleUp = () => {
+      const selection = window.getSelection()
+      const words = selectedWords(selection)
+      if (!words) return
+      selection?.removeAllRanges()
+      place(words.page, { kind: "highlight", areas: words.areas })
+    }
+    document.addEventListener("pointerup", handleUp)
+    return () => document.removeEventListener("pointerup", handleUp)
+  })
+  return null
+}
+
+const zooms = [1, 1.25, 1.5, 2, 3, largestZoom]
 
 function DocumentPart({
   memo,
   version,
   published,
   choose,
+  tools,
+  children,
 }: {
   memo: MemoDetails
   version: MemoVersion
   published: MemoVersion[]
   choose: (version: number) => void
+  tools: ReactNode
+  /** What lies on a page. */
+  children: (page: number) => ReactNode
 }) {
   const [zoom, setZoom] = useState(1)
-  const at = zooms.indexOf(zoom)
+  // Two fingers can leave it between these steps.
+  const smaller = zooms.findLast((one) => one < zoom)
+  const larger = zooms.find((one) => one > zoom)
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 lg:sticky lg:top-12 lg:z-10 lg:-my-2 lg:bg-background lg:py-2">
         {published.length > 1 && (
           <Select
             items={published.map(({ version }) => ({
@@ -206,13 +396,14 @@ function DocumentPart({
             </SelectContent>
           </Select>
         )}
+        {tools}
         <div className="ml-auto flex items-center gap-1">
           <Button
             variant="outline"
             size="icon"
             aria-label="Smaller"
-            disabled={at === 0}
-            onClick={() => setZoom(zooms[at - 1])}
+            disabled={!smaller}
+            onClick={() => smaller && setZoom(smaller)}
           >
             <ZoomOutIcon />
           </Button>
@@ -220,8 +411,8 @@ function DocumentPart({
             variant="outline"
             size="icon"
             aria-label="Larger"
-            disabled={at === zooms.length - 1}
-            onClick={() => setZoom(zooms[at + 1])}
+            disabled={!larger}
+            onClick={() => larger && setZoom(larger)}
           >
             <ZoomInIcon />
           </Button>
@@ -232,7 +423,10 @@ function DocumentPart({
         memo={memo}
         version={version}
         zoom={zoom}
-      />
+        onZoom={setZoom}
+      >
+        {children}
+      </MemoDocument>
     </>
   )
 }

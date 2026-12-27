@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react"
 
+import { usePinch } from "@/hooks/use-pinch"
 import { loadPdfProgram, type OpenPdf, type PdfPage } from "@/lib/pdf"
 import { cn } from "@/lib/utils"
 
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils"
 export function PdfPages({
   pdf,
   zoom = 1,
+  onZoom,
   hasText = false,
   className,
   children,
@@ -24,13 +26,15 @@ export function PdfPages({
   pdf: OpenPdf
   /** Wider than its place, it scrolls inside it. */
   zoom?: number
+  /** Two fingers make the pages larger or smaller. */
+  onZoom?: (zoom: number) => void
   /** Whether people can select the words. */
   hasText?: boolean
   className?: string
   /** What lies on a page, counted from 1. */
   children?: (page: number) => ReactNode
 }) {
-  const place = useRef<HTMLDivElement>(null)
+  const place = usePinch(zoom, onZoom)
   const [width, setWidth] = useState(0)
 
   useEffect(() => {
@@ -40,10 +44,18 @@ export function PdfPages({
     )
     watcher.observe(place.current)
     return () => watcher.disconnect()
-  }, [])
+  }, [place])
 
   return (
-    <div ref={place} className={cn("min-w-0 overflow-x-auto", className)}>
+    <div
+      ref={place}
+      className={cn(
+        "min-w-0 overflow-x-auto",
+        // Otherwise the browser would make the whole screen larger.
+        onZoom && "touch-pan-x touch-pan-y",
+        className
+      )}
+    >
       {width > 0 && (
         <div className="flex w-max flex-col gap-3">
           {pdf.pages.map((page, index) => (
@@ -153,7 +165,7 @@ function Page({
       data-page={number}
       role="group"
       aria-label={`Page ${number} of ${count}`}
-      className="relative overflow-hidden rounded-md border bg-white"
+      className="relative isolate overflow-hidden rounded-md border bg-white"
       style={
         {
           width,
