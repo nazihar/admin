@@ -58,6 +58,8 @@ type Access = {
   employeeId?: string
   /** A sick note is about someone's health. */
   isSensitive?: boolean
+  /** What they add now also belongs to the next one of a repeating task. */
+  isForNext?: boolean
   /** Tasks have a history of their own, and can be private. */
   isUnlogged?: boolean
 }
@@ -131,6 +133,8 @@ const accessTo: Record<
       canAdd: canChange,
       canRemoveOwn: canChange,
       canRemoveAll: canChange && roles.gives,
+      // What someone adds to their own work is the result of this one.
+      isForNext: roles.isGiver && !roles.isMine,
       isUnlogged: true,
     }
   },
@@ -202,6 +206,7 @@ export async function startAttachedFile(
         officeRequestId: where.place === "office" ? where.id : null,
         noticeId: where.place === "notice" ? where.id : null,
         taskId: where.place === "task" ? where.id : null,
+        isForNext: access.isForNext,
       })
     }
     return upload
@@ -248,14 +253,69 @@ export async function removeAttachedFile(
     if (!mayRemove(access, context.actor, file.addedBy)) {
       throw new Refusal("not_allowed")
     }
-    await removeFile(tx, fileId)
+    await removeFrom(tx, where, fileId)
     await write(tx, context, where, access, "file.removed")
   })
 }
 
 /** Before a notice is deleted, so that its files are deleted later too. */
 export async function removeFilesOf(tx: Database, where: Place) {
-  for (const { id } of await allOf(tx, where)) await removeFile(tx, id)
+  for (const { id } of await allOf(tx, where)) await removeFrom(tx, where, id)
+}
+
+/** The file itself only goes when no other task has it. */
+async function removeFrom(
+  tx: Database,
+  { place, id }: Place,
+  fileId: string
+): Promise<void> {
+  // Two tasks can let go of the same file at once.
+  await tx
+    .select({ id: files.id })
+    .from(files)
+    .where(eq(files.id, fileId))
+    .for("update")
+  const links = await tx
+    .select({ taskId: attachedFiles.taskId })
+    .from(attachedFiles)
+    .where(eq(attachedFiles.fileId, fileId))
+  if (links.length > 1) {
+    await tx
+      .delete(attachedFiles)
+      .where(and(eq(attachedFiles.fileId, fileId), eq(columns[place], id)))
+  } else {
+    await removeFile(tx, fileId)
+  }
+}
+
+/**
+ * The next one of a repeating task gets what its giver added, such as a form
+ * to fill in, without storing it again. What the doer added is the result of
+ * the last one, and stays there.
+ */
+export async function shareTaskFiles(
+  tx: Database,
+  from: string,
+  to: string
+): Promise<void> {
+  const findShared = () =>
+    tx
+      .select({ fileId: files.id })
+      .from(attachedFiles)
+      .innerJoin(files, eq(files.id, attachedFiles.fileId))
+      .where(
+        and(eq(attachedFiles.taskId, from), attachedFiles.isForNext, isThere)
+      )
+  // Someone may be removing one right now, so it looks again once that is done.
+  await findShared().for("update", { of: files })
+  const shared = await findShared()
+  if (shared.length > 0) {
+    await tx
+      .insert(attachedFiles)
+      .values(
+        shared.map(({ fileId }) => ({ fileId, taskId: to, isForNext: true }))
+      )
+  }
 }
 
 /** One change at a time in each place, so the limits can't be passed. */

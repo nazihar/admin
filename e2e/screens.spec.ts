@@ -2633,6 +2633,22 @@ test("a task goes to someone, back and forth, until it is checked", async ({
   await main.getByLabel("New step").fill("Put them in the room")
   await main.getByRole("button", { name: "Add step" }).click()
   await expect(main.getByText("1 of 3 done")).toBeVisible()
+  const files = main.getByRole("group", { name: "Files" })
+  await files.getByRole("button", { name: "Add file" }).click()
+  const adding = page.getByRole("dialog", { name: "Add a file" })
+  await adding.getByLabel("File").setInputFiles({
+    name: "price.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(`Made-up price on the ${testInfo.project.name}`),
+  })
+  await adding.getByRole("button", { name: "Add file" }).click()
+  await expect(adding).toHaveCount(0)
+  await files.getByRole("button", { name: /price\.pdf/ }).click()
+  const opened = page.getByRole("dialog", { name: "price.pdf" })
+  await expect(opened.getByRole("link", { name: "Download" })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await opened.getByRole("button", { name: "Close" }).click()
+  await expect(opened).toHaveCount(0)
   await main.getByRole("button", { name: "In progress" }).click()
   await expect(facts).toContainText("In progress")
   await main.getByRole("button", { name: "Send to check" }).click()

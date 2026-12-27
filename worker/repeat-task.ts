@@ -12,6 +12,7 @@ import {
 import { workingDates } from "../shared/leave-days"
 import { nextDay } from "../shared/repeats"
 import type { Actor } from "./actor"
+import { shareTaskFiles } from "./attached-files"
 import type { Database } from "./database"
 
 /**
@@ -83,6 +84,7 @@ export async function repeatTask(
       .insert(taskFollowers)
       .values(followers.map((one) => ({ ...one, taskId: nextId })))
   }
+  await shareTaskFiles(tx, id, nextId)
   await tx
     .insert(taskEvents)
     .values({ taskId: nextId, userId: actor.userId, kind: "repeated" })
