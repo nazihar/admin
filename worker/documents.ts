@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, ne } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, ne } from "drizzle-orm"
 import { z } from "zod"
 
 import { employeeDocuments, employees, files, users } from "../db/schema"
@@ -13,12 +13,13 @@ import type { Actor } from "./actor"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
 import {
+  addFile,
   finishFile,
+  isThere,
   newFile,
   openFile,
+  placeFile,
   removeFile,
-  restartFile,
-  startFile,
   type Files,
 } from "./files"
 import { isHrPerson } from "./has-role"
@@ -35,9 +36,6 @@ const newDocument = z.strictObject({
 })
 
 type WithFiles = Context & { files: Files }
-
-/** Neither removed nor still being sent. */
-const isThere = and(isNotNull(files.storedAt), isNull(files.removedAt))
 
 /** For a record that the caller has already checked. */
 export async function getDocuments(
@@ -108,50 +106,27 @@ export async function startDocument(
       maySend
     )
     const { kind, file } = parseInput(newDocument, input)
-    const others = await tx
-      .select({
-        id: files.id,
-        addedBy: files.addedBy,
-        fingerprint: files.fingerprint,
-        size: files.size,
-        storedAt: files.storedAt,
-      })
-      .from(employeeDocuments)
-      .innerJoin(files, eq(files.id, employeeDocuments.fileId))
-      .where(
-        and(
-          eq(employeeDocuments.employeeId, employeeId),
-          isNull(files.removedAt)
-        )
-      )
-    const same = others.filter((one) => one.fingerprint === file.fingerprint)
-    if (same.some(({ storedAt }) => storedAt)) {
-      throw new Refusal("already_added")
-    }
-    const failed = same.find(
-      (one) =>
-        one.addedBy === context.actor.userId &&
-        one.storedAt === null &&
-        one.size === file.size
+    const { upload, isNew } = await addFile(
+      tx,
+      context.files,
+      context.actor,
+      { others: await allOf(tx, employeeId), most: mostDocuments },
+      file
     )
-    if (failed) {
+    if (isNew) {
+      const isOwn = employeeId === context.actor.employeeId
+      await tx.insert(employeeDocuments).values({
+        fileId: upload.id,
+        employeeId,
+        kind,
+        acceptedAt: isOwn ? null : new Date(),
+      })
+    } else {
       await tx
         .update(employeeDocuments)
         .set({ kind })
-        .where(eq(employeeDocuments.fileId, failed.id))
-      return restartFile(tx, context.files, failed.id, file)
+        .where(eq(employeeDocuments.fileId, upload.id))
     }
-    // Those that were never sent count too, or they could fill the space.
-    if (others.length >= mostDocuments) throw new Refusal("too_many_files")
-
-    const upload = await startFile(tx, context.files, context.actor, file)
-    const isOwn = employeeId === context.actor.employeeId
-    await tx.insert(employeeDocuments).values({
-      fileId: upload.id,
-      employeeId,
-      kind,
-      acceptedAt: isOwn ? null : new Date(),
-    })
     return upload
   })
 }
@@ -162,8 +137,8 @@ export async function finishDocument(
 ): Promise<void> {
   await context.db.transaction(async (tx) => {
     const { employeeId, kind } = await findDocument(tx, context, id, maySend)
-    await finishFile(tx, context.files, context.actor, id)
-    await refuseSecondCopy(tx, employeeId, id)
+    const others = await allOf(tx, employeeId)
+    await finishFile(tx, context.files, context.actor, id, others)
     await log(tx, context.actor, employeeId, "document.added", {
       field: kind,
       fileId: id,
@@ -171,28 +146,15 @@ export async function finishDocument(
   })
 }
 
-/** Two people can send the same file at once. */
-async function refuseSecondCopy(tx: Database, employeeId: string, id: string) {
-  const copies = await tx
-    .select({ id: files.id })
+/** Also those that are still being sent. */
+const allOf = (tx: Database, employeeId: string) =>
+  tx
+    .select(placeFile)
     .from(employeeDocuments)
     .innerJoin(files, eq(files.id, employeeDocuments.fileId))
     .where(
-      and(
-        eq(employeeDocuments.employeeId, employeeId),
-        isThere,
-        ne(files.id, id),
-        eq(
-          files.fingerprint,
-          tx
-            .select({ fingerprint: files.fingerprint })
-            .from(files)
-            .where(eq(files.id, id))
-        )
-      )
+      and(eq(employeeDocuments.employeeId, employeeId), isNull(files.removedAt))
     )
-  if (copies.length > 0) throw new Refusal("already_added")
-}
 
 /** Always writes down who looked. */
 export async function openDocument(

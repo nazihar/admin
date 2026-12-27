@@ -1415,3 +1415,34 @@ export const taskEvents = pgTable(
     ),
   ]
 )
+
+/** Files of a request, a thing, a notice or a task. Each belongs to one. */
+export const attachedFiles = pgTable(
+  "attached_files",
+  {
+    fileId: uuid("file_id")
+      .primaryKey()
+      .references(() => files.id, { onDelete: "cascade" }),
+    /** Such as a sick note. */
+    leaveRequestId: uuid("leave_request_id").references(() => requests.id),
+    equipmentId: uuid("equipment_id").references(() => equipment.id),
+    officeRequestId: uuid("office_request_id").references(
+      () => officeRequests.id
+    ),
+    noticeId: uuid("notice_id").references(() => notices.id, {
+      onDelete: "cascade",
+    }),
+    taskId: uuid("task_id").references(() => tasks.id),
+  },
+  (table) => [
+    index("attached_files_leave_idx").on(table.leaveRequestId),
+    index("attached_files_equipment_idx").on(table.equipmentId),
+    index("attached_files_office_idx").on(table.officeRequestId),
+    index("attached_files_notice_idx").on(table.noticeId),
+    index("attached_files_task_idx").on(table.taskId),
+    check(
+      "attached_files_one_place",
+      sql`num_nonnulls(${table.leaveRequestId}, ${table.equipmentId}, ${table.officeRequestId}, ${table.noticeId}, ${table.taskId}) = 1`
+    ),
+  ]
+)

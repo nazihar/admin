@@ -133,6 +133,13 @@ import {
   removeDocument,
   startDocument,
 } from "./documents"
+import {
+  finishAttachedFile,
+  listAttachedFiles,
+  openAttachedFile,
+  removeAttachedFile,
+  startAttachedFile,
+} from "./attached-files"
 import { neonFiles, type FileStore } from "./file-store"
 import { emailEndingWarranties } from "./office-emails"
 import {
@@ -217,6 +224,7 @@ import {
   getTaskEmails,
 } from "./task-emails"
 import { moveWaiting } from "./waiting-punches"
+import { filePlaces } from "../shared/files"
 import { officeToday } from "../shared/today"
 
 export type Bindings = {
@@ -610,6 +618,40 @@ export function createApp({
   app.delete("/employees/:code/documents/:id", async (c) => {
     const id = parseInput(z.uuid(), c.req.param("id"))
     await removeDocument(editing(c), id)
+    return c.body(null, 204)
+  })
+
+  const placeOf = (c: AppContext) => ({
+    place: parseInput(z.enum(filePlaces), c.req.param("place")),
+    id: parseInput(z.uuid(), c.req.param("placeId")),
+  })
+
+  // Whoever sees the request, thing, notice or task: see attached-files.ts.
+  app.get("/files/:place/:placeId", async (c) =>
+    c.json(await listAttachedFiles(editing(c), placeOf(c)))
+  )
+
+  app.post("/files/:place/:placeId", async (c) =>
+    c.json(
+      await startAttachedFile(withFiles(c), placeOf(c), await input(c)),
+      201
+    )
+  )
+
+  app.post("/files/:place/:placeId/:id/open", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    return c.json(await openAttachedFile(withFiles(c), placeOf(c), id))
+  })
+
+  app.post("/files/:place/:placeId/:id/finish", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await finishAttachedFile(withFiles(c), placeOf(c), id)
+    return c.body(null, 204)
+  })
+
+  app.delete("/files/:place/:placeId/:id", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await removeAttachedFile(editing(c), placeOf(c), id)
     return c.body(null, 204)
   })
 

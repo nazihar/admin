@@ -16,6 +16,7 @@ import {
   employeeShifts,
   employmentTerms,
   equipmentHolders,
+  files,
   hrNotes,
   jobHistory,
   leaveEntries,
@@ -114,7 +115,12 @@ export async function hasNoHistory(
           and(eq(users.employeeId, employeeId), isNotNull(users.authUserId))
         ),
         sql`exists (select 1 from ${users} inner join ${userRoles} on ${eq(userRoles.userId, users.id)} where ${eq(users.employeeId, employeeId)})`,
-        ...[activityLog.actorId, tasks.givenBy, taskEvents.userId].map(
+        ...[
+          activityLog.actorId,
+          tasks.givenBy,
+          taskEvents.userId,
+          files.addedBy,
+        ].map(
           (column) =>
             sql`exists (select 1 from ${users} inner join ${column.table} on ${eq(column, users.id)} where ${eq(users.employeeId, employeeId)})`
         )

@@ -27,6 +27,7 @@ import type { ActivityPage } from "../../shared/activity"
 import type { CustomField } from "../../shared/custom-fields"
 import type { DocumentKind } from "../../shared/documents"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
+import type { AttachedFiles, FilePlace } from "../../shared/files"
 import type { Home } from "../../shared/home"
 import type {
   AttendanceMonth,
@@ -1096,6 +1097,41 @@ export function fieldProblem(
 ): string | null {
   return error instanceof Refused && error.fields.includes(field) ? words : null
 }
+
+const placePath = (place: FilePlace, id: string) => `/files/${place}/${id}`
+
+/** Empty for whoever may not know whether there are files. */
+export const attachedFilesQuery = (place: FilePlace, id: string) =>
+  queryOptions({
+    queryKey: ["files", place, id],
+    queryFn: () => request<AttachedFiles | null>(placePath(place, id)),
+  })
+
+export function useChangeFiles(place: FilePlace, id: string) {
+  const queryClient = useQueryClient()
+  const path = placePath(place, id)
+
+  return useMutation({
+    mutationFn: (change: { add: ReadyFile } | { remove: string }) =>
+      "add" in change
+        ? sendFile(path, change.add, change.add.about)
+        : request<void>(`${path}/${change.remove}`, "DELETE"),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ["files", place, id] }),
+  })
+}
+
+export const attachedFileQuery = (
+  place: FilePlace,
+  placeId: string,
+  id: string
+) =>
+  queryOptions({
+    queryKey: ["opened-file", id],
+    queryFn: () => readFile(placePath(place, placeId), id),
+    staleTime: "static",
+    gcTime: 0,
+  })
 
 /** Fetching it is written down, so it happens once each time it is opened. */
 export const documentQuery = (code: string, id: string) =>

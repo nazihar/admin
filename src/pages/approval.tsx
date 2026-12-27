@@ -8,6 +8,7 @@ import { ApproveDialog } from "@/components/approve-dialog"
 import { Modal } from "@/components/modal"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
+import { AttachedFilesCard } from "@/components/attached-files-card"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { CancelLeaveDialog } from "@/components/request-questions"
@@ -75,7 +76,16 @@ export function ApprovalPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : request ? (
-        <RequestCard request={request} />
+        <div className="flex flex-col gap-4">
+          <RequestCard request={request} />
+          {request.kind === "leave" && (
+            <AttachedFilesCard
+              place="leave"
+              id={request.id}
+              about="Such as a sick note. Only HR and the person who is away can see these."
+            />
+          )}
+        </div>
       ) : (
         <Loading>
           <DetailsSkeleton />

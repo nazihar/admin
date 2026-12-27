@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { AttachedFilesCard } from "@/components/attached-files-card"
 import { CardColumns } from "@/components/card-columns"
 import { PageHeader } from "@/components/page-header"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
@@ -40,6 +41,7 @@ export function EquipmentPage() {
       ) : equipment ? (
         <>
           <Details equipment={equipment} />
+          <AttachedFilesCard place="equipment" id={equipment.id} />
           <Repairs equipment={equipment} />
           <PastHolders equipment={equipment} />
         </>

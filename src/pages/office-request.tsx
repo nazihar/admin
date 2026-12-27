@@ -4,6 +4,7 @@ import { CheckIcon, LaptopIcon, SendIcon, XIcon } from "lucide-react"
 import { Link, Navigate, Outlet, useParams } from "react-router"
 
 import { ApproveDialog } from "@/components/approve-dialog"
+import { AttachedFilesCard } from "@/components/attached-files-card"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
@@ -85,6 +86,7 @@ export function OfficeRequestPage({
         // Without this, a low drawer would squeeze the cards.
         <div className="flex flex-col gap-4">
           <RequestCard request={request} />
+          <AttachedFilesCard place="office" id={request.id} />
           <Updates request={request} />
         </div>
       ) : (

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Navigate, useParams } from "react-router"
 
+import { AttachedFilesCard } from "@/components/attached-files-card"
 import { LoadProblem } from "@/components/load-problem"
 import { Modal } from "@/components/modal"
 import { OwnRequestActions } from "@/components/own-request-actions"
@@ -43,7 +44,16 @@ export function OwnRequestPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : request ? (
-        <OwnRequestCard request={request} />
+        <div className="flex flex-col gap-4">
+          <OwnRequestCard request={request} />
+          {request.kind === "leave" && (
+            <AttachedFilesCard
+              place="leave"
+              id={request.id}
+              about="Such as a sick note. Only HR and the person who is away can see these."
+            />
+          )}
+        </div>
       ) : (
         <Loading>
           <DetailsSkeleton />

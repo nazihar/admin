@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, Outlet, useParams } from "react-router"
 
+import { AttachedFilesCard } from "@/components/attached-files-card"
 import { LoadProblem } from "@/components/load-problem"
 import { Modal, useLeave } from "@/components/modal"
 import { noticeStatus } from "@/components/notice-item"
@@ -52,7 +53,10 @@ export function NoticePage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : notice ? (
-        <NoticeCard notice={notice} />
+        <div className="flex flex-col gap-4">
+          <NoticeCard notice={notice} />
+          <AttachedFilesCard place="notice" id={notice.id} />
+        </div>
       ) : (
         <Loading>
           <DetailsSkeleton />
