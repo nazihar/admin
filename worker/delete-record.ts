@@ -27,6 +27,8 @@ import {
   personalContacts,
   personalDetails,
   previousEmployers,
+  projectMembers,
+  projects,
   punches,
   requests,
   signInTries,
@@ -57,6 +59,8 @@ const history = [
   usualTasks.personId,
   tasks.assigneeId,
   taskFollowers.employeeId,
+  projects.ownerId,
+  projectMembers.employeeId,
   taskEvents.assigneeId,
   jobHistory.managerId,
 ]

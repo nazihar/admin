@@ -78,6 +78,7 @@ const task = (values: Partial<NewTask>): NewTask => ({
   priority: "normal",
   needsCheck: false,
   isPrivate: false,
+  projectId: null,
   steps: [],
   followers: [],
   ...values,

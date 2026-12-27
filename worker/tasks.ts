@@ -19,6 +19,8 @@ import {
   employees,
   holidays,
   officeSettings,
+  projectMembers,
+  projects,
   taskEvents,
   taskFollowers,
   tasks,
@@ -49,7 +51,9 @@ import { userName } from "./user-name"
 // Who sees a task, and what they may do with it. The changes themselves are in
 // worker/task-changes.ts. A task is seen by whoever gave it, whoever does it,
 // the people who follow it, and the manager of whoever does it unless it is
-// private. Nobody else learns that it exists, not even HR or admins.
+// private. In a project, the owner and the members see it too, and everyone
+// can read it if the project is open. Nobody else learns that it exists, not
+// even HR or admins.
 
 export type Context = { db: Database; actor: Actor; today: string }
 
@@ -80,6 +84,15 @@ const follows = (actor: Actor): SQL<boolean> =>
           and ${taskFollowers.employeeId} = ${actor.employeeId})`
     : sql<boolean>`false`
 
+/** For a query with projects. Whoever owns one works on it too. */
+export const isInProject = (actor: Actor): SQL<boolean> =>
+  actor.employeeId
+    ? sql<boolean>`(${projects.ownerId} = ${actor.employeeId}
+        or exists (select 1 from ${projectMembers}
+          where ${projectMembers.projectId} = ${projects.id}
+            and ${projectMembers.employeeId} = ${actor.employeeId}))`
+    : sql<boolean>`false`
+
 /**
  * The last thing that others did and this person hasn't seen, if it concerns
  * them. That someone started, or that a detail changed, is no news for whoever
@@ -104,7 +117,7 @@ const newsFor = (actor: Actor) => {
           and not (${tasks.status} in ('done', 'cancelled')
             and ${taskEvents.kind} in ('created', 'assigned')))
         or (${tasks.givenBy} = ${actor.userId}
-          and ${taskEvents.kind} in ('comment', 'sent_to_check', 'handed_back', 'done', 'reopened'))
+          and ${taskEvents.kind} in ('comment', 'sent_to_check', 'handed_back', 'done', 'reopened', 'cancelled'))
         or (${follows(actor)}
           and ${taskEvents.kind} in ('created', 'assigned', 'comment', 'done', 'reopened', 'cancelled')))
     order by ${taskEvents.id} desc
@@ -147,8 +160,16 @@ function rowsOf({ db, actor, today }: Context) {
         closedAt: tasks.closedAt,
         news: newsFor(actor),
         follows: follows(actor),
+        project: {
+          id: projects.id,
+          name: projects.name,
+          ownerId: projects.ownerId,
+          isOpen: projects.isOpen,
+        },
+        isInProject: sql<boolean>`coalesce(${isInProject(actor)}, false)`,
       })
       .from(tasks)
+      .leftJoin(projects, eq(projects.id, tasks.projectId))
       .innerJoin(users, eq(users.id, tasks.givenBy))
       .leftJoin(giverPerson, eq(giverPerson.id, users.employeeId))
       .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
@@ -165,6 +186,9 @@ export type Roles = TaskPart & {
   canTake: boolean
   isManager: boolean
   follows: boolean
+  isInProject: boolean
+  /** Its project is open to everyone, who can only read it. */
+  canRead: boolean
 }
 
 /** What this person has to do with a task. */
@@ -180,20 +204,28 @@ export function rolesIn(
     | "managerId"
     | "isPrivate"
     | "follows"
+    | "project"
+    | "isInProject"
   >
 ): Roles {
   const own = actor.employeeId
   const isMine = own !== null && task.assigneeId === own
   const isOurs = task.team !== null && teams.includes(task.team)
   const canTake = isOurs && task.assigneeId === null && !isClosed(task.status)
+  const works = isMine || canTake
+  const isGiver = task.givenBy === actor.userId
+  const isOwner = own !== null && task.project?.ownerId === own
   return {
-    works: isMine || canTake,
-    gives: task.givenBy === actor.userId,
+    works,
+    isGiver,
+    gives: isGiver || isOwner,
     isMine,
     canTake,
     isManager: own !== null && task.managerId === own && !task.isPrivate,
     // The team still sees what one of them took.
     follows: task.follows || isOurs,
+    isInProject: task.isInProject,
+    canRead: task.project?.isOpen ?? false,
   }
 }
 
@@ -219,8 +251,13 @@ function toSummary(row: TaskRow, roles: Roles): TaskSummary {
     steps: row.steps,
     closedAt: row.closedAt?.toISOString() ?? null,
     news: row.news,
+    project: row.project && {
+      id: row.project.id,
+      name: row.project.name,
+      canOpen: roles.isInProject || roles.canRead,
+    },
     isMine: roles.isMine,
-    isGiver: roles.gives,
+    isGiver: roles.isGiver,
     canTake: roles.canTake,
     moves: movesOf(row, roles),
   }
@@ -262,7 +299,7 @@ export async function listTasks(context: Context): Promise<TaskLists> {
   const lists: TaskLists = { mine: [], given: [], following: [] }
   for (const row of [...open, ...closed]) {
     const roles = rolesIn(actor, teams, row)
-    const list = roles.works ? "mine" : roles.gives ? "given" : "following"
+    const list = roles.works ? "mine" : roles.isGiver ? "given" : "following"
     lists[list].push(toSummary(row, roles))
   }
   return lists
@@ -320,6 +357,18 @@ export async function listWaitingTasks(
   })
 }
 
+/** The tasks of one project, for someone who sees the project. */
+export async function listProjectTasks(
+  context: Context,
+  projectId: string
+): Promise<TaskSummary[]> {
+  const teams = await teamsOf(context)
+  const rows = await rowsOf(context)
+    .query.where(eq(tasks.projectId, projectId))
+    .orderBy(...byDate)
+  return rows.map((row) => toSummary(row, rolesIn(context.actor, teams, row)))
+}
+
 /** What the people who report to someone have to do, without private tasks. */
 export async function listTeamTasks(context: Context): Promise<TeamTasks> {
   const { db, actor, today } = context
@@ -359,8 +408,15 @@ export async function listTeamTasks(context: Context): Promise<TeamTasks> {
   }
 }
 
-const sees = ({ works, gives, isManager, follows }: Roles) =>
-  works || gives || isManager || follows
+/** Everyone who has to do with a task, and can write on it. */
+const takesPart = (roles: Roles) =>
+  roles.works ||
+  roles.gives ||
+  roles.isManager ||
+  roles.follows ||
+  roles.isInProject
+
+const sees = (roles: Roles) => takesPart(roles) || roles.canRead
 
 /** Refuses as if the task didn't exist when this person may not see it. */
 export async function findTask(
@@ -374,10 +430,12 @@ export async function findTask(
   return { row, roles }
 }
 
+export const canComment = takesPart
+
 /** Handed back, it returns to the team, or else to whoever gave it. */
-export const canHandBack = (row: TaskRow, { isMine, gives }: Roles) =>
+export const canHandBack = (row: TaskRow, { isMine, isGiver }: Roles) =>
   isMine &&
-  !gives &&
+  !isGiver &&
   !isClosed(row.status) &&
   (row.team !== null || (row.giverId !== null && !row.isGiverGone))
 
@@ -444,6 +502,7 @@ export async function getTask(
     canChangeSteps: (roles.works || roles.gives) && isOpenNow,
     canAssign: whomCanAssign(row, roles),
     canHandBack: canHandBack(row, roles),
+    canComment: canComment(roles),
     canUnfollow: row.follows,
   }
 }

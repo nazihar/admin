@@ -1191,6 +1191,40 @@ export const taskPriorityEnum = pgEnum("task_priority", [
 ])
 export const taskTeamEnum = pgEnum("task_team", ["hr", "it"])
 
+/** Tasks that belong together, with the people who work on them. */
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    description: text(),
+    /** Decides about the project, its members and its tasks. */
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => employees.id),
+    /** Everyone can read it. Otherwise only the owner and the members. */
+    isOpen: boolean("is_open").notNull().default(false),
+    endsOn: date("ends_on"),
+    createdAt: createdAt(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (table) => [index("projects_owner_idx").on(table.ownerId)]
+)
+
+export const projectMembers = pgTable(
+  "project_members",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id),
+    employeeId: employeeId(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.employeeId] }),
+    index("project_members_employee_idx").on(table.employeeId),
+  ]
+)
+
 export const tasks = pgTable(
   "tasks",
   {
@@ -1211,6 +1245,7 @@ export const tasks = pgTable(
     needsCheck: boolean("needs_check").notNull().default(false),
     /** Someone's own task, which their manager doesn't see. */
     isPrivate: boolean("is_private").notNull().default(false),
+    projectId: uuid("project_id").references(() => projects.id),
     createdAt: createdAt(),
     /** When it was done or cancelled. */
     closedAt: timestamp("closed_at", { withTimezone: true }),
@@ -1221,6 +1256,12 @@ export const tasks = pgTable(
     index("tasks_team_idx")
       .on(table.team)
       .where(sql`${table.assigneeId} is null`),
+    index("tasks_project_idx").on(table.projectId),
+    // The members of a project see all of its tasks.
+    check(
+      "tasks_private",
+      sql`not ${table.isPrivate} or ${table.projectId} is null`
+    ),
     check(
       "tasks_for_someone",
       sql`${table.assigneeId} is not null or ${table.team} is not null`
