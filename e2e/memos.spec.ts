@@ -1,6 +1,12 @@
 import { join } from "node:path"
 
-import { expect, test, type Page } from "@playwright/test"
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test"
 
 const madeUpMemo = join(import.meta.dirname, "made-up-memo.docx")
 
@@ -20,16 +26,166 @@ test.afterEach(() => {
   expect(problems).toEqual([])
 })
 
+/** Everyone has their own window, and signs in as themselves. */
+async function openAs(browser: Browser, baseURL: string, person: number) {
+  const { viewport } = test.info().project.use
+  const context = await browser.newContext({ baseURL, viewport })
+  await context.addCookies([
+    { name: "sample-person", value: `sample-${person}`, url: baseURL },
+  ])
+  return context.newPage()
+}
+
+/** Stands in for a PDF that someone saved from Word. */
+async function makePdf(browser: Browser, words: string) {
+  const page = await browser.newPage()
+  await page.setContent(
+    `<h1>Memo</h1><p>${words}</p><p style="break-before: page">Page two</p>`
+  )
+  const buffer = await page.pdf({ format: "A4" })
+  await page.close()
+  return { name: "Memo.pdf", mimeType: "application/pdf", buffer }
+}
+
 test("turns a Word file into a PDF in the browser", async ({ page }, {
   project,
 }) => {
   test.skip(project.name === "phone", "It needs the memory of a computer")
   test.setTimeout(90_000)
-  await page.goto("/memos/try")
+  await page.goto("/memos/new")
   await page.getByLabel("Word file").setInputFiles(madeUpMemo)
-  const firstPage = page.getByRole("group", { name: /^Page 1 of/ })
-  await expect(firstPage).toBeVisible({ timeout: 80_000 })
-  await expect(firstPage).toContainText("Memo", { ignoreCase: true })
+  await expect(page.getByRole("group", { name: "Page 1 of 1" })).toBeVisible({
+    timeout: 80_000,
+  })
+})
+
+async function addSignature(page: Page, dialog: Locator) {
+  await dialog.getByRole("tab", { name: "Use a photo" }).click()
+  await dialog.getByLabel("Photo of your signature").setInputFiles({
+    name: "signature.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(await signaturePhoto(page), "base64"),
+  })
+  await expect(dialog.getByLabel("Frame around your signature")).toBeVisible()
+}
+
+async function sign(page: Page, title: string, button: string) {
+  const dialog = page.getByRole("dialog", { name: title })
+  await expect(dialog.getByLabel("Your password")).toBeVisible()
+  if ((await dialog.getByAltText("Your signature").count()) === 0) {
+    await addSignature(page, dialog)
+  }
+  await dialog.getByLabel("Your password").fill("made-up password")
+  await dialog.getByRole("button", { name: button, exact: true }).click()
+  await expect(dialog).toBeHidden()
+}
+
+test("a memo goes from its writer to everyone who signs it", async ({
+  browser,
+  baseURL,
+}, { project }) => {
+  test.setTimeout(90_000)
+  const isPhone = project.name === "phone"
+  const subject = `Two printers from the ${project.name}`
+  // Others on each device, because both tests run at the same time.
+  const [writer, approver] = isPhone ? [3, 2] : [4, 8]
+  const names = { 2: "Babul Example", 8: "Hasan Dummyname-Longsurname" }
+  const name = names[approver as 2 | 8]
+
+  const page = await openAs(browser, baseURL!, writer)
+  await page.goto("/memos")
+  await page.getByRole("link", { name: "New memo" }).first().click()
+  await page.getByRole("button", { name: "Sign and publish" }).click()
+  await expect(page.getByText("Fill this in.")).toBeVisible()
+  await page.getByLabel("Subject").fill(subject)
+  await page.getByLabel("Word file").setInputFiles(madeUpMemo)
+  await page
+    .getByLabel("PDF from Word")
+    .setInputFiles(await makePdf(browser, "We need two printers."))
+  await expect(page.getByRole("group", { name: "Page 1 of 2" })).toBeVisible()
+  await page.getByLabel("Attachments (optional)").setInputFiles({
+    name: "Offer.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 made up"),
+  })
+  await page.getByRole("button", { name: "Add approver" }).click()
+  await page.getByLabel("Approver 1").first().fill(name.slice(0, 5))
+  await page.getByRole("option", { name }).click()
+  await page.getByRole("button", { name: "Sign and publish" }).click()
+  await expect(
+    page.getByText("Everyone who signs needs a place on the page.")
+  ).toBeVisible()
+  const secondPage = page.getByRole("button", { name: "Sign on page 2" })
+  await secondPage.scrollIntoViewIfNeeded()
+  const { width, height } = (await secondPage.boundingBox())!
+  await secondPage.click({ position: { x: width * 0.2, y: height * 0.3 } })
+  await secondPage.click({ position: { x: width * 0.7, y: height * 0.3 } })
+  await expect(page.getByLabel(`Where ${name} signs`)).toBeVisible()
+
+  // A draft waits until its writer goes on with it.
+  await page.getByRole("button", { name: "Save draft" }).click()
+  await page
+    .getByRole("link", { name: subject })
+    .filter({ visible: true })
+    .click()
+  await expect(page.getByLabel(`Where ${name} signs`)).toBeVisible()
+  await expect(page.getByText("Offer.pdf")).toBeVisible()
+  await page.getByRole("button", { name: "Sign and publish" }).click()
+  await sign(page, "Sign and publish", "Sign and publish")
+  await expect(page.getByText(/NZ\/MEMO\/\d{4}\/\d{4}$/).first()).toBeVisible()
+  const address = page.url()
+
+  const other = await openAs(browser, baseURL!, approver)
+  await other.goto(address)
+  await expect(other.getByRole("heading", { name: subject })).toBeVisible()
+  await expect(other.getByText("You sign here")).toBeVisible()
+  expect(
+    await other.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true)
+  await other
+    .getByRole("link", { name: "Return" })
+    .filter({ visible: true })
+    .click()
+  await other.getByLabel("Reason").fill("One is enough")
+  await other.getByRole("button", { name: "Return memo" }).click()
+  await expect(other.getByText("One is enough").first()).toBeVisible()
+
+  await page.reload()
+  await page.getByRole("link", { name: "Prepare version 2" }).click()
+  await page
+    .getByLabel("PDF from Word")
+    .setInputFiles(await makePdf(browser, "We need one printer."))
+  await page.getByLabel("What changed").fill("Only one printer")
+  await expect(page.getByLabel(`Where ${name} signs`)).toBeVisible()
+  await page.getByRole("button", { name: "Sign and publish" }).click()
+  await sign(page, "Sign and publish", "Sign and publish")
+
+  await other.goto(address)
+  await expect(other.getByText("Only one printer").first()).toBeVisible()
+  await expect(other.getByRole("group", { name: "Page 1 of 2" })).toContainText(
+    "We need one printer."
+  )
+  await other
+    .getByRole("link", { name: "Sign", exact: true })
+    .filter({ visible: true })
+    .click()
+  await sign(other, "Sign this memo", "Sign")
+  await expect(other.getByText("Approved", { exact: true })).toBeVisible()
+  await expect(other.getByAltText(`Signature of ${name}`)).toBeVisible()
+
+  // The first version stays as it was.
+  await other.getByRole("combobox", { name: "Version" }).click()
+  await other.getByRole("option", { name: "Version 1" }).click()
+  await expect(other.getByRole("group", { name: "Page 1 of 2" })).toContainText(
+    "We need two printers."
+  )
+
+  // Not even HR can open it.
+  const hr = await openAs(browser, baseURL!, 1)
+  await hr.goto(address)
+  await expect(hr.getByText("Not found")).toBeVisible()
 })
 
 /** A made-up signature on gray paper, as someone would photograph it. */

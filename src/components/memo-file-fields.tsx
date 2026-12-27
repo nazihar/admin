@@ -12,6 +12,7 @@ import {
   preparePdf,
   prepareWord,
   type MemoFileProblem,
+  type ReadyPdf,
 } from "@/lib/memo-files"
 
 const problemWords: Record<MemoFileProblem, string> = {
@@ -31,7 +32,7 @@ const stepWords = (now: ConvertStep) =>
       ? "Starting the converter…"
       : "Turning your file into a PDF…"
 
-export type ChosenFiles = { word: ReadyFile | null; pdf: ReadyFile | null }
+export type ChosenFiles = { word: ReadyFile | null; pdf: ReadyPdf | null }
 
 /**
  * Chooses a Word file and turns it into a PDF here in the browser. Where that
@@ -40,12 +41,17 @@ export type ChosenFiles = { word: ReadyFile | null; pdf: ReadyFile | null }
 export function MemoFileFields({
   files,
   setFiles,
-  isRequired = true,
+  setIsBusy,
+  hasSaved = false,
+  problem,
 }: {
   files: ChosenFiles
   setFiles: (files: ChosenFiles) => void
-  /** Not while the last files stay. */
-  isRequired?: boolean
+  /** While a file that was just chosen isn't in "files" yet. */
+  setIsBusy: (isBusy: boolean) => void
+  /** There are files already, which stay until others take their place. */
+  hasSaved?: boolean
+  problem?: string | null
 }) {
   const [now, setNow] = useState<ConvertStep | null>(null)
   const [wordProblem, setWordProblem] = useState<MemoFileProblem | null>(null)
@@ -61,18 +67,22 @@ export function MemoFileFields({
     setPdfProblem(null)
     setNow(null)
     setFiles({ word: null, pdf: null })
+    setIsBusy(chosen !== undefined)
     if (!chosen) return
 
     let word: ReadyFile
     try {
       word = await prepareWord(chosen)
     } catch (error) {
-      if (isLatest()) setWordProblem(memoFileProblem(error))
+      if (isLatest()) {
+        setWordProblem(memoFileProblem(error))
+        setIsBusy(false)
+      }
       return
     }
     if (!isLatest()) return
     setFiles({ word, pdf: null })
-    if (!isConvertible) return
+    if (!isConvertible) return setIsBusy(false)
 
     try {
       const made = await convertToPdf(word.content, (step) => {
@@ -85,7 +95,10 @@ export function MemoFileFields({
       const problem = memoFileProblem(error)
       setWordProblem(problem === "unreadable" ? "not_converted" : problem)
     } finally {
-      if (isLatest()) setNow(null)
+      if (isLatest()) {
+        setNow(null)
+        setIsBusy(false)
+      }
     }
   }
 
@@ -94,6 +107,7 @@ export function MemoFileFields({
     const turn = ++latest.current
     setNow(null)
     setPdfProblem(null)
+    setIsBusy(true)
     try {
       const pdf = await preparePdf(chosen)
       if (turn !== latest.current) return
@@ -101,6 +115,8 @@ export function MemoFileFields({
       setFiles({ ...files, pdf })
     } catch (error) {
       if (turn === latest.current) setPdfProblem(memoFileProblem(error))
+    } finally {
+      if (turn === latest.current) setIsBusy(false)
     }
   }
 
@@ -108,7 +124,7 @@ export function MemoFileFields({
     <>
       <FormField
         id="word"
-        label="Word file"
+        label={hasSaved ? "New Word file" : "Word file"}
         help={
           isConvertible
             ? "A .docx file, up to 10 MB. It becomes a PDF here on your computer."
@@ -117,14 +133,16 @@ export function MemoFileFields({
         problem={
           wordProblem === "type"
             ? "Choose a .docx file. In Word, use Save as for an older .doc file."
-            : wordProblem && problemWords[wordProblem]
+            : wordProblem
+              ? problemWords[wordProblem]
+              : problem
         }
       >
         <Input
           id="word"
           type="file"
           accept=".docx"
-          required={isRequired}
+          required={!hasSaved}
           onChange={(event) => void chooseWord(event.target.files?.[0])}
         />
       </FormField>
@@ -138,7 +156,7 @@ export function MemoFileFields({
           </Progress>
         </div>
       )}
-      {files.word && !now && (
+      {(files.word || hasSaved) && (
         <FormField
           id="pdf"
           label={isConvertible ? "PDF from Word, if needed" : "PDF from Word"}
@@ -155,11 +173,11 @@ export function MemoFileFields({
         >
           <Input
             // Another Word file needs another PDF.
-            key={files.word.about.fingerprint}
+            key={files.word?.about.fingerprint}
             id="pdf"
             type="file"
             accept=".pdf"
-            required={!files.pdf}
+            required={files.word !== null && !files.pdf}
             onChange={(event) => void choosePdf(event.target.files?.[0])}
           />
         </FormField>

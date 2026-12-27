@@ -1,6 +1,7 @@
 // The one place that decides which color a status has. Badges and the buttons
 // that lead to a status use the same tone, so they always match.
 
+import type { MemoStatus } from "../../shared/memos"
 import type { OfficeStatus } from "../../shared/office-requests"
 import type { RequestSummary } from "../../shared/requests"
 import type { TaskStatus } from "../../shared/tasks"
@@ -96,6 +97,10 @@ export const statuses = {
   planned: { label: "Planned", tone: "blue" },
   passed: { label: "Passed", tone: "red" },
   check: { label: "Check", tone: "red" },
+  draft: { label: "Draft", tone: "gray" },
+  returned: { label: "Returned", tone: "orange" },
+  takenBack: { label: "Taken back", tone: "violet" },
+  signed: { label: "Signed", tone: "green" },
   notSetUp: { label: "Not set up", tone: "gray" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 
@@ -115,6 +120,15 @@ export const taskStatus: Record<TaskStatus, Status> = {
   in_progress: "inProgress",
   to_check: "toCheck",
   done: "done",
+  cancelled: "cancelled",
+}
+
+export const memoStatus: Record<MemoStatus, Status> = {
+  draft: "draft",
+  waiting: "pending",
+  returned: "returned",
+  taken_back: "takenBack",
+  approved: "approved",
   cancelled: "cancelled",
 }
 

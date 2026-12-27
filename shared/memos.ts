@@ -207,3 +207,6 @@ export const memoNumber = (year: number, count: number) =>
 /** Someone's signature: a PNG that you can see through. */
 export const largestSignature = 200 * 1024
 export type OwnSignature = { image: string; savedAt: string }
+
+/** How much of a signature's box the date under it takes. */
+export const dateShare = 0.24

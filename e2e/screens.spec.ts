@@ -125,6 +125,8 @@ for (const path of [
   "/tasks/team?view=calendar",
   "/tasks/team/new",
   "/projects",
+  "/memos",
+  "/memos/new",
   "/projects/new",
   "/settings",
   "/settings/lists",
@@ -2317,6 +2319,7 @@ test("the menu keeps one's own things apart from others'", async ({
     "My requests",
     "My tasks",
     "Projects",
+    "Memos",
     "Employees",
   ]
   const team = ["Approvals", "Team attendance", "Team leave", "Team tasks"]

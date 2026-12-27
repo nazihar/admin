@@ -41,7 +41,16 @@ import {
   LeaveTypePage,
   WorkingWeekPage,
 } from "@/pages/leave-setting-forms"
-import { TryConverterPage } from "@/pages/try-converter"
+import {
+  MemoCopiesPage,
+  PublishMemoPage,
+  ReplaceApproverPage,
+  ReturnMemoPage,
+  SignMemoPage,
+} from "@/pages/memo-forms"
+import { MemoPage } from "@/pages/memo"
+import { MemosPage } from "@/pages/memos"
+import { NewMemoPage, PrepareMemoPage } from "@/pages/prepare-memo"
 import { TeamLeavePage } from "@/pages/team-leave"
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
@@ -193,7 +202,31 @@ export function App() {
               path="/leave/team/calendar"
               element={<LeaveCalendarPage parent="leave" />}
             />
-            <Route path="/memos/try" element={<TryConverterPage />} />
+            <Route path="/memos" element={<MemosPage />} />
+            <Route path="/memos/new" element={<NewMemoPage />} />
+            <Route
+              path="/memos/:id/prepare"
+              element={
+                <Page>
+                  <PrepareMemoPage />
+                </Page>
+              }
+            >
+              <Route path="publish" element={<PublishMemoPage />} />
+            </Route>
+            <Route
+              path="/memos/:id"
+              element={
+                <Page>
+                  <MemoPage />
+                </Page>
+              }
+            >
+              <Route path="sign" element={<SignMemoPage />} />
+              <Route path="return" element={<ReturnMemoPage />} />
+              <Route path="replace/:step" element={<ReplaceApproverPage />} />
+              <Route path="copies" element={<MemoCopiesPage />} />
+            </Route>
             <Route path="/away" element={<LeaveCalendarPage parent="home" />} />
             <Route
               path="/attendance"
