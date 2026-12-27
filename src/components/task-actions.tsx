@@ -4,15 +4,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react"
-import {
-  CheckIcon,
-  EyeIcon,
-  HandIcon,
-  PlayIcon,
-  RotateCcwIcon,
-  Undo2Icon,
-  XIcon,
-} from "lucide-react"
+import { HandIcon, Undo2Icon } from "lucide-react"
 
 import { AskDialog } from "@/components/ask-dialog"
 import { Form } from "@/components/form"
@@ -27,144 +19,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
-import { buttonTones, statuses, type Tone } from "@/lib/status"
+import { buttonTones, statuses } from "@/lib/status"
 import { useChangeTask, type TaskChange } from "@/lib/task-api"
+import {
+  isMainStep,
+  stepsFor,
+  stepTo,
+  type Step,
+  type StepField,
+} from "@/lib/task-steps"
 import { taskProblem } from "@/lib/task-words"
 import {
-  isClosed,
   longestComment,
   type TaskStatus,
   type TaskSummary,
 } from "../../shared/tasks"
-
-type Step = {
-  status: TaskStatus
-  label: string
-  icon: typeof CheckIcon
-  /** Color of the status it leads to. Left out for a step back. */
-  tone?: Tone
-  /** What to ask before others hear about it. Without it, it happens at once. */
-  ask?: { title: string; help: string; example: string; isRequired?: boolean }
-}
-
-const othersHear = "Everyone who has to do with this task hears about it."
-
-/** The steps that make sense now, with the main one last. */
-function stepsFor(task: Pick<TaskSummary, StepField>): Step[] {
-  const { status, moves, isMine, isGiver, canTake } = task
-  const works = isMine || canTake
-  // Nobody else waits for what people gave themselves.
-  const isOwn = isMine && isGiver
-  const can = (move: TaskStatus) => moves.includes(move)
-  const steps: Step[] = []
-
-  if (can("cancelled")) {
-    steps.push({
-      status: "cancelled",
-      label: "Cancel task",
-      icon: XIcon,
-      ask: {
-        title: "Cancel this task?",
-        help: "Nobody has to do it anymore. You can open it again later.",
-        example: "Such as: the client called it off",
-      },
-    })
-  }
-  if (isClosed(status)) {
-    if (can("todo")) {
-      steps.push({
-        status: "todo",
-        label: "Open again",
-        icon: RotateCcwIcon,
-        ask: isOwn
-          ? undefined
-          : {
-              title: "Open this task again?",
-              help: `It goes back to do. ${othersHear}`,
-              example: "Such as: one page is still missing",
-            },
-      })
-    }
-    return steps
-  }
-  if (status === "to_check" && !works && can("in_progress")) {
-    steps.push({
-      status: "in_progress",
-      label: "Send back",
-      icon: Undo2Icon,
-      ask: {
-        title: "Send this back?",
-        help: "Say what is missing, so it can be finished.",
-        example: "Such as: please add last month's numbers",
-        isRequired: true,
-      },
-    })
-  } else if (works && status === "to_check" && can("in_progress")) {
-    steps.push({
-      status: "in_progress",
-      label: "Not ready yet",
-      icon: Undo2Icon,
-    })
-  }
-  if (works && status === "in_progress" && can("todo")) {
-    steps.push({ status: "todo", label: "Back to do", icon: Undo2Icon })
-  }
-  if (works && status === "todo" && can("in_progress")) {
-    steps.push({
-      status: "in_progress",
-      label: "In progress",
-      icon: PlayIcon,
-      tone: statuses.inProgress.tone,
-    })
-  }
-  if (can("to_check")) {
-    steps.push({
-      status: "to_check",
-      label: "Send to check",
-      icon: EyeIcon,
-      tone: statuses.toCheck.tone,
-      ask: {
-        title: "Send this to be checked?",
-        help: "Whoever gave you the task looks at it, and then it is done.",
-        example: "Such as: the report is in the shared folder",
-      },
-    })
-  }
-  if (can("done")) {
-    steps.push({
-      status: "done",
-      label: "Done",
-      icon: CheckIcon,
-      tone: statuses.done.tone,
-      ask: isOwn
-        ? undefined
-        : {
-            title: "Mark this as done?",
-            help: othersHear,
-            example: "Such as: it is in the shared folder",
-          },
-    })
-  }
-  return steps
-}
-
-type StepField = "status" | "moves" | "isMine" | "isGiver" | "canTake"
-
-/**
- * The step in a list that finishes someone's part. Whoever gave a task to
- * someone else only gets one there when it waits for their check.
- */
-const isMainStep = (
-  { status }: Step,
-  task: Pick<TaskSummary, StepField>
-): boolean =>
-  !isClosed(task.status) &&
-  (status === "to_check" ||
-    (status === "done" &&
-      (task.isMine || task.canTake || task.status === "to_check")))
-
-export const hasMainStep = (task: Pick<TaskSummary, StepField>) =>
-  stepsFor(task).some((step) => isMainStep(step, task))
 
 /** Everything this person can do with a task, in its drawer. */
 export function TaskSteps({
@@ -227,6 +96,43 @@ function StepButton({
         onClick={() => mutate({ type: "status", status, message: null })}
       />
     </>
+  )
+}
+
+/** Asks for a message before a task moves to another status on a board. */
+export function MoveDialog({
+  task,
+  status,
+  isOpen,
+  close,
+}: {
+  task: Pick<TaskSummary, StepField | "id">
+  status: TaskStatus
+  isOpen: boolean
+  close: () => void
+}) {
+  const { label, icon: Icon, tone, ask } = stepTo(task, status)
+  return (
+    ask && (
+      <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
+        <DialogContent>
+          <MessageForm
+            id={task.id}
+            ask={ask}
+            yes={
+              <>
+                <Icon />
+                {label}
+              </>
+            }
+            yesClassName={tone && buttonTones[tone]}
+            yesVariant={status === "cancelled" ? "destructive" : "default"}
+            changeWith={(message) => ({ type: "status", status, message })}
+            close={close}
+          />
+        </DialogContent>
+      </Dialog>
+    )
   )
 }
 

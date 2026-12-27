@@ -76,24 +76,26 @@ const monthItems = Array.from({ length: 12 }, (_, index) => {
   return { value, label: formatDate(`2026-${value}-01`).split(" ")[1] }
 })
 
-/** Any month until this one, such as "2026-02". */
+/** Any month until this one, such as "2026-02", or until a later one. */
 export function MonthPicker({
   month,
+  last = officeToday().slice(0, 7),
   onChange,
 }: {
   month: string
+  last?: string
   onChange: (month: string) => void
 }) {
-  const thisMonth = officeToday().slice(0, 7)
   const [year, monthOfYear] = month.split("-")
-  const thisYear = Number(thisMonth.slice(0, 4))
-  const years = Array.from({ length: yearsBack + 1 }, (_, index) =>
-    String(thisYear - index)
+  const lastYear = Number(last.slice(0, 4))
+  const firstYear = Number(officeToday().slice(0, 4)) - yearsBack
+  const years = Array.from({ length: lastYear - firstYear + 1 }, (_, index) =>
+    String(lastYear - index)
   )
   // The arrows can lead to an earlier year.
   if (!years.includes(year)) years.push(year)
 
-  const change = (next: string) => onChange(next > thisMonth ? thisMonth : next)
+  const change = (next: string) => onChange(next > last ? last : next)
   const move = (days: number) => () =>
     onChange(addDays(`${month}-01`, days).slice(0, 7))
 
@@ -101,7 +103,7 @@ export function MonthPicker({
     <StepButtons
       unit="month"
       onBack={move(-1)}
-      onForward={month < thisMonth ? move(31) : undefined}
+      onForward={month < last ? move(31) : undefined}
     >
       <Select
         items={monthItems}
@@ -117,7 +119,7 @@ export function MonthPicker({
               <SelectItem
                 key={value}
                 value={value}
-                disabled={`${year}-${value}` > thisMonth}
+                disabled={`${year}-${value}` > last}
               >
                 {label}
               </SelectItem>

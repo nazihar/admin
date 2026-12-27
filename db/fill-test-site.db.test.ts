@@ -8,12 +8,14 @@ import { getAttendanceTeam } from "../worker/attendance"
 import { getHome } from "../worker/home"
 import { getBalanceSheet } from "../worker/leave-import"
 import { getLeaveSettings } from "../worker/leave-settings"
+import { getProject, listProjects } from "../worker/projects"
 import { listTasks, listTeamTasks } from "../worker/tasks"
 import { emailLateRequests, listRequests } from "../worker/request-lists"
 import {
   addNotices,
   addOfficeWork,
   addPunchesUntil,
+  addProjects,
   addTasks,
   fillTestSite,
 } from "./fill-test-site"
@@ -85,6 +87,21 @@ it("adds tasks only once, for the owner and their team", async () => {
   expect(following).toHaveLength(1)
   const { tasks } = await listTeamTasks(context)
   expect(tasks.length).toBeGreaterThanOrEqual(3)
+})
+
+it("adds projects only once, for the owner to try", async () => {
+  expect(await addProjects(db, today)).toBe(true)
+  expect(await addProjects(db, today)).toBe(false)
+  const context = { db, actor: await owner(), today }
+  const found = await listProjects(context)
+  expect(found.map(({ isOwner, isMember }) => [isOwner, isMember])).toEqual([
+    [true, true],
+    [false, true],
+  ])
+  const { tasks } = await getProject(context, found[0].id)
+  expect(new Set(tasks.map(({ status }) => status))).toEqual(
+    new Set(["todo", "in_progress", "to_check", "done"])
+  )
 })
 
 it("adds office requests and shared equipment only once", async () => {

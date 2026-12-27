@@ -5,6 +5,7 @@ import {
   CalendarDaysIcon,
   CalendarRangeIcon,
   ClockIcon,
+  FolderKanbanIcon,
   HouseIcon,
   InboxIcon,
   LaptopIcon,
@@ -59,6 +60,7 @@ function menuFor({ roles, employee, isManager, handlesOffice }: Me) {
           { to: "/leave", label: "My leave", icon: CalendarDaysIcon },
           { to: "/requests", label: "My requests", icon: SendIcon },
           { to: "/tasks", label: "My tasks", icon: SquareCheckBigIcon },
+          { to: "/projects", label: "Projects", icon: FolderKanbanIcon },
         ]
       : []),
     { to: "/employees", label: "Employees", icon: UsersIcon },

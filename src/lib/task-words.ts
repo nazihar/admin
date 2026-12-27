@@ -28,45 +28,47 @@ export const isOverdue = (
   today: string
 ) => !isClosed(status) && dueOn !== null && dueOn < today
 
-/** In the order that a list shows them. */
-const groups = [
-  "To check",
+export const taskDues = [
   "Overdue",
   "Today",
   "Next 7 days",
   "Later",
   "No date",
-  "Being checked",
-  "Finished",
 ] as const
-export type TaskGroup = (typeof groups)[number]
+export type TaskDue = (typeof taskDues)[number]
 
-/** What to look at first. The giver checks what the others only wait for. */
-export function taskGroup(
-  task: Pick<TaskSummary, "status" | "dueOn" | "isGiver">,
+/** When something has to be done. Nothing, for what is finished. */
+export function dueOf(
+  { status, dueOn }: Pick<TaskSummary, "status" | "dueOn">,
   today: string
-): TaskGroup {
-  if (isClosed(task.status)) return "Finished"
-  if (task.status === "to_check") {
-    return task.isGiver ? "To check" : "Being checked"
-  }
-  if (task.dueOn === null) return "No date"
-  if (task.dueOn < today) return "Overdue"
-  if (task.dueOn === today) return "Today"
-  return task.dueOn <= addDays(today, 7) ? "Next 7 days" : "Later"
+): TaskDue | null {
+  if (isClosed(status)) return null
+  if (dueOn === null) return "No date"
+  if (dueOn < today) return "Overdue"
+  if (dueOn === today) return "Today"
+  return dueOn <= addDays(today, 7) ? "Next 7 days" : "Later"
 }
 
-/** Keeps the order inside each group. */
-export const inGroups = (tasks: TaskSummary[], today: string) =>
-  tasks.toSorted(
-    (one, other) =>
-      groups.indexOf(taskGroup(one, today)) -
-      groups.indexOf(taskGroup(other, today))
-  )
+/** The nearest date first, then what has none, and what is finished last. */
+export const sortTasks = (tasks: TaskSummary[]) => {
+  const open = tasks.filter(({ status }) => !isClosed(status))
+  const closed = tasks.filter(({ status }) => isClosed(status))
+  // Later than any date.
+  const last = "9"
+  return [
+    ...open.toSorted((one, other) =>
+      (one.dueOn ?? last).localeCompare(other.dueOn ?? last)
+    ),
+    ...closed.toSorted((one, other) =>
+      (other.closedAt ?? "").localeCompare(one.closedAt ?? "")
+    ),
+  ]
+}
 
 export type TaskFilters = {
   search: string
   statuses: string[]
+  dues: string[]
   priorities: string[]
 }
 
@@ -74,16 +76,23 @@ export const openStatuses: TaskStatus[] = ["todo", "in_progress", "to_check"]
 
 export function findTasks(
   tasks: TaskSummary[],
-  { search, statuses, priorities }: TaskFilters
+  { search, statuses, dues, priorities }: TaskFilters,
+  today: string
 ): TaskSummary[] {
   const words = search.trim().toLowerCase().split(/\s+/)
   return tasks.filter((task) => {
-    const text = [task.title, task.assignee?.fullName, task.giver.name]
+    const text = [
+      task.title,
+      task.assignee?.fullName,
+      task.giver.name,
+      task.project?.name,
+    ]
       .join(" ")
       .toLowerCase()
     return (
       words.every((word) => text.includes(word)) &&
       (statuses.length === 0 || statuses.includes(task.status)) &&
+      (dues.length === 0 || dues.includes(dueOf(task, today) ?? "")) &&
       (priorities.length === 0 || priorities.includes(task.priority))
     )
   })
@@ -126,6 +135,7 @@ const fieldWords: Record<string, string> = {
   needsCheck: "check at the end",
   isPrivate: "who can see it",
   followers: "followers",
+  projectId: "project",
 }
 
 const eventWords: Record<

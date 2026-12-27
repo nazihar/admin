@@ -1,6 +1,7 @@
 import {
   queryOptions,
   useMutation,
+  useMutationState,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
@@ -20,7 +21,7 @@ import type {
 } from "../../shared/tasks"
 
 // Everything about tasks is kept under one name, so a change reloads all of it.
-const tasksKey = "tasks"
+export const tasksKey = "tasks"
 
 export const myTasksQuery = queryOptions({
   queryKey: [tasksKey, "lists"],
@@ -137,3 +138,25 @@ export function useChangeTask(id: string) {
     },
   })
 }
+
+type TaskMove = { id: string; status: TaskStatus }
+const moveKey = [tasksKey, "move"]
+
+/** Moves any task of a board. */
+export function useMoveTask(onError: (error: Error) => void) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: moveKey,
+    mutationFn: ({ id, status }: TaskMove) =>
+      send(id, { type: "status", status, message: null }),
+    onError,
+    onSettled: () => reload(queryClient),
+  })
+}
+
+/** The moves that the server hasn't answered yet, with the last one at the end. */
+export const useOpenMoves = () =>
+  useMutationState({
+    filters: { mutationKey: moveKey, status: "pending" },
+    select: ({ state }) => state.variables as TaskMove,
+  })

@@ -1,8 +1,7 @@
-import { ListTodoIcon, LockIcon } from "lucide-react"
-
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
 import { Badge } from "@/components/ui/badge"
+import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { formatDate } from "@/lib/format"
 import { taskStatus } from "@/lib/status"
 import { isOverdue, taskPriorityLabels, taskTeamLabels } from "@/lib/task-words"
@@ -48,27 +47,35 @@ export function TaskDoer({
 export const dueWords = ({ dueOn }: Pick<TaskSummary, "dueOn">) =>
   dueOn ? formatDate(dueOn) : "No date"
 
-/** The title with what else matters at a glance. */
-export function TaskTitle({ task }: { task: TaskSummary }) {
-  const { title, priority, isPrivate, steps, news } = task
+/** The title, and under it what else helps to recognize the task. */
+export function TaskTitle({
+  task,
+  hasPriority = true,
+}: {
+  task: TaskSummary
+  /** Off where the priority has a place of its own. */
+  hasPriority?: boolean
+}) {
+  const { title, priority, isPrivate, steps, news, project } = task
+  const { projectId } = useTasksPlace()
+  const more = [
+    project && project.id !== projectId && project.name,
+    steps.total > 0 && `${steps.done} of ${steps.total} steps done`,
+    isPrivate && "Private",
+  ].filter(Boolean)
+
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="min-w-0 break-words">{title}</span>
-      {news && <StatusBadge status="new" />}
-      <PriorityBadge priority={priority} />
-      {steps.total > 0 && (
-        <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
-          <ListTodoIcon aria-hidden="true" className="size-3.5" />
-          <span className="sr-only">Steps done:</span>
-          {steps.done} of {steps.total}
+    <>
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="min-w-0 break-words">{title}</span>
+        {news && <StatusBadge status="new" />}
+        {hasPriority && <PriorityBadge priority={priority} />}
+      </span>
+      {more.length > 0 && (
+        <span className="block font-normal break-words text-muted-foreground">
+          {more.join(", ")}
         </span>
       )}
-      {isPrivate && (
-        <LockIcon
-          aria-label="Private"
-          className="size-3.5 text-muted-foreground"
-        />
-      )}
-    </span>
+    </>
   )
 }

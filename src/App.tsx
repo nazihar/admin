@@ -73,6 +73,9 @@ import { OfficeRequestsPage } from "@/pages/office-requests"
 import { ApprovalPage } from "@/pages/approval"
 import { OwnRequestPage } from "@/pages/own-request"
 import { ApprovalsPage } from "@/pages/approvals"
+import { ProjectPage } from "@/pages/project"
+import { EditProjectPage, NewProjectPage } from "@/pages/project-forms"
+import { ProjectsPage } from "@/pages/projects"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsLayout, SettingsPage } from "@/components/settings-layout"
 import { CompanyListsPage } from "@/pages/company-lists"
@@ -279,6 +282,31 @@ export function App() {
             >
               <Route path="new" element={<NewTaskFormPage />} />
               <Route path=":id" element={<TaskDetailsPage />}>
+                <Route path="edit" element={<EditTaskFormPage />} />
+                <Route path="assign" element={<AssignTaskPage />} />
+              </Route>
+            </Route>
+            <Route
+              path="/projects"
+              element={
+                <Page>
+                  <ProjectsPage />
+                </Page>
+              }
+            >
+              <Route path="new" element={<NewProjectPage />} />
+            </Route>
+            <Route
+              path="/projects/:projectId"
+              element={
+                <Page>
+                  <ProjectPage />
+                </Page>
+              }
+            >
+              <Route path="edit" element={<EditProjectPage />} />
+              <Route path="tasks/new" element={<NewTaskFormPage />} />
+              <Route path="tasks/:id" element={<TaskDetailsPage />}>
                 <Route path="edit" element={<EditTaskFormPage />} />
                 <Route path="assign" element={<AssignTaskPage />} />
               </Route>

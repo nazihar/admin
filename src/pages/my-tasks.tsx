@@ -1,16 +1,19 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { MailIcon, PlusIcon } from "lucide-react"
-import { Link, useSearchParams } from "react-router"
+import { Link, useLocation, useSearchParams } from "react-router"
 
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
 import { openTasks, TaskFilterBar, TaskTable } from "@/components/task-list"
+import { TaskCalendar } from "@/components/task-calendar"
+import { TaskViews } from "@/components/task-views"
 import { buttonVariants } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { myTasksQuery } from "@/lib/task-api"
-import { findTasks, inGroups, taskGroup } from "@/lib/task-words"
+import { findTasks } from "@/lib/task-words"
 import { isClosed, type TaskLists } from "../../shared/tasks"
 import { officeToday } from "../../shared/today"
 
@@ -43,10 +46,12 @@ export function MyTasksPage() {
   const list = names.find((name) => name === address.get("list")) ?? "mine"
   const { data, error, refetch } = useQuery(myTasksQuery)
   const [filters, setFilters] = useState(openTasks)
-  const today = officeToday()
-  // The open tab stays the same behind a task and after it.
-  const search = list === "mine" ? "" : `?list=${list}`
+  // The open tab and view stay the same behind a task and after it.
+  const { newTask, pathOf } = useTasksPlace()
+  const { search } = useLocation()
   const tasks = data?.[list] ?? []
+  const found = findTasks(tasks, filters, officeToday())
+  const linkTo = ({ id }: { id: string }) => pathOf(id)
   const openCount = (name: keyof TaskLists) =>
     data?.[name].filter(({ status }) => !isClosed(status)).length
 
@@ -70,7 +75,7 @@ export function MyTasksPage() {
               <MailIcon />
               Emails
             </Link>
-            <Link to={`/tasks/new${search}`} className={buttonVariants()}>
+            <Link to={newTask()} className={buttonVariants()}>
               <PlusIcon />
               New task
             </Link>
@@ -82,9 +87,12 @@ export function MyTasksPage() {
       ) : (
         <Tabs
           value={list}
-          onValueChange={(name: string) =>
-            setAddress(name === "mine" ? {} : { list: name }, { replace: true })
-          }
+          onValueChange={(name: string) => {
+            const changed = new URLSearchParams(address)
+            if (name === "mine") changed.delete("list")
+            else changed.set("list", name)
+            setAddress(changed, { replace: true })
+          }}
           className="gap-4"
         >
           <TabsList>
@@ -100,35 +108,50 @@ export function MyTasksPage() {
             ))}
           </TabsList>
           <TabsContent value={list} className="flex flex-col gap-4">
-            <TaskFilterBar
-              tasks={tasks}
-              filters={filters}
-              onChange={setFilters}
-            />
-            <TaskTable
-              label={lists[list].label}
-              tasks={data && inGroups(findTasks(tasks, filters), today)}
-              other={lists[list].other}
-              linkTo={({ id }) => `/tasks/${id}${search}`}
-              groupOf={(task) => taskGroup(task, today)}
-              empty={{
-                title: lists[list].title,
-                help: lists[list].help,
-                action: list !== "following" && (
-                  <Link
-                    to={`/tasks/new${search}`}
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                    })}
-                  >
-                    New task
-                  </Link>
-                ),
-              }}
-              isFiltered={tasks.length > 0}
-              onReset={setFilters}
-            />
+            <TaskViews
+              choices={["list", "calendar"]}
+              bar={() => (
+                <TaskFilterBar
+                  tasks={tasks}
+                  filters={filters}
+                  onChange={setFilters}
+                />
+              )}
+            >
+              {(view) =>
+                view === "calendar" ? (
+                  <TaskCalendar
+                    tasks={data && found}
+                    other={lists[list].other}
+                    linkTo={linkTo}
+                  />
+                ) : (
+                  <TaskTable
+                    label={lists[list].label}
+                    tasks={data && found}
+                    other={lists[list].other}
+                    linkTo={linkTo}
+                    empty={{
+                      title: lists[list].title,
+                      help: lists[list].help,
+                      action: list !== "following" && (
+                        <Link
+                          to={newTask()}
+                          className={buttonVariants({
+                            variant: "outline",
+                            size: "sm",
+                          })}
+                        >
+                          New task
+                        </Link>
+                      ),
+                    }}
+                    isFiltered={tasks.length > 0}
+                    onReset={setFilters}
+                  />
+                )
+              }
+            </TaskViews>
           </TabsContent>
         </Tabs>
       )}

@@ -82,8 +82,8 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 function TaskCard({ task }: { task: TaskDetails }) {
   const leave = useLeave()
-  const { list, pathOf } = useTasksPlace()
-  const { id, canEdit, canAssign, canHandBack, canTake, moves } = task
+  const { list, pathOf, projectId } = useTasksPlace()
+  const { id, project, canEdit, canAssign, canHandBack, canTake, moves } = task
   const hasFooter =
     canEdit || canAssign || canHandBack || canTake || moves.length > 0
 
@@ -117,6 +117,19 @@ function TaskCard({ task }: { task: TaskDetails }) {
           </Detail>
           <Detail label="Due">{dueWords(task)}</Detail>
           <Detail label="Given on">{formatDay(task.createdAt)}</Detail>
+          {project && project.id !== projectId && (
+            <div className="col-span-2">
+              <Detail label="Project">
+                {project.canOpen ? (
+                  <Link to={`/projects/${project.id}`} className="underline">
+                    {project.name}
+                  </Link>
+                ) : (
+                  project.name
+                )}
+              </Detail>
+            </div>
+          )}
           {task.followers.length > 0 && (
             <div className="col-span-2">
               <Detail label="Following">

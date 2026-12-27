@@ -75,6 +75,7 @@ export const statuses = {
   toCheck: { label: "To check", tone: "blue" },
   shown: { label: "On the home page", tone: "green" },
   ended: { label: "Ended", tone: "gray" },
+  closed: { label: "Closed", tone: "gray" },
   done: { label: "Done", tone: "green" },
   connected: { label: "Connected", tone: "green" },
   silent: { label: "Not connected", tone: "red" },
