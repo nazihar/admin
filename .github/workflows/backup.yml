@@ -52,6 +52,8 @@ jobs:
           files-address: ${{ secrets.TEST_FILES_ADDRESS }}
           files-key-id: ${{ secrets.TEST_FILES_KEY_ID }}
           files-key: ${{ secrets.TEST_FILES_KEY }}
+          files-project: shared
+          files-neon-api-key: ${{ secrets.TEST_NEON_API_KEY }}
           neon-api-key: ${{ secrets.TEST_NEON_API_KEY }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -82,6 +84,8 @@ jobs:
           files-address: ${{ secrets.FILES_ADDRESS }}
           files-key-id: ${{ secrets.FILES_KEY_ID }}
           files-key: ${{ secrets.FILES_KEY }}
+          files-project: ${{ secrets.FILES_PROJECT }}
+          files-neon-api-key: ${{ secrets.FILES_NEON_API_KEY }}
           neon-api-key: ${{ secrets.NEON_API_KEY }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
