@@ -223,3 +223,29 @@ export async function setPassword(
   })
   return signedIn.token
 }
+
+/**
+ * Asks someone who is signed in for their password once more, such as before
+ * they sign a memo. Wrong ones count together with those at the sign-in.
+ */
+export async function confirmPassword(
+  { db, auth }: Context,
+  { userId }: Actor,
+  password: string
+): Promise<void> {
+  const [login] = await db
+    .select({ email: users.email, authUserId: users.authUserId })
+    .from(users)
+    .where(eq(users.id, userId))
+  await countTry(db, userId, "password")
+  const signedIn = await auth.signIn(
+    login.email,
+    parseInput(passwordInput, password)
+  )
+  // This was only a question, so it leaves no second session behind.
+  if (signedIn) await auth.signOut(signedIn.token)
+  if (!signedIn || signedIn.person.id !== login.authUserId) {
+    throw new Refusal("wrong_password")
+  }
+  await forgetTries(db, userId, "password")
+}

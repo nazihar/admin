@@ -68,6 +68,8 @@ const actionWords: Record<ActivityAction, string> = {
   "equipment.lost": "Marked equipment as lost",
   "repair.added": "Added a repair of equipment",
   "repair.changed": "Changed a repair of equipment",
+  "signature.saved": "Saved their signature",
+  "signature.removed": "Removed their signature",
   "notice.added": "Wrote a notice",
   "notice.changed": "Changed a notice",
   "notice.removed": "Removed a notice",

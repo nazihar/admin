@@ -21,6 +21,9 @@ import {
   jobHistory,
   leaveEntries,
   letters,
+  memoCopies,
+  memos,
+  memoSteps,
   noticeReads,
   officeRequests,
   officialIds,
@@ -31,6 +34,7 @@ import {
   projects,
   punches,
   requests,
+  signatures,
   signInTries,
   statusHistory,
   taskEvents,
@@ -62,6 +66,10 @@ const history = [
   projects.aboutId,
   projectMembers.employeeId,
   taskEvents.assigneeId,
+  signatures.employeeId,
+  memos.initiatorId,
+  memoSteps.employeeId,
+  memoCopies.employeeId,
   jobHistory.managerId,
 ]
 

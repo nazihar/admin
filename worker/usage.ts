@@ -1,6 +1,12 @@
 import { count, desc, eq, sql } from "drizzle-orm"
 
-import { attachedFiles, backups, files, usageReadings } from "../db/schema"
+import {
+  attachedFiles,
+  backups,
+  files,
+  memoFiles,
+  usageReadings,
+} from "../db/schema"
 import {
   limitNames,
   type FileOwner,
@@ -37,6 +43,8 @@ async function readFiles(db: Database): Promise<FilesUsage> {
     when ${owners.officeRequestId} is not null then 'office'
     when ${owners.noticeId} is not null then 'notice'
     when ${owners.taskId} is not null then 'task'
+    when exists (select 1 from ${memoFiles}
+      where ${memoFiles.fileId} = ${files.id}) then 'memo'
     else 'document' end`
   const places = await db
     .select({
