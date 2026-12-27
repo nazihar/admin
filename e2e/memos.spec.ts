@@ -1,5 +1,7 @@
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { PDFDocument } from "@cantoo/pdf-lib"
 import {
   expect,
   test,
@@ -267,6 +269,20 @@ test("a memo goes from its writer to everyone who signs it", async ({
   await sign(other, "Sign this memo", "Sign")
   await expect(other.getByText("Approved", { exact: true })).toBeVisible()
   await expect(other.getByAltText(`Signature of ${name}`)).toBeVisible()
+
+  await other.getByRole("button", { name: "Print or download" }).click()
+  const printed = other.getByRole("dialog", { name: /^NZ-MEMO-.* version 2/ })
+  const waiting = other.waitForEvent("download")
+  await printed.getByRole("link", { name: "Download" }).click()
+  const file = await (await waiting).path()
+  // Its two pages, and the one that lists who signed.
+  expect(
+    await PDFDocument.load(await readFile(file)).then((pdf) =>
+      pdf.getPageCount()
+    )
+  ).toBe(3)
+  await other.keyboard.press("Escape")
+  await expect(printed).toBeHidden()
 
   // The first version stays as it was.
   await other.getByRole("combobox", { name: "Version" }).click()

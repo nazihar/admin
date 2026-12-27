@@ -14,6 +14,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { AnswerMemo, OwnMemoActions } from "@/components/memo-actions"
 import { MemoDocument } from "@/components/memo-document"
 import { MemoFilesCard } from "@/components/memo-files-card"
+import { MemoPrint } from "@/components/memo-print"
 import { Modal, useLeave } from "@/components/modal"
 import { PageHeader } from "@/components/page-header"
 import { PersonName } from "@/components/person"
@@ -416,6 +417,7 @@ function DocumentPart({
           >
             <ZoomInIcon />
           </Button>
+          <MemoPrint memo={memo} version={version} />
         </div>
       </div>
       <MemoDocument
