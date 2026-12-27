@@ -9,19 +9,24 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
-import { detailsOf, titleOf } from "@/lib/request-words"
+import {
+  approvalPathOf,
+  detailsOf,
+  ownPathOf,
+  titleOf,
+} from "@/lib/request-words"
 import { requestStatus } from "@/lib/status"
 import type { RequestSummary } from "../../shared/requests"
 
 /** Someone else's request. */
 export function RequestItem({ request }: { request: RequestSummary }) {
-  const { id, employee } = request
+  const { employee } = request
 
   return (
     <PersonItem
       name={employee.fullName}
       code={employee.code}
-      to={`/approvals/${id}`}
+      to={approvalPathOf(request)}
       description={`${titleOf(request)}, ${detailsOf(request)}`}
       badge={<StatusBadge status={requestStatus(request)} />}
     />
@@ -37,7 +42,7 @@ export function OwnRequestItem({ request }: { request: RequestSummary }) {
       <Item
         variant="outline"
         size="sm"
-        render={<Link to={`/requests/${request.id}`} />}
+        render={<Link to={ownPathOf(request)} />}
       >
         <ItemContent className="min-w-0">
           <ItemTitle>{titleOf(request)}</ItemTitle>

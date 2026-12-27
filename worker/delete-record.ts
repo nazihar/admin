@@ -22,6 +22,7 @@ import {
   leaveEntries,
   letters,
   noticeReads,
+  officeRequests,
   officialIds,
   personalContacts,
   personalDetails,
@@ -41,6 +42,7 @@ import { Refusal } from "./refusal"
 /** Something happened to this person if any of these points to them. */
 const history = [
   requests.employeeId,
+  officeRequests.employeeId,
   punches.employeeId,
   consents.employeeId,
   hrNotes.employeeId,

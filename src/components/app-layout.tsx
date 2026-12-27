@@ -12,6 +12,7 @@ import {
   SendIcon,
   SettingsIcon,
   UsersIcon,
+  WrenchIcon,
 } from "lucide-react"
 import { Link, Navigate, Outlet, useLocation } from "react-router"
 
@@ -43,7 +44,7 @@ import type { Me } from "../../shared/employees"
  * The pages of the menu. "My" pages hold only the person's own things. The
  * groups under them are for looking after others, so most people have none.
  */
-function menuFor({ roles, employee, isManager }: Me) {
+function menuFor({ roles, employee, isManager, handlesOffice }: Me) {
   const isHr = roles.includes("hr")
   const isIt = roles.includes("it")
   const isAdmin = roles.includes("admin")
@@ -60,6 +61,11 @@ function menuFor({ roles, employee, isManager }: Me) {
   ]
   const approvals = { to: "/approvals", label: "Approvals", icon: InboxIcon }
   const equipment = { to: "/equipment", label: "Equipment", icon: LaptopIcon }
+  const office = {
+    to: "/office-requests",
+    label: "Office requests",
+    icon: WrenchIcon,
+  }
   const settings = { to: "/settings", label: "Settings", icon: SettingsIcon }
   const groups = [{ label: "", links: own }]
 
@@ -75,6 +81,7 @@ function menuFor({ roles, employee, isManager }: Me) {
         },
         { to: "/leave/team", label: "Leave", icon: CalendarRangeIcon },
         { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
+        ...(handlesOffice && !isIt ? [office] : []),
         ...(isIt ? [] : [equipment]),
       ],
     })
@@ -92,7 +99,7 @@ function menuFor({ roles, employee, isManager }: Me) {
       ],
     })
   }
-  if (isIt) groups.push({ label: "IT", links: [equipment] })
+  if (isIt) groups.push({ label: "IT", links: [office, equipment] })
   if (isAdmin && !isHr) {
     // Requests of people in HR come to an admin, also to one without a team.
     groups.push({

@@ -102,6 +102,7 @@ for (const path of [
   "/away",
   "/attendance/team/correct",
   "/requests",
+  "/requests/office/new",
   "/approvals",
   "/settings",
   "/settings/lists",
@@ -1756,6 +1757,116 @@ test("giving equipment to someone and taking it back", async ({
   await expectNoSidewaysScroll(page)
 })
 
+test("asking for equipment, and getting it from IT", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const { name: width } = testInfo.project
+  // Both report to person 5, and each screen size uses another one.
+  const asker = width === "phone" ? 3 : 6
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  const subject = `A laptop for the ${width}`
+  const tag = `OFFICE-${width}`
+  const drawer = page.getByRole("dialog")
+  const status = (label: string) =>
+    expect(drawer.getByText(label, { exact: true })).toBeVisible()
+
+  await signInAs(asker)
+  await page.goto("/requests")
+  await page.getByRole("link", { name: "New request" }).first().click()
+  await page.getByRole("button", { name: "Send request" }).click()
+  await expect(page.getByText("Choose one from the list.")).toBeVisible()
+  await page.getByRole("combobox", { name: "Kind of request" }).click()
+  await page.getByRole("option", { name: "New equipment" }).click()
+  await expect(page.getByText(/^Your manager approves/)).toBeVisible()
+  await page.getByLabel("In a few words").fill(subject)
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Send request" }).click()
+  await expect(page).toHaveURL(/\/requests\/office\/[^n]/)
+  await status("Waiting for manager")
+  const [, id] = /office\/(.+)$/.exec(page.url())!
+
+  await signInAs(5)
+  await page.goto("/approvals")
+  await listRow(page, subject)
+    .getByRole("button", { name: /^Approve/ })
+    .click()
+  await confirmApproval(page)
+  await expect(
+    listRow(page, subject).getByText("New", { exact: true })
+  ).toBeVisible()
+
+  await signInAs(2)
+  await page.goto("/equipment/new")
+  await page.getByLabel("Name", { exact: true }).fill("Sample laptop")
+  await page.getByLabel("Type", { exact: true }).fill("Lap")
+  await page.getByRole("option", { name: "Laptop" }).click()
+  await page.getByLabel("Sticker number").fill(tag)
+  await page.getByRole("button", { name: "Add equipment" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Sample laptop", level: 1 })
+  ).toBeVisible()
+
+  await page.goto("/office-requests")
+  await expectNoSidewaysScroll(page)
+  await listRow(page, subject)
+    .getByRole("button", { name: /^In progress/ })
+    .click()
+  await expect(
+    listRow(page, subject).getByRole("button", { name: /^In progress/ })
+  ).toHaveCount(0)
+  await page.goto(`/office-requests/${id}`)
+  await status("In progress")
+  await drawer.getByLabel("Message", { exact: true }).fill("Is 14 inches fine?")
+  await drawer.getByRole("button", { name: "Send" }).click()
+  await expect(drawer.getByLabel("Message", { exact: true })).toHaveValue("")
+  await expect(drawer.getByText("Is 14 inches fine?")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await signInAs(asker)
+  await page.goto("/")
+  await page.getByRole("button", { name: /^Notifications, / }).click()
+  await page
+    .locator('[data-slot="popover-content"]')
+    .getByRole("link", { name: subject })
+    .click()
+  await drawer.getByLabel("Message", { exact: true }).fill("Yes, thank you")
+  await drawer.getByRole("button", { name: "Send" }).click()
+  await expect(drawer.getByText("Yes, thank you")).toBeVisible()
+
+  await signInAs(2)
+  await page.goto(`/office-requests/${id}/give`)
+  await page.getByLabel("Equipment", { exact: true }).fill(tag)
+  await page.getByRole("option", { name: new RegExp(tag) }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Give", exact: true }).click()
+  await expect(page).toHaveURL(`/office-requests/${id}`)
+  await status("Done")
+
+  await signInAs(asker)
+  await page.goto(`/requests/office/${id}`)
+  await expect(drawer.getByText(`Sample laptop, ${tag}`)).toBeVisible()
+  await drawer.getByRole("button", { name: "Still not solved" }).click()
+  const question = page.getByRole("dialog", { name: /^Open this/ })
+  await question.getByLabel("What is still wrong").fill("It has no charger")
+  await question.getByRole("button", { name: "Open again" }).click()
+  await expect(question).toHaveCount(0)
+  await status("New")
+
+  await signInAs(2)
+  await page.goto(`/office-requests/${id}`)
+  await drawer.getByRole("button", { name: /^Done/ }).click()
+  const finish = page.getByRole("dialog", { name: "Mark this as done?" })
+  await finish.getByRole("button", { name: "Done" }).click()
+  await expect(finish).toHaveCount(0)
+  await status("Done")
+})
+
 test("writing a letter from a template", async ({ page }, testInfo) => {
   // Each width takes another person, because both share the database.
   const code = testInfo.project.name === "phone" ? "NZ-0008" : "NZ-0004"
@@ -1943,7 +2054,7 @@ test("the menu keeps one's own things apart from others'", async ({
     [3, own, null],
     [5, [...own, ...team], "My team"],
     [1, [...own, ...hr], "HR"],
-    [2, [...own, "Equipment", "Settings"], "IT"],
+    [2, [...own, "Office requests", "Equipment", "Settings"], "IT"],
     [6, [...own, "Approvals", "Equipment", "Settings"], "Admin"],
   ] as const) {
     await page

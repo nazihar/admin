@@ -18,7 +18,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item"
 import { useAnswers, type Answers } from "@/hooks/use-answers"
-import { detailsOf, titleOf } from "@/lib/request-words"
+import { approvalPathOf, detailsOf, titleOf } from "@/lib/request-words"
 import type { RequestSummary } from "../../shared/requests"
 
 /** What waits for this person's answer, with the answer in the list itself. */
@@ -52,7 +52,7 @@ function WaitingItem({
   request: RequestSummary
   answers: Answers
 }) {
-  const { id, employee } = request
+  const { employee } = request
 
   return (
     <div role="listitem">
@@ -68,7 +68,7 @@ function WaitingItem({
         <ItemContent className="min-w-0">
           <ItemTitle>
             <Link
-              to={`/approvals/${id}`}
+              to={approvalPathOf(request)}
               className="after:absolute after:inset-0"
             >
               {employee.fullName}

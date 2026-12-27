@@ -1,6 +1,7 @@
 // The one place that decides which color a status has. Badges and the buttons
 // that lead to a status use the same tone, so they always match.
 
+import type { OfficeStatus } from "../../shared/office-requests"
 import type { RequestSummary } from "../../shared/requests"
 
 export type Tone = "green" | "amber" | "blue" | "red" | "violet" | "gray"
@@ -69,6 +70,7 @@ export const statuses = {
   on: { label: "On", tone: "green" },
   off: { label: "Off", tone: "gray" },
   new: { label: "New", tone: "blue" },
+  inProgress: { label: "In progress", tone: "violet" },
   shown: { label: "On the home page", tone: "green" },
   ended: { label: "Ended", tone: "gray" },
   done: { label: "Done", tone: "green" },
@@ -80,10 +82,21 @@ export const statuses = {
 
 export type Status = keyof typeof statuses
 
+export const officeStatus: Record<OfficeStatus, Status> = {
+  pending: "waitingManager",
+  new: "new",
+  in_progress: "inProgress",
+  done: "done",
+  refused: "refused",
+  withdrawn: "withdrawn",
+}
+
 /** Says whose answer it is when both the manager and HR have to give one. */
 export const requestStatus = (request: RequestSummary): Status =>
-  request.kind === "profile_change" || !request.waitingFor
-    ? request.status
-    : request.waitingFor === "hr"
-      ? "waitingHr"
-      : "waitingManager"
+  request.kind === "office"
+    ? officeStatus[request.status]
+    : request.kind === "profile_change" || !request.waitingFor
+      ? request.status
+      : request.waitingFor === "hr"
+        ? "waitingHr"
+        : "waitingManager"

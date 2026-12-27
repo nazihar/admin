@@ -1,3 +1,8 @@
+import type {
+  OfficeEvent,
+  OfficeKind,
+  OfficeStatus,
+} from "../shared/office-requests"
 import type { employmentTypeEnum } from "./schema"
 
 type EmploymentType = (typeof employmentTypeEnum.enumValues)[number]
@@ -464,6 +469,158 @@ export const sampleEquipment: {
     name: "Store room key",
     tag: "SAMPLE-KEY-02",
     holder: "Mahin Sampleton",
+  },
+]
+
+/** What was not on the list yet when the first equipment was added. */
+export const sampleSharedEquipment: {
+  type: string
+  name: string
+  tag: string
+  location: string
+  price: number
+  /** Days from the day it is added, like the days of the repairs. */
+  bought: number
+  warrantyEnds: number
+  repair: {
+    problem: string
+    started: number
+    ended?: number
+    work?: string
+    cost?: number
+  }
+}[] = [
+  {
+    type: "Printer",
+    name: "HP LaserJet M404",
+    tag: "SAMPLE-PR-01",
+    location: "2nd floor, next to Accounts",
+    price: 38000,
+    bought: -345,
+    warrantyEnds: 20,
+    repair: {
+      problem: "Paper gets stuck",
+      started: -50,
+      ended: -46,
+      work: "New rollers",
+      cost: 2500,
+    },
+  },
+  {
+    type: "Air conditioner",
+    name: "General 1.5 ton",
+    tag: "SAMPLE-AC-01",
+    location: "Meeting room",
+    price: 72000,
+    bought: -700,
+    warrantyEnds: 395,
+    repair: { problem: "It drips water", started: -2 },
+  },
+]
+
+type OfficeStep = {
+  /** "it" is the owner. */
+  by: "it" | "asker" | "manager"
+  kind: OfficeEvent["kind"]
+  message?: string
+  /** Days before the day it is added. */
+  daysAgo: number
+}
+export const sampleOfficeRequests: {
+  who: number | string
+  kind: OfficeKind
+  subject: string
+  details?: string
+  /** The sticker number of what they have. */
+  tag?: string
+  status: OfficeStatus
+  sent: number
+  steps?: OfficeStep[]
+}[] = [
+  {
+    who: 2,
+    kind: "equipment",
+    subject: "A second monitor",
+    details: "I compare long lists all day.",
+    status: "pending",
+    sent: 1,
+  },
+  {
+    who: "Mahin Sampleton",
+    kind: "equipment",
+    subject: "A laptop for field work",
+    details: "I visit clients three days a week.",
+    status: "new",
+    sent: 3,
+    steps: [{ by: "manager", kind: "approved", daysAgo: 2 }],
+  },
+  {
+    who: "Imran Mockname",
+    kind: "repair",
+    subject: "The keyboard misses letters",
+    tag: "SAMPLE-LT-02",
+    status: "new",
+    sent: 1,
+  },
+  {
+    who: "Tania Dummy",
+    kind: "it_help",
+    subject: "I can't open the shared drive",
+    status: "in_progress",
+    sent: 2,
+    steps: [
+      { by: "it", kind: "started", daysAgo: 1 },
+      {
+        by: "it",
+        kind: "message",
+        message: "Does it also happen on another computer?",
+        daysAgo: 1,
+      },
+      {
+        by: "asker",
+        kind: "message",
+        message: "Yes, on both.",
+        daysAgo: 0,
+      },
+    ],
+  },
+  {
+    who: 8,
+    kind: "stationery",
+    subject: "Two boxes of A4 paper",
+    status: "done",
+    sent: 9,
+    steps: [
+      {
+        by: "it",
+        kind: "done",
+        message: "They are in the store room.",
+        daysAgo: 8,
+      },
+    ],
+  },
+  {
+    who: "Wasim Demoson",
+    kind: "other",
+    subject: "A coffee machine for our floor",
+    status: "refused",
+    sent: 12,
+    steps: [
+      {
+        by: "it",
+        kind: "refused",
+        message: "There is one on the 2nd floor that everyone can use.",
+        daysAgo: 10,
+      },
+    ],
+  },
+  {
+    who: 1,
+    kind: "it_help",
+    subject: "The projector shows no picture",
+    status: "in_progress",
+    sent: 1,
+    steps: [{ by: "it", kind: "started", daysAgo: 0 }],
   },
 ]
 

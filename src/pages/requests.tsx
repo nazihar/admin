@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { ResetFilters } from "@/components/empty-state"
@@ -14,7 +15,7 @@ import { StatusBadge } from "@/components/status-badge"
 import { buttonVariants } from "@/components/ui/button"
 import { requestsQuery } from "@/lib/api"
 import { formatDay } from "@/lib/format"
-import { ownActions, titleOf, wordsOf } from "@/lib/request-words"
+import { ownActions, ownPathOf, titleOf, wordsOf } from "@/lib/request-words"
 import { requestStatus } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import type { RequestSummary } from "../../shared/requests"
@@ -55,6 +56,12 @@ export function RequestsPage() {
             <ListCount count={shown?.length} one="request" many="requests" />
           )
         }
+        actions={
+          <Link to="/requests/office/new" className={cn(buttonVariants())}>
+            <PlusIcon />
+            New request
+          </Link>
+        }
       />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
@@ -70,13 +77,13 @@ export function RequestsPage() {
             columns={columns}
             rows={shown}
             keyOf={({ id }) => id}
-            linkTo={({ id }) => `/requests/${id}`}
+            linkTo={ownPathOf}
             card={(request) => {
               const { canWithdraw, canCancel } = ownActions(request)
               return (
                 <RequestRowCard
                   request={request}
-                  to={`/requests/${request.id}`}
+                  to={ownPathOf(request)}
                   title={titleOf(request)}
                   description={wordsOf(request)}
                   actions={
@@ -91,15 +98,15 @@ export function RequestsPage() {
               lists?.mine.length === 0
                 ? {
                     title: "No requests yet",
-                    help: "Ask for leave under My leave, or suggest a change on your own profile.",
+                    help: "Ask for equipment, a repair, IT help or stationery. Leave is under My leave.",
                     action: (
                       <Link
-                        to="/leave/new"
+                        to="/requests/office/new"
                         className={cn(
                           buttonVariants({ variant: "outline", size: "sm" })
                         )}
                       >
-                        Request leave
+                        New request
                       </Link>
                     ),
                   }

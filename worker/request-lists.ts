@@ -7,6 +7,7 @@ import type {
   ProfileChangeSummary,
   RequestDetails,
   RequestLists,
+  RequestStatus,
   RequestSummary,
 } from "../shared/requests"
 import type { SuggestedValue } from "../shared/suggestions"
@@ -19,6 +20,10 @@ import { isHrPerson } from "./has-role"
 import { parseInput } from "./input"
 import { findCorrections, getCorrectionDetails } from "./corrections"
 import { findLeaveRequests, getLeaveDetails } from "./leave-requests"
+import {
+  findOwnOfficeRequests,
+  findTeamOfficeRequests,
+} from "./office-requests"
 import { Refusal } from "./refusal"
 import {
   canDecideAsHr,
@@ -47,7 +52,7 @@ const summaryColumns = {
 
 type SummaryRow = {
   id: string
-  status: RequestSummary["status"]
+  status: RequestStatus
   code: string
   fullName: string
   section: string | null
@@ -162,6 +167,10 @@ export async function listRequests(
     }
   }
 
+  const office = await findTeamOfficeRequests(
+    { db, actor, today },
+    shownHistory
+  )
   const mine = actor.employeeId
     ? eq(requests.employeeId, actor.employeeId)
     : undefined
@@ -169,7 +178,8 @@ export async function listRequests(
     ? newestFirst(
         ({ sentAt }) => sentAt,
         await findChanges(mine, desc(requests.createdAt), shownHistory),
-        await findTeamHistory(mine)
+        await findTeamHistory(mine),
+        await findOwnOfficeRequests({ db, actor, today }, shownHistory)
       )
     : []
   // The form for a change opens the one that waits, however old it is.
@@ -180,7 +190,9 @@ export async function listRequests(
     : []
   return {
     decides: reachable !== undefined || standsIn,
-    toDecide: [...waitingChanges, ...forMe].sort(oldestFirst),
+    toDecide: [...waitingChanges, ...forMe, ...office.toDecide].sort(
+      oldestFirst
+    ),
     waitingForOthers: forOthers.sort(oldestFirst),
     mine: [...sent, ...olderChanges],
     decided: newestFirst(
@@ -192,7 +204,8 @@ export async function listRequests(
             shownHistory
           )
         : [],
-      reachable ? await findTeamHistory(and(reachable, isDecided)) : []
+      reachable ? await findTeamHistory(and(reachable, isDecided)) : [],
+      office.decided
     ),
   }
 }

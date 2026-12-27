@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router"
 
 import { EmptyState } from "@/components/empty-state"
 import { NoticeItem } from "@/components/notice-item"
+import { OfficeRequestItem } from "@/components/office-request-item"
 import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem, RequestItem } from "@/components/request-item"
@@ -74,7 +75,7 @@ function isRecent(moment: string | null) {
 
 /**
  * New notices, what waits for this person, tasks that are due, and recent
- * answers to their own requests. IT also hears about
+ * answers to their own requests. IT also hears about office requests and
  * warranties that end soon, HR about contacts and photos that people changed,
  * and admins about exports and people who showed many ID numbers.
  */
@@ -89,8 +90,12 @@ function Notifications() {
   const ownChanges = home?.ownChanges ?? []
   const warranties = home?.endingWarranties ?? []
   const waiting = lists?.toDecide ?? []
-  const answered = (lists?.mine ?? []).filter(({ decidedAt }) =>
-    isRecent(decidedAt)
+  const officeWork = home?.officeWork ?? []
+  const officeNews = (lists?.mine ?? []).filter(
+    (request) => request.kind === "office" && request.hasNews
+  )
+  const answered = (lists?.mine ?? []).filter(
+    ({ kind, decidedAt }) => kind !== "office" && isRecent(decidedAt)
   )
   const changedLeave = (lists?.mine ?? []).filter(
     (request) =>
@@ -100,7 +105,12 @@ function Notifications() {
   )
   const today = officeToday()
   const dueTasks = (tasks ?? []).filter(({ dueOn }) => dueOn <= today)
-  const needed = notices.length + waiting.length + dueTasks.length
+  const needed =
+    notices.length +
+    waiting.length +
+    officeWork.length +
+    officeNews.length +
+    dueTasks.length
   const count =
     needed +
     answered.length +
@@ -157,6 +167,12 @@ function Notifications() {
             ))}
             {waiting.map((request) => (
               <RequestItem key={request.id} request={request} />
+            ))}
+            {officeWork.map((request) => (
+              <OfficeRequestItem key={`work-${request.id}`} request={request} />
+            ))}
+            {officeNews.map((request) => (
+              <OwnRequestItem key={request.id} request={request} />
             ))}
             {answered.map((request) => (
               <OwnRequestItem key={request.id} request={request} />

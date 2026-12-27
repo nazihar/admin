@@ -40,7 +40,11 @@ export function OwnRequestActions({ request }: { request: RequestSummary }) {
       >
         {label}
       </Button>
-      <Question id={request.id} isOpen={isAsking} onOpenChange={setIsAsking} />
+      <Question
+        request={request}
+        isOpen={isAsking}
+        onOpenChange={setIsAsking}
+      />
     </>
   )
 }

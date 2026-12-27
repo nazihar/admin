@@ -21,7 +21,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useAnswers } from "@/hooks/use-answers"
 import { Refused, requestsQuery } from "@/lib/api"
-import { titleOf, wordsOf } from "@/lib/request-words"
+import { approvalPathOf, titleOf, wordsOf } from "@/lib/request-words"
 import { requestStatus } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import type { RequestLists, RequestSummary } from "../../shared/requests"
@@ -65,7 +65,7 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
       <AnswerButtons answers={answers} request={request} />
     ) : toDecide.includes(request) ? (
       <Link
-        to={`/approvals/${request.id}`}
+        to={approvalPathOf(request)}
         aria-label={`Review ${request.employee.fullName}, ${titleOf(request)}`}
         className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
       >
@@ -142,11 +142,11 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
         columns={columns}
         rows={everything?.filter(isShown)}
         keyOf={({ id }) => id}
-        linkTo={({ id }) => `/approvals/${id}`}
+        linkTo={approvalPathOf}
         card={(request) => (
           <RequestRowCard
             request={request}
-            to={`/approvals/${request.id}`}
+            to={approvalPathOf(request)}
             title={
               <PersonName
                 name={request.employee.fullName}

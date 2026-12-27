@@ -9,6 +9,7 @@ import { AwayItem } from "@/components/away-item"
 import { ListCard } from "@/components/list-card"
 import { LoadProblem } from "@/components/load-problem"
 import { NoticeItem } from "@/components/notice-item"
+import { OfficeRequestItem } from "@/components/office-request-item"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem } from "@/components/request-item"
 import { StatusBadge } from "@/components/status-badge"
@@ -35,6 +36,7 @@ import {
 } from "@/lib/api"
 import { formatDate, formatDay, formatDays } from "@/lib/format"
 import { recordDetailLabels } from "@/lib/labels"
+import { ownActions } from "@/lib/request-words"
 import { cn } from "@/lib/utils"
 import { limitLabels, percent } from "../../shared/limits"
 import type { WaitingTask } from "../../shared/checklists"
@@ -98,10 +100,11 @@ function HomeCards() {
     myMissing,
     incomplete,
     endingWarranties = [],
+    officeWork = [],
     missedBackup,
     nearLimits,
   } = home.data
-  const waiting = mine.filter(({ status }) => status === "pending")
+  const waiting = mine.filter((request) => ownActions(request).canWithdraw)
 
   return (
     <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2">
@@ -139,6 +142,24 @@ function HomeCards() {
       {decides && <WaitingRequests requests={toDecide} />}
       {me.employee && toDecide.length > 0 && (
         <YourLeave code={me.employee.code} />
+      )}
+      {officeWork.length > 0 && (
+        <ListCard
+          title="Office requests"
+          empty=""
+          action={
+            <Link
+              to="/office-requests"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              See all
+            </Link>
+          }
+        >
+          {officeWork.map((request) => (
+            <OfficeRequestItem key={request.id} request={request} />
+          ))}
+        </ListCard>
       )}
       {tasks.data.length > 0 && <YourTasks tasks={tasks.data} />}
       {waiting.length > 0 && (

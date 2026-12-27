@@ -140,6 +140,19 @@ import {
   savePhoto,
 } from "./photos"
 import { addPunches, getUnknownNumbers } from "./punches"
+import {
+  decideOfficeRequest,
+  finishOfficeRequest,
+  getOfficeRequest,
+  giveForOfficeRequest,
+  listOfficeRequests,
+  markOfficeRequestSeen,
+  reopenOfficeRequest,
+  sendOfficeRequest,
+  startOfficeRequest,
+  withdrawOfficeRequest,
+  writeOnOfficeRequest,
+} from "./office-requests"
 import { Refusal } from "./refusal"
 import { remindApprovers } from "./reminders"
 import { emailLateRequests, getRequest, listRequests } from "./request-lists"
@@ -847,6 +860,58 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.get("/requests", async (c) =>
     c.json(await listRequests(c.var.db, c.var.actor, c.var.today))
   )
+
+  app.get("/office-requests", async (c) =>
+    c.json(await listOfficeRequests(c.var))
+  )
+
+  app.post("/office-requests", async (c) =>
+    c.json({ id: await sendOfficeRequest(c.var, await input(c)) }, 201)
+  )
+
+  app.get("/office-requests/:id", async (c) =>
+    c.json(await getOfficeRequest(c.var, idOf(c)))
+  )
+
+  app.post("/office-requests/:id/seen", async (c) => {
+    await markOfficeRequestSeen(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/office-requests/:id/decision", async (c) => {
+    await decideOfficeRequest(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/office-requests/:id/start", async (c) => {
+    await startOfficeRequest(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/office-requests/:id/done", async (c) => {
+    await finishOfficeRequest(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/office-requests/:id/give", async (c) => {
+    await giveForOfficeRequest(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/office-requests/:id/messages", async (c) => {
+    await writeOnOfficeRequest(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/office-requests/:id/reopen", async (c) => {
+    await reopenOfficeRequest(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/office-requests/:id/withdraw", async (c) => {
+    await withdrawOfficeRequest(c.var, idOf(c))
+    return c.body(null, 204)
+  })
 
   app.post("/requests/:section", async (c) => {
     const { db, actor } = c.var

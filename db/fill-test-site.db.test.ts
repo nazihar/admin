@@ -9,7 +9,12 @@ import { getHome } from "../worker/home"
 import { getBalanceSheet } from "../worker/leave-import"
 import { getLeaveSettings } from "../worker/leave-settings"
 import { emailLateRequests, listRequests } from "../worker/request-lists"
-import { addNotices, addPunchesUntil, fillTestSite } from "./fill-test-site"
+import {
+  addNotices,
+  addOfficeWork,
+  addPunchesUntil,
+  fillTestSite,
+} from "./fill-test-site"
 import { addSampleData, addSamplePunches, sampleSignIn } from "./sample-data"
 import { emails, employees, notices, punches, requests, users } from "./schema"
 import { freshDatabase } from "./test-database"
@@ -66,6 +71,25 @@ it("adds notices only once, also after they are removed", async () => {
   expect(shown.map(({ isNew }) => isNew)).toEqual([true, true])
   await db.delete(notices)
   expect(await addNotices(db, today)).toBe(false)
+})
+
+it("adds office requests and shared equipment only once", async () => {
+  expect(await addOfficeWork(db, today)).toBe(true)
+  expect(await addOfficeWork(db, today)).toBe(false)
+  const actor = await owner()
+  expect(actor.roles).toContain("it")
+  const { officeWork, endingWarranties } = await getHome(db, actor, today)
+  expect(officeWork?.map(({ subject }) => subject)).toEqual([
+    "A laptop for field work",
+    "I can't open the shared drive",
+    "The keyboard misses letters",
+  ])
+  expect(endingWarranties?.map(({ tag }) => tag)).toEqual(["SAMPLE-PR-01"])
+  const { toDecide, mine } = await listRequests(db, actor, today)
+  expect(toDecide.filter(({ kind }) => kind === "office")).toHaveLength(1)
+  expect(mine.filter(({ kind }) => kind === "office")).toMatchObject([
+    { status: "in_progress", hasNews: true },
+  ])
 })
 
 it("keeps every balance above zero", async () => {
