@@ -274,6 +274,13 @@
       "when": 1798356599257,
       "tag": "0038_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798357718652,
+      "tag": "0039_task_emails",
+      "breakpoints": true
     }
   ]
 }

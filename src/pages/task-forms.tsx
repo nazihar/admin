@@ -168,7 +168,11 @@ function TaskFields({
         />
         <DayWarning doer={doer} date={dueOn} />
       </FormField>
-      <FormField id="priority" label="Priority">
+      <FormField
+        id="priority"
+        label="Priority"
+        help="Urgent also sends an email at once, so keep it for what can't wait."
+      >
         <Select
           name="priority"
           items={priorityItems}

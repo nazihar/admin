@@ -11,6 +11,7 @@ import type {
   TaskChanges,
   TaskDay,
   TaskDetails,
+  TaskEmails,
   TaskLists,
   TaskStatus,
   TaskSummary,
@@ -50,6 +51,21 @@ export const taskDayQuery = (person: string, date: string) =>
     queryFn: () =>
       request<TaskDay>(`/tasks/day?${new URLSearchParams({ person, date })}`),
   })
+
+export const taskEmailsQuery = queryOptions({
+  queryKey: ["task-emails"],
+  queryFn: () => request<TaskEmails>("/tasks/emails"),
+})
+
+export function useChangeTaskEmails() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (wanted: TaskEmails) =>
+      request<void>("/tasks/emails", "PUT", wanted),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: taskEmailsQuery.queryKey }),
+  })
+}
 
 const reload = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: [tasksKey] })

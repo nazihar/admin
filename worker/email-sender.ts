@@ -1,4 +1,15 @@
-import { and, count, eq, gte, inArray, isNull, lt } from "drizzle-orm"
+import {
+  and,
+  count,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm"
 
 import { emails, users } from "../db/schema"
 import { freeLimits } from "../shared/limits"
@@ -18,6 +29,8 @@ const mostAtOnce = 45
 /** Older news is no longer useful, for example after emails were switched off. */
 const daysToTry = 14
 const daysToKeep = 30
+/** What a task email says about today is wrong tomorrow. */
+const daysToTryTasks = 1
 /**
  * Everyone who is invited also needs a code to set a password, usually on the
  * same day. So this takes up to 80 emails, and the rest is for requests.
@@ -72,7 +85,8 @@ async function countToday(db: Database, now: Date, onlyInvitations: boolean) {
 }
 
 /**
- * Sends what is waiting, oldest first, inside the free limits. Two runs at the
+ * Sends what is waiting, oldest first, inside the free limits. Emails about
+ * tasks come last, so they never hold up a login or an answer to leave. Two runs at the
  * same time never take the same email. What can't be sent now stays.
  */
 export async function sendWaitingEmails(
@@ -103,6 +117,13 @@ export async function sendWaitingEmails(
             isNull(emails.failedAt),
             isNull(users.disabledAt),
             gte(emails.createdAt, new Date(now.getTime() - daysToTry * day)),
+            or(
+              ne(emails.kind, "task"),
+              gte(
+                emails.createdAt,
+                new Date(now.getTime() - daysToTryTasks * day)
+              )
+            ),
             invitationsLeft > 0
               ? undefined
               : inArray(
@@ -111,7 +132,7 @@ export async function sendWaitingEmails(
                 )
           )
         )
-        .orderBy(emails.createdAt)
+        .orderBy(sql`${emails.kind} = 'task'`, emails.createdAt)
         .limit(1)
         .for("update", { of: emails, skipLocked: true })
       if (!email) return false
