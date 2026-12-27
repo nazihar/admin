@@ -15,11 +15,13 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { employeesQuery, fieldProblem, Refused } from "@/lib/api"
 import {
+  memoMarksQuery,
   memoPeopleQuery,
   memoQuery,
   useChangeMemo,
   useChangeMemoCopies,
 } from "@/lib/memo-api"
+import { countOpen } from "@/lib/memo-review"
 import { awayWords, memoProblem, pathToMemo } from "@/lib/memo-words"
 import { buttonTones } from "@/lib/status"
 import { longestNote, type MemoDetails } from "../../shared/memos"
@@ -104,6 +106,11 @@ function PublishForm({
 }) {
   const leave = useLeave()
   const [first] = memo.versions[0].steps.slice(1)
+  const { data: marks } = useQuery({
+    ...memoMarksQuery(memo.id),
+    enabled: memo.canReview,
+  })
+  const open = countOpen(marks)
   const missing =
     error instanceof Refused
       ? error.fields.flatMap((field) => missingWords[field] ?? [])
@@ -127,6 +134,8 @@ function PublishForm({
         Your signature publishes the memo, and nobody can change it then.
         {first &&
           ` ${first.person.fullName} is asked to sign first, and gets an email.`}
+        {open > 0 &&
+          ` ${open === 1 ? "1 mark in the review is" : `${open} marks in the review are`} still open, which is no problem.`}
       </SignForm>
       {missing.length > 0 && (
         <p role="alert" className="text-sm text-destructive">

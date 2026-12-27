@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { moveArea, resizeArea } from "./areas"
+import { joinAreas, moveArea, resizeArea } from "./areas"
 
 const area = { x: 0.5, y: 0.5, width: 0.25, height: 0.25 }
 const smallest = { width: 0.125, height: 0.125 }
@@ -34,4 +34,22 @@ it("never makes a box too small", () => {
     y: 0.625,
     ...smallest,
   })
+})
+
+it("joins the pieces of a selection on each line", () => {
+  const size = { width: 0.125, height: 0.0625 }
+  expect(
+    joinAreas([
+      { x: 0.25, y: 0.5, ...size },
+      { x: 0.125, y: 0.5, ...size },
+      { x: 0.125, y: 0.625, ...size },
+      // Far away on the same line, such as in another column.
+      { x: 0.75, y: 0.625, ...size },
+      { x: 0.5, y: 0.5, width: 0, height: 0.0625 },
+    ])
+  ).toEqual([
+    { x: 0.125, y: 0.5, width: 0.25, height: 0.0625 },
+    { x: 0.125, y: 0.625, ...size },
+    { x: 0.75, y: 0.625, ...size },
+  ])
 })

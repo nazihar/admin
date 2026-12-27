@@ -44,3 +44,36 @@ export function resizeArea(
       : within(area.height + by.y, smallest.height, 1 - y),
   }
 }
+
+/**
+ * The browser gives a rectangle for every piece of a selection. Those next to
+ * each other on a line become one.
+ */
+export function joinAreas(areas: Area[]): Area[] {
+  const joined: Area[] = []
+  const sorted = areas
+    .filter(({ width, height }) => width > 0.001 && height > 0.001)
+    .sort((one, other) => one.y - other.y || one.x - other.x)
+  for (const area of sorted) {
+    const line = joined.find((one) => {
+      const top = Math.max(one.y, area.y)
+      const bottom = Math.min(one.y + one.height, area.y + area.height)
+      const isSameLine = bottom - top > Math.min(one.height, area.height) * 0.6
+      const gap =
+        Math.max(one.x, area.x) -
+        Math.min(one.x + one.width, area.x + area.width)
+      return isSameLine && gap < 0.03
+    })
+    if (!line) {
+      joined.push({ ...area })
+      continue
+    }
+    const right = Math.max(line.x + line.width, area.x + area.width)
+    const bottom = Math.max(line.y + line.height, area.y + area.height)
+    line.x = Math.min(line.x, area.x)
+    line.y = Math.min(line.y, area.y)
+    line.width = right - line.x
+    line.height = bottom - line.y
+  }
+  return joined
+}
