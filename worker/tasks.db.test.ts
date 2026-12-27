@@ -13,6 +13,7 @@ import {
   leaveRequests,
   leaveTypes,
   requests,
+  statusHistory,
   users,
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
@@ -112,6 +113,12 @@ const move = (
   message: string | null = null
 ) => statusOf(person, `/${id}/status`, { status, message })
 
+/** As the page does when someone opens it. */
+async function open(person: number, id: string) {
+  const event = (await read(person, id)).events.at(-1)!.id
+  expect(await statusOf(person, `/${id}/seen`, { event })).toBe(204)
+}
+
 /** Whoever can open a task, of everyone. */
 async function readers(id: string) {
   const can: number[] = []
@@ -168,7 +175,7 @@ describe("who sees a task", () => {
       send(dipu, "POST", `/${id}/steps`, { title: "Two" }),
       send(dipu, "PATCH", `/${id}/steps/${step.id}`, { isDone: true }),
       send(dipu, "DELETE", `/${id}/steps/${step.id}`),
-      send(dipu, "POST", `/${id}/seen`),
+      send(dipu, "POST", `/${id}/seen`, { event: 1 }),
       send(dipu, "POST", `/${id}/unfollow`),
     ])
     expect(answers.map(({ status }) => status)).toEqual(answers.map(() => 404))
@@ -393,17 +400,83 @@ describe("a task for HR or IT", () => {
   })
 })
 
+it("goes on without a giver who can't sign in anymore", async () => {
+  const id = await give(babul, champa, { needsCheck: true })
+  const isBabul = eq(users.authUserId, sampleSignIn(babul))
+  const setGone = (disabledAt: Date | null) =>
+    db.update(users).set({ disabledAt }).where(isBabul)
+  await setGone(new Date())
+  expect(await read(champa, id)).toMatchObject({
+    canHandBack: false,
+    moves: ["in_progress", "done"],
+  })
+  expect(
+    await statusOf(champa, `/${id}/hand-back`, { message: "Please" })
+  ).toBe(403)
+  expect(await move(champa, id, "done")).toBe(204)
+  await setGone(null)
+})
+
+it("keeps a team's task with the team", async () => {
+  // Hasan and Babul report to Ayesha, who is HR.
+  const id = await give(champa, null, { team: "hr" })
+  await statusOf(hr, `/${id}/take`)
+  // The giver chooses a person, and then it isn't the team's anymore.
+  await statusOf(champa, `/${id}/assign`, { person: codeOf(babul), team: null })
+  expect((await read(babul, id)).team).toBeNull()
+
+  const own = await give(hr, null, { team: "hr", needsCheck: true })
+  await statusOf(hr, `/${own}/take`)
+  expect((await read(hr, own)).needsCheck).toBe(false)
+  const answer = await send(hr, "PATCH", `/${own}`, { isPrivate: true })
+  expect(answer.status).toBe(422)
+})
+
+it("keeps a follower who left when the list changes", async () => {
+  const id = await give(babul, champa, { followers: [codeOf(dipu)] })
+  const [person] = await db
+    .select()
+    .from(employees)
+    .where(eq(employees.number, dipu))
+  const [left] = await db
+    .insert(statusHistory)
+    .values({
+      employeeId: person.id,
+      effectiveFrom: today,
+      status: "left",
+      leavingReason: "Sample reason",
+    })
+    .returning()
+  const followers = [codeOf(dipu), codeOf(farid)]
+  const answer = await send(babul, "PATCH", `/${id}`, { followers })
+  expect(answer.status).toBe(204)
+  expect((await read(babul, id)).followers).toHaveLength(2)
+  await db.delete(statusHistory).where(eq(statusHistory.id, left.id))
+})
+
 describe("the bell", () => {
+  it("keeps what came while someone was reading", async () => {
+    const id = await give(babul, champa)
+    const event = (await read(champa, id)).events.at(-1)!.id
+    await statusOf(babul, `/${id}/comments`, { message: "Stop" })
+    await statusOf(champa, `/${id}/seen`, { event })
+    expect(await newsOf(champa, id)).toBe("comment")
+    await open(champa, id)
+    // An older page doesn't bring it back.
+    await statusOf(champa, `/${id}/seen`, { event })
+    expect(await newsOf(champa, id)).toBeUndefined()
+  })
+
   it("shows a new task until it is opened, and then when it is due", async () => {
     const id = await give(babul, champa, { dueOn: addDays(today, 5) })
     expect(await newsOf(champa, id)).toBe("created")
     expect(await newsOf(babul, id)).toBeUndefined()
-    expect(await statusOf(champa, `/${id}/seen`)).toBe(204)
+    await open(champa, id)
     expect(await newsOf(champa, id)).toBeUndefined()
 
     await send(babul, "PATCH", `/${id}`, { dueOn: today })
     expect(await newsOf(champa, id)).toBe("changed")
-    await statusOf(champa, `/${id}/seen`)
+    await open(champa, id)
     expect(await newsOf(champa, id)).toBeNull()
     await move(champa, id, "done")
     expect(await newsOf(champa, id)).toBeUndefined()
@@ -449,8 +522,8 @@ it("says when a day doesn't suit someone", async () => {
     daysByYear: {},
   })
 
-  const day = async (date: string) =>
-    (await send(dipu, "GET", `/day?person=${codeOf(champa)}&date=${date}`))
+  const day = async (date: string, giver = champa) =>
+    (await send(giver, "GET", `/day?person=${codeOf(champa)}&date=${date}`))
       .body as TaskDay
   expect(await day(friday)).toEqual({ dayOff: "Weekend", isAway: false })
   expect(await day(monday)).toEqual({ dayOff: "Sample day", isAway: false })
@@ -464,4 +537,7 @@ it("says when a day doesn't suit someone", async () => {
     .update(requests)
     .set({ status: "approved", decidedBy, decidedAt: new Date() })
   expect(await day(sunday)).toEqual({ dayOff: null, isAway: true })
+  expect((await day(sunday, esha)).isAway).toBe(true)
+  // Dipu is in another team, and doesn't see it on the calendar either.
+  expect((await day(sunday, dipu)).isAway).toBe(false)
 })

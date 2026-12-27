@@ -1,7 +1,6 @@
 import {
   and,
   asc,
-  between,
   desc,
   eq,
   gte,
@@ -19,9 +18,7 @@ import { z } from "zod"
 import {
   employees,
   holidays,
-  leaveRequests,
   officeSettings,
-  requests,
   taskEvents,
   taskFollowers,
   tasks,
@@ -45,6 +42,7 @@ import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { worksForIt } from "./has-role"
 import { parseInput } from "./input"
+import { findAway } from "./leave-calendar"
 import { Refusal } from "./refusal"
 import { userName } from "./user-name"
 
@@ -95,14 +93,16 @@ const newsFor = (actor: Actor) => {
     from ${taskEvents}
     where ${taskEvents.taskId} = ${tasks.id}
       and ${taskEvents.userId} <> ${actor.userId}
-      and ${taskEvents.at} > coalesce((
-        select ${taskViews.seenAt} from ${taskViews}
+      and ${taskEvents.id} > coalesce((
+        select ${taskViews.seenEvent} from ${taskViews}
         where ${taskViews.taskId} = ${tasks.id}
           and ${taskViews.userId} = ${actor.userId}
-      ), '-infinity')
+      ), 0)
       and (${own} = any(${taskEvents.mentions})
         or (${tasks.assigneeId} = ${own}
-          and ${taskEvents.kind} not in ('started', 'stopped', 'taken'))
+          and ${taskEvents.kind} not in ('started', 'stopped', 'taken')
+          and not (${tasks.status} in ('done', 'cancelled')
+            and ${taskEvents.kind} in ('created', 'assigned')))
         or (${tasks.givenBy} = ${actor.userId}
           and ${taskEvents.kind} in ('comment', 'sent_to_check', 'handed_back', 'done', 'reopened'))
         or (${follows(actor)}
@@ -118,6 +118,7 @@ const countSteps = (condition: SQL) =>
 
 function rowsOf({ db, actor, today }: Context) {
   const jobs = currentJobs(db, today)
+  const statuses = currentStatuses(db, today)
   return {
     managerId: jobs.managerId,
     query: db
@@ -134,6 +135,9 @@ function rowsOf({ db, actor, today }: Context) {
         givenBy: tasks.givenBy,
         giverId: users.employeeId,
         giver: userName(giverPerson),
+        /** They can't sign in anymore, so nobody waits for them. */
+        isGiverGone: sql<boolean>`(${users.disabledAt} is not null
+          or coalesce(${statuses.status} = 'left', false))`,
         needsCheck: tasks.needsCheck,
         isPrivate: tasks.isPrivate,
         steps: {
@@ -147,6 +151,7 @@ function rowsOf({ db, actor, today }: Context) {
       .from(tasks)
       .innerJoin(users, eq(users.id, tasks.givenBy))
       .leftJoin(giverPerson, eq(giverPerson.id, users.employeeId))
+      .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
       .leftJoin(assignee, eq(assignee.id, tasks.assigneeId))
       .leftJoin(jobs, eq(jobs.employeeId, tasks.assigneeId))
       .$dynamic(),
@@ -192,6 +197,13 @@ export function rolesIn(
   }
 }
 
+/** Whether whoever gave it still can check the result. */
+const isChecked = ({ needsCheck, isGiverGone }: TaskRow) =>
+  needsCheck && !isGiverGone
+
+export const movesOf = (row: TaskRow, roles: Roles) =>
+  movesFor({ status: row.status, needsCheck: isChecked(row) }, roles)
+
 function toSummary(row: TaskRow, roles: Roles): TaskSummary {
   return {
     id: row.id,
@@ -202,7 +214,7 @@ function toSummary(row: TaskRow, roles: Roles): TaskSummary {
     assignee: row.assignee,
     team: row.team,
     giver: row.giver,
-    needsCheck: row.needsCheck,
+    needsCheck: isChecked(row),
     isPrivate: row.isPrivate,
     steps: row.steps,
     closedAt: row.closedAt?.toISOString() ?? null,
@@ -210,7 +222,7 @@ function toSummary(row: TaskRow, roles: Roles): TaskSummary {
     isMine: roles.isMine,
     isGiver: roles.gives,
     canTake: roles.canTake,
-    moves: movesFor(row, roles),
+    moves: movesOf(row, roles),
   }
 }
 
@@ -367,7 +379,7 @@ export const canHandBack = (row: TaskRow, { isMine, gives }: Roles) =>
   isMine &&
   !gives &&
   !isClosed(row.status) &&
-  (row.team !== null || row.giverId !== null)
+  (row.team !== null || (row.giverId !== null && !row.isGiverGone))
 
 export function whomCanAssign(
   row: TaskRow,
@@ -438,9 +450,12 @@ export async function getTask(
 
 const dayInput = z.strictObject({ person: z.string(), date: z.iso.date() })
 
-/** Whether a day suits someone. It never says which kind of leave it is. */
+/**
+ * Whether a day suits someone. Leave is only told to those who also see it on
+ * the leave calendar.
+ */
 export async function checkTaskDay(
-  { db }: Context,
+  { db, actor, today }: Context,
   input: unknown
 ): Promise<TaskDay> {
   const { person, date } = parseInput(dayInput, input)
@@ -451,26 +466,12 @@ export async function checkTaskDay(
     .select({ name: holidays.name })
     .from(holidays)
     .where(eq(holidays.date, date))
-  const [leave] = await db
-    .select({ id: requests.id })
-    .from(requests)
-    .innerJoin(leaveRequests, eq(leaveRequests.requestId, requests.id))
-    .innerJoin(employees, eq(employees.id, requests.employeeId))
-    .where(
-      and(
-        eq(employees.code, person),
-        eq(requests.status, "approved"),
-        between(
-          sql`${date}::date`,
-          leaveRequests.startsOn,
-          leaveRequests.endsOn
-        )
-      )
-    )
-    .limit(1)
+  const away = await findAway(db, actor, today, date, date)
   const isWeekend = weekend.includes(new Date(`${date}T00:00:00Z`).getUTCDay())
   return {
     dayOff: holiday?.name ?? (isWeekend ? "Weekend" : null),
-    isAway: leave !== undefined,
+    isAway: away.some(
+      ({ employee, isWaiting }) => employee.code === person && !isWaiting
+    ),
   }
 }

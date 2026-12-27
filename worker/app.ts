@@ -911,7 +911,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   })
 
   app.post("/tasks/:id/seen", async (c) => {
-    await markTaskSeen(c.var, idOf(c))
+    await markTaskSeen(c.var, idOf(c), await input(c))
     return c.body(null, 204)
   })
 

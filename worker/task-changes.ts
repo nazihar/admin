@@ -15,7 +15,6 @@ import {
   longestText,
   longestTitle,
   mostSteps,
-  movesFor,
   taskPriorities,
   taskStatuses,
   taskTeams,
@@ -30,6 +29,7 @@ import { Refusal } from "./refusal"
 import {
   canHandBack,
   findTask,
+  movesOf,
   whomCanAssign,
   type Context,
   type Roles,
@@ -76,6 +76,7 @@ const moveInput = z.strictObject({
   status: z.enum(taskStatuses),
   message: comment.nullable().default(null),
 })
+const seenInput = z.strictObject({ event: z.int().positive() })
 const stepInput = z.strictObject({ title })
 const stepChange = z.strictObject({ isDone: z.boolean() })
 
@@ -114,7 +115,6 @@ async function findWho(
 
 type Event = Omit<typeof taskEvents.$inferInsert, "taskId" | "userId">
 
-/** Whoever did something has also seen the task. */
 async function addEvent(
   tx: Database,
   actor: Actor,
@@ -122,24 +122,35 @@ async function addEvent(
   event: Event
 ): Promise<void> {
   await tx.insert(taskEvents).values({ ...event, taskId, userId: actor.userId })
-  await markSeen(tx, actor, taskId)
 }
 
-const markSeen = (db: Database, { userId }: Actor, taskId: string) =>
-  db
-    .insert(taskViews)
-    .values({ taskId, userId })
-    .onConflictDoUpdate({
-      target: [taskViews.taskId, taskViews.userId],
-      set: { seenAt: sql`now()` },
-    })
-
+/** Up to the last event that was on the screen, so nothing newer gets lost. */
 export async function markTaskSeen(
   context: Context,
-  id: string
+  id: string,
+  input: unknown
 ): Promise<void> {
+  const { event } = parseInput(seenInput, input)
+  const { db, actor } = context
   await findTask(context, id)
-  await markSeen(context.db, context.actor, id)
+  await db
+    .insert(taskViews)
+    .select(
+      db
+        .select({
+          taskId: taskEvents.taskId,
+          userId: sql<string>`${actor.userId}::uuid`.as("user_id"),
+          seenEvent: taskEvents.id,
+        })
+        .from(taskEvents)
+        .where(and(eq(taskEvents.taskId, id), eq(taskEvents.id, event)))
+    )
+    .onConflictDoUpdate({
+      target: [taskViews.taskId, taskViews.userId],
+      set: {
+        seenEvent: sql`greatest(${taskViews.seenEvent}, excluded.seen_event)`,
+      },
+    })
 }
 
 /** Locks the task, so that two people can't change it at once. */
@@ -219,7 +230,9 @@ export async function changeTask(
     if (!roles.gives) throw new Refusal("not_allowed")
     if (isClosed(row.status)) throw new Refusal("already_decided")
     const isOwn = isOwnTask(actor, row.assigneeId)
-    if (wanted.isPrivate && !isOwn) throw new Refusal("invalid", ["isPrivate"])
+    // The whole team sees what is given to it.
+    if (wanted.isPrivate && (!isOwn || row.team))
+      throw new Refusal("invalid", ["isPrivate"])
     if (wanted.needsCheck && isOwn) throw new Refusal("invalid", ["needsCheck"])
 
     const [before] = await tx.select().from(tasks).where(eq(tasks.id, id))
@@ -229,11 +242,20 @@ export async function changeTask(
         : []
     )
     if (followers) {
-      const people = await findPeople(tx, followers, today, "followers")
       const earlier = await tx
-        .select({ id: taskFollowers.employeeId })
+        .select({ id: employees.id, code: employees.code })
         .from(taskFollowers)
+        .innerJoin(employees, eq(employees.id, taskFollowers.employeeId))
         .where(eq(taskFollowers.taskId, id))
+      // Someone who left since then can stay on the list.
+      const kept = earlier.filter(({ code }) => followers.includes(code))
+      const added = followers.filter(
+        (code) => !kept.some((one) => one.code === code)
+      )
+      const people = [
+        ...kept.map((one) => one.id),
+        ...(await findPeople(tx, added, today, "followers")),
+      ]
       const isSame =
         earlier.length === people.length &&
         earlier.every((one) => people.includes(one.id))
@@ -293,6 +315,8 @@ export async function assignTask(
       .update(tasks)
       .set({
         ...forWhom,
+        // Passed on by a manager, it stays the team's.
+        ...(range === "team" && { team: row.team }),
         // Someone new starts from the beginning.
         status: "todo",
         isPrivate: false,
@@ -324,6 +348,12 @@ async function reportsTo(
   return managerId !== null && job?.managerId === managerId
 }
 
+/** Nobody checks their own work. */
+const takenBy = ({ employeeId }: Actor, { gives }: Roles) => ({
+  assigneeId: employeeId,
+  ...(gives && { needsCheck: false }),
+})
+
 /** Someone in HR or IT becomes the one who does it. */
 export async function takeTask(context: Context, id: string): Promise<void> {
   await change(context, id, async (tx, _, roles) => {
@@ -332,7 +362,7 @@ export async function takeTask(context: Context, id: string): Promise<void> {
     }
     await tx
       .update(tasks)
-      .set({ assigneeId: context.actor.employeeId })
+      .set(takenBy(context.actor, roles))
       .where(eq(tasks.id, id))
     await addEvent(tx, context.actor, id, { kind: "taken" })
   })
@@ -344,17 +374,9 @@ export async function handBackTask(
   input: unknown
 ): Promise<void> {
   const { message } = parseInput(handBackInput, input)
-  const { actor, today } = context
+  const { actor } = context
   await change(context, id, async (tx, row, roles) => {
     if (!canHandBack(row, roles)) throw new Refusal("not_allowed")
-    if (row.team === null) {
-      const statuses = currentStatuses(tx, today)
-      const [giver] = await tx
-        .select({ status: statuses.status })
-        .from(statuses)
-        .where(eq(statuses.employeeId, row.giverId!))
-      if (giver?.status === "left") throw new Refusal("not_allowed")
-    }
     await tx
       .update(tasks)
       .set({
@@ -389,7 +411,7 @@ export async function moveTask(
   const { status, message } = parseInput(moveInput, input)
   await change(context, id, async (tx, row, roles) => {
     if (!roles.works && !roles.gives) throw new Refusal("not_allowed")
-    if (!movesFor(row, roles).includes(status)) {
+    if (!movesOf(row, roles).includes(status)) {
       throw new Refusal("already_decided")
     }
     const isSentBack =
@@ -402,7 +424,8 @@ export async function moveTask(
         closedAt: isClosed(status) ? new Date() : null,
         // Whoever starts on something for the team takes it.
         ...(roles.canTake &&
-          status !== "cancelled" && { assigneeId: context.actor.employeeId }),
+          status !== "cancelled" &&
+          takenBy(context.actor, roles)),
       })
       .where(eq(tasks.id, id))
     await addEvent(tx, context.actor, id, {

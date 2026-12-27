@@ -1242,7 +1242,7 @@ export const taskFollowers = pgTable(
   ]
 )
 
-/** When someone last opened a task, so the bell knows what is new. */
+/** The last thing that someone saw on a task, so the bell knows what is new. */
 export const taskViews = pgTable(
   "task_views",
   {
@@ -1252,7 +1252,8 @@ export const taskViews = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id),
-    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+    /** The ID of an event. A time could hide what was saved meanwhile. */
+    seenEvent: bigint("seen_event", { mode: "number" }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.taskId, table.userId] })]
 )

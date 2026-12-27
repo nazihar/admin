@@ -1,5 +1,5 @@
 {
-  "id": "2d125363-258d-4a16-9805-0f33894e26ea",
+  "id": "3a29a267-88db-4426-9ee8-ba0ec95a0e60",
   "prevId": "8cb38a23-881c-46e5-bc54-9a4d22e2bcd8",
   "version": "7",
   "dialect": "postgresql",
@@ -4603,12 +4603,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "seen_at": {
-          "name": "seen_at",
-          "type": "timestamp with time zone",
+        "seen_event": {
+          "name": "seen_event",
+          "type": "bigint",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": true
         }
       },
       "indexes": {},

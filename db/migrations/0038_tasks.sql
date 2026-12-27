@@ -32,7 +32,7 @@ CREATE TABLE "task_steps" (
 CREATE TABLE "task_views" (
 	"task_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
-	"seen_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"seen_event" bigint NOT NULL,
 	CONSTRAINT "task_views_task_id_user_id_pk" PRIMARY KEY("task_id","user_id")
 );
 --> statement-breakpoint
