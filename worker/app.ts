@@ -197,6 +197,13 @@ import {
   listWaitingTasks,
 } from "./tasks"
 import {
+  addProject,
+  changeProject,
+  closeProject,
+  getProject,
+  listProjects,
+} from "./projects"
+import {
   changeTaskEmails,
   emailTaskSummaries,
   getTaskEmails,
@@ -900,6 +907,31 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.get("/tasks/waiting", async (c) => c.json(await listWaitingTasks(c.var)))
 
   app.get("/tasks/team", async (c) => c.json(await listTeamTasks(c.var)))
+
+  app.get("/projects", async (c) => c.json(await listProjects(c.var)))
+
+  app.post("/projects", async (c) =>
+    c.json({ id: await addProject(c.var, await input(c)) }, 201)
+  )
+
+  app.get("/projects/:id", async (c) =>
+    c.json(await getProject(c.var, idOf(c)))
+  )
+
+  app.patch("/projects/:id", async (c) => {
+    await changeProject(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/projects/:id/close", async (c) => {
+    await closeProject(c.var, idOf(c), true)
+    return c.body(null, 204)
+  })
+
+  app.post("/projects/:id/reopen", async (c) => {
+    await closeProject(c.var, idOf(c), false)
+    return c.body(null, 204)
+  })
 
   app.get("/tasks/emails", async (c) => c.json(await getTaskEmails(c.var)))
 

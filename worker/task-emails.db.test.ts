@@ -72,6 +72,7 @@ const give = async (
     isPrivate: false,
     steps: [],
     followers: [],
+    projectId: null,
     ...values,
   } satisfies NewTask)
 

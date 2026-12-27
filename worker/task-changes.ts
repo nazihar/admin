@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -22,12 +22,15 @@ import {
   type TaskStatus,
 } from "../shared/tasks"
 import type { Actor } from "./actor"
-import { currentJobs, currentStatuses } from "./current"
+import { currentJobs } from "./current"
 import type { Database } from "./database"
+import { findPeople } from "./find-people"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
+import { requireProject } from "./projects"
 import { emailUrgentTask } from "./task-emails"
 import {
+  canComment,
   canHandBack,
   findTask,
   movesOf,
@@ -60,10 +63,12 @@ const editable = {
   needsCheck: z.boolean(),
   isPrivate: z.boolean(),
   followers: codes,
+  projectId: z.uuid().nullable(),
 }
 const newTask = z.strictObject({
   ...editable,
   ...who,
+  projectId: editable.projectId.default(null),
   steps: z.array(title).max(mostSteps),
 })
 const taskChanges = z.strictObject(editable).partial()
@@ -80,25 +85,6 @@ const moveInput = z.strictObject({
 const seenInput = z.strictObject({ event: z.int().positive() })
 const stepInput = z.strictObject({ title })
 const stepChange = z.strictObject({ isDone: z.boolean() })
-
-/** Finds people who work here now. Naming anyone else is refused. */
-async function findPeople(
-  db: Database,
-  wanted: string[],
-  today: string,
-  field: string
-): Promise<string[]> {
-  const unique = [...new Set(wanted)]
-  if (unique.length === 0) return []
-  const statuses = currentStatuses(db, today)
-  const people = await db
-    .select({ id: employees.id })
-    .from(employees)
-    .innerJoin(statuses, eq(statuses.employeeId, employees.id))
-    .where(and(inArray(employees.code, unique), ne(statuses.status, "left")))
-  if (people.length !== unique.length) throw new Refusal("invalid", [field])
-  return people.map(({ id }) => id)
-}
 
 /** Exactly one of a person and a team. */
 async function findWho(
@@ -172,9 +158,10 @@ async function change(
 }
 
 export async function addTask(
-  { db, actor, today }: Context,
+  context: Context,
   input: unknown
 ): Promise<string> {
+  const { db, actor, today } = context
   const { person, team, steps, followers, ...values } = parseInput(
     newTask,
     input
@@ -182,6 +169,9 @@ export async function addTask(
   return db.transaction(async (tx) => {
     const forWhom = await findWho(tx, { person, team }, today)
     const isOwn = isOwnTask(actor, forWhom.assigneeId ?? null)
+    if (values.projectId) {
+      await requireProject({ ...context, db: tx }, values.projectId)
+    }
     const [{ id }] = await tx
       .insert(tasks)
       .values({
@@ -190,7 +180,7 @@ export async function addTask(
         givenBy: actor.userId,
         // Nobody checks their own work, and only an own task can be private.
         needsCheck: values.needsCheck && !isOwn,
-        isPrivate: values.isPrivate && isOwn,
+        isPrivate: values.isPrivate && isOwn && !values.projectId,
       })
       .returning({ id: tasks.id })
     if (steps.length > 0) {
@@ -233,13 +223,18 @@ export async function changeTask(
   await change(context, id, async (tx, row, roles) => {
     if (!roles.gives) throw new Refusal("not_allowed")
     if (isClosed(row.status)) throw new Refusal("already_decided")
-    const isOwn = isOwnTask(actor, row.assigneeId)
-    // The whole team sees what is given to it.
-    if (wanted.isPrivate && (!isOwn || row.team))
+    const isOwn = isGiversOwn(row, row.assigneeId)
+    const [before] = await tx.select().from(tasks).where(eq(tasks.id, id))
+    const { projectId = before.projectId } = wanted
+    if (projectId && projectId !== before.projectId) {
+      await requireProject({ ...context, db: tx }, projectId)
+      if (before.isPrivate) wanted.isPrivate = false
+    }
+    // The whole team sees what is given to it, and a project what is in it.
+    if (wanted.isPrivate && (!isOwn || row.team || projectId))
       throw new Refusal("invalid", ["isPrivate"])
     if (wanted.needsCheck && isOwn) throw new Refusal("invalid", ["needsCheck"])
 
-    const [before] = await tx.select().from(tasks).where(eq(tasks.id, id))
     const changed = Object.entries(wanted).flatMap(([field, value]) =>
       value !== undefined && value !== before[field as keyof typeof wanted]
         ? [field]
@@ -359,9 +354,9 @@ async function reportsTo(
 }
 
 /** Nobody checks their own work. */
-const takenBy = ({ employeeId }: Actor, { gives }: Roles) => ({
+const takenBy = ({ employeeId }: Actor, { isGiver }: Roles) => ({
   assigneeId: employeeId,
-  ...(gives && { needsCheck: false }),
+  ...(isGiver && { needsCheck: false }),
 })
 
 /** Someone in HR or IT becomes the one who does it. */
@@ -448,7 +443,7 @@ export async function moveTask(
   })
 }
 
-/** Everyone who sees a task can write. Whoever is named follows it. */
+/** Everyone who takes part in a task can write. Whoever is named follows it. */
 export async function commentOnTask(
   context: Context,
   id: string,
@@ -456,7 +451,8 @@ export async function commentOnTask(
 ): Promise<void> {
   const { message, mentions: named } = parseInput(commentInput, input)
   const { actor, today } = context
-  await change(context, id, async (tx, row) => {
+  await change(context, id, async (tx, row, roles) => {
+    if (!canComment(roles)) throw new Refusal("not_allowed")
     const mentions = await findPeople(tx, named, today, "message")
     await addFollowers(
       tx,

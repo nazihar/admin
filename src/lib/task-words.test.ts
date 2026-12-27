@@ -19,6 +19,7 @@ const task = (values: Partial<TaskSummary>): TaskSummary => ({
   steps: { done: 0, total: 0 },
   closedAt: null,
   news: null,
+  project: null,
   isMine: true,
   isGiver: false,
   canTake: false,

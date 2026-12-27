@@ -295,6 +295,7 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
         .map((step) => step.trim())
         .filter(Boolean),
       followers: followers.map(({ code }) => code),
+      projectId: null,
     }
     // Back to where the new task is.
     const team = teamOf(doer)
@@ -443,9 +444,10 @@ function EditTaskForm({
       priority: readPriority(form),
       ...(isOwn ? { isPrivate: !isOn } : { needsCheck: isOn }),
     }
+    const now: TaskChanges = { ...task, followers: undefined }
     const changes: TaskChanges = Object.fromEntries(
       Object.entries(wanted).filter(
-        ([field, value]) => value !== task[field as keyof typeof wanted]
+        ([field, value]) => value !== now[field as keyof typeof wanted]
       )
     )
     if (codes(followers) !== codes(task.followers)) {

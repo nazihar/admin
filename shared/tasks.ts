@@ -29,7 +29,7 @@ export const mostSteps = 50
 export type TaskPart = {
   /** They are responsible, or could take it for their team. */
   works: boolean
-  /** They gave it. */
+  /** They gave it, or its project is theirs. */
   gives: boolean
 }
 
@@ -67,6 +67,13 @@ export type TaskEventKind =
   | "reopened"
   | "cancelled"
 
+export type TaskProject = {
+  id: string
+  name: string
+  /** Someone can have a task in a project without seeing the rest of it. */
+  canOpen: boolean
+}
+
 export type TaskSummary = {
   id: string
   title: string
@@ -83,6 +90,7 @@ export type TaskSummary = {
   closedAt: string | null
   /** The last thing others did that this person hasn't seen. */
   news: TaskEventKind | "mentioned" | null
+  project: TaskProject | null
   isMine: boolean
   /** Whether this person gave it. */
   isGiver: boolean
@@ -133,6 +141,8 @@ export type TaskDetails = Omit<TaskSummary, "steps"> & {
   /** To anyone for the giver, and within their team for a manager. */
   canAssign: "anyone" | "team" | null
   canHandBack: boolean
+  /** Whoever only sees it because its project is open to everyone can't. */
+  canComment: boolean
   canUnfollow: boolean
 }
 
@@ -148,6 +158,7 @@ export type NewTask = {
   isPrivate: boolean
   steps: string[]
   followers: string[]
+  projectId: string | null
 }
 
 export type TaskChanges = Partial<Omit<NewTask, "person" | "team" | "steps">>
