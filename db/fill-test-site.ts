@@ -1142,7 +1142,13 @@ async function addJoiningAndLeaving(
     const projectId = await startFromTemplate(
       { db, actor, today: startedOn },
       template.id,
-      { name: null, date, person: person.code, members: [], isOpen: false }
+      {
+        name: `${kind === "joining" ? "Joining" : "Leaving"}: ${who}`,
+        date,
+        person: person.code,
+        members: [],
+        isOpen: false,
+      }
     )
     const isInIt = eq(tasks.projectId, projectId)
     const createdAt = at(startedOn, "11:00")

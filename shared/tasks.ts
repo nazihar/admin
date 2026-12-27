@@ -14,7 +14,7 @@ export type TaskStatus = (typeof taskStatuses)[number]
 export const isClosed = (status: TaskStatus) =>
   status === "done" || status === "cancelled"
 
-export const taskPriorities = ["normal", "high", "urgent"] as const
+export const taskPriorities = ["low", "medium", "high", "urgent"] as const
 export type TaskPriority = (typeof taskPriorities)[number]
 
 /** A task can wait for anyone in HR or IT, until one of them takes it. */

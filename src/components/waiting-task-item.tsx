@@ -1,7 +1,8 @@
 import { SquareCheckBigIcon } from "lucide-react"
 import { Link } from "react-router"
 
-import { PriorityBadge, TaskStatusBadges } from "@/components/task-parts"
+import { StatusBadge } from "@/components/status-badge"
+import { TaskStatusBadges } from "@/components/task-parts"
 import {
   Item,
   ItemActions,
@@ -43,7 +44,7 @@ export function WaitingTaskItem({ task }: { task: TaskSummary }) {
         </ItemContent>
         <ItemActions className="flex-col items-end gap-1">
           <TaskStatusBadges task={task} />
-          <PriorityBadge priority={task.priority} />
+          <StatusBadge status={task.priority} />
         </ItemActions>
       </Item>
     </div>

@@ -244,8 +244,12 @@ export async function changeProject(
 ): Promise<void> {
   const { owner, members, ...values } = parseInput(projectChanges, input)
   await changeOwn(context, id, async (tx, row) => {
-    // Its name, date and people come from whoever joins or leaves.
-    if (row.kind) throw new Refusal("not_allowed")
+    // Its people come from whoever joins or leaves, and its date has a rule of
+    // its own.
+    const fixed = [owner, members, values.isOpen, values.endsOn]
+    if (row.kind && fixed.some((value) => value !== undefined)) {
+      throw new Refusal("not_allowed")
+    }
     const earlier = await tx
       .select({ id: employees.id, code: employees.code })
       .from(projectMembers)

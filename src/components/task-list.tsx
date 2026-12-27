@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 import { SearchIcon, XIcon } from "lucide-react"
 import { Link } from "react-router"
 
@@ -6,14 +5,15 @@ import { DataTable, type Column } from "@/components/data-table"
 import { ResetFilters, type EmptyWords } from "@/components/empty-state"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { PersonName } from "@/components/person"
+import { StatusBadge } from "@/components/status-badge"
 import { TakeButton, TaskSteps } from "@/components/task-actions"
 import {
   dueWords,
-  PriorityBadge,
   TaskDoer,
   TaskStatusBadges,
   TaskTitle,
 } from "@/components/task-parts"
+import type { TaskView } from "@/components/task-views"
 import { Button } from "@/components/ui/button"
 import {
   InputGroup,
@@ -29,15 +29,15 @@ import {
 } from "@/components/ui/item"
 import { badgeTones, statuses, taskStatus } from "@/lib/status"
 import { hasMainStep } from "@/lib/task-steps"
+import { allTasks } from "@/lib/task-filters"
 import {
   dueOf,
   findTasks,
-  openStatuses,
   sortTasks,
   taskDues,
-  taskPriorityLabels,
   type TaskFilters,
 } from "@/lib/task-words"
+import type { PersonLink } from "../../shared/employees"
 import {
   taskPriorities,
   taskStatuses,
@@ -45,14 +45,19 @@ import {
 } from "../../shared/tasks"
 import { officeToday } from "../../shared/today"
 
-/** At first only what is still open. Reset also shows what is finished. */
-export const openTasks: TaskFilters = {
-  search: "",
-  statuses: openStatuses,
-  dues: [],
-  priorities: [],
+/** What a view of the tasks shows. */
+export function tasksInView(
+  tasks: TaskSummary[],
+  filters: TaskFilters,
+  view: TaskView
+): TaskSummary[] {
+  const today = officeToday()
+  if (view !== "board") return findTasks(tasks, filters, today)
+  // A board has a column for every status but this one.
+  return findTasks(tasks, { ...filters, statuses: [] }, today).filter(
+    ({ status }) => status !== "cancelled"
+  )
 }
-const allTasks: TaskFilters = { ...openTasks, statuses: [] }
 
 type FilterProps = {
   tasks: TaskSummary[]
@@ -64,23 +69,25 @@ export function TaskFilterBar({
   tasks,
   filters,
   onChange,
-  hasStatus = true,
-  children,
+  view,
+  people,
 }: FilterProps & {
-  /** A board shows every status already, each in its own column. */
-  hasStatus?: boolean
-  /** More filters, for a page that needs them. */
-  children?: ReactNode
+  view: TaskView
+  /** Who can be chosen, where the tasks are of more than one person. */
+  people?: PersonLink[]
 }) {
   const today = officeToday()
+  // A board shows every status already, each in its own column.
+  const hasStatus = view !== "board"
   const change = (changes: Partial<TaskFilters>) =>
     onChange({ ...filters, ...changes })
   // Each count ignores its own filter, so it shows what choosing it would add.
-  const without = (field: "statuses" | "dues" | "priorities") =>
-    findTasks(tasks, { ...filters, [field]: [] }, today)
+  const without = (field: "statuses" | "dues" | "priorities" | "people") =>
+    tasksInView(tasks, { ...filters, [field]: [] }, view)
   const withAnyStatus = without("statuses")
   const withAnyDue = without("dues")
   const withAnyPriority = without("priorities")
+  const withAnyPerson = without("people")
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -96,7 +103,20 @@ export function TaskFilterBar({
           onChange={(event) => change({ search: event.target.value })}
         />
       </InputGroup>
-      {children}
+      {people && (
+        <FacetedFilter
+          title="Person"
+          options={people.map(({ code, fullName }) => ({
+            value: code,
+            label: fullName,
+            count: withAnyPerson.filter(
+              ({ assignee }) => assignee?.code === code
+            ).length,
+          }))}
+          selected={filters.people}
+          onChange={(people) => change({ people })}
+        />
+      )}
       {hasStatus && (
         <FacetedFilter
           title="Status"
@@ -128,7 +148,8 @@ export function TaskFilterBar({
         title="Priority"
         options={taskPriorities.map((priority) => ({
           value: priority,
-          label: taskPriorityLabels[priority],
+          label: statuses[priority].label,
+          badgeClassName: badgeTones[statuses[priority].tone],
           count: withAnyPriority.filter((task) => task.priority === priority)
             .length,
         }))}
@@ -137,11 +158,20 @@ export function TaskFilterBar({
       />
       {(hasStatus ? filters.statuses.length : 0) +
         filters.dues.length +
-        filters.priorities.length >
+        filters.priorities.length +
+        filters.people.length >
         0 && (
         <Button
           variant="ghost"
-          onClick={() => change({ statuses: [], dues: [], priorities: [] })}
+          onClick={() =>
+            change({
+              // What a board leaves out still counts in the list.
+              ...(hasStatus && { statuses: [] }),
+              dues: [],
+              priorities: [],
+              people: [],
+            })
+          }
         >
           Reset
           <XIcon />
@@ -158,7 +188,13 @@ const otherTitles: Record<Other, string> = {
   doer: "Responsible",
 }
 
-const OtherPerson = ({ task, other }: { task: TaskSummary; other: Other }) =>
+export const OtherPerson = ({
+  task,
+  other,
+}: {
+  task: TaskSummary
+  other: Other
+}) =>
   other === "doer" ? (
     <TaskDoer task={task} />
   ) : task.isGiver ? (
@@ -193,12 +229,7 @@ function columnsFor(other: Other): Column<TaskSummary>[] {
     { title: "Due", cell: dueWords },
     {
       title: "Priority",
-      cell: ({ priority }) =>
-        priority === "normal" ? (
-          taskPriorityLabels.normal
-        ) : (
-          <PriorityBadge priority={priority} />
-        ),
+      cell: ({ priority }) => <StatusBadge status={priority} />,
     },
     {
       title: "Status",

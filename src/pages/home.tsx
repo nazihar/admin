@@ -19,7 +19,6 @@ import { WaitingTaskItem } from "@/components/waiting-task-item"
 import { WarrantyItem } from "@/components/warranty-item"
 import { WaitingRequests } from "@/components/waiting-requests"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -347,7 +346,7 @@ function UpcomingItem({ entry }: { entry: UpcomingDate }) {
         kind === "status_change" ? (
           <StatusBadge status={entry.status} />
         ) : (
-          isPast && <Badge variant="destructive">Passed</Badge>
+          isPast && <StatusBadge status="passed" />
         )
       }
     />

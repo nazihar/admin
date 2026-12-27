@@ -30,10 +30,12 @@ export type TemplateSummary = {
   id: string
   name: string
   description: string | null
-  /** For someone who joins or leaves. Only HR sees and uses these two. */
+  /** For someone who joins or leaves. Only HR uses these two. */
   kind: ProjectKind | null
   /** How many tasks it has. */
   tasks: number
+  /** Whether this person can start a project from it. */
+  canStart: boolean
 }
 
 export type Templates = {
@@ -41,10 +43,9 @@ export type Templates = {
   canAdd: boolean
 }
 
-export type TemplateDetails = Omit<TemplateSummary, "tasks"> & {
+export type TemplateDetails = Omit<TemplateSummary, "tasks" | "canStart"> & {
   /** In the order of their days. */
   tasks: TemplateTask[]
-  canChange: boolean
   /** The two for joining and leaving stay. */
   canRemove: boolean
 }
@@ -65,8 +66,7 @@ export type TemplateTaskValues = Omit<TemplateTask, "id" | "person"> & {
 
 /** What is asked before a project starts from a template. */
 export type ProjectStart = {
-  /** Left out for someone who joins or leaves, whose name it gets. */
-  name: string | null
+  name: string
   /** The day that the days of the tasks count from. */
   date: string
   /** The employee ID of whoever joins or leaves. */

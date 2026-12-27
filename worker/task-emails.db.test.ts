@@ -70,7 +70,7 @@ const give = async (
     person: person === "hr" ? null : codeOf(person),
     team: person === "hr" ? "hr" : null,
     dueOn: null,
-    priority: "normal",
+    priority: "medium",
     needsCheck: false,
     isPrivate: false,
     repeats: null,

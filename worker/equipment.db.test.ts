@@ -362,7 +362,7 @@ it("shows in the project of someone who leaves", async () => {
     const template = (body as Templates).all.find((one) => one.kind === kind)!
     const id = idOf(
       await send(hr, "POST", `/templates/${template.id}/start`, {
-        name: null,
+        name: "Leaving",
         person: "NZ-0003",
         date: today,
         members: [],

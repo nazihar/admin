@@ -12,7 +12,7 @@ import {
   templateTasks,
 } from "../db/schema"
 import { daysBetween } from "../shared/leave-days"
-import { longestProjectName } from "../shared/projects"
+import { longestProjectName, type ProjectKind } from "../shared/projects"
 import {
   longestText,
   longestTitle,
@@ -27,7 +27,6 @@ import {
   type Templates,
   type TemplateTask,
 } from "../shared/templates"
-import { managesSomeone } from "./current"
 import type { Database } from "./database"
 import { findPeople, stillWorking } from "./find-people"
 import { parseInput } from "./input"
@@ -35,8 +34,8 @@ import { getProject } from "./projects"
 import { Refusal } from "./refusal"
 import type { Context } from "./tasks"
 
-// Everyone can start a project from a template. Managers, HR, IT and admins
-// also make and change them. The two for joining and leaving are only for HR.
+// Everyone can start a project from a template, and admins make and change
+// them. Only HR starts projects from the two for joining and leaving.
 
 const longText = z
   .string()
@@ -64,19 +63,19 @@ const taskInput = z.strictObject({
   steps: z.array(title).max(mostSteps),
 })
 
-async function canMakeTemplates({
-  db,
-  actor,
-  today,
-}: Context): Promise<boolean> {
-  return (
-    actor.roles.length > 0 ||
-    (await managesSomeone(db, actor.employeeId, today))
-  )
-}
+const canMakeTemplates = ({ actor }: Context) => actor.roles.includes("admin")
 
-const usableBy = ({ actor }: Context) =>
-  actor.roles.includes("hr") ? undefined : isNull(templates.kind)
+/** Admins only look after the two for joining and leaving. */
+export const mayStart = (
+  { actor }: Context,
+  { kind }: { kind: ProjectKind | null }
+) => kind === null || actor.roles.includes("hr")
+
+/** Nobody else hears about those two. */
+const visibleTo = (context: Context) =>
+  canMakeTemplates(context) || context.actor.roles.includes("hr")
+    ? undefined
+    : isNull(templates.kind)
 
 export async function listTemplates(context: Context): Promise<Templates> {
   const all = await context.db
@@ -89,18 +88,21 @@ export async function listTemplates(context: Context): Promise<Templates> {
     })
     .from(templates)
     .leftJoin(templateTasks, eq(templateTasks.templateId, templates.id))
-    .where(usableBy(context))
+    .where(visibleTo(context))
     .groupBy(templates.id)
     .orderBy(asc(sql`lower(${templates.name})`))
-  return { all, canAdd: await canMakeTemplates(context) }
+  return {
+    all: all.map((one) => ({ ...one, canStart: mayStart(context, one) })),
+    canAdd: canMakeTemplates(context),
+  }
 }
 
-/** Refuses as if it didn't exist when this person may not use it. */
+/** Refuses as if it didn't exist when this person has nothing to do with it. */
 export async function findTemplate(context: Context, id: string) {
   const [template] = await context.db
     .select()
     .from(templates)
-    .where(and(eq(templates.id, id), usableBy(context)))
+    .where(and(eq(templates.id, id), visibleTo(context)))
   if (!template) throw new Refusal("not_found")
   return template
 }
@@ -109,6 +111,7 @@ export async function getTemplate(
   context: Context,
   id: string
 ): Promise<TemplateDetails> {
+  if (!canMakeTemplates(context)) throw new Refusal("not_allowed")
   const { name, description, kind } = await findTemplate(context, id)
   const rows: TemplateTask[] = await context.db
     .select({
@@ -125,15 +128,13 @@ export async function getTemplate(
     .leftJoin(employees, eq(employees.id, templateTasks.personId))
     .where(eq(templateTasks.templateId, id))
     .orderBy(sql`${templateTasks.days} asc nulls last`, templateTasks.title)
-  const canChange = await canMakeTemplates(context)
   return {
     id,
     name,
     description,
     kind,
     tasks: rows,
-    canChange,
-    canRemove: canChange && kind === null,
+    canRemove: kind === null,
   }
 }
 
@@ -147,7 +148,7 @@ async function changeIt(
   ) => Promise<void>
 ): Promise<void> {
   const { db, actor } = context
-  if (!(await canMakeTemplates(context))) throw new Refusal("not_allowed")
+  if (!canMakeTemplates(context)) throw new Refusal("not_allowed")
   await db.transaction(async (tx) => {
     const template = await findTemplate({ ...context, db: tx }, id)
     await work(tx, template)
@@ -164,7 +165,7 @@ export async function addTemplate(
   input: unknown
 ): Promise<string> {
   const { db, actor } = context
-  if (!(await canMakeTemplates(context))) throw new Refusal("not_allowed")
+  if (!canMakeTemplates(context)) throw new Refusal("not_allowed")
   const { projectId, ...values } = parseInput(newTemplate, input)
   return db.transaction(async (tx) => {
     const copied = projectId

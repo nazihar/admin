@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
 
 import type { TaskSummary } from "../../shared/tasks"
+import { allTasks } from "./task-filters"
 import { dueOf, findTasks, isOverdue, sortTasks } from "./task-words"
 
 const today = "2026-03-10"
@@ -9,7 +10,7 @@ const task = (values: Partial<TaskSummary>): TaskSummary => ({
   id: "1",
   title: "Order new chairs",
   status: "todo",
-  priority: "normal",
+  priority: "medium",
   dueOn: null,
   assignee: { code: "NZ-1", fullName: "Sara Islam" },
   team: null,
@@ -66,15 +67,12 @@ test("tasks are found by title, person, status, due date and priority", () => {
     }),
   ]
   const find = (filters: object) =>
-    findTasks(
-      tasks,
-      { search: "", statuses: [], dues: [], priorities: [], ...filters },
-      today
-    ).map(({ id }) => id)
+    findTasks(tasks, { ...allTasks, ...filters }, today).map(({ id }) => id)
   expect(find({})).toEqual(["1", "2"])
   expect(find({ search: "chairs sara" })).toEqual(["1"])
   expect(find({ statuses: ["done"] })).toEqual(["2"])
-  expect(find({ priorities: ["normal"] })).toEqual(["1"])
+  expect(find({ priorities: ["medium"] })).toEqual(["1"])
   expect(find({ dues: ["No date"] })).toEqual(["1"])
   expect(find({ dues: ["Overdue"] })).toEqual([])
+  expect(find({ people: ["NZ-9"] })).toEqual([])
 })

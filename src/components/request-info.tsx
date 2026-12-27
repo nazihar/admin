@@ -2,6 +2,7 @@ import { TriangleAlertIcon } from "lucide-react"
 
 import { BackgroundList } from "@/components/background-lists"
 import { PersonName } from "@/components/person"
+import { StatusBadge } from "@/components/status-badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { describeDay, statusOf } from "@/lib/attendance-words"
 import {
@@ -193,9 +194,12 @@ function CorrectionInfo({
     ],
     [
       "This day now",
-      status === "pending" &&
-        day &&
-        `${statuses[statusOf(day)].label}. ${describeDay(day)}`,
+      status === "pending" && day && (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <StatusBadge status={statusOf(day)} />
+          {describeDay(day)}
+        </span>
+      ),
     ],
     ["Answer by", status === "pending" && formatDate(dueOn)],
     ["Reason given", note],

@@ -5,11 +5,15 @@ import type { OfficeStatus } from "../../shared/office-requests"
 import type { RequestSummary } from "../../shared/requests"
 import type { TaskStatus } from "../../shared/tasks"
 
-export type Tone = "green" | "amber" | "blue" | "red" | "violet" | "gray"
+export type Tone =
+  "green" | "amber" | "orange" | "blue" | "cyan" | "red" | "violet" | "gray"
 
 export const badgeTones: Record<Tone, string> = {
   green: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
   amber: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  orange:
+    "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300",
+  cyan: "bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300",
   blue: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
   red: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
   violet:
@@ -20,6 +24,8 @@ export const badgeTones: Record<Tone, string> = {
 export const buttonTones: Record<Tone, string> = {
   green: "bg-green-700 text-white hover:bg-green-800",
   amber: "bg-amber-700 text-white hover:bg-amber-800",
+  orange: "bg-orange-700 text-white hover:bg-orange-800",
+  cyan: "bg-cyan-700 text-white hover:bg-cyan-800",
   blue: "bg-blue-700 text-white hover:bg-blue-800",
   red: "bg-red-700 text-white hover:bg-red-800",
   violet: "bg-violet-700 text-white hover:bg-violet-800",
@@ -81,6 +87,15 @@ export const statuses = {
   connected: { label: "Connected", tone: "green" },
   silent: { label: "Not connected", tone: "red" },
   waitingDevice: { label: "Waiting for the device", tone: "amber" },
+  // A priority often stands beside a status, so they share few colors.
+  low: { label: "Low", tone: "gray" },
+  medium: { label: "Medium", tone: "cyan" },
+  high: { label: "High", tone: "orange" },
+  urgent: { label: "Urgent", tone: "red" },
+  usual: { label: "Usual shift", tone: "blue" },
+  planned: { label: "Planned", tone: "blue" },
+  passed: { label: "Passed", tone: "red" },
+  check: { label: "Check", tone: "red" },
   notSetUp: { label: "Not set up", tone: "gray" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 

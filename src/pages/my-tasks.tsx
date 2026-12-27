@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { MailIcon, PlusIcon } from "lucide-react"
 import { Link, useLocation, useSearchParams } from "react-router"
@@ -6,16 +5,17 @@ import { Link, useLocation, useSearchParams } from "react-router"
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
-import { openTasks, TaskFilterBar, TaskTable } from "@/components/task-list"
+import { TaskFilterBar, tasksInView, TaskTable } from "@/components/task-list"
+import { TaskBoard } from "@/components/task-board"
 import { TaskCalendar } from "@/components/task-calendar"
 import { TaskViews } from "@/components/task-views"
 import { buttonVariants } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useKept } from "@/hooks/use-kept"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { myTasksQuery } from "@/lib/task-api"
-import { findTasks } from "@/lib/task-words"
+import { readFilters, writeFilters } from "@/lib/task-filters"
 import { isClosed, type TaskLists } from "../../shared/tasks"
-import { officeToday } from "../../shared/today"
 
 const lists = {
   mine: {
@@ -45,12 +45,11 @@ export function MyTasksPage() {
   const [address, setAddress] = useSearchParams()
   const list = names.find((name) => name === address.get("list")) ?? "mine"
   const { data, error, refetch } = useQuery(myTasksQuery)
-  const [filters, setFilters] = useState(openTasks)
+  const [filters, setFilters] = useKept(readFilters, writeFilters)
   // The open tab and view stay the same behind a task and after it.
   const { newTask, pathOf } = useTasksPlace()
   const { search } = useLocation()
   const tasks = data?.[list] ?? []
-  const found = findTasks(tasks, filters, officeToday())
   const linkTo = ({ id }: { id: string }) => pathOf(id)
   const openCount = (name: keyof TaskLists) =>
     data?.[name].filter(({ status }) => !isClosed(status)).length
@@ -109,27 +108,38 @@ export function MyTasksPage() {
           </TabsList>
           <TabsContent value={list} className="flex flex-col gap-4">
             <TaskViews
-              choices={["list", "calendar"]}
-              tasksIn={() => found}
-              bar={() => (
+              choices={["list", "board", "calendar"]}
+              tasksIn={(view) => tasksInView(tasks, filters, view)}
+              bar={(view) => (
                 <TaskFilterBar
                   tasks={tasks}
                   filters={filters}
                   onChange={setFilters}
+                  view={view}
                 />
               )}
             >
-              {(view) =>
-                view === "calendar" ? (
+              {(view) => {
+                const found = data && tasksInView(tasks, filters, view)
+                if (view === "board") {
+                  return (
+                    <TaskBoard
+                      tasks={found}
+                      other={lists[list].other}
+                      linkTo={linkTo}
+                    />
+                  )
+                }
+                return view === "calendar" ? (
                   <TaskCalendar
-                    tasks={data && found}
+                    tasks={found}
                     other={lists[list].other}
                     linkTo={linkTo}
                   />
                 ) : (
                   <TaskTable
                     label={lists[list].label}
-                    tasks={data && found}
+                    tasks={found}
                     other={lists[list].other}
                     linkTo={linkTo}
                     empty={{
@@ -151,7 +161,7 @@ export function MyTasksPage() {
                     onReset={setFilters}
                   />
                 )
-              }
+              }}
             </TaskViews>
           </TabsContent>
         </Tabs>
