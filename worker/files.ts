@@ -79,6 +79,25 @@ export async function startFile(
   return { id, key, address: await store.uploadAddress(id, size) }
 }
 
+/** The same file once more, after sending it failed. */
+export async function restartFile(
+  tx: Database,
+  { store, secret }: Files,
+  id: string,
+  { name, type }: NewFile
+): Promise<Upload> {
+  const [{ size, keyEncrypted }] = await tx
+    .update(files)
+    .set({ name, type, createdAt: new Date() })
+    .where(eq(files.id, id))
+    .returning()
+  return {
+    id,
+    key: await decrypt(secret, placeOf(id), keyEncrypted),
+    address: await store.uploadAddress(id, encryptedSize(size)),
+  }
+}
+
 /** Only for whoever started it. From here on, others see the file. */
 export async function finishFile(
   tx: Database,
@@ -114,6 +133,7 @@ export async function openFile(
   return {
     name: file.name,
     type: file.type,
+    fingerprint: file.fingerprint,
     key: await decrypt(secret, placeOf(id), file.keyEncrypted),
     address: await store.openAddress(id),
   }

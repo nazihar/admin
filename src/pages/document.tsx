@@ -28,6 +28,8 @@ export function DocumentPage() {
   const { code = "", id = "" } = useParams()
   const { data: record, error, refetch } = useQuery(employeeQuery(code))
   const document = record?.documents?.find((one) => one.id === id)
+  /** The record loads again before the drawer closes. */
+  const [isRemoving, setIsRemoving] = useState(false)
 
   return (
     <Modal
@@ -36,8 +38,12 @@ export function DocumentPage() {
       isDetails
     >
       {record && document ? (
-        <Document record={record} document={document} />
-      ) : record || error ? (
+        <Document
+          record={record}
+          document={document}
+          setIsRemoving={setIsRemoving}
+        />
+      ) : (record || error) && !isRemoving ? (
         <LoadProblem
           error={error ?? new Refused({ error: "not_found" })}
           retry={refetch}
@@ -54,14 +60,16 @@ export function DocumentPage() {
 function Document({
   record,
   document,
+  setIsRemoving,
 }: {
   record: EmployeeRecord
   document: EmployeeDocument
+  setIsRemoving: (isRemoving: boolean) => void
 }) {
   const { code } = record.identity
   const { id, name, size, addedAt, addedBy, isWaiting } = document
   const file = useQuery(documentQuery(code, id))
-  const { mutate, error, isPending, reset } = useChangeRecord(code)
+  const { mutate, mutateAsync, error, isPending, reset } = useChangeRecord(code)
   const leave = useLeave()
   const [asked, setAsked] = useState<"accept" | "remove" | null>(null)
   const isHr = record.relation === "hr"
@@ -70,6 +78,18 @@ function Document({
   const ask = (step: "accept" | "remove") => {
     reset()
     setAsked(step)
+  }
+
+  /** This is gone from the screen before the answer to `mutate` arrives. */
+  async function remove() {
+    setIsRemoving(true)
+    try {
+      await mutateAsync({ type: "removeDocument", id })
+      leave(recordPath(code, "document"))
+    } catch {
+      // The dialog shows it.
+      setIsRemoving(false)
+    }
   }
 
   return (
@@ -148,17 +168,7 @@ function Document({
         yes="Remove"
         problem={error && "Not removed. Reload the page, then try again."}
         isPending={isPending}
-        onYes={() =>
-          mutate(
-            { type: "removeDocument", id },
-            {
-              onSuccess: () => {
-                setAsked(null)
-                leave(recordPath(code, "document"))
-              },
-            }
-          )
-        }
+        onYes={() => void remove()}
       >
         Nobody can open it here anymore.
       </AskDialog>

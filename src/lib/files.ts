@@ -46,14 +46,15 @@ export async function prepareFile(file: File): Promise<ReadyFile> {
   if (content.size > largestFile) throw new BadFile("size")
   if (content.size === 0) throw new BadFile("unreadable")
 
-  const hash = await crypto.subtle.digest(
-    "SHA-256",
-    await content.arrayBuffer()
-  )
-  const fingerprint = [...new Uint8Array(hash)]
+  const fingerprint = await fingerprintOf(await content.arrayBuffer())
+  return { content, about: { name, type, size: content.size, fingerprint } }
+}
+
+async function fingerprintOf(content: ArrayBuffer): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", content)
+  return [...new Uint8Array(hash)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("")
-  return { content, about: { name, type, size: content.size, fingerprint } }
 }
 
 /**
@@ -109,11 +110,15 @@ export type ReadFile = { name: string; type: FileType; content: Blob }
 
 /** Fetches a file and makes it readable. The server writes down who did. */
 export async function readFile(path: string, id: string): Promise<ReadFile> {
-  const { name, type, address, key } = await request<OpenedFile>(
+  const { name, type, fingerprint, address, key } = await request<OpenedFile>(
     `${path}/${id}/open`,
     "POST"
   )
   const content = await decryptFile(key, await fetchOnce(id, address))
+  // Whoever sent it could still exchange it for some minutes.
+  if ((await fingerprintOf(content)) !== fingerprint) {
+    throw new Error("This isn't the file that was added")
+  }
   return { name, type, content: new Blob([content], { type }) }
 }
 

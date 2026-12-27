@@ -120,6 +120,7 @@ it("HR adds a document, and only HR and the person see and open it", async () =>
       type: "application/pdf",
       address: `https://files.example/${id}`,
       key,
+      fingerprint: "1".padStart(64, "0"),
     })
     const [entry] = await db
       .select()
@@ -221,6 +222,34 @@ it("refuses other types, large files and wrong names", async () => {
     )
     expect(status).toBe(422)
   }
+})
+
+it("counts files that were never sent, and tries a failed one again", async () => {
+  const path = "/employees/NZ-0005/documents"
+  const start = (document = newDocument()) =>
+    send<Upload>(5, "POST", path, document)
+
+  const failed = newDocument()
+  const first = await start(failed)
+  const again = await start({ ...failed, kind: "nid" })
+  expect(again.body).toEqual(first.body)
+  // Someone else gets a file of their own, but only one of them counts.
+  const other = await send<Upload>(hr, "POST", path, failed)
+  expect(other.body.id).not.toBe(first.body.id)
+  for (const { id } of [first.body, other.body]) {
+    stored.set(id, encryptedSize(1000))
+  }
+  expect(
+    (await send(5, "POST", `${path}/${first.body.id}/finish`)).status
+  ).toBe(204)
+  expect(
+    (await send(hr, "POST", `${path}/${other.body.id}/finish`)).body
+  ).toMatchObject({ error: "already_added" })
+
+  for (let sent = 2; sent < mostDocuments; sent++) {
+    expect((await start()).status).toBe(201)
+  }
+  expect((await start()).body).toMatchObject({ error: "too_many_files" })
 })
 
 it("refuses the same file twice, too many, and a full storage", async () => {

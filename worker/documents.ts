@@ -17,6 +17,7 @@ import {
   newFile,
   openFile,
   removeFile,
+  restartFile,
   startFile,
   type Files,
 } from "./files"
@@ -108,13 +109,39 @@ export async function startDocument(
     )
     const { kind, file } = parseInput(newDocument, input)
     const others = await tx
-      .select({ fingerprint: files.fingerprint })
+      .select({
+        id: files.id,
+        addedBy: files.addedBy,
+        fingerprint: files.fingerprint,
+        size: files.size,
+        storedAt: files.storedAt,
+      })
       .from(employeeDocuments)
       .innerJoin(files, eq(files.id, employeeDocuments.fileId))
-      .where(and(eq(employeeDocuments.employeeId, employeeId), isThere))
-    if (others.some(({ fingerprint }) => fingerprint === file.fingerprint)) {
+      .where(
+        and(
+          eq(employeeDocuments.employeeId, employeeId),
+          isNull(files.removedAt)
+        )
+      )
+    const same = others.filter((one) => one.fingerprint === file.fingerprint)
+    if (same.some(({ storedAt }) => storedAt)) {
       throw new Refusal("already_added")
     }
+    const failed = same.find(
+      (one) =>
+        one.addedBy === context.actor.userId &&
+        one.storedAt === null &&
+        one.size === file.size
+    )
+    if (failed) {
+      await tx
+        .update(employeeDocuments)
+        .set({ kind })
+        .where(eq(employeeDocuments.fileId, failed.id))
+      return restartFile(tx, context.files, failed.id, file)
+    }
+    // Those that were never sent count too, or they could fill the space.
     if (others.length >= mostDocuments) throw new Refusal("too_many_files")
 
     const upload = await startFile(tx, context.files, context.actor, file)
@@ -136,11 +163,35 @@ export async function finishDocument(
   await context.db.transaction(async (tx) => {
     const { employeeId, kind } = await findDocument(tx, context, id, maySend)
     await finishFile(tx, context.files, context.actor, id)
+    await refuseSecondCopy(tx, employeeId, id)
     await log(tx, context.actor, employeeId, "document.added", {
       field: kind,
       fileId: id,
     })
   })
+}
+
+/** Two people can send the same file at once. */
+async function refuseSecondCopy(tx: Database, employeeId: string, id: string) {
+  const copies = await tx
+    .select({ id: files.id })
+    .from(employeeDocuments)
+    .innerJoin(files, eq(files.id, employeeDocuments.fileId))
+    .where(
+      and(
+        eq(employeeDocuments.employeeId, employeeId),
+        isThere,
+        ne(files.id, id),
+        eq(
+          files.fingerprint,
+          tx
+            .select({ fingerprint: files.fingerprint })
+            .from(files)
+            .where(eq(files.id, id))
+        )
+      )
+    )
+  if (copies.length > 0) throw new Refusal("already_added")
 }
 
 /** Always writes down who looked. */

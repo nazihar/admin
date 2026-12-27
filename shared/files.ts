@@ -46,6 +46,8 @@ export type Upload = { id: string; address: string; key: string }
 export type OpenedFile = {
   name: string
   type: FileType
+  /** The address to send a file stays open for some minutes, also afterwards. */
+  fingerprint: string
   address: string
   key: string
 }
