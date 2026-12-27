@@ -31,12 +31,12 @@ import type { EquipmentSummary, HeldEquipment } from "../../shared/equipment"
 import type { OfficeDetails, OfficeKind } from "../../shared/office-requests"
 import { officeToday } from "../../shared/today"
 
-const examples: Record<OfficeKind, string> = {
-  equipment: "Such as: a laptop for field work",
-  repair: "Such as: the screen flickers",
-  it_help: "Such as: I can't open the shared drive",
-  stationery: "Such as: two boxes of A4 paper",
-  other: "Such as: the light in the meeting room is broken",
+const hints: Record<OfficeKind, string> = {
+  equipment: "What you need",
+  repair: "What is wrong with it",
+  it_help: "What you need help with",
+  stationery: "What you need, and how many",
+  other: "What you need or what is wrong",
 }
 
 const nameWithTag = ({ name, tag }: { name: string; tag: string | null }) =>
@@ -135,7 +135,7 @@ function NewRequestForm({
           <Input
             id="subject"
             name="subject"
-            placeholder={examples[kind]}
+            placeholder={hints[kind]}
             maxLength={120}
             autoComplete="off"
             required
@@ -145,7 +145,7 @@ function NewRequestForm({
           <Textarea
             id="details"
             name="details"
-            placeholder="Such as why you need it, and by when"
+            placeholder="Why you need it, and by when"
             maxLength={2000}
           />
         </FormField>

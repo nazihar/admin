@@ -121,7 +121,7 @@ function EditProjectForm({
           <Input
             id="name"
             name="name"
-            placeholder="Such as: move to the new office"
+            placeholder="A short, clear name"
             defaultValue={project.name}
             maxLength={longestProjectName}
             autoComplete="off"
@@ -264,7 +264,7 @@ export function DescriptionField({
       <Textarea
         id="description"
         name="description"
-        placeholder="Such as: everything that has to happen before we move"
+        placeholder="What this project should achieve"
         defaultValue={description ?? undefined}
         maxLength={longestText}
       />

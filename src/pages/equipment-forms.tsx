@@ -142,7 +142,7 @@ function EquipmentForm({
           <Input
             id="name"
             name="name"
-            placeholder="Such as Dell Latitude 5440"
+            placeholder="Brand and model"
             defaultValue={equipment?.name}
             maxLength={150}
             autoComplete="off"
@@ -205,7 +205,7 @@ function EquipmentForm({
           <Input
             id="location"
             name="location"
-            placeholder="Such as 2nd floor, meeting room"
+            placeholder="Floor, room or desk"
             defaultValue={equipment?.location ?? undefined}
             maxLength={100}
             autoComplete="off"
@@ -257,7 +257,7 @@ function EquipmentForm({
           <Textarea
             id="note"
             name="note"
-            placeholder="Such as: comes with a charger and a bag"
+            placeholder="Accessories or anything to remember"
             defaultValue={equipment?.note ?? undefined}
             maxLength={1000}
           />
@@ -283,7 +283,7 @@ function EquipmentForm({
           <Input
             id="supplier"
             name="supplier"
-            placeholder="Such as the name of the shop"
+            placeholder="Shop or company"
             defaultValue={equipment?.supplier ?? undefined}
             maxLength={150}
             autoComplete="off"
@@ -507,7 +507,7 @@ function ReturnForm({ equipment }: { equipment: EquipmentDetails }) {
             <Textarea
               id="note"
               name="note"
-              placeholder="Such as: the charger is missing"
+              placeholder="Condition, and anything missing"
               maxLength={1000}
             />
           </FormField>
@@ -595,7 +595,7 @@ function RepairForm({
           <Input
             id="problem"
             name="problem"
-            placeholder="Such as: the screen flickers"
+            placeholder="What is wrong with it"
             defaultValue={repair?.problem}
             maxLength={500}
             autoComplete="off"
@@ -606,7 +606,7 @@ function RepairForm({
           <Input
             id="repairer"
             name="repairer"
-            placeholder="Such as the name of the shop"
+            placeholder="Shop or company"
             defaultValue={repair?.repairer ?? undefined}
             maxLength={150}
             autoComplete="off"
@@ -659,7 +659,7 @@ function RepairForm({
           <Textarea
             id="work"
             name="work"
-            placeholder="Such as: a new screen, with 6 months of warranty"
+            placeholder="Parts replaced, and any new warranty"
             defaultValue={repair?.work ?? undefined}
             maxLength={1000}
           />

@@ -54,7 +54,7 @@ export function ConsentForm({ record }: FormProps) {
             <Textarea
               id="wording"
               name="wording"
-              placeholder="Such as: I agree that the company keeps my details"
+              placeholder="The exact words they agreed to"
               maxLength={5000}
               required
             />
@@ -141,7 +141,7 @@ export function HrNoteForm({ record }: FormProps) {
             <Textarea
               id="note"
               name="note"
-              placeholder="Such as: returned the signed contract"
+              placeholder="What happened or what to remember"
               maxLength={5000}
               required
             />

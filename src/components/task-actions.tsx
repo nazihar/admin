@@ -228,7 +228,7 @@ function MessageForm({
       >
         <Textarea
           id="message"
-          placeholder={ask.example}
+          placeholder={ask.hint}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           maxLength={longestComment}
@@ -269,7 +269,7 @@ export function HandBackButton({
       ask={{
         title: "Hand this task back?",
         help: "It returns to whoever it came from. Say why, so they can plan again.",
-        example: "Such as: I'm at the client's office all week",
+        hint: "Why you can't do it",
         isRequired: true,
       }}
       yes={

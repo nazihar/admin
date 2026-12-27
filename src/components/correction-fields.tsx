@@ -14,11 +14,11 @@ import { fieldProblem } from "@/lib/api"
 import { correctionLabels } from "@/lib/labels"
 import type { CorrectionKind } from "../../shared/requests"
 
-/** An example of a reason, for each kind. */
-const reasonExamples: Record<CorrectionKind, string> = {
-  times: "Such as: Forgot to punch out",
-  home: "Such as: Waiting for a repair at home",
-  visit: "Such as: Meeting at a client's office",
+/** What to write as the reason, for each kind. */
+const reasonHints: Record<CorrectionKind, string> = {
+  times: "Why the times need to change",
+  home: "Why work from home is needed",
+  visit: "Where the visit is, and what it is for",
 }
 
 const kindItems = Object.entries(correctionLabels).map(([value, label]) => ({
@@ -37,7 +37,6 @@ export function CorrectionFields({
   dayProblem,
   dayInput,
   readers,
-  isForOthers,
   isOneDay = false,
 }: {
   kind: CorrectionKind
@@ -55,7 +54,6 @@ export function CorrectionFields({
   >
   /** Who can read the reason besides HR. */
   readers: string
-  isForOthers: boolean
   /** Leaves out the last day, which only work outside the office can have. */
   isOneDay?: boolean
 }) {
@@ -154,11 +152,7 @@ export function CorrectionFields({
           <Input
             id="note"
             name="note"
-            placeholder={
-              isForOthers && kind === "times"
-                ? "Such as: The device was off"
-                : reasonExamples[kind]
-            }
+            placeholder={reasonHints[kind]}
             maxLength={500}
             autoComplete="off"
             required

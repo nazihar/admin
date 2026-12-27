@@ -127,7 +127,6 @@ export function CorrectionForm({
         }
         dayInput={{ defaultValue: date ?? undefined }}
         readers={code ? "This person, their manager" : "Only your manager"}
-        isForOthers={code !== undefined}
       />
       {code && (
         <p className="text-sm text-muted-foreground">

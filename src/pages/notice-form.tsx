@@ -90,7 +90,7 @@ function NoticeForm({ notice }: { notice: NoticeDetails | undefined }) {
           <Input
             id="title"
             name="title"
-            placeholder="Such as Office hours during Eid"
+            placeholder="What the notice is about"
             defaultValue={notice?.title}
             maxLength={120}
             autoComplete="off"
@@ -106,7 +106,7 @@ function NoticeForm({ notice }: { notice: NoticeDetails | undefined }) {
           <Textarea
             id="body"
             name="body"
-            placeholder="Such as: the office closes at 3 pm from Sunday to Thursday"
+            placeholder="What everyone should know"
             defaultValue={notice?.body}
             maxLength={5000}
             className="min-h-40"

@@ -143,7 +143,7 @@ export const recordForms: Record<
         ),
         choices: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
       },
-      optional("religion", "Religion", "text", "Such as Islam or Hinduism"),
+      optional("religion", "Religion", "text", "As the employee gives it"),
     ],
   },
   employmentDates: {

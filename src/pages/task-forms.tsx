@@ -188,7 +188,7 @@ function TaskFields({
         <Input
           id="title"
           name="title"
-          placeholder="Such as: order new chairs"
+          placeholder="What needs to be done"
           defaultValue={task?.title}
           maxLength={longestTitle}
           autoComplete="off"
@@ -203,7 +203,7 @@ function TaskFields({
         <Textarea
           id="details"
           name="details"
-          placeholder="Such as: six chairs for the meeting room, at most 40,000 taka"
+          placeholder="Anything that helps to get it done"
           defaultValue={task?.details ?? undefined}
           maxLength={longestText}
         />
@@ -461,11 +461,7 @@ function NewTaskForm({
               : null
           }
         >
-          <Textarea
-            id="steps"
-            name="steps"
-            placeholder="Such as: ask for two prices"
-          />
+          <Textarea id="steps" name="steps" placeholder="Add a step" />
         </FormField>
         <ProjectField
           projects={projects}

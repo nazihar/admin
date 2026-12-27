@@ -160,7 +160,7 @@ function NewProjectForm({
           <Input
             id="name"
             name="name"
-            placeholder="Such as: move to the new office"
+            placeholder="A short, clear name"
             value={name}
             onChange={(event) => setTypedName(event.target.value)}
             maxLength={longestProjectName}

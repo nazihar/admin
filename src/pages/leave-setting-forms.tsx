@@ -241,7 +241,7 @@ function LeaveTypeForm({ type }: { type?: LeaveType }) {
             <Input
               id="instructions"
               name="instructions"
-              placeholder="Such as: Give HR a doctor's certificate."
+              placeholder="What people should know before asking"
               defaultValue={type?.instructions ?? undefined}
               maxLength={300}
               autoComplete="off"
@@ -356,7 +356,7 @@ function HolidayForm() {
             <Input
               id="name"
               name="name"
-              placeholder="Such as Independence Day"
+              placeholder="Name of the holiday"
               maxLength={100}
               autoComplete="off"
               required

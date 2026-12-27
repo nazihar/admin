@@ -111,7 +111,7 @@ function FinishForm({ request, close }: FormProps) {
       >
         <Textarea
           id="message"
-          placeholder="Such as: it is on your desk"
+          placeholder="What was done, or where to collect it"
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           maxLength={1000}
@@ -176,7 +176,7 @@ function ReopenForm({ request, close }: FormProps) {
       >
         <Textarea
           id="problem"
-          placeholder="Such as: it worked for a day, then stopped again"
+          placeholder="What is still not working"
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           maxLength={1000}
