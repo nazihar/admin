@@ -24,6 +24,7 @@ import { log } from "./editing"
 import { findPeople, stillWorking } from "./find-people"
 import { hasRole } from "./has-role"
 import { parseInput } from "./input"
+import { refuseSecond } from "./projects"
 import { Refusal } from "./refusal"
 import { emailUrgentTask } from "./task-emails"
 import type { Context } from "./tasks"
@@ -110,6 +111,9 @@ export async function startFromTemplate(
       }
     }
 
+    // One email for each, however many of their tasks are urgent. The others
+    // are in the next morning's email.
+    const told = new Set<string>()
     for (const [index, sample] of samples.entries()) {
       const { title, details, priority, days, steps } = sample
       const [{ id: taskId }] = await tx
@@ -133,7 +137,9 @@ export async function startFromTemplate(
       await tx
         .insert(taskEvents)
         .values({ taskId, userId: actor.userId, kind: "created" })
-      if (priority === "urgent") {
+      const doer = doers[index].assigneeId ?? doers[index].team!
+      if (priority === "urgent" && !told.has(doer)) {
+        told.add(doer)
         await emailUrgentTask(tx, today, actor, taskId)
       }
     }
@@ -154,25 +160,13 @@ async function findAbout(
   kind: ProjectKind,
   code: string | null
 ) {
-  // Locked, so that two people can't start the same at once.
   const [person] = await tx
     .select({ id: employees.id, fullName: employees.fullName })
     .from(employees)
     .where(eq(employees.code, code ?? ""))
-    .for("update")
   if (!person) throw new Refusal("invalid", ["person"])
   if (person.id === ownerId) throw new Refusal("not_allowed")
-  const [open] = await tx
-    .select({ id: projects.id })
-    .from(projects)
-    .where(
-      and(
-        eq(projects.aboutId, person.id),
-        eq(projects.kind, kind),
-        isNull(projects.closedAt)
-      )
-    )
-  if (open) throw new Refusal("already_pending", ["person"])
+  await refuseSecond(tx, person.id, kind)
   return { ...person, kind }
 }
 

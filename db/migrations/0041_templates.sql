@@ -75,4 +75,10 @@ SELECT "task"."id", "list"."started_by", 'created', "list"."created_at"
 FROM "checklist_tasks" "task"
 INNER JOIN "checklists" "list" ON "list"."id" = "task"."checklist_id";--> statement-breakpoint
 INSERT INTO "task_events" ("task_id", "user_id", "kind", "at")
-SELECT "id", "done_by", 'done', "done_at" FROM "checklist_tasks" WHERE "done_at" IS NOT NULL;
+SELECT "id", "done_by", 'done', "done_at" FROM "checklist_tasks" WHERE "done_at" IS NOT NULL;--> statement-breakpoint
+-- What happened before isn't news under the bell.
+INSERT INTO "task_views" ("task_id", "user_id", "seen_event")
+SELECT "task"."id", "users"."id", (SELECT max("event"."id") FROM "task_events" "event" WHERE "event"."task_id" = "task"."id")
+FROM "checklist_tasks" "task"
+INNER JOIN "checklists" "list" ON "list"."id" = "task"."checklist_id"
+INNER JOIN "users" ON "users"."id" = "list"."started_by" OR "users"."employee_id" = "task"."assignee_id";

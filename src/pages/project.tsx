@@ -30,6 +30,7 @@ import { TaskViews, type TaskView } from "@/components/task-views"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
+import { Refused } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { projectQuery, useChangeProject } from "@/lib/project-api"
 import { statuses } from "@/lib/status"
@@ -129,7 +130,10 @@ function OwnerButtons({ project }: { project: ProjectDetails }) {
     reset()
   }
   const problem =
-    error && "Not saved. Look at the project again, then try once more."
+    error &&
+    (error instanceof Refused && error.code === "already_pending"
+      ? "Not opened. There is another open project for this person."
+      : "Not saved. Look at the project again, then try once more.")
 
   return (
     <>

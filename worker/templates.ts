@@ -219,7 +219,9 @@ async function copyTasks(
     .where(
       and(eq(tasks.projectId, projectId), sql`${tasks.status} <> 'cancelled'`)
     )
-    .limit(mostTemplateTasks)
+  if (rows.length > mostTemplateTasks) {
+    throw new Refusal("invalid", ["projectId"])
+  }
   const working = await stillWorking(
     db,
     rows.flatMap(({ personId }) => personId ?? []),

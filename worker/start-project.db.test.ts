@@ -8,7 +8,15 @@ import {
   sampleSignIn,
   testIdentify,
 } from "../db/sample-data"
-import { activityLog, employees, statusHistory, tasks } from "../db/schema"
+import {
+  activityLog,
+  emails,
+  employees,
+  statusHistory,
+  tasks,
+  userRoles,
+  users,
+} from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { addDays } from "../shared/leave-days"
 import type {
@@ -87,6 +95,13 @@ const addTo = (templateId: string, values: Partial<TemplateTaskValues>) =>
     steps: [],
     ...values,
   } satisfies TemplateTaskValues)
+
+const userOf = (person: number) =>
+  db
+    .select({ id: users.id })
+    .from(users)
+    .innerJoin(employees, eq(employees.id, users.employeeId))
+    .where(eq(employees.number, person))
 
 const start = (
   person: number,
@@ -315,6 +330,64 @@ describe("when someone leaves", () => {
     )
     expect(mine).toEqual([])
   })
+})
+
+it("opens a closed one again only without another one", async () => {
+  const first = idOf(await startFor(dipu, "joining"))
+  await send(hr, "POST", `/projects/${first}/close`)
+  const second = idOf(await startFor(dipu, "joining"))
+  const reopen = () => statusOf(hr, "POST", `/projects/${first}/reopen`)
+  expect(await reopen()).toBe(409)
+  await send(hr, "POST", `/projects/${second}/close`)
+  expect(await reopen()).toBe(204)
+})
+
+it("gives back to HR, and takes it from whoever isn't in HR anymore", async () => {
+  await giveRole(db, babul, "hr")
+  const id = idOf(await startFor(8, "leaving", addDays(today, 200), babul))
+  const own = (await projectAs(hr, id)).tasks.find(
+    ({ assignee }) => assignee?.code === codeOf(8)
+  )!
+  const back = { message: "I need help" }
+  expect(await statusOf(8, "POST", `/tasks/${own.id}/hand-back`, back)).toBe(
+    204
+  )
+  const after = (await projectAs(hr, id)).tasks.find((one) => one.id === own.id)
+  expect(after).toMatchObject({ assignee: null, team: "hr" })
+
+  const ofProject = async () =>
+    Object.values(await tasksOf(babul))
+      .flat()
+      .filter(({ project }) => project?.id === id)
+  expect((await ofProject()).length).toBeGreaterThan(0)
+  await db.delete(userRoles).where(eq(userRoles.userId, userOf(babul)))
+  expect(await ofProject()).toEqual([])
+  expect(await statusOf(babul, "GET", `/tasks/${own.id}`)).toBe(404)
+  const { body } = await send(babul, "GET", "/tasks/waiting")
+  const waiting = body as TaskSummary[]
+  expect(waiting.filter(({ project }) => project?.id === id)).toEqual([])
+  await send(hr, "POST", `/projects/${id}/close`)
+})
+
+it("sends one email to each person, also with many urgent tasks", async () => {
+  const values = { name: "Rush", description: null, projectId: null }
+  const templateId = idOf(await send(hr, "POST", "/templates", values))
+  for (const title of ["One", "Two", "Three"]) {
+    await addTo(templateId, {
+      title,
+      doer: "someone",
+      person: codeOf(babul),
+      priority: "urgent",
+    })
+  }
+  // Addresses at example.com never get emails.
+  await db
+    .update(users)
+    .set({ email: "babul@example.test" })
+    .where(eq(users.id, userOf(babul)))
+  const before = await db.$count(emails)
+  expect((await start(hr, templateId, { name: "Rush" })).status).toBe(201)
+  expect((await db.$count(emails)) - before).toBe(1)
 })
 
 it("never starts with overdue tasks", async () => {

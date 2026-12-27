@@ -231,7 +231,9 @@ export function rolesIn(
   const isOurs = task.team !== null && teams.includes(task.team) && !isAboutThem
   const canTake = isOurs && task.assigneeId === null && !isClosed(task.status)
   const works = isMine || canTake
-  const isGiver = task.givenBy === actor.userId
+  // Whoever starts those tasks gives them for HR, and may leave HR later.
+  const isGiver =
+    task.givenBy === actor.userId && (!task.project?.kind || task.isInProject)
   const isOwner = task.project?.kind
     ? task.isInProject
     : own !== null && task.project?.ownerId === own
@@ -290,6 +292,13 @@ function toSummary(row: TaskRow, roles: Roles): TaskSummary {
 const isOpen = notInArray(tasks.status, ["done", "cancelled"])
 const isFinished = inArray(tasks.status, ["done", "cancelled"])
 
+/** For a query with projects: what someone gave, unless it was for HR. */
+const gave = (actor: Actor) =>
+  and(
+    eq(tasks.givenBy, actor.userId),
+    or(isNull(projects.kind), isInProject(actor))
+  )
+
 /** What is most urgent first. Tasks without a date come after the others. */
 const byDate = [
   sql`${tasks.dueOn} asc nulls last`,
@@ -312,7 +321,7 @@ export async function listTasks(context: Context): Promise<TaskLists> {
   const { actor } = context
   const teams = await teamsOf(context)
   const isTheirs = or(
-    eq(tasks.givenBy, actor.userId),
+    gave(actor),
     actor.employeeId ? eq(tasks.assigneeId, actor.employeeId) : undefined,
     follows(actor),
     waitsForTeam(actor, teams)
@@ -349,10 +358,7 @@ export async function listWaitingTasks(
     : undefined
   // Nothing, for whoever is in no team.
   const waitsForUs = waitsForTeam(actor, teams)
-  const isToCheck = and(
-    eq(tasks.givenBy, actor.userId),
-    eq(tasks.status, "to_check")
-  )
+  const isToCheck = and(gave(actor), eq(tasks.status, "to_check"))
   const concerns = db
     .select({ id: taskEvents.taskId })
     .from(taskEvents)
@@ -371,11 +377,15 @@ export async function listWaitingTasks(
             waitsForUs,
             // Everything for someone who joins or leaves starts at once, so
             // each task only counts from its day on.
-            or(isNull(projects.kind), sql`${tasks.dueOn} <= ${today}::date`)
+            or(
+              isNull(projects.kind),
+              isNull(tasks.dueOn),
+              sql`${tasks.dueOn} <= ${today}::date`
+            )
           ),
         and(
           or(
-            eq(tasks.givenBy, actor.userId),
+            gave(actor),
             actor.employeeId
               ? eq(tasks.assigneeId, actor.employeeId)
               : undefined,
@@ -475,7 +485,9 @@ export const canHandBack = (row: TaskRow, { isMine, isGiver }: Roles) =>
   isMine &&
   !isGiver &&
   !isClosed(row.status) &&
-  (row.team !== null || (row.giverId !== null && !row.isGiverGone))
+  (row.team !== null ||
+    Boolean(row.project?.kind) ||
+    (row.giverId !== null && !row.isGiverGone))
 
 export function whomCanAssign(
   row: TaskRow,

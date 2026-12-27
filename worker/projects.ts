@@ -275,6 +275,31 @@ export async function changeProject(
   })
 }
 
+/** There is one open project at a time for someone who joins, or leaves. */
+export async function refuseSecond(
+  tx: Database,
+  employeeId: string,
+  kind: ProjectKind
+): Promise<void> {
+  // Locked, so that two people can't start or open them at once.
+  await tx
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.id, employeeId))
+    .for("update")
+  const [open] = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(
+      and(
+        eq(projects.aboutId, employeeId),
+        eq(projects.kind, kind),
+        isNull(projects.closedAt)
+      )
+    )
+  if (open) throw new Refusal("already_pending", ["person"])
+}
+
 /**
  * Its open tasks stay with their people. Only new ones can't be added. If
  * someone doesn't join or leave after all, nobody has to do them anymore.
@@ -288,6 +313,7 @@ export async function closeProject(
     if ((row.closedAt !== null) === isClosing) {
       throw new Refusal("already_decided")
     }
+    if (row.kind && !isClosing) await refuseSecond(tx, row.aboutId!, row.kind)
     await tx
       .update(projects)
       .set({ closedAt: isClosing ? new Date() : null })
@@ -359,6 +385,9 @@ export async function moveProject(
   })
 }
 
+/** Around the date of a closed project, it isn't suggested again. */
+const daysAround = 30
+
 /** A new person is suggested for this long. */
 const daysToStart = 14
 
@@ -368,21 +397,23 @@ export async function listExpectedPeople({
   actor,
   today,
 }: Context): Promise<ExpectedPerson[]> {
-  if (!actor.roles.includes("hr")) return []
+  // Whoever starts a project owns it, which takes an employee record.
+  if (!actor.roles.includes("hr") || !actor.employeeId) return []
   const kinds = await db
     .select({ id: templates.id, kind: templates.kind })
     .from(templates)
     .where(isNotNull(templates.kind))
   const templateFor = (kind: ProjectKind) =>
     kinds.find((one) => one.kind === kind)!.id
-  // Once closed, it is only suggested again for another date.
+  // A date can be corrected in the project only. But who stayed after all and
+  // leaves much later is suggested again.
   const isMissing = (kind: ProjectKind, date: SQL) =>
     and(
       sql`${employees.id} is distinct from ${actor.employeeId}::uuid`,
       sql`not exists (select 1 from ${projects}
         where ${projects.aboutId} = ${employees.id}
           and ${projects.kind} = ${kind}
-          and (${projects.closedAt} is null or ${projects.aboutDate} = ${date}))`
+          and (${projects.closedAt} is null or abs(${projects.aboutDate} - (${date})) <= ${daysAround}))`
     )
   const employee = { code: employees.code, fullName: employees.fullName }
   const joining = await db

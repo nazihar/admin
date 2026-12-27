@@ -44,6 +44,7 @@ import {
 } from "../../shared/tasks"
 import {
   mostDaysApart,
+  mostTemplateTasks,
   templateDoers,
   type TemplateDetails,
   type TemplateDoer,
@@ -160,7 +161,7 @@ function NewTemplateForm({ projects }: { projects: ProjectSummary[] }) {
             problem={fieldProblem(
               error,
               "projectId",
-              "Choose a project that you work on."
+              `Choose a project that you work on, with at most ${mostTemplateTasks} tasks.`
             )}
           >
             <SearchSelect

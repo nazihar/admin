@@ -13,6 +13,7 @@ import { RowCard } from "@/components/row-card"
 import { TableSection } from "@/components/table-section"
 import { PriorityBadge } from "@/components/task-parts"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { meQuery } from "@/lib/api"
 import { formatCount } from "@/lib/format"
 import { templateQuery, useRemoveTemplate } from "@/lib/template-api"
 import { describeDays, doerLabels } from "@/lib/template-words"
@@ -56,6 +57,8 @@ export function TemplatePage() {
 function Buttons({ template }: { template: TemplateDetails }) {
   const { id, canChange, canRemove, tasks } = template
   const navigate = useNavigate()
+  // Whoever starts a project owns it, which takes an employee record.
+  const { data: me } = useQuery(meQuery)
   const { mutate, error, isPending, reset } = useRemoveTemplate(id)
   const [isRemoving, setIsRemoving] = useState(false)
 
@@ -76,7 +79,7 @@ function Buttons({ template }: { template: TemplateDetails }) {
           Edit
         </Link>
       )}
-      {tasks.length > 0 && (
+      {me?.employee && tasks.length > 0 && (
         <Link to={`/projects/start/${id}`} className={buttonVariants()}>
           <PlayIcon />
           Start project
