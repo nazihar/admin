@@ -9,8 +9,10 @@ import {
   InboxIcon,
   LaptopIcon,
   ListChecksIcon,
+  ListTodoIcon,
   SendIcon,
   SettingsIcon,
+  SquareCheckBigIcon,
   UsersIcon,
   WrenchIcon,
 } from "lucide-react"
@@ -56,11 +58,15 @@ function menuFor({ roles, employee, isManager, handlesOffice }: Me) {
           { to: "/attendance", label: "My attendance", icon: ClockIcon },
           { to: "/leave", label: "My leave", icon: CalendarDaysIcon },
           { to: "/requests", label: "My requests", icon: SendIcon },
+          { to: "/tasks", label: "My tasks", icon: SquareCheckBigIcon },
         ]
       : []),
     { to: "/employees", label: "Employees", icon: UsersIcon },
   ]
   const approvals = { to: "/approvals", label: "Approvals", icon: InboxIcon }
+  const teamTasks = isManager
+    ? [{ to: "/tasks/team", label: "Team tasks", icon: ListTodoIcon }]
+    : []
   const equipment = { to: "/equipment", label: "Equipment", icon: LaptopIcon }
   const office = {
     to: "/office-requests",
@@ -81,6 +87,7 @@ function menuFor({ roles, employee, isManager, handlesOffice }: Me) {
           icon: CalendarClockIcon,
         },
         { to: "/leave/team", label: "Leave", icon: CalendarRangeIcon },
+        ...teamTasks,
         { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
         ...(handlesOffice && !isIt ? [office] : []),
         ...(isIt ? [] : [equipment]),
@@ -97,6 +104,7 @@ function menuFor({ roles, employee, isManager, handlesOffice }: Me) {
           icon: CalendarClockIcon,
         },
         { to: "/leave/team", label: "Team leave", icon: CalendarRangeIcon },
+        ...teamTasks,
       ],
     })
   }

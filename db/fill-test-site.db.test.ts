@@ -8,11 +8,13 @@ import { getAttendanceTeam } from "../worker/attendance"
 import { getHome } from "../worker/home"
 import { getBalanceSheet } from "../worker/leave-import"
 import { getLeaveSettings } from "../worker/leave-settings"
+import { listTasks, listTeamTasks } from "../worker/tasks"
 import { emailLateRequests, listRequests } from "../worker/request-lists"
 import {
   addNotices,
   addOfficeWork,
   addPunchesUntil,
+  addTasks,
   fillTestSite,
 } from "./fill-test-site"
 import { addSampleData, addSamplePunches, sampleSignIn } from "./sample-data"
@@ -71,6 +73,18 @@ it("adds notices only once, also after they are removed", async () => {
   expect(shown.map(({ isNew }) => isNew)).toEqual([true, true])
   await db.delete(notices)
   expect(await addNotices(db, today)).toBe(false)
+})
+
+it("adds tasks only once, for the owner and their team", async () => {
+  expect(await addTasks(db, today)).toBe(true)
+  expect(await addTasks(db, today)).toBe(false)
+  const context = { db, actor: await owner(), today }
+  const { mine, given, following } = await listTasks(context)
+  expect(mine.length).toBeGreaterThanOrEqual(5)
+  expect(given.map(({ status }) => status)).toContain("to_check")
+  expect(following).toHaveLength(1)
+  const { tasks } = await listTeamTasks(context)
+  expect(tasks.length).toBeGreaterThanOrEqual(3)
 })
 
 it("adds office requests and shared equipment only once", async () => {

@@ -80,6 +80,14 @@ import { CustomFieldsPage } from "@/pages/custom-fields"
 import { SetPasswordPage } from "@/pages/set-password"
 import { SignInPage } from "@/pages/sign-in"
 import { TaskPage } from "@/pages/task"
+import { TaskDetailsPage } from "@/pages/task-details"
+import {
+  AssignTaskPage,
+  EditTaskFormPage,
+  NewTaskFormPage,
+} from "@/pages/task-forms"
+import { MyTasksPage } from "@/pages/my-tasks"
+import { TeamTasksPage } from "@/pages/team-tasks"
 import { UsagePage } from "@/pages/usage"
 import { UserPage } from "@/pages/user"
 import { UsersPage } from "@/pages/users"
@@ -243,6 +251,34 @@ export function App() {
                 element={<OfficeRequestPage parent="/office-requests" />}
               >
                 <Route path="give" element={<GiveForRequestPage />} />
+              </Route>
+            </Route>
+            <Route
+              path="/tasks"
+              element={
+                <Page>
+                  <MyTasksPage />
+                </Page>
+              }
+            >
+              <Route path="new" element={<NewTaskFormPage />} />
+              <Route path=":id" element={<TaskDetailsPage />}>
+                <Route path="edit" element={<EditTaskFormPage />} />
+                <Route path="assign" element={<AssignTaskPage />} />
+              </Route>
+            </Route>
+            <Route
+              path="/tasks/team"
+              element={
+                <Page>
+                  <TeamTasksPage />
+                </Page>
+              }
+            >
+              <Route path="new" element={<NewTaskFormPage />} />
+              <Route path=":id" element={<TaskDetailsPage />}>
+                <Route path="edit" element={<EditTaskFormPage />} />
+                <Route path="assign" element={<AssignTaskPage />} />
               </Route>
             </Route>
             <Route

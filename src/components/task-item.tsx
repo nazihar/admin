@@ -6,7 +6,7 @@ import type { WaitingTask } from "../../shared/checklists"
 import { officeToday } from "../../shared/today"
 
 /** A task about someone who joins or leaves. The whole row opens it. */
-export function WaitingTaskItem({ task }: { task: WaitingTask }) {
+export function WaitingChecklistTaskItem({ task }: { task: WaitingTask }) {
   const { id, title, dueOn, employee, kind } = task
 
   return (

@@ -27,7 +27,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Refused, taskQuery, useChangeTask, useRemoveTask } from "@/lib/api"
+import {
+  Refused,
+  checklistTaskQuery,
+  useChangeChecklistTask,
+  useRemoveChecklistTask,
+} from "@/lib/api"
 import { checklistKindLabels, taskStatus } from "@/lib/checklist-words"
 import { formatDate, formatDay } from "@/lib/format"
 import { buttonTones, statuses } from "@/lib/status"
@@ -37,7 +42,7 @@ import { officeToday } from "../../shared/today"
 
 export function TaskPage() {
   const { id, parent } = useTaskAddress()
-  const { data: task, error, refetch } = useQuery(taskQuery(id))
+  const { data: task, error, refetch } = useQuery(checklistTaskQuery(id))
 
   return (
     <Modal title={task?.title ?? "Task"} parent={parent} isDetails>
@@ -64,7 +69,7 @@ function problemWith(error: Error | null): string | null {
 
 function TaskCard({ task }: { task: TaskDetails }) {
   const { employee, kind, date, isCancelled, doneAt, checklistId } = task
-  const { mutate, error, isPending, reset } = useChangeTask(task.id)
+  const { mutate, error, isPending, reset } = useChangeChecklistTask(task.id)
   const { path } = useTaskAddress()
   const [isRemoving, setIsRemoving] = useState(false)
   const [asked, setAsked] = useState<"done" | "reopen">("done")
@@ -210,7 +215,7 @@ function RemoveTask({
   close: () => void
 }) {
   const leave = useLeave()
-  const { mutate, error, isPending } = useRemoveTask(id)
+  const { mutate, error, isPending } = useRemoveChecklistTask(id)
 
   return (
     <>

@@ -1,3 +1,4 @@
+import type { TaskEventKind, TaskPriority, TaskStatus } from "../shared/tasks"
 import type {
   OfficeEvent,
   OfficeKind,
@@ -666,4 +667,151 @@ export const sampleHolidays: [date: string, name: string][] = [
   ["05-01", "May Day"],
   ["12-16", "Victory Day"],
   ["12-25", "Christmas Day"],
+]
+
+type TaskWho = number | string | "hr" | "it"
+
+/** Days count from today, so some of these are always late or due. */
+export const sampleTasks: {
+  title: string
+  details?: string
+  by: number | string
+  /** Whoever does it, or a team where nobody took it yet. */
+  who: TaskWho
+  given: number
+  due?: number
+  priority?: TaskPriority
+  status?: TaskStatus
+  needsCheck?: boolean
+  isPrivate?: boolean
+  steps?: { title: string; isDone?: boolean }[]
+  followers?: (number | string)[]
+  events?: {
+    by: number | string
+    kind: TaskEventKind
+    message?: string
+    daysAgo: number
+  }[]
+}[] = [
+  {
+    title: "Order new chairs for the meeting room",
+    details:
+      "Six chairs, at most 40,000 taka. Two shops: https://example.com/chairs and https://example.com/office",
+    by: 1,
+    who: 2,
+    given: 4,
+    due: 0,
+    status: "in_progress",
+    needsCheck: true,
+    steps: [
+      { title: "Ask two shops for a price", isDone: true },
+      { title: "Choose one with the manager" },
+      { title: "Order and pay" },
+    ],
+    events: [
+      { by: 2, kind: "started", daysAgo: 3 },
+      {
+        by: 2,
+        kind: "comment",
+        message: "The first shop can deliver within a week.",
+        daysAgo: 1,
+      },
+    ],
+  },
+  {
+    title: "Check the list of fire extinguishers",
+    by: 5,
+    who: 1,
+    given: 9,
+    due: -2,
+    priority: "high",
+  },
+  {
+    title: "Send the office rent papers to the owner",
+    by: 8,
+    who: 1,
+    given: 2,
+    due: 0,
+    priority: "urgent",
+  },
+  {
+    title: "Prepare the monthly meeting",
+    by: 1,
+    who: 1,
+    given: 3,
+    due: 3,
+    isPrivate: true,
+    steps: [
+      { title: "Collect the numbers of each team", isDone: true },
+      { title: "Book the meeting room", isDone: true },
+      { title: "Send the agenda" },
+    ],
+  },
+  {
+    title: "Read the new leave rules",
+    by: 1,
+    who: 1,
+    given: 5,
+  },
+  {
+    title: "Write down how the shared printer works",
+    by: 1,
+    who: 5,
+    given: 6,
+    due: 1,
+    status: "to_check",
+    needsCheck: true,
+    events: [
+      { by: 5, kind: "started", daysAgo: 4 },
+      {
+        by: 5,
+        kind: "sent_to_check",
+        message: "The page is on the wall next to it.",
+        daysAgo: 1,
+      },
+    ],
+  },
+  {
+    title: "Update the phone list",
+    by: 2,
+    who: "hr",
+    given: 1,
+    due: 5,
+  },
+  {
+    title: "Set up the meeting room screen",
+    by: 8,
+    who: "it",
+    given: 1,
+    due: 2,
+    priority: "high",
+  },
+  {
+    title: "Visit the three largest clients",
+    by: 1,
+    who: 8,
+    given: 12,
+    due: -1,
+    status: "in_progress",
+    followers: [5],
+    events: [{ by: 8, kind: "started", daysAgo: 10 }],
+  },
+  {
+    title: "Clean up the shared drive",
+    by: 5,
+    who: 3,
+    given: 14,
+    due: -4,
+    status: "done",
+    followers: [1],
+    events: [
+      { by: 3, kind: "started", daysAgo: 8 },
+      {
+        by: 3,
+        kind: "done",
+        message: "Old files are in the archive folder.",
+        daysAgo: 5,
+      },
+    ],
+  },
 ]

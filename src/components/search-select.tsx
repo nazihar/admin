@@ -26,15 +26,17 @@ export function SearchSelect({
   required,
   people = false,
   defaultValue,
+  onChange,
 }: {
   id: string
   options: Option[]
   placeholder: string
   required?: boolean
-  /** The options are people, so show their avatars. */
+  /** Show avatars, for the options with an employee ID. */
   people?: boolean
   /** The value of the option that is chosen at the start. */
   defaultValue?: string | null
+  onChange?: (value: string | null) => void
 }) {
   const [selected, setSelected] = useState<Option | null>(
     () => options.find(({ value }) => value === defaultValue) ?? null
@@ -44,12 +46,15 @@ export function SearchSelect({
     <Combobox
       items={options}
       value={selected}
-      onValueChange={setSelected}
+      onValueChange={(option) => {
+        setSelected(option)
+        onChange?.(option?.value ?? null)
+      }}
       name={id}
       required={required}
     >
       <ComboboxInput id={id} placeholder={placeholder} className="w-full">
-        {people && selected && (
+        {people && selected?.detail && (
           <InputGroupAddon>
             <PersonAvatar
               name={selected.label}
@@ -64,7 +69,7 @@ export function SearchSelect({
         <ComboboxList>
           {(option: Option) => (
             <ComboboxItem key={option.value} value={option}>
-              {people ? (
+              {people && option.detail ? (
                 <PersonName name={option.label} code={option.detail} />
               ) : (
                 option.label

@@ -3,6 +3,7 @@
 
 import type { OfficeStatus } from "../../shared/office-requests"
 import type { RequestSummary } from "../../shared/requests"
+import type { TaskStatus } from "../../shared/tasks"
 
 export type Tone = "green" | "amber" | "blue" | "red" | "violet" | "gray"
 
@@ -71,6 +72,7 @@ export const statuses = {
   off: { label: "Off", tone: "gray" },
   new: { label: "New", tone: "blue" },
   inProgress: { label: "In progress", tone: "violet" },
+  toCheck: { label: "To check", tone: "blue" },
   shown: { label: "On the home page", tone: "green" },
   ended: { label: "Ended", tone: "gray" },
   done: { label: "Done", tone: "green" },
@@ -89,6 +91,14 @@ export const officeStatus: Record<OfficeStatus, Status> = {
   done: "done",
   refused: "refused",
   withdrawn: "withdrawn",
+}
+
+export const taskStatus: Record<TaskStatus, Status> = {
+  todo: "todo",
+  in_progress: "inProgress",
+  to_check: "toCheck",
+  done: "done",
+  cancelled: "cancelled",
 }
 
 /** Says whose answer it is when both the manager and HR have to give one. */

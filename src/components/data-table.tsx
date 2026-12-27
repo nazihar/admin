@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { Fragment, type ReactNode } from "react"
 import { Link } from "react-router"
 
 import { EmptyState, type EmptyWords } from "@/components/empty-state"
@@ -56,6 +56,7 @@ export function DataTable<T>({
   keyOf,
   linkTo,
   card,
+  groupOf,
   empty,
 }: {
   label: string
@@ -66,33 +67,60 @@ export function DataTable<T>({
   linkTo: (row: T) => string | null
   /** The row on a phone. It is a list item. */
   card: (row: T) => ReactNode
+  /** Rows with the same group follow each other, under its name. */
+  groupOf?: (row: T) => string
   empty: EmptyWords
 }) {
   if (rows?.length === 0) return <EmptyState {...empty} />
   if (!rows) return <TableSkeleton columns={columns} />
 
+  /** The group's name above its first row. */
+  const startsGroup = (row: T, index: number) => {
+    const group = groupOf?.(row)
+    return index === 0 || group !== groupOf?.(rows[index - 1]) ? group : null
+  }
+
   return (
     <>
       <ItemGroup aria-label={label} className={cn("gap-2", onPhone)}>
-        {rows.map((row) => (
-          <div key={keyOf(row)} className="contents">
-            {card(row)}
-          </div>
-        ))}
+        {rows.map((row, index) => {
+          const group = startsGroup(row, index)
+          return (
+            <div key={keyOf(row)} className="contents">
+              {group && (
+                <h2 className="mt-2 text-sm font-semibold first:mt-0">
+                  {group}
+                </h2>
+              )}
+              {card(row)}
+            </div>
+          )
+        })}
       </ItemGroup>
 
       <div className={cn(box, onComputer)}>
         <Table aria-label={label}>
           <Titles columns={columns} />
           <TableBody>
-            {rows.map((row) => (
-              <DataRow
-                key={keyOf(row)}
-                row={row}
-                columns={columns}
-                to={linkTo(row)}
-              />
-            ))}
+            {rows.map((row, index) => {
+              const group = startsGroup(row, index)
+              return (
+                <Fragment key={keyOf(row)}>
+                  {group && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead
+                        scope="colgroup"
+                        colSpan={columns.length}
+                        className="bg-muted/50 font-semibold"
+                      >
+                        {group}
+                      </TableHead>
+                    </TableRow>
+                  )}
+                  <DataRow row={row} columns={columns} to={linkTo(row)} />
+                </Fragment>
+              )
+            })}
           </TableBody>
         </Table>
       </div>

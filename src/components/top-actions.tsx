@@ -17,7 +17,8 @@ import { OfficeRequestItem } from "@/components/office-request-item"
 import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem, RequestItem } from "@/components/request-item"
-import { WaitingTaskItem } from "@/components/task-item"
+import { WaitingChecklistTaskItem } from "@/components/task-item"
+import { WaitingTaskItem } from "@/components/waiting-task-item"
 import { WarrantyItem } from "@/components/warranty-item"
 import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
@@ -46,10 +47,11 @@ import {
   homeQuery,
   requestsQuery,
   useSignOut,
-  waitingTasksQuery,
+  waitingChecklistTasksQuery,
 } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { ownPartLabels } from "@/lib/labels"
+import { waitingTasksQuery } from "@/lib/task-api"
 import { requestTypesFor } from "@/lib/request-types"
 import type { Me } from "../../shared/employees"
 import { officeToday } from "../../shared/today"
@@ -140,7 +142,8 @@ function Notifications() {
   const [open, setOpen] = useState(false)
   const { data: lists } = useQuery(requestsQuery)
   const { data: home } = useQuery(homeQuery)
-  const { data: tasks } = useQuery(waitingTasksQuery)
+  const { data: checklistTasks } = useQuery(waitingChecklistTasksQuery)
+  const { data: tasks = [] } = useQuery(waitingTasksQuery)
   const notices = (home?.notices ?? []).filter(({ isNew }) => isNew)
   const exports = home?.exports ?? []
   const manyReveals = home?.manyReveals ?? []
@@ -161,13 +164,14 @@ function Notifications() {
       isRecent(request.daysChangedAt)
   )
   const today = officeToday()
-  const dueTasks = (tasks ?? []).filter(({ dueOn }) => dueOn <= today)
+  const dueTasks = (checklistTasks ?? []).filter(({ dueOn }) => dueOn <= today)
   const needed =
     notices.length +
     waiting.length +
     officeWork.length +
     officeNews.length +
-    dueTasks.length
+    dueTasks.length +
+    tasks.length
   const count =
     needed +
     answered.length +
@@ -244,6 +248,9 @@ function Notifications() {
               />
             ))}
             {dueTasks.map((task) => (
+              <WaitingChecklistTaskItem key={task.id} task={task} />
+            ))}
+            {tasks.map((task) => (
               <WaitingTaskItem key={task.id} task={task} />
             ))}
             {warranties.map((warranty) => (
