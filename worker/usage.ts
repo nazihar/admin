@@ -24,13 +24,19 @@ const largestShown = 5
 
 /** Counted now, unlike the readings of the night. */
 async function readFiles(db: Database): Promise<FilesUsage> {
+  // A repeating task shares its files, and they are stored once.
+  const owners = db
+    .selectDistinctOn([attachedFiles.fileId])
+    .from(attachedFiles)
+    .orderBy(attachedFiles.fileId)
+    .as("owners")
   const place = sql<FileOwner>`case
     when ${files.removedAt} is not null then 'removed'
-    when ${attachedFiles.leaveRequestId} is not null then 'leave'
-    when ${attachedFiles.equipmentId} is not null then 'equipment'
-    when ${attachedFiles.officeRequestId} is not null then 'office'
-    when ${attachedFiles.noticeId} is not null then 'notice'
-    when ${attachedFiles.taskId} is not null then 'task'
+    when ${owners.leaveRequestId} is not null then 'leave'
+    when ${owners.equipmentId} is not null then 'equipment'
+    when ${owners.officeRequestId} is not null then 'office'
+    when ${owners.noticeId} is not null then 'notice'
+    when ${owners.taskId} is not null then 'task'
     else 'document' end`
   const places = await db
     .select({
@@ -39,7 +45,7 @@ async function readFiles(db: Database): Promise<FilesUsage> {
       size: sql`sum(${files.size})`.mapWith(Number),
     })
     .from(files)
-    .leftJoin(attachedFiles, eq(attachedFiles.fileId, files.id))
+    .leftJoin(owners, eq(owners.fileId, files.id))
     .groupBy(sql`1`)
     .orderBy(sql`3 desc`)
   const largest = await db
@@ -50,7 +56,7 @@ async function readFiles(db: Database): Promise<FilesUsage> {
       addedAt: files.createdAt,
     })
     .from(files)
-    .leftJoin(attachedFiles, eq(attachedFiles.fileId, files.id))
+    .leftJoin(owners, eq(owners.fileId, files.id))
     .where(isThere)
     .orderBy(desc(files.size))
     .limit(largestShown)

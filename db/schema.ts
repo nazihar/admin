@@ -17,6 +17,7 @@ import {
   text,
   time,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
@@ -1417,12 +1418,15 @@ export const taskEvents = pgTable(
   ]
 )
 
-/** Files of a request, a thing, a notice or a task. Each belongs to one. */
+/**
+ * Files of a request, a thing, a notice or a task. Only a repeating task shares
+ * its files, with the one that comes after it.
+ */
 export const attachedFiles = pgTable(
   "attached_files",
   {
     fileId: uuid("file_id")
-      .primaryKey()
+      .notNull()
       .references(() => files.id, { onDelete: "cascade" }),
     /** Such as a sick note. */
     leaveRequestId: uuid("leave_request_id").references(() => requests.id),
@@ -1434,8 +1438,13 @@ export const attachedFiles = pgTable(
       onDelete: "cascade",
     }),
     taskId: uuid("task_id").references(() => tasks.id),
+    /** Also for the next one, if the task repeats. */
+    isForNext: boolean("is_for_next").notNull().default(false),
   },
   (table) => [
+    unique("attached_files_once")
+      .on(table.fileId, table.taskId)
+      .nullsNotDistinct(),
     index("attached_files_leave_idx").on(table.leaveRequestId),
     index("attached_files_equipment_idx").on(table.equipmentId),
     index("attached_files_office_idx").on(table.officeRequestId),

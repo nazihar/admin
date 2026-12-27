@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm"
+import { and, desc, eq, ne, notInArray } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import {
@@ -26,6 +26,7 @@ import {
   type FilePlace,
   type Upload,
 } from "../shared/files"
+import { officeToday } from "../shared/today"
 import { createApp } from "./app"
 import type { FileStore } from "./file-store"
 
@@ -275,4 +276,87 @@ it("stops at the most files for one place", async () => {
   expect((await start(employee, "leave", id)).body).toMatchObject({
     error: "too_many_files",
   })
+})
+
+it("a repeating task shares the files of its giver with the next one", async () => {
+  const given = await send<{ id: string }>(manager, "POST", "/tasks", {
+    title: "Fill in the sample form",
+    details: null,
+    person: "NZ-0003",
+    team: null,
+    dueOn: officeToday(),
+    priority: "medium",
+    needsCheck: false,
+    isPrivate: false,
+    repeats: "week",
+    steps: [],
+    followers: [],
+    projectId: null,
+  })
+  const { id } = given.body
+  const form = (await add(manager, "task", id)).split("/").at(-1)!
+  await add(employee, "task", id)
+  const done = await send(employee, "POST", `/tasks/${id}/status`, {
+    status: "done",
+  })
+  expect(done.status).toBe(204)
+
+  const [next] = await db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.title, "Fill in the sample form"), ne(tasks.id, id)))
+  expect((await filesFor(employee, "task", id))?.files).toHaveLength(2)
+  expect(await filesFor(employee, "task", next.id)).toMatchObject({
+    files: [{ id: form, canRemove: false }],
+  })
+
+  // It stays with the other task until both have let go of it.
+  const removedAt = async () =>
+    (await db.select().from(files).where(eq(files.id, form)))[0].removedAt
+  const remove = (task: string) =>
+    send(manager, "DELETE", `/files/task/${task}/${form}`)
+  expect((await remove(next.id)).status).toBe(204)
+  expect(await filesFor(employee, "task", next.id)).toMatchObject({ files: [] })
+  expect(await removedAt()).toBeNull()
+  await send(manager, "POST", `/tasks/${id}/status`, { status: "todo" })
+  expect((await remove(id)).status).toBe(204)
+  expect(await removedAt()).not.toBeNull()
+})
+
+it("keeps a form for a team when its giver does the task once", async () => {
+  const title = "Fill in the form of the team"
+  const given = await send<{ id: string }>(hr, "POST", "/tasks", {
+    title,
+    details: null,
+    person: null,
+    team: "hr",
+    dueOn: officeToday(),
+    priority: "medium",
+    needsCheck: false,
+    isPrivate: false,
+    repeats: "week",
+    steps: [],
+    followers: [],
+    projectId: null,
+  })
+  let { id } = given.body
+  const form = (await add(hr, "task", id)).split("/").at(-1)!
+  const seen = [id]
+  for (let time = 0; time < 2; time++) {
+    expect((await send(hr, "POST", `/tasks/${id}/take`)).status).toBe(204)
+    // Their own result, which stays with this one.
+    await add(hr, "task", id)
+    const done = { status: "done" }
+    expect((await send(hr, "POST", `/tasks/${id}/status`, done)).status).toBe(
+      204
+    )
+    const [next] = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.title, title), notInArray(tasks.id, seen)))
+    id = next.id
+    seen.push(id)
+    const found = (await filesFor(hr, "task", id))?.files
+    expect(found?.map((file) => file.id)).toEqual([form])
+  }
 })
