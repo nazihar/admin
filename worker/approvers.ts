@@ -8,13 +8,19 @@ import type { Database } from "./database"
 import { hasRole, isInHr, isStandIn } from "./has-role"
 import { canDecideAsHr } from "./requests"
 
-export const isAwayOn = (employeeId: AnyPgColumn, today: string) =>
+export const isAwayOn = (
+  employeeId: AnyPgColumn,
+  today: string,
+  /** Someone with half a day of leave still works that day. */
+  { onlyWholeDays = false } = {}
+) =>
   sql<boolean>`exists (
     select 1 from requests as away
     join leave_requests as away_dates on away_dates.request_id = away.id
     where away.employee_id = ${employeeId}
       and away.status = 'approved'
       and ${today}::date between away_dates.starts_on and away_dates.ends_on
+      ${onlyWholeDays ? sql`and away_dates.half_day is null` : sql``}
   )`
 
 /** Who answers the leave and attendance requests of each person. */

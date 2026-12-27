@@ -26,8 +26,8 @@ import {
   users,
 } from "../db/schema"
 import { addDays, workingDates } from "../shared/leave-days"
-import { isClosed, type TaskEmails, type TaskTeam } from "../shared/tasks"
-import { officeToday } from "../shared/today"
+import type { TaskEmails, TaskTeam } from "../shared/tasks"
+import { officeToday, startOfOfficeDay } from "../shared/today"
 import type { Actor } from "./actor"
 import { isAwayOn } from "./approvers"
 import { currentStatuses } from "./current"
@@ -66,13 +66,19 @@ export async function emailUrgentTask(
   db: Database,
   today: string,
   actor: Actor,
-  taskId: string
+  taskId: string,
+  how: "given" | "handed back" = "given"
 ): Promise<void> {
   const [task] = await db
     .select({ assigneeId: tasks.assigneeId, team: tasks.team })
     .from(tasks)
-    .where(eq(tasks.id, taskId))
-  if ((await taskEmailsToday(db)) >= mostTaskEmails) return
+    .where(
+      // Whoever sent it to be checked has nothing to do now.
+      and(eq(tasks.id, taskId), inArray(tasks.status, ["todo", "in_progress"]))
+    )
+  // Without room for it, the next morning email tells about it.
+  const room = mostTaskEmails - (await taskEmailsToday(db))
+  if (!task || room <= 0) return
 
   const path = `/tasks/${taskId}`
   const isForThem = task.assigneeId
@@ -81,6 +87,9 @@ export async function emailUrgentTask(
       ? await doesItWork(db, today)
       : hasRole(db, "hr")
   const name = await nameOfActor(db, actor)
+  const whom = task.assigneeId
+    ? "you"
+    : `everyone in ${task.team?.toUpperCase()}`
   await saveFor(
     db,
     today,
@@ -99,10 +108,11 @@ export async function emailUrgentTask(
     {
       kind: "task",
       subject: `${name} has an urgent task for you`,
-      text: `${name} gave ${task.assigneeId ? "you" : `everyone in ${task.team?.toUpperCase()}`} an urgent task. Open it to see what has to be done.`,
+      text: `${name} ${how === "given" ? `gave ${whom} an urgent task` : `handed an urgent task back to ${whom}`}. Open it to see what has to be done.`,
       button: "Open the task",
       path,
-    }
+    },
+    room
   )
 }
 
@@ -155,6 +165,32 @@ function sentencesFor(news: News): string[] {
   return sentences
 }
 
+/** Where the last step of a task belongs, if it is news for this person. */
+function listFor(
+  { kind, at, task }: TaskNews,
+  person: Reader,
+  news: News,
+  toldAt: Date | undefined
+): string[] | null {
+  if (kind === "sent_to_check") {
+    const waits = task.status === "to_check" && task.givenBy === person.userId
+    return waits ? news.toCheck : null
+  }
+  const isMine =
+    task.assigneeId !== null && task.assigneeId === person.employeeId
+  const isOurs =
+    task.assigneeId === null &&
+    task.team !== null &&
+    person.teams.includes(task.team)
+  if (kind === "sent_back") {
+    const waits = task.status === "todo" || task.status === "in_progress"
+    return isMine && waits ? news.sentBack : null
+  }
+  // Whoever started on it knows it already.
+  const waits = (isMine || isOurs) && task.status === "todo"
+  return waits && !(toldAt && toldAt >= at) ? news.fresh : null
+}
+
 /** One email in the morning of a working day, only if there is something. */
 export async function emailTaskSummaries(
   db: Database,
@@ -174,10 +210,9 @@ export async function emailTaskSummaries(
   const people = await findReaders(db, today)
   if (people.length === 0) return
   const oldest = new Date(now.getTime() - daysBack * day)
-  const sinceFor = (person: Reader) =>
-    [person.summedAt ?? new Date(now.getTime() - day), oldest].reduce(
-      (one, other) => (one > other ? one : other)
-    )
+  const sinceFor = ({ summedAt }: Reader) =>
+    summedAt && summedAt > oldest ? summedAt : oldest
+  const keyOf = (userId: string, taskId: string) => `${userId} ${taskId}`
 
   const open = await findOpenTasks(db, today)
   const events = await findEvents(db, oldest)
@@ -187,17 +222,38 @@ export async function emailTaskSummaries(
     .where(
       inArray(taskViews.taskId, [...new Set(events.map((one) => one.taskId))])
     )
+  const seenUntil = new Map(
+    views.map((view) => [keyOf(view.userId, view.taskId), view.seenEvent])
+  )
   // Whoever got an email about an urgent task knows it already.
-  const told = await db
-    .select({ userId: emails.userId, path: emails.path })
+  const urgent = await db
+    .select({ userId: emails.userId, path: emails.path, at: emails.createdAt })
     .from(emails)
-    .where(and(eq(emails.kind, "task"), gt(emails.createdAt, oldest)))
+    .where(
+      and(
+        eq(emails.kind, "task"),
+        gt(emails.createdAt, oldest),
+        or(
+          isNotNull(emails.sentAt),
+          gte(emails.createdAt, startOfOfficeDay(now))
+        )
+      )
+    )
+    .orderBy(emails.createdAt)
+  const toldAt = new Map(
+    urgent.map(({ userId, path, at }) => [
+      keyOf(userId, path.replace("/tasks/", "")),
+      at,
+    ])
+  )
 
   const summaries = people.map((person) => {
     const since = sinceFor(person)
     const mine = open.filter(
       (task) =>
-        task.assigneeId === person.employeeId && task.givenBy !== person.userId
+        person.employeeId !== null &&
+        task.assigneeId === person.employeeId &&
+        task.givenBy !== person.userId
     )
     const dueIds = new Set<string>()
     const countDue = (isIt: (dueOn: string) => boolean) => {
@@ -218,42 +274,24 @@ export async function emailTaskSummaries(
     }
 
     const counted = new Set(dueIds)
-    // The last thing that happened to a task counts.
+    // Only the last step of a task counts, also when they took it themselves.
+    const decided = new Set<string>()
     for (const event of events) {
-      const { task, taskId } = event
-      const seen = views.find(
-        (view) => view.taskId === taskId && view.userId === person.userId
-      )
+      if (event.at <= since) break
+      const { taskId } = event
+      const key = keyOf(person.userId, taskId)
+      const isLastStep = event.kind !== "comment" && !decided.has(taskId)
+      if (isLastStep) decided.add(taskId)
       const isNew =
-        event.at > since &&
-        event.userId !== person.userId &&
-        event.id > (seen?.seenEvent ?? 0)
+        event.userId !== person.userId && event.id > (seenUntil.get(key) ?? 0)
       if (!isNew || counted.has(taskId)) continue
-      const isMine = task.assigneeId === person.employeeId
-      const isOurs =
-        task.assigneeId === null &&
-        task.team !== null &&
-        person.teams.includes(task.team)
-      const wasTold = told.some(
-        ({ userId, path }) =>
-          userId === person.userId && path === `/tasks/${taskId}`
-      )
-      const list = event.mentions.includes(person.employeeId)
-        ? news.named
-        : event.kind === "sent_to_check"
-          ? task.status === "to_check" && task.givenBy === person.userId
-            ? news.toCheck
+
+      const list =
+        person.employeeId && event.mentions.includes(person.employeeId)
+          ? news.named
+          : isLastStep
+            ? listFor(event, person, news, toldAt.get(key))
             : null
-          : isClosed(task.status) || !(isMine || isOurs)
-            ? null
-            : event.kind === "sent_back"
-              ? news.sentBack
-              : event.kind !== "comment" &&
-                  // Whoever started on it knows it already.
-                  task.status === "todo" &&
-                  !wasTold
-                ? news.fresh
-                : null
       if (!list) continue
       list.push(event.by.name)
       counted.add(taskId)
@@ -297,9 +335,12 @@ export async function emailTaskSummaries(
   })
 }
 
+type TaskNews = Awaited<ReturnType<typeof findEvents>>[number]
+
 type Reader = {
   userId: string
-  employeeId: string
+  /** Empty for an admin who is not an employee. */
+  employeeId: string | null
   wantsSummary: boolean
   summedAt: Date | null
   teams: TaskTeam[]
@@ -312,21 +353,21 @@ async function findReaders(db: Database, today: string): Promise<Reader[]> {
   const rows = await db
     .select({
       userId: users.id,
-      employeeId: sql<string>`${users.employeeId}`,
+      employeeId: users.employeeId,
       wantsSummary: users.wantsTaskSummary,
       summedAt: users.tasksSummedAt,
       isHr: sql<boolean>`${hasRole(db, "hr")}`,
       isIt: sql<boolean>`${isIt}`,
     })
     .from(users)
-    .innerJoin(statuses, eq(statuses.employeeId, users.employeeId))
+    .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
     .where(
       and(
         isNull(users.disabledAt),
         isNotNull(users.authUserId),
-        ne(statuses.status, "left"),
+        or(isNull(statuses.status), ne(statuses.status, "left")),
         notLike(users.email, "%@example.com"),
-        not(isAwayOn(users.employeeId, today))
+        not(isAwayOn(users.employeeId, today, { onlyWholeDays: true }))
       )
     )
   return rows.map(({ isHr, isIt, ...person }) => ({

@@ -171,7 +171,7 @@ function TaskFields({
       <FormField
         id="priority"
         label="Priority"
-        help="Urgent also sends an email at once, so keep it for what can't wait."
+        help="Urgent usually sends an email at once, so keep it for what can't wait."
       >
         <Select
           name="priority"

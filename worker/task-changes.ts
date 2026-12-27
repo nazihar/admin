@@ -398,6 +398,9 @@ export async function handBackTask(
     // They still know how it ends.
     if (row.team === null) await addFollowers(tx, id, [actor.employeeId!])
     await addEvent(tx, actor, id, { kind: "handed_back", message })
+    if (row.priority === "urgent") {
+      await emailUrgentTask(tx, context.today, actor, id, "handed back")
+    }
   })
 }
 

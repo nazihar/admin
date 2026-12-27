@@ -13,6 +13,7 @@ import {
 
 import { emails, users } from "../db/schema"
 import { freeLimits } from "../shared/limits"
+import { startOfOfficeDay } from "../shared/today"
 import type { Database } from "./database"
 
 export type EmailSettings = {
@@ -29,8 +30,6 @@ const mostAtOnce = 45
 /** Older news is no longer useful, for example after emails were switched off. */
 const daysToTry = 14
 const daysToKeep = 30
-/** What a task email says about today is wrong tomorrow. */
-const daysToTryTasks = 1
 /**
  * Everyone who is invited also needs a code to set a password, usually on the
  * same day. So this takes up to 80 emails, and the rest is for requests.
@@ -119,10 +118,8 @@ export async function sendWaitingEmails(
             gte(emails.createdAt, new Date(now.getTime() - daysToTry * day)),
             or(
               ne(emails.kind, "task"),
-              gte(
-                emails.createdAt,
-                new Date(now.getTime() - daysToTryTasks * day)
-              )
+              // What it says about today is wrong tomorrow.
+              gte(emails.createdAt, startOfOfficeDay(now))
             ),
             invitationsLeft > 0
               ? undefined

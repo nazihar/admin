@@ -22,6 +22,7 @@ import {
   addTask,
   changeTask,
   commentOnTask,
+  handBackTask,
   markTaskSeen,
   moveTask,
 } from "./task-changes"
@@ -194,6 +195,41 @@ it("tells about a check, what was sent back, and a name in a comment", async () 
   ])
 })
 
+it("goes by the last step of a task", async () => {
+  // Sent back to one person, and then given to another.
+  const id = await give(hr, champa, { needsCheck: true })
+  await moveTask(await as(champa), id, { status: "to_check" })
+  await moveTask(await as(hr), id, { status: "in_progress", message: "No" })
+  await assignTask(await as(hr), id, { person: codeOf(babul), team: null })
+  // Sent back, and finished again without opening it.
+  const again = await give(hr, dipu, { needsCheck: true })
+  await moveTask(await as(dipu), again, { status: "to_check" })
+  await moveTask(await as(hr), again, { status: "in_progress", message: "No" })
+  await moveTask(await as(dipu), again, { status: "to_check" })
+  await morning()
+  expect(
+    (await sent()).map(({ person, subject }) => [person, subject])
+  ).toEqual([
+    [hr, "1 task from Dipu Placeholder waits for your check"],
+    [babul, "Ayesha Sample gave you 1 task"],
+  ])
+})
+
+it("tells about an urgent task that was handed back", async () => {
+  const id = await give(hr, babul, { priority: "urgent" })
+  await handBackTask(await as(babul), id, { message: "I'm away" })
+  const [email] = await sent()
+  expect(email.person).toBe(hr)
+  expect(email.text).toContain("handed an urgent task back to you")
+
+  // What waits for a check asks nothing of whoever did it.
+  await db.delete(emails)
+  const checked = await give(hr, champa, { needsCheck: true })
+  await moveTask(await as(champa), checked, { status: "to_check" })
+  await changeTask(await as(hr), checked, { priority: "urgent" })
+  expect(await sent()).toEqual([])
+})
+
 it("sends nothing on a day off, on leave, or when switched off", async () => {
   await give(hr, babul, { dueOn: today })
   await give(hr, dipu, { dueOn: today })
@@ -217,15 +253,13 @@ it("sends nothing on a day off, on leave, or when switched off", async () => {
       decidedAt: new Date(),
     })
     .returning({ id: requests.id })
-  await db
-    .insert(leaveRequests)
-    .values({
-      requestId,
-      typeId,
-      startsOn: today,
-      endsOn: today,
-      daysByYear: {},
-    })
+  await db.insert(leaveRequests).values({
+    requestId,
+    typeId,
+    startsOn: today,
+    endsOn: today,
+    daysByYear: {},
+  })
   await morning()
   expect(await sent()).toEqual([])
 

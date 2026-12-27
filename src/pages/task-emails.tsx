@@ -49,7 +49,7 @@ function EmailsForm({ now }: { now: TaskEmails }) {
         <CheckField
           id="morning"
           label="One email in the morning"
-          help="On working days, and only when something is due, late or new for you. An urgent task always sends an email at once. Everything else is under the bell."
+          help="On working days, and only when something is due, late or new for you. An urgent task sends one at once, up to 30 emails a day for the whole office. Everything else is under the bell."
           checked={morning}
           onChange={setMorning}
         />

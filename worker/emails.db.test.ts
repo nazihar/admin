@@ -619,7 +619,7 @@ describe("sending", () => {
     await add(1, { subject: "Leave", createdAt: now })
     await add(1, {
       kind: "task",
-      createdAt: new Date(now.getTime() - 25 * 60 * 60 * 1000),
+      createdAt: new Date(now.getTime() - 20 * 60 * 60 * 1000),
     })
     await send()
     expect(answers.mock.calls.map(([{ subject }]) => subject)).toEqual([
