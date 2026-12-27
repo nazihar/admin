@@ -175,6 +175,36 @@ import {
   setPassword,
   signIn,
 } from "./sign-in"
+import {
+  addMemo,
+  cancelMemo,
+  changeMemoCopies,
+  deleteMemoDraft,
+  finishMemoFile,
+  markMemoSeen,
+  memoFileKinds,
+  openMemoFile,
+  publishMemo,
+  readMemoSignatures,
+  removeMemoAttachment,
+  replaceApprover,
+  returnMemo,
+  saveMemoDraft,
+  signMemo,
+  startMemoFile,
+  takeBackMemo,
+} from "./memo-changes"
+import { handOverMemos } from "./memo-handover"
+import {
+  addMark,
+  deleteMark,
+  listMarks,
+  replyToMark,
+  resolveMark,
+  shareMark,
+} from "./memo-marks"
+import { getMemo, listMemoPeople, listMemos, listWaitingMemos } from "./memos"
+import { getOwnSignature, saveSignature } from "./signatures"
 import { getUsage } from "./usage"
 import { changeLoginEmail, changeUser, giveLogin, listUsers } from "./users"
 import {
@@ -315,6 +345,7 @@ export const runDaily = (
     await emailEndingWarranties(db, officeToday())
     await remindApprovers(db, officeToday())
     await handOverWork(db, officeToday())
+    await handOverMemos(db, officeToday())
     await emailTaskSummaries(db, officeToday())
     const settings = emailSettings(env)
     if (settings) await sendWaitingEmails(db, settings)
@@ -1019,6 +1050,157 @@ export function createApp({
 
   app.delete("/templates/:id/tasks/:taskId", async (c) => {
     await removeTemplateTask(c.var, idOf(c), taskIdOf(c))
+    return c.body(null, 204)
+  })
+
+  const withAuth = (c: AppContext) => ({ ...c.var, auth: connectAuth(c.env) })
+  const withSecret = (c: AppContext) => ({
+    ...c.var,
+    secret: c.env.ID_ENCRYPTION_KEY,
+  })
+
+  app.get("/signature", async (c) =>
+    c.json(await getOwnSignature(withSecret(c)))
+  )
+
+  app.put("/signature", async (c) => {
+    const image = new Uint8Array(await c.req.arrayBuffer())
+    await saveSignature(withSecret(c), image)
+    return c.body(null, 204)
+  })
+
+  app.delete("/signature", async (c) => {
+    await saveSignature(withSecret(c), null)
+    return c.body(null, 204)
+  })
+
+  app.get("/memos", async (c) => c.json(await listMemos(c.var)))
+
+  app.get("/memos/waiting", async (c) => c.json(await listWaitingMemos(c.var)))
+
+  app.get("/memos/people", async (c) => c.json(await listMemoPeople(c.var)))
+
+  app.post("/memos", async (c) =>
+    c.json({ id: await addMemo(c.var, await input(c)) }, 201)
+  )
+
+  app.get("/memos/:id", async (c) => c.json(await getMemo(c.var, idOf(c))))
+
+  app.put("/memos/:id", async (c) => {
+    await saveMemoDraft(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/memos/:id", async (c) => {
+    await deleteMemoDraft(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.put("/memos/:id/copied", async (c) => {
+    await changeMemoCopies(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/publish", async (c) => {
+    await publishMemo(withAuth(c), idOf(c), await input(c))
+    sendEmails(c)
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/sign", async (c) => {
+    await signMemo(withAuth(c), idOf(c), await input(c))
+    sendEmails(c)
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/return", async (c) => {
+    await returnMemo(c.var, idOf(c), await input(c))
+    sendEmails(c)
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/take-back", async (c) => {
+    await takeBackMemo(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/cancel", async (c) => {
+    await cancelMemo(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/replace", async (c) => {
+    await replaceApprover(c.var, idOf(c), await input(c))
+    sendEmails(c)
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/seen", async (c) => {
+    await markMemoSeen(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  const otherIdOf = (c: AppContext, name: string) =>
+    parseInput(z.uuid(), c.req.param(name))
+
+  app.get("/memos/:id/signatures/:version", async (c) =>
+    c.json(
+      await readMemoSignatures(withSecret(c), idOf(c), otherIdOf(c, "version"))
+    )
+  )
+
+  app.post("/memos/:id/files/:file/open", async (c) =>
+    c.json(await openMemoFile(withFiles(c), idOf(c), otherIdOf(c, "file")))
+  )
+
+  for (const kind of memoFileKinds) {
+    app.post(`/memos/:id/${kind}`, async (c) =>
+      c.json(
+        await startMemoFile(withFiles(c), idOf(c), kind, await input(c)),
+        201
+      )
+    )
+
+    app.post(`/memos/:id/${kind}/:file/finish`, async (c) => {
+      const fileId = otherIdOf(c, "file")
+      await finishMemoFile(withFiles(c), idOf(c), kind, fileId)
+      return c.body(null, 204)
+    })
+  }
+
+  app.delete("/memos/:id/attachment/:file", async (c) => {
+    await removeMemoAttachment(c.var, idOf(c), otherIdOf(c, "file"))
+    return c.body(null, 204)
+  })
+
+  app.get("/memos/:id/marks", async (c) =>
+    c.json(await listMarks(c.var, idOf(c)))
+  )
+
+  app.post("/memos/:id/marks", async (c) => {
+    const id = await addMark(c.var, idOf(c), await input(c))
+    sendEmails(c)
+    return c.json({ id }, 201)
+  })
+
+  app.delete("/memos/:id/marks/:mark", async (c) => {
+    await deleteMark(c.var, idOf(c), otherIdOf(c, "mark"))
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/marks/:mark/share", async (c) => {
+    await shareMark(c.var, idOf(c), otherIdOf(c, "mark"))
+    sendEmails(c)
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/marks/:mark/resolve", async (c) => {
+    await resolveMark(c.var, idOf(c), otherIdOf(c, "mark"), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/marks/:mark/replies", async (c) => {
+    await replyToMark(c.var, idOf(c), otherIdOf(c, "mark"), await input(c))
     return c.body(null, 204)
   })
 

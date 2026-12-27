@@ -162,7 +162,7 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
 }
 
 /** Finds someone's manager, or the next one above who still works here. */
-async function findHeirs(
+export async function findHeirs(
   tx: Database,
   today: string
 ): Promise<(employeeId: string) => string | null> {

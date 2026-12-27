@@ -1,0 +1,209 @@
+import type { PersonLink } from "./employees"
+import type { AttachedFile } from "./files"
+import type { UserName } from "./users"
+
+export const memoStatuses = [
+  /** Never published. Only its initiator knows it. */
+  "draft",
+  "waiting",
+  "returned",
+  "taken_back",
+  "approved",
+  "cancelled",
+] as const
+export type MemoStatus = (typeof memoStatuses)[number]
+
+/** While its initiator prepares the first or the next version. */
+export const isInPreparation = (status: MemoStatus) =>
+  status === "draft" || status === "returned" || status === "taken_back"
+
+export const longestSubject = 200
+export const longestRole = 60
+export const longestNote = 1000
+export const longestMemoComment = 2000
+export const mostApprovers = 15
+export const mostCopied = 50
+export const mostMarks = 500
+export const mostRects = 200
+export const mostPoints = 2000
+
+/** The usual words above a signature. People can write others. */
+export const memoRoles = [
+  "Prepared by",
+  "Checked by",
+  "Reviewed by",
+  "Recommended by",
+  "Approved by",
+]
+
+/** In shares of the page's width and height, so 0 to 1. */
+export type Spot = { x: number; y: number }
+export type Area = Spot & { width: number; height: number }
+export type MemoBox = Area & { page: number }
+
+/** Where a new box starts out, in shares of a page. The date is in it too. */
+export const boxSize = { width: 0.22, height: 0.07 }
+export const smallestBox = { width: 0.08, height: 0.03 }
+
+export type MemoSummary = {
+  id: string
+  /** Such as NZ/MEMO/2026/0001. Empty until it is published. */
+  number: string | null
+  subject: string
+  status: MemoStatus
+  version: number
+  initiator: PersonLink
+  /** Whose signature comes next. */
+  waitsFor: PersonLink | null
+  /** When it was last published, or changed before that. */
+  at: string
+  isMine: boolean
+  /** It is this person's turn to sign or return it. */
+  isMyTurn: boolean
+  isApprover: boolean
+  /** Its initiator has to choose someone else for the next signature. */
+  needsOther: boolean
+  /** Something happened that this person hasn't seen. */
+  hasNews: boolean
+}
+
+export type MemoStepStatus =
+  /** Others come first, or nobody signs this version anymore. */
+  "later" | "waiting" | "signed" | "returned"
+
+export type MemoStep = {
+  id: string
+  /** 0 is the initiator. */
+  position: number
+  person: PersonLink
+  role: string
+  box: MemoBox | null
+  status: MemoStepStatus
+  answeredAt: string | null
+  /** Why they returned it. */
+  reason: string | null
+  /** For the one who comes next: on leave until this day. */
+  awayUntil: string | null
+  /** They left, or can't sign in anymore. */
+  isGone: boolean
+}
+
+export type MemoFile = Pick<AttachedFile, "id" | "name" | "type" | "size">
+
+export type MemoOutcome = "returned" | "taken_back" | "approved" | "cancelled"
+
+export type MemoVersion = {
+  id: string
+  version: number
+  subject: string
+  /** What the initiator wrote about it. */
+  note: string | null
+  /** Empty while it is being prepared. */
+  publishedAt: string | null
+  outcome: MemoOutcome | null
+  /** Only for the initiator. */
+  word: MemoFile | null
+  pdf: MemoFile | null
+  attachments: MemoFile[]
+  steps: MemoStep[]
+}
+
+export const memoEventKinds = [
+  "published",
+  "opened",
+  "signed",
+  "returned",
+  "taken_back",
+  "cancelled",
+  "replaced",
+  "handed_over",
+] as const
+export type MemoEventKind = (typeof memoEventKinds)[number]
+
+export type MemoEvent = {
+  id: number
+  kind: MemoEventKind
+  at: string
+  by: UserName
+  version: number
+  message: string | null
+  /** For "replaced": who was asked before, and who is asked now. */
+  from: PersonLink | null
+  to: PersonLink | null
+}
+
+export type MemoDetails = MemoSummary & {
+  /** The newest first. */
+  versions: MemoVersion[]
+  copied: PersonLink[]
+  /** Oldest first. */
+  events: MemoEvent[]
+  /** Change the version in preparation, and publish it. */
+  canPrepare: boolean
+  canTakeBack: boolean
+  canCancel: boolean
+  /** Choose someone else for a signature that is still open. */
+  canReplace: boolean
+  canChangeCopied: boolean
+  /** See the marks of others. */
+  canReview: boolean
+  /** Add marks and answer them. */
+  canMark: boolean
+  /** The server's clock when it answered, to say what was seen. */
+  readAt: string
+}
+
+/** Someone who can be asked to sign. */
+export type MemoPerson = PersonLink & { awayUntil: string | null }
+
+/** What the initiator fills in, besides the files. */
+export type MemoDraft = {
+  subject: string
+  note: string | null
+  /** The initiator's own. */
+  role: string
+  box: MemoBox | null
+  approvers: { person: string; role: string; box: MemoBox | null }[]
+  /** Employee IDs of the people who get it once it is approved. */
+  copied: string[]
+}
+
+export type MemoMarkShape =
+  | { kind: "highlight"; areas: Area[] }
+  | { kind: "comment"; spot: Spot }
+  /** Lines as someone drew them. */
+  | { kind: "pen"; lines: Spot[][] }
+export type MemoMarkKind = MemoMarkShape["kind"]
+
+export type NewMemoMark = {
+  version: string
+  page: number
+  shape: MemoMarkShape
+  text: string | null
+  isShared: boolean
+}
+
+export type MemoReply = { id: number; by: UserName; at: string; text: string }
+
+export type MemoMark = {
+  id: string
+  /** The number on the page. Only marks that others see have one. */
+  number: number | null
+  version: number
+  page: number
+  shape: MemoMarkShape
+  text: string | null
+  by: UserName
+  at: string
+  isMine: boolean
+  isShared: boolean
+  resolved: { by: UserName; at: string } | null
+  replies: MemoReply[]
+}
+
+export const memoNumber = (year: number, count: number) =>
+  `NZ/MEMO/${year}/${String(count).padStart(4, "0")}`
+
+/** Someone's signature: a PNG that you can see through. */
+export const largestSignature = 200 * 1024
+export type OwnSignature = { image: string; savedAt: string }

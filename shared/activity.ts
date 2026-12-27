@@ -60,6 +60,8 @@ export const activityActions = {
   "equipment.lost": "records",
   "repair.added": "records",
   "repair.changed": "records",
+  "signature.saved": "records",
+  "signature.removed": "records",
   "notice.added": "records",
   "notice.changed": "records",
   "notice.removed": "records",

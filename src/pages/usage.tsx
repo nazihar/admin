@@ -84,6 +84,7 @@ const ownerLabels: Record<FileOwner, string> = {
   office: "Office requests",
   notice: "Notices",
   task: "Tasks",
+  memo: "Memos",
   removed: "Removed, deleted after 30 days",
 }
 

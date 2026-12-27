@@ -65,7 +65,7 @@ export const limitConsequences: Record<LimitName, string> = {
 export const percent = (share: number) => `${Math.floor(share * 100)}%`
 
 /** What a file belongs to. Removed ones wait to be deleted. */
-export type FileOwner = FilePlace | "document" | "removed"
+export type FileOwner = FilePlace | "document" | "memo" | "removed"
 
 /** Without names or people: an admin may not know about a sick note. */
 export type FilesUsage = {
