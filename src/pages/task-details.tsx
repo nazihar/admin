@@ -33,7 +33,11 @@ import {
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { formatDay, formatMoment } from "@/lib/format"
 import { taskQuery, useChangeTask } from "@/lib/task-api"
-import { describeTaskEvent, taskProblem } from "@/lib/task-words"
+import {
+  describeTaskEvent,
+  taskProblem,
+  taskRepeatLabels,
+} from "@/lib/task-words"
 import type { TaskDetails } from "../../shared/tasks"
 
 /** One task, over the list it was opened from. */
@@ -117,6 +121,9 @@ function TaskCard({ task }: { task: TaskDetails }) {
           </Detail>
           <Detail label="Due">{dueWords(task)}</Detail>
           <Detail label="Given on">{formatDay(task.createdAt)}</Detail>
+          {task.repeats && (
+            <Detail label="Repeats">{taskRepeatLabels[task.repeats]}</Detail>
+          )}
           {project && project.id !== projectId && (
             <div className="col-span-2">
               <Detail label="Project">

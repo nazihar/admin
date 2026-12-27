@@ -81,6 +81,7 @@ export function TeamTasksPage() {
       />
       <TaskViews
         choices={["list", "calendar"]}
+        tasksIn={() => shown}
         bar={() => (
           <TaskFilterBar
             tasks={everything}

@@ -286,17 +286,29 @@ describe("when someone leaves", () => {
   })
 
   it("moves the open tasks along with the date", async () => {
-    const [task] = (await tasksOf(champa)).mine
+    const task = (await tasksOf(champa)).mine.find(
+      ({ project }) => project?.id === id
+    )!
     expect(task.dueOn).not.toBeNull()
     const own = (await tasksOf(esha)).mine.find(
       ({ project }) => project?.id === id
     )!
     await send(esha, "POST", `/tasks/${own.id}/status`, { status: "done" })
+    // Its days count from the new one, even if months differ in length.
+    await db
+      .update(tasks)
+      .set({ repeats: "month", repeatsFrom: addDays(task.dueOn!, -28) })
+      .where(eq(tasks.id, task.id))
     const before = (await projectAs(hr, id)).tasks
     const date = addDays(today, 40)
     const path = `/projects/${id}/move`
     expect(await statusOf(hr, "POST", path, { date })).toBe(204)
     expect(await statusOf(hr, "POST", path, { date })).toBe(409)
+    const [repeating] = await db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.id, task.id))
+    expect(repeating.repeatsFrom).toBe(addDays(task.dueOn!, 10))
     const after = await projectAs(hr, id)
     expect(after.about?.date).toBe(date)
     for (const moved of after.tasks) {

@@ -35,7 +35,7 @@ import type { Database } from "./database"
 import { log } from "./editing"
 import { getHeldEquipment } from "./equipment"
 import { findPeople } from "./find-people"
-import { parseInput } from "./input"
+import { parseInput, plannedDate } from "./input"
 import { Refusal } from "./refusal"
 import { addDays } from "../shared/leave-days"
 import { isInProject, listProjectTasks, type Context } from "./tasks"
@@ -54,7 +54,7 @@ const fields = {
     .transform((text) => text || null),
   members: z.array(z.string()).max(mostMembers),
   isOpen: z.boolean(),
-  endsOn: z.iso.date().nullable(),
+  endsOn: plannedDate.nullable(),
 }
 const newProject = z.strictObject(fields)
 const projectChanges = z
@@ -344,7 +344,7 @@ export async function closeProject(
   })
 }
 
-const dateInput = z.strictObject({ date: z.iso.date() })
+const dateInput = z.strictObject({ date: plannedDate })
 
 /** When someone joins or leaves on another day, its open tasks move along. */
 export async function moveProject(
@@ -364,6 +364,8 @@ export async function moveProject(
       .update(tasks)
       .set({
         dueOn: sql`${tasks.dueOn} + (${date}::date - ${row.aboutDate}::date)`,
+        repeatsFrom: sql`case when ${tasks.repeats} is not null
+          then ${tasks.dueOn} + (${date}::date - ${row.aboutDate}::date) end`,
       })
       .where(and(eq(tasks.projectId, id), isOpenTask, isNotNull(tasks.dueOn)))
       .returning({ taskId: tasks.id })

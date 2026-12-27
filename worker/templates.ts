@@ -5,6 +5,7 @@ import {
   activityLog,
   employees,
   projects,
+  taskEvents,
   tasks,
   taskSteps,
   templates,
@@ -217,7 +218,21 @@ async function copyTasks(
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .where(
-      and(eq(tasks.projectId, projectId), sql`${tasks.status} <> 'cancelled'`)
+      and(
+        eq(tasks.projectId, projectId),
+        sql`${tasks.status} <> 'cancelled'`,
+        // One that repeats is in the template once, however often it was done.
+        sql`not (
+          exists (select 1 from ${taskEvents}
+            where ${taskEvents.taskId} = ${tasks.id}
+              and ${taskEvents.kind} = 'repeated')
+          and exists (select 1 from ${tasks} as earlier
+            where earlier.project_id = ${tasks.projectId}
+              and earlier.title = ${tasks.title}
+              and earlier.status <> 'cancelled'
+              and earlier.created_at < ${tasks.createdAt})
+        )`
+      )
     )
   if (rows.length > mostTemplateTasks) {
     throw new Refusal("invalid", ["projectId"])

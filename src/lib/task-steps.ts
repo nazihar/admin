@@ -38,8 +38,10 @@ const reopen = {
 }
 
 /** The steps that make sense now, with the main one last. */
-export function stepsFor(task: Pick<TaskSummary, StepField>): Step[] {
-  const { status, moves, isMine, isGiver, canTake } = task
+export function stepsFor(
+  task: Pick<TaskSummary, StepField> & Partial<Pick<TaskSummary, "repeats">>
+): Step[] {
+  const { status, moves, isMine, isGiver, canTake, repeats } = task
   const works = isMine || canTake
   // Nobody else waits for what people gave themselves.
   const isOwn = isMine && isGiver
@@ -53,7 +55,9 @@ export function stepsFor(task: Pick<TaskSummary, StepField>): Step[] {
       icon: XIcon,
       ask: {
         title: "Cancel this task?",
-        help: "Nobody has to do it anymore. You can open it again later.",
+        help: repeats
+          ? "Nobody has to do it anymore, and it doesn't come back. You can open it again later."
+          : "Nobody has to do it anymore. You can open it again later.",
         example: "Such as: the client called it off",
       },
     })

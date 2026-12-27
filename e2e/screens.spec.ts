@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { readSheet } from "read-excel-file/universal-single-thread"
 
 import { makeExcel } from "../src/lib/excel"
+import { formatDate } from "../shared/format-date"
 import { addDays } from "../shared/leave-days"
 import { officeToday } from "../shared/today"
 
@@ -2547,6 +2548,37 @@ test("an own task needs no questions", async ({ page }, testInfo) => {
   await expect(listRow(page, title)).toHaveCount(0)
   await page.getByRole("button", { name: "Reset", exact: true }).click()
   await expect(listRow(page, title)).toContainText("Done")
+})
+
+test("a task that repeats comes back, and the list goes to Excel", async ({
+  page,
+}, testInfo) => {
+  const title = `Water the plants on the ${testInfo.project.name}`
+  await page.goto("/tasks/new")
+  const form = page.getByRole("dialog", { name: "New task" })
+  await form.getByLabel("Task", { exact: true }).fill(title)
+  await form.getByRole("combobox", { name: "Repeats" }).click()
+  await page.getByRole("option", { name: "Every week" }).click()
+  await form.getByRole("button", { name: "Add task" }).click()
+  await expect(page.locator("#dueOn-problem")).toBeVisible()
+  await form.getByLabel("Due", { exact: true }).fill(officeToday())
+  await expectNoSidewaysScroll(page)
+  await form.getByRole("button", { name: "Add task" }).click()
+  await expect(form).toHaveCount(0)
+
+  const row = listRow(page, title)
+  await expect(row).toContainText("Every week")
+  await expectNoSidewaysScroll(page)
+  await row.getByRole("button", { name: /^Done/ }).click()
+  await expect(row).toContainText(formatDate(addDays(officeToday(), 7)))
+
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Export to Excel" }).click()
+  const [headers, ...rows] = await readSheet(
+    await readFile(await (await download).path())
+  )
+  expect(headers.slice(0, 3)).toEqual(["Task", "Project", "Responsible"])
+  expect(rows.map(([task]) => task)).toContain(title)
 })
 
 test("a project shows its tasks as a list, a board and a calendar", async ({

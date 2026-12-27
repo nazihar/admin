@@ -1158,6 +1158,13 @@ export const projectMembers = pgTable(
   ]
 )
 
+export const taskRepeatEnum = pgEnum("task_repeat", [
+  "day",
+  "week",
+  "month",
+  "year",
+])
+
 export const tasks = pgTable(
   "tasks",
   {
@@ -1179,6 +1186,10 @@ export const tasks = pgTable(
     /** Someone's own task, which their manager doesn't see. */
     isPrivate: boolean("is_private").notNull().default(false),
     projectId: uuid("project_id").references(() => projects.id),
+    /** Once it is done, the next one comes. */
+    repeats: taskRepeatEnum(),
+    /** The day that its days count from. */
+    repeatsFrom: date("repeats_from"),
     createdAt: createdAt(),
     /** When it was done or cancelled. */
     closedAt: timestamp("closed_at", { withTimezone: true }),
@@ -1194,6 +1205,11 @@ export const tasks = pgTable(
     check(
       "tasks_private",
       sql`not ${table.isPrivate} or ${table.projectId} is null`
+    ),
+    check(
+      "tasks_repeats",
+      sql`(${table.repeats} is null) = (${table.repeatsFrom} is null)
+        and (${table.repeats} is null or ${table.dueOn} is not null)`
     ),
     check(
       "tasks_for_someone",
@@ -1313,6 +1329,8 @@ export const taskEventEnum = pgEnum("task_event", [
   "done",
   "reopened",
   "cancelled",
+  "repeated",
+  "handed_over",
 ])
 
 /** The history of a task, with what people wrote on it. */
