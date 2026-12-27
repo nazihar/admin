@@ -64,6 +64,8 @@ import {
   personalContacts,
   personalDetails,
   previousEmployers,
+  projectMembers,
+  projects,
   punches,
   requests,
   shifts,
@@ -87,9 +89,11 @@ import {
   sampleNotices,
   sampleOfficeRequests,
   sampleSharedEquipment,
+  sampleProjects,
   sampleTasks,
   type MorePerson,
   type Outcome,
+  type SampleTask,
 } from "./test-site-people"
 
 // Fills the pages of the test site that would be empty. It saves everything
@@ -329,65 +333,101 @@ async function addOfficeRequests(db: Database, ownerId: string, today: string) {
 /** Once: tasks are never removed, so later runs find some. */
 export async function addTasks(db: Database, today: string): Promise<boolean> {
   if ((await db.$count(tasks)) > 0) return false
-  const { of } = await findTeam(db)
-  const time = (daysAgo: number, minutes: number) =>
-    new Date(at(addDays(today, -daysAgo), "00:01").getTime() + minutes * 60_000)
+  const team = await findTeam(db)
+  await db.transaction((tx) => saveTasks(tx, team, today, sampleTasks))
+  return true
+}
 
+/** Once: projects are closed, but never removed. */
+export async function addProjects(
+  db: Database,
+  today: string
+): Promise<boolean> {
+  if ((await db.$count(projects)) > 0) return false
+  const team = await findTeam(db)
   await db.transaction(async (tx) => {
-    for (const sample of sampleTasks) {
-      const { by, who, given, due, status = "todo" } = sample
-      const { steps = [], followers = [], events = [] } = sample
-      const team = who === "hr" || who === "it" ? who : null
-      const giver = of(by)
-      const doer = team ? null : of(who)
-      if (!giver?.userId || (!team && !doer)) continue
+    for (const { owner, members, ends, tasks, ...values } of sampleProjects) {
+      const ownerId = team.of(owner)?.id
+      if (!ownerId) continue
       const [{ id }] = await tx
-        .insert(tasks)
-        .values({
-          title: sample.title,
-          details: sample.details,
-          status,
-          priority: sample.priority,
-          dueOn: due === undefined ? null : addDays(today, due),
-          assigneeId: doer?.id,
-          team,
-          givenBy: giver.userId,
-          needsCheck: sample.needsCheck,
-          isPrivate: sample.isPrivate,
-          createdAt: time(given, 0),
-          closedAt:
-            status === "done" ? time(events.at(-1)?.daysAgo ?? 0, 9) : null,
-        })
-        .returning({ id: tasks.id })
-      for (const { title, isDone } of steps) {
-        await tx.insert(taskSteps).values({ taskId: id, title, isDone })
-      }
-      for (const follower of followers) {
-        const employeeId = of(follower)?.id
+        .insert(projects)
+        .values({ ...values, ownerId, endsOn: addDays(today, ends) })
+        .returning({ id: projects.id })
+      for (const member of members) {
+        const employeeId = team.of(member)?.id
         if (employeeId) {
-          await tx.insert(taskFollowers).values({ taskId: id, employeeId })
+          await tx.insert(projectMembers).values({ projectId: id, employeeId })
         }
       }
-      await tx.insert(taskEvents).values({
-        taskId: id,
-        userId: giver.userId,
-        kind: "created",
-        at: time(given, 0),
-      })
-      for (const [index, event] of events.entries()) {
-        const userId = of(event.by)?.userId
-        if (!userId) continue
-        await tx.insert(taskEvents).values({
-          taskId: id,
-          userId,
-          kind: event.kind,
-          message: event.message,
-          at: time(event.daysAgo, index + 1),
-        })
-      }
+      await saveTasks(tx, team, today, tasks, id)
     }
   })
   return true
+}
+
+async function saveTasks(
+  tx: Database,
+  { of }: Team,
+  today: string,
+  samples: SampleTask[],
+  projectId?: string
+) {
+  const time = (daysAgo: number, minutes: number) =>
+    new Date(at(addDays(today, -daysAgo), "00:01").getTime() + minutes * 60_000)
+
+  for (const sample of samples) {
+    const { by, who, given, due, status = "todo" } = sample
+    const { steps = [], followers = [], events = [] } = sample
+    const team = who === "hr" || who === "it" ? who : null
+    const giver = of(by)
+    const doer = team ? null : of(who)
+    if (!giver?.userId || (!team && !doer)) continue
+    const [{ id }] = await tx
+      .insert(tasks)
+      .values({
+        projectId,
+        title: sample.title,
+        details: sample.details,
+        status,
+        priority: sample.priority,
+        dueOn: due === undefined ? null : addDays(today, due),
+        assigneeId: doer?.id,
+        team,
+        givenBy: giver.userId,
+        needsCheck: sample.needsCheck,
+        isPrivate: sample.isPrivate,
+        createdAt: time(given, 0),
+        closedAt:
+          status === "done" ? time(events.at(-1)?.daysAgo ?? 0, 9) : null,
+      })
+      .returning({ id: tasks.id })
+    for (const { title, isDone } of steps) {
+      await tx.insert(taskSteps).values({ taskId: id, title, isDone })
+    }
+    for (const follower of followers) {
+      const employeeId = of(follower)?.id
+      if (employeeId) {
+        await tx.insert(taskFollowers).values({ taskId: id, employeeId })
+      }
+    }
+    await tx.insert(taskEvents).values({
+      taskId: id,
+      userId: giver.userId,
+      kind: "created",
+      at: time(given, 0),
+    })
+    for (const [index, event] of events.entries()) {
+      const userId = of(event.by)?.userId
+      if (!userId) continue
+      await tx.insert(taskEvents).values({
+        taskId: id,
+        userId,
+        kind: event.kind,
+        message: event.message,
+        at: time(event.daysAgo, index + 1),
+      })
+    }
+  }
 }
 
 const joiningDateOf = ({ joined }: MorePerson, today: string) =>

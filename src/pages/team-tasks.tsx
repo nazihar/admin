@@ -9,18 +9,23 @@ import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
 import { PersonItem } from "@/components/person-item"
 import { openTasks, TaskFilterBar, TaskTable } from "@/components/task-list"
+import { TaskCalendar } from "@/components/task-calendar"
+import { TaskViews } from "@/components/task-views"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { teamTasksQuery } from "@/lib/task-api"
 import { findTasks, isOverdue } from "@/lib/task-words"
 import { isClosed } from "../../shared/tasks"
 import { officeToday } from "../../shared/today"
 
-/** What the people who report to someone have to do, person by person. */
+/** What the people who report to someone have to do. */
 export function TeamTasksPage() {
   const { data, error, refetch } = useQuery(teamTasksQuery)
   const [filters, setFilters] = useState(openTasks)
   const [chosen, setChosen] = useState<string[]>([])
+  const { newTask, pathOf } = useTasksPlace()
+  const linkTo = ({ id }: { id: string }) => pathOf(id)
   const today = officeToday()
 
   if (error) {
@@ -48,11 +53,11 @@ export function TeamTasksPage() {
   const overdue = open.filter((task) => isOverdue(task, today))
   const isFor = (code: string) => (task: (typeof open)[number]) =>
     task.assignee?.code === code
-  const found = findTasks(everything, filters)
-  // Under each other by person, and by date for each of them.
-  const shown = people
-    .filter(({ code }) => chosen.length === 0 || chosen.includes(code))
-    .flatMap(({ code }) => found.filter(isFor(code)))
+  const found = findTasks(everything, filters, today)
+  const shown = found.filter(
+    ({ assignee }) =>
+      assignee && (chosen.length === 0 || chosen.includes(assignee.code))
+  )
   const free = team.filter(({ code }) => !open.some(isFor(code)))
 
   return (
@@ -68,42 +73,55 @@ export function TeamTasksPage() {
           />
         }
         actions={
-          <Link to="/tasks/team/new" className={buttonVariants()}>
+          <Link to={newTask()} className={buttonVariants()}>
             <PlusIcon />
             New task
           </Link>
         }
       />
-      <TaskFilterBar tasks={everything} filters={filters} onChange={setFilters}>
-        <FacetedFilter
-          title="Person"
-          options={people.map(({ code, fullName }) => ({
-            value: code,
-            label: fullName,
-            count: found.filter(isFor(code)).length,
-          }))}
-          selected={chosen}
-          onChange={setChosen}
-        />
-      </TaskFilterBar>
-      <TaskTable
-        label="Team tasks"
-        tasks={data && shown}
-        other="giver"
-        linkTo={({ id }) => `/tasks/team/${id}`}
-        groupOf={({ assignee }) =>
-          assignee ? `${assignee.fullName}, ${assignee.code}` : ""
+      <TaskViews
+        choices={["list", "calendar"]}
+        bar={() => (
+          <TaskFilterBar
+            tasks={everything}
+            filters={filters}
+            onChange={setFilters}
+          >
+            <FacetedFilter
+              title="Person"
+              options={people.map(({ code, fullName }) => ({
+                value: code,
+                label: fullName,
+                count: found.filter(isFor(code)).length,
+              }))}
+              selected={chosen}
+              onChange={setChosen}
+            />
+          </TaskFilterBar>
+        )}
+      >
+        {(view) =>
+          view === "calendar" ? (
+            <TaskCalendar tasks={data && shown} other="doer" linkTo={linkTo} />
+          ) : (
+            <TaskTable
+              label="Team tasks"
+              tasks={data && shown}
+              other="doer"
+              linkTo={linkTo}
+              empty={{
+                title: "Nobody in your team has a task",
+                help: "Private tasks of your team don't appear here.",
+              }}
+              isFiltered={everything.length > 0}
+              onReset={(all) => {
+                setFilters(all)
+                setChosen([])
+              }}
+            />
+          )
         }
-        empty={{
-          title: "Nobody in your team has a task",
-          help: "Private tasks of your team don't appear here.",
-        }}
-        isFiltered={everything.length > 0}
-        onReset={(all) => {
-          setFilters(all)
-          setChosen([])
-        }}
-      />
+      </TaskViews>
       {free.length > 0 && (
         <Card role="group" aria-label="Without an open task">
           <CardHeader className="border-b">
@@ -118,7 +136,7 @@ export function TeamTasksPage() {
                 key={code}
                 name={fullName}
                 code={code}
-                to={`/tasks/team/new?person=${encodeURIComponent(code)}`}
+                to={newTask(code)}
                 description="Give a task"
               />
             ))}

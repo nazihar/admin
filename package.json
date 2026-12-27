@@ -20,6 +20,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@dnd-kit/dom": "^0.5.4",
+    "@dnd-kit/react": "^0.5.4",
     "@fontsource-variable/geist": "^5.3.1",
     "@tailwindcss/vite": "^4",
     "@tanstack/react-query": "^5.108.9",

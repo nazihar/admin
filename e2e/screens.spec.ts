@@ -119,8 +119,12 @@ for (const path of [
   "/tasks?list=given",
   "/tasks/new",
   "/tasks/emails",
+  "/tasks?view=calendar",
   "/tasks/team",
+  "/tasks/team?view=calendar",
   "/tasks/team/new",
+  "/projects",
+  "/projects/new",
   "/settings",
   "/settings/lists",
   "/settings/fields",
@@ -2128,6 +2132,7 @@ test("the menu keeps one's own things apart from others'", async ({
     "My leave",
     "My requests",
     "My tasks",
+    "Projects",
     "Employees",
   ]
   const team = ["Approvals", "Team attendance", "Team leave", "Team tasks"]
@@ -2516,4 +2521,111 @@ test("an own task needs no questions", async ({ page }, testInfo) => {
   await expect(listRow(page, title)).toHaveCount(0)
   await page.getByRole("button", { name: "Reset", exact: true }).click()
   await expect(listRow(page, title)).toContainText("Done")
+})
+
+test("a project shows its tasks as a list, a board and a calendar", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const isPhone = testInfo.project.name === "phone"
+  const name = `Paint the office on the ${testInfo.project.name}`
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+
+  // Starting it.
+  await page.goto("/projects")
+  await page.getByRole("link", { name: "New project" }).first().click()
+  const form = page.getByRole("dialog", { name: "New project" })
+  await form.getByRole("button", { name: "Start project" }).click()
+  await expect(page.locator("#name-problem")).toBeVisible()
+  await form.getByLabel("Name", { exact: true }).fill(name)
+  await form.getByRole("combobox", { name: "Members (optional)" }).fill("Babul")
+  await page.getByRole("option", { name: "Babul Example" }).click()
+  await form.getByRole("button", { name: "Start project" }).click()
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
+  await expect(form).toHaveCount(0)
+
+  // A task in it, which belongs to the project from the start.
+  const give = async (title: string, doer?: string) => {
+    await page.getByRole("link", { name: "New task" }).first().click()
+    const task = page.getByRole("dialog", { name: "New task" })
+    await task.getByLabel("Task", { exact: true }).fill(title)
+    if (doer) {
+      await task.getByRole("combobox", { name: "Responsible" }).fill(doer)
+      await page.getByRole("option", { name: doer }).click()
+    }
+    await task.getByLabel("Due (optional)").fill(officeToday())
+    await expect(
+      task.getByRole("combobox", { name: "Project (optional)" })
+    ).toHaveValue(name)
+    await task.getByRole("button", { name: /^(Add|Give) task$/ }).click()
+    await expect(task).toHaveCount(0)
+    await expect(listRow(page, title)).toBeVisible()
+  }
+  await give("Choose a color")
+  await give("Buy the paint", "Babul Example")
+  await expectNoSidewaysScroll(page)
+
+  // An own task moves at once, by dragging or from its menu.
+  await page.getByRole("tab", { name: "Board" }).click()
+  const column = (label: string) =>
+    isPhone
+      ? page.getByRole("tabpanel", { name: label })
+      : page.getByRole("region", { name: label })
+  const show = async (label: string) => {
+    if (isPhone) await page.getByRole("tab", { name: label }).click()
+  }
+  await expect(column("To do")).toContainText("Choose a color")
+  if (isPhone) {
+    await page.getByRole("button", { name: "Move: Choose a color" }).click()
+    await page.getByRole("menuitem", { name: "In progress" }).click()
+  } else {
+    await page
+      .getByRole("link", { name: "Choose a color" })
+      .dragTo(column("In progress"), { steps: 10 })
+  }
+  await show("In progress")
+  await expect(column("In progress")).toContainText("Choose a color")
+  await expect(page).toHaveURL(/view=board/)
+  await expectNoSidewaysScroll(page)
+
+  // Moving someone else's asks first, because they hear about it.
+  await show("To do")
+  await page.getByRole("button", { name: "Move: Buy the paint" }).click()
+  await page.getByRole("menuitem", { name: "Done" }).click()
+  await answer(page, "Done")
+  await show("Done")
+  await expect(column("Done")).toContainText("Buy the paint")
+
+  // The calendar, and a task over it.
+  await page.getByRole("tab", { name: "Calendar" }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("link", { name: "Choose a color" }).click()
+  const drawer = page.getByRole("dialog", { name: "Choose a color" })
+  await drawer.getByRole("button", { name: "Close" }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(page).toHaveURL(/projects.*view=calendar/)
+
+  // A member can add tasks, but only the owner changes the project.
+  await signInAs(2)
+  await page.reload()
+  await expect(page.getByRole("link", { name: "New task" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
+  await signInAs(4)
+  await page.goto("/projects")
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible()
+  await expect(page.getByText(name)).toHaveCount(0)
+
+  // Closing it.
+  await signInAs(1)
+  await page.goto("/projects")
+  await listRow(page, name).getByRole("link").click()
+  await page.getByRole("button", { name: "Close project" }).click()
+  await answer(page, "Close project")
+  await expect(page.getByRole("button", { name: "Open again" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "New task" })).toHaveCount(0)
 })

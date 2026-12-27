@@ -672,7 +672,7 @@ export const sampleHolidays: [date: string, name: string][] = [
 type TaskWho = number | string | "hr" | "it"
 
 /** Days count from today, so some of these are always late or due. */
-export const sampleTasks: {
+export type SampleTask = {
   title: string
   details?: string
   by: number | string
@@ -692,7 +692,9 @@ export const sampleTasks: {
     message?: string
     daysAgo: number
   }[]
-}[] = [
+}
+
+export const sampleTasks: SampleTask[] = [
   {
     title: "Order new chairs for the meeting room",
     details:
@@ -812,6 +814,104 @@ export const sampleTasks: {
         message: "Old files are in the archive folder.",
         daysAgo: 5,
       },
+    ],
+  },
+]
+
+export const sampleProjects: {
+  name: string
+  description: string
+  owner: number
+  members: number[]
+  isOpen: boolean
+  /** Days from today. */
+  ends: number
+  tasks: SampleTask[]
+}[] = [
+  {
+    name: "Move to the second floor",
+    description:
+      "Everything that has to happen before the sales team sits upstairs.",
+    owner: 1,
+    members: [2, 3, 5, 8],
+    isOpen: true,
+    ends: 24,
+    tasks: [
+      {
+        title: "Measure the rooms",
+        by: 1,
+        who: 5,
+        given: 12,
+        due: -6,
+        status: "done",
+        events: [
+          { by: 5, kind: "started", daysAgo: 9 },
+          { by: 5, kind: "done", daysAgo: 7 },
+        ],
+      },
+      {
+        title: "Ask three painters for a price",
+        by: 1,
+        who: 8,
+        given: 10,
+        due: 2,
+        status: "in_progress",
+        steps: [
+          { title: "First price", isDone: true },
+          { title: "Second price", isDone: true },
+          { title: "Third price" },
+        ],
+        events: [{ by: 8, kind: "started", daysAgo: 6 }],
+      },
+      {
+        title: "Plan the network sockets",
+        by: 1,
+        who: 2,
+        given: 8,
+        due: -1,
+        priority: "high",
+        status: "to_check",
+        needsCheck: true,
+        events: [
+          { by: 2, kind: "started", daysAgo: 5 },
+          {
+            by: 2,
+            kind: "sent_to_check",
+            message: "The drawing is at https://example.com/sockets",
+            daysAgo: 1,
+          },
+        ],
+      },
+      { title: "Order the desks", by: 1, who: 1, given: 5, due: 6 },
+      { title: "Tell the clients the new room", by: 8, who: 8, given: 3 },
+      {
+        title: "Book the movers",
+        by: 1,
+        who: 3,
+        given: 3,
+        due: 14,
+        priority: "urgent",
+      },
+    ],
+  },
+  {
+    name: "New price list",
+    description: "Prices for next year, checked with Accounts.",
+    owner: 8,
+    members: [1, 6],
+    isOpen: false,
+    ends: 9,
+    tasks: [
+      {
+        title: "Collect the costs of each product",
+        by: 8,
+        who: 6,
+        given: 7,
+        due: 1,
+        status: "in_progress",
+        events: [{ by: 6, kind: "started", daysAgo: 4 }],
+      },
+      { title: "Read the draft", by: 8, who: 1, given: 2, due: 5 },
     ],
   },
 ]

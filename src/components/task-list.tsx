@@ -6,9 +6,10 @@ import { DataTable, type Column } from "@/components/data-table"
 import { ResetFilters, type EmptyWords } from "@/components/empty-state"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { PersonName } from "@/components/person"
-import { hasMainStep, TakeButton, TaskSteps } from "@/components/task-actions"
+import { TakeButton, TaskSteps } from "@/components/task-actions"
 import {
   dueWords,
+  PriorityBadge,
   TaskDoer,
   TaskStatusBadges,
   TaskTitle,
@@ -27,9 +28,13 @@ import {
   ItemTitle,
 } from "@/components/ui/item"
 import { badgeTones, statuses, taskStatus } from "@/lib/status"
+import { hasMainStep } from "@/lib/task-steps"
 import {
+  dueOf,
   findTasks,
   openStatuses,
+  sortTasks,
+  taskDues,
   taskPriorityLabels,
   type TaskFilters,
 } from "@/lib/task-words"
@@ -38,14 +43,16 @@ import {
   taskStatuses,
   type TaskSummary,
 } from "../../shared/tasks"
+import { officeToday } from "../../shared/today"
 
 /** At first only what is still open. Reset also shows what is finished. */
 export const openTasks: TaskFilters = {
   search: "",
   statuses: openStatuses,
+  dues: [],
   priorities: [],
 }
-const allTasks: TaskFilters = { search: "", statuses: [], priorities: [] }
+const allTasks: TaskFilters = { ...openTasks, statuses: [] }
 
 type FilterProps = {
   tasks: TaskSummary[]
@@ -57,20 +64,27 @@ export function TaskFilterBar({
   tasks,
   filters,
   onChange,
+  hasStatus = true,
   children,
 }: FilterProps & {
+  /** A board shows every status already, each in its own column. */
+  hasStatus?: boolean
   /** More filters, for a page that needs them. */
   children?: ReactNode
 }) {
+  const today = officeToday()
   const change = (changes: Partial<TaskFilters>) =>
     onChange({ ...filters, ...changes })
   // Each count ignores its own filter, so it shows what choosing it would add.
-  const withAnyStatus = findTasks(tasks, { ...filters, statuses: [] })
-  const withAnyPriority = findTasks(tasks, { ...filters, priorities: [] })
+  const without = (field: "statuses" | "dues" | "priorities") =>
+    findTasks(tasks, { ...filters, [field]: [] }, today)
+  const withAnyStatus = without("statuses")
+  const withAnyDue = without("dues")
+  const withAnyPriority = without("priorities")
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
+      <InputGroup className="basis-full sm:max-w-52 sm:basis-auto">
         <InputGroupAddon>
           <SearchIcon />
         </InputGroupAddon>
@@ -83,20 +97,32 @@ export function TaskFilterBar({
         />
       </InputGroup>
       {children}
+      {hasStatus && (
+        <FacetedFilter
+          title="Status"
+          options={taskStatuses.map((status) => {
+            const { label, tone } = statuses[taskStatus[status]]
+            return {
+              value: status,
+              label,
+              badgeClassName: badgeTones[tone],
+              count: withAnyStatus.filter((task) => task.status === status)
+                .length,
+            }
+          })}
+          selected={filters.statuses}
+          onChange={(statuses) => change({ statuses })}
+        />
+      )}
       <FacetedFilter
-        title="Status"
-        options={taskStatuses.map((status) => {
-          const { label, tone } = statuses[taskStatus[status]]
-          return {
-            value: status,
-            label,
-            badgeClassName: badgeTones[tone],
-            count: withAnyStatus.filter((task) => task.status === status)
-              .length,
-          }
-        })}
-        selected={filters.statuses}
-        onChange={(statuses) => change({ statuses })}
+        title="Due"
+        options={taskDues.map((due) => ({
+          value: due,
+          label: due,
+          count: withAnyDue.filter((task) => dueOf(task, today) === due).length,
+        }))}
+        selected={filters.dues}
+        onChange={(dues) => change({ dues })}
       />
       <FacetedFilter
         title="Priority"
@@ -109,10 +135,13 @@ export function TaskFilterBar({
         selected={filters.priorities}
         onChange={(priorities) => change({ priorities })}
       />
-      {filters.statuses.length + filters.priorities.length > 0 && (
+      {(hasStatus ? filters.statuses.length : 0) +
+        filters.dues.length +
+        filters.priorities.length >
+        0 && (
         <Button
           variant="ghost"
-          onClick={() => change({ statuses: [], priorities: [] })}
+          onClick={() => change({ statuses: [], dues: [], priorities: [] })}
         >
           Reset
           <XIcon />
@@ -123,7 +152,7 @@ export function TaskFilterBar({
 }
 
 /** The other person in a task: who gave it, or who does it. */
-type Other = "giver" | "doer"
+export type Other = "giver" | "doer"
 const otherTitles: Record<Other, string> = {
   giver: "From",
   doer: "Responsible",
@@ -154,14 +183,24 @@ function columnsFor(other: Other): Column<TaskSummary>[] {
     {
       title: "Task",
       isLink: true,
-      cell: (task) => <TaskTitle task={task} />,
+      cell: (task) => <TaskTitle task={task} hasPriority={false} />,
     },
     {
       title: otherTitles[other],
       isShort: true,
       cell: (task) => <OtherPerson task={task} other={other} />,
     },
-    { title: "Due", from: "medium", cell: dueWords },
+    { title: "Due", cell: dueWords },
+    {
+      title: "Priority",
+      from: "medium",
+      cell: ({ priority }) =>
+        priority === "normal" ? (
+          taskPriorityLabels.normal
+        ) : (
+          <PriorityBadge priority={priority} />
+        ),
+    },
     {
       title: "Status",
       cell: (task) => <TaskStatusBadges task={task} />,
@@ -179,13 +218,12 @@ function columnsFor(other: Other): Column<TaskSummary>[] {
   ]
 }
 
-/** The rows of a list of tasks, which the page has put in its groups. */
+/** A list of tasks, in the order that `sortTasks` gives them. */
 export function TaskTable({
   label,
   tasks,
   other,
   linkTo,
-  groupOf,
   empty,
   isFiltered,
   onReset,
@@ -195,7 +233,6 @@ export function TaskTable({
   tasks: TaskSummary[] | undefined
   other: Other
   linkTo: (task: TaskSummary) => string
-  groupOf: (task: TaskSummary) => string
   /** When there is nothing at all. */
   empty: EmptyWords
   /** Whether the filters hide something. */
@@ -206,10 +243,9 @@ export function TaskTable({
     <DataTable
       label={label}
       columns={columnsFor(other)}
-      rows={tasks}
+      rows={tasks && sortTasks(tasks)}
       keyOf={({ id }) => id}
       linkTo={linkTo}
-      groupOf={groupOf}
       card={(task) => <TaskCard task={task} other={other} to={linkTo(task)} />}
       empty={
         isFiltered
@@ -223,7 +259,8 @@ export function TaskTable({
   )
 }
 
-function TaskCard({
+/** A task on a phone. */
+export function TaskCard({
   task,
   other,
   to,

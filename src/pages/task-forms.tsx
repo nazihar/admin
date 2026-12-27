@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { employeesQuery, fieldProblem, meQuery, Refused } from "@/lib/api"
 import { formatDate } from "@/lib/format"
+import { projectsQuery } from "@/lib/project-api"
 import { readText } from "@/lib/record-form"
 import {
   taskDayQuery,
@@ -43,6 +44,7 @@ import {
   type NewTask,
   type TaskChanges,
   type TaskDetails,
+  type TaskProject,
   type TaskTeam,
 } from "../../shared/tasks"
 import { officeToday } from "../../shared/today"
@@ -74,12 +76,54 @@ const personOption = ({ code, fullName }: PersonLink) => ({
 function useFormData() {
   const me = useQuery(meQuery)
   const everyone = useQuery(employeesQuery)
+  const projects = useQuery(projectsQuery)
   return {
     me: me.data,
     people: everyone.data?.filter(({ status }) => status !== "left"),
-    error: me.error ?? everyone.error,
-    refetch: () => Promise.all([me.refetch(), everyone.refetch()]),
+    /** Those that this person can add tasks to. */
+    projects: projects.data?.filter(
+      ({ isMember, closedAt }) => isMember && !closedAt
+    ),
+    error: me.error ?? everyone.error ?? projects.error,
+    refetch: () =>
+      Promise.all([me.refetch(), everyone.refetch(), projects.refetch()]),
   }
+}
+
+type ProjectChoice = Pick<TaskProject, "id" | "name">
+
+function ProjectField({
+  projects,
+  chosen,
+  onChange,
+  error,
+}: {
+  projects: ProjectChoice[]
+  chosen: string | null
+  onChange: (id: string | null) => void
+  error: Error | null
+}) {
+  if (projects.length === 0) return null
+  return (
+    <FormField
+      id="projectId"
+      label="Project (optional)"
+      help="Everyone in the project sees the task."
+      problem={fieldProblem(
+        error,
+        "projectId",
+        "Choose a project that you work on and that isn't closed."
+      )}
+    >
+      <SearchSelect
+        id="projectId"
+        placeholder="Search projects"
+        options={projects.map(({ id, name }) => ({ value: id, label: name }))}
+        defaultValue={chosen}
+        onChange={onChange}
+      />
+    </FormField>
+  )
 }
 
 /** Says when the day doesn't suit whoever does it. It can still be chosen. */
@@ -245,14 +289,14 @@ const readPriority = (form: FormData) =>
 
 export function NewTaskFormPage() {
   const { list } = useTasksPlace()
-  const { me, people, error, refetch } = useFormData()
+  const { me, people, projects, error, refetch } = useFormData()
 
   return (
     <Modal title="New task" parent={list}>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
-      ) : me && people ? (
-        <NewTaskForm me={me} people={people} />
+      ) : me && people && projects ? (
+        <NewTaskForm me={me} people={people} projects={projects} />
       ) : (
         <Loading>
           <FormSkeleton fields={5} />
@@ -262,9 +306,18 @@ export function NewTaskFormPage() {
   )
 }
 
-function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
+function NewTaskForm({
+  me,
+  people,
+  projects,
+}: {
+  me: Me
+  people: EmployeeSummary[]
+  projects: ProjectChoice[]
+}) {
   const leave = useLeave()
-  const { list, isTeam } = useTasksPlace()
+  const place = useTasksPlace()
+  const { list, ownList, isTeam } = place
   const [address] = useSearchParams()
   const own = me.employee?.code ?? null
   // Opened from what is given to others, it is for someone else.
@@ -272,6 +325,7 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
   const [doer, setDoer] = useState(
     address.get("person") ?? (isForOthers ? null : own)
   )
+  const [projectId, setProjectId] = useState(place.projectId ?? null)
   const [followers, setFollowers] = useState<PersonLink[]>([])
   const [needsCheck, setNeedsCheck] = useState(false)
   const [isShared, setIsShared] = useState(false)
@@ -289,13 +343,13 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
       dueOn: readText(form, "dueOn") || null,
       priority: readPriority(form),
       needsCheck: needsCheck && !isOwn,
-      isPrivate: isOwn && !isShared,
+      isPrivate: isOwn && !isShared && !projectId,
       steps: readText(form, "steps")
         .split("\n")
         .map((step) => step.trim())
         .filter(Boolean),
       followers: followers.map(({ code }) => code),
-      projectId: null,
+      projectId,
     }
     // Back to where the new task is.
     const team = teamOf(doer)
@@ -304,8 +358,10 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
       (team === "hr" && me.roles.includes("hr")) ||
       (team === "it" && me.handlesOffice)
     const isInTeam = reports?.people.some(({ code }) => code === doer)
-    const to =
-      isTeam && isInTeam ? list : isForMe ? "/tasks" : "/tasks?list=given"
+    const isHere = place.projectId
+      ? place.projectId === projectId
+      : isTeam && isInTeam
+    const to = isHere ? list : ownList(isForMe ? null : "given")
     mutate(task, { onSuccess: () => leave(to) })
   }
 
@@ -363,7 +419,14 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
             placeholder="Such as: ask for two prices"
           />
         </FormField>
-        {doer !== null && (
+        <ProjectField
+          projects={projects}
+          chosen={projectId}
+          onChange={setProjectId}
+          error={error}
+        />
+        {/* A project shows its tasks to everyone in it. */}
+        {doer !== null && !(isOwn && projectId) && (
           <CheckOrShare
             isOwn={isOwn}
             isOn={isOwn ? isShared : needsCheck}
@@ -384,7 +447,7 @@ function NewTaskForm({ me, people }: { me: Me; people: EmployeeSummary[] }) {
 export function EditTaskFormPage() {
   const { id = "" } = useParams()
   const { pathOf } = useTasksPlace()
-  const { people, ...data } = useFormData()
+  const { people, projects, ...data } = useFormData()
   const task = useQuery(taskQuery(id))
   const error =
     data.error ??
@@ -400,8 +463,8 @@ export function EditTaskFormPage() {
           error={error}
           retry={() => Promise.all([data.refetch(), task.refetch()])}
         />
-      ) : people && task.data ? (
-        <EditTaskForm people={people} task={task.data} />
+      ) : people && projects && task.data ? (
+        <EditTaskForm people={people} projects={projects} task={task.data} />
       ) : (
         <Loading>
           <FormSkeleton fields={5} />
@@ -413,17 +476,25 @@ export function EditTaskFormPage() {
 
 function EditTaskForm({
   people,
+  projects,
   task,
 }: {
   people: EmployeeSummary[]
+  projects: ProjectChoice[]
   task: TaskDetails
 }) {
   const leave = useLeave()
-  const { pathOf } = useTasksPlace()
+  const { pathOf, list, projectId: openProject } = useTasksPlace()
   const backTo = pathOf(task.id)
   const [followers, setFollowers] = useState(task.followers)
   // The owner of a project also changes tasks between two other people.
   const isOwn = task.assignee !== null && task.assignee.code === task.giver.code
+  const [projectId, setProjectId] = useState(task.project?.id ?? null)
+  // It can stay in a project that was closed, or that this person isn't in.
+  const choices =
+    task.project && !projects.some(({ id }) => id === task.project?.id)
+      ? [task.project, ...projects]
+      : projects
   const [isOn, setIsOn] = useState(isOwn ? !task.isPrivate : task.needsCheck)
   const { mutate, error, isPending, reset } = useChangeTask(task.id)
 
@@ -440,9 +511,14 @@ function EditTaskForm({
       details: readText(form, "details").trim() || null,
       dueOn: readText(form, "dueOn") || null,
       priority: readPriority(form),
-      ...(isOwn ? { isPrivate: !isOn } : { needsCheck: isOn }),
+      projectId,
+      ...(isOwn ? { isPrivate: !isOn && !projectId } : { needsCheck: isOn }),
     }
-    const now: TaskChanges = { ...task, followers: undefined }
+    const now: TaskChanges = {
+      ...task,
+      projectId: task.project?.id ?? null,
+      followers: undefined,
+    }
     const changes: TaskChanges = Object.fromEntries(
       Object.entries(wanted).filter(
         ([field, value]) => value !== now[field as keyof typeof wanted]
@@ -452,7 +528,9 @@ function EditTaskForm({
       changes.followers = followers.map(({ code }) => code)
     }
     if (Object.keys(changes).length === 0) return leave(backTo)
-    mutate({ type: "edit", changes }, { onSuccess: () => leave(backTo) })
+    // Outside its project, the task isn't under this address anymore.
+    const to = openProject && openProject !== projectId ? list : backTo
+    mutate({ type: "edit", changes }, { onSuccess: () => leave(to) })
   }
 
   return (
@@ -472,8 +550,15 @@ function EditTaskForm({
           followers={followers}
           setFollowers={setFollowers}
         />
-        {/* Everyone in HR or IT sees what was given to them. */}
-        {!(isOwn && (task.team || task.project)) && (
+        <ProjectField
+          projects={choices}
+          chosen={projectId}
+          onChange={setProjectId}
+          error={error}
+        />
+        {/* Everyone in HR or IT sees what was given to them, and everyone in a
+            project what is in it. */}
+        {!(isOwn && (task.team || projectId)) && (
           <CheckOrShare isOwn={isOwn} isOn={isOn} setIsOn={setIsOn} />
         )}
       </FormSection>

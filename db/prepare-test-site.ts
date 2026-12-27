@@ -6,6 +6,7 @@ import {
   addNotices,
   addOfficeWork,
   addPunchesUntil,
+  addProjects,
   addTasks,
   fillTestSite,
 } from "./fill-test-site"
@@ -38,6 +39,7 @@ await prepare(process.env.TEST_DATABASE_URL ?? "", async (db) => {
     console.log("Added office requests.")
   }
   if (await addTasks(db, officeToday())) console.log("Added tasks.")
+  if (await addProjects(db, officeToday())) console.log("Added projects.")
   await addPunchesUntil(db, new Date())
 })
 

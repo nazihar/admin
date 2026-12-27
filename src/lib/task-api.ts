@@ -20,7 +20,7 @@ import type {
 } from "../../shared/tasks"
 
 // Everything about tasks is kept under one name, so a change reloads all of it.
-const tasksKey = "tasks"
+export const tasksKey = "tasks"
 
 export const myTasksQuery = queryOptions({
   queryKey: [tasksKey, "lists"],
@@ -135,5 +135,15 @@ export function useChangeTask(id: string) {
         }),
       ])
     },
+  })
+}
+
+/** Moves any task of a board, which shows it in its new place meanwhile. */
+export function useMoveTask() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: TaskStatus }) =>
+      send(id, { type: "status", status, message: null }),
+    onSettled: () => reload(queryClient),
   })
 }
