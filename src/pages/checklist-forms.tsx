@@ -24,9 +24,9 @@ import {
   employeesQuery,
   fieldProblem,
   Refused,
-  taskQuery,
+  checklistTaskQuery,
   useChangeChecklist,
-  useChangeTask,
+  useChangeChecklistTask,
   useStartChecklist,
 } from "@/lib/api"
 import { checklistKindLabels, taskDoerLabels } from "@/lib/checklist-words"
@@ -277,9 +277,9 @@ export function NewTaskPage() {
 
 export function EditTaskPage() {
   const { id, path: backTo } = useTaskAddress()
-  const query = useQuery(taskQuery(id))
+  const query = useQuery(checklistTaskQuery(id))
   const leave = useLeave()
-  const { mutate, ...state } = useChangeTask(id)
+  const { mutate, ...state } = useChangeChecklistTask(id)
   const task = query.data
   const isClosed = task && !task.checklistId
 

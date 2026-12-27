@@ -119,7 +119,7 @@ export class Refused extends Error {
   }
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   method = "GET",
   body?: unknown
@@ -654,14 +654,14 @@ export const checklistQuery = (id: string) =>
   })
 
 /** The tasks that wait for the person who is signed in. */
-export const waitingTasksQuery = queryOptions({
-  queryKey: ["tasks"],
+export const waitingChecklistTasksQuery = queryOptions({
+  queryKey: ["checklist-tasks"],
   queryFn: () => request<WaitingTask[]>("/checklist-tasks"),
 })
 
-export const taskQuery = (id: string) =>
+export const checklistTaskQuery = (id: string) =>
   queryOptions({
-    queryKey: ["tasks", id],
+    queryKey: ["checklist-tasks", id],
     queryFn: () =>
       request<TaskDetails>(`/checklist-tasks/${encodeURIComponent(id)}`),
   })
@@ -674,7 +674,9 @@ function useChecklistMutation<T, R>(save: (change: T) => Promise<R>) {
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: checklistsQuery.queryKey }),
-        queryClient.invalidateQueries({ queryKey: waitingTasksQuery.queryKey }),
+        queryClient.invalidateQueries({
+          queryKey: waitingChecklistTasksQuery.queryKey,
+        }),
       ]),
   })
 }
@@ -709,14 +711,14 @@ type TaskChange =
   | { type: "done" | "reopen" | "remove" }
   | { type: "change"; values: TaskValues }
 
-export const useChangeTask = (id: string) =>
+export const useChangeChecklistTask = (id: string) =>
   useChecklistMutation((change: TaskChange) =>
     change.type === "change"
       ? request<void>(`/checklist-tasks/${id}`, "PATCH", change.values)
       : request<void>(`/checklist-tasks/${id}/${change.type}`, "POST")
   )
 
-export function useRemoveTask(id: string) {
+export function useRemoveChecklistTask(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => request<void>(`/checklist-tasks/${id}`, "DELETE"),
@@ -725,7 +727,7 @@ export function useRemoveTask(id: string) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: checklistsQuery.queryKey }),
         queryClient.invalidateQueries({
-          queryKey: waitingTasksQuery.queryKey,
+          queryKey: waitingChecklistTasksQuery.queryKey,
           exact: true,
         }),
       ]),

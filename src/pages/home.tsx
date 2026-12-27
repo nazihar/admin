@@ -14,7 +14,8 @@ import { OfficeRequestItem } from "@/components/office-request-item"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem } from "@/components/request-item"
 import { StatusBadge } from "@/components/status-badge"
-import { WaitingTaskItem } from "@/components/task-item"
+import { WaitingChecklistTaskItem } from "@/components/task-item"
+import { WaitingTaskItem } from "@/components/waiting-task-item"
 import { WarrantyItem } from "@/components/warranty-item"
 import { WaitingRequests } from "@/components/waiting-requests"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -33,14 +34,16 @@ import {
   meQuery,
   requestsQuery,
   useIsHr,
-  waitingTasksQuery,
+  waitingChecklistTasksQuery,
 } from "@/lib/api"
 import { formatDate, formatDay, formatDays } from "@/lib/format"
 import { recordDetailLabels } from "@/lib/labels"
 import { ownActions } from "@/lib/request-words"
+import { waitingTasksQuery } from "@/lib/task-api"
 import { cn } from "@/lib/utils"
 import { limitLabels, percent } from "../../shared/limits"
 import type { WaitingTask } from "../../shared/checklists"
+import type { TaskSummary } from "../../shared/tasks"
 import type { Home, RecordDetail, UpcomingDate } from "../../shared/home"
 import { officeToday } from "../../shared/today"
 
@@ -73,20 +76,33 @@ function HomeCards() {
   const home = useQuery(homeQuery)
   const requests = useQuery(requestsQuery)
 
+  const checklistTasks = useQuery(waitingChecklistTasksQuery)
   const tasks = useQuery(waitingTasksQuery)
 
-  const error = home.error ?? requests.error ?? tasks.error
+  const error =
+    home.error ?? requests.error ?? checklistTasks.error ?? tasks.error
   if (error) {
     return (
       <LoadProblem
         error={error}
         retry={() =>
-          Promise.all([home.refetch(), requests.refetch(), tasks.refetch()])
+          Promise.all([
+            home.refetch(),
+            requests.refetch(),
+            checklistTasks.refetch(),
+            tasks.refetch(),
+          ])
         }
       />
     )
   }
-  if (!me || !home.data || !requests.data || !tasks.data) {
+  if (
+    !me ||
+    !home.data ||
+    !requests.data ||
+    !checklistTasks.data ||
+    !tasks.data
+  ) {
     return (
       <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
         <DetailsSkeleton title="Your leave" rows={2} />
@@ -164,7 +180,10 @@ function HomeCards() {
           ))}
         </ListCard>
       )}
-      {tasks.data.length > 0 && <YourTasks tasks={tasks.data} />}
+      {tasks.data.length > 0 && <TasksToSee tasks={tasks.data} />}
+      {checklistTasks.data.length > 0 && (
+        <ChecklistTasks tasks={checklistTasks.data} />
+      )}
       {waiting.length > 0 && (
         <ListCard title="Your requests" empty="">
           {waiting.map((request) => (
@@ -309,14 +328,36 @@ function YourLeave({ code }: { code: string }) {
   )
 }
 
+/** What is due, what has news, and what waits for a check. */
+function TasksToSee({ tasks }: { tasks: TaskSummary[] }) {
+  return (
+    <ListCard
+      title="Your tasks"
+      empty=""
+      action={
+        <Link
+          to="/tasks"
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        >
+          See all
+        </Link>
+      }
+    >
+      {tasks.slice(0, firstShown).map((task) => (
+        <WaitingTaskItem key={task.id} task={task} />
+      ))}
+    </ListCard>
+  )
+}
+
 /** Tasks for someone who joins or leaves, the most urgent first. */
-function YourTasks({ tasks }: { tasks: WaitingTask[] }) {
+function ChecklistTasks({ tasks }: { tasks: WaitingTask[] }) {
   const [showsAll, setShowsAll] = useState(false)
   const shown = showsAll ? tasks : tasks.slice(0, firstShown)
 
   return (
     <ListCard
-      title="Your tasks"
+      title="Joining and leaving"
       empty="Nothing to do"
       action={
         tasks.length > firstShown && (
@@ -331,7 +372,7 @@ function YourTasks({ tasks }: { tasks: WaitingTask[] }) {
       }
     >
       {shown.map((task) => (
-        <WaitingTaskItem key={task.id} task={task} />
+        <WaitingChecklistTaskItem key={task.id} task={task} />
       ))}
     </ListCard>
   )

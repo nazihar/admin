@@ -115,6 +115,11 @@ for (const path of [
   "/requests?new=visit",
   "/requests?new=repair",
   "/approvals",
+  "/tasks",
+  "/tasks?list=given",
+  "/tasks/new",
+  "/tasks/team",
+  "/tasks/team/new",
   "/settings",
   "/settings/lists",
   "/settings/fields",
@@ -1710,7 +1715,7 @@ test("a checklist for someone who leaves", async ({
   await signInAs(5)
   await page.goto("/")
   await page
-    .getByRole("group", { name: "Your tasks" })
+    .getByRole("group", { name: "Joining and leaving" })
     .getByRole("link", { name: new RegExp(`${name}.*Agree who takes over`) })
     .click()
   await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
@@ -2116,12 +2121,20 @@ test("the menu keeps one's own things apart from others'", async ({
   page,
   baseURL,
 }, testInfo) => {
-  const own = ["Home", "My attendance", "My leave", "My requests", "Employees"]
-  const team = ["Approvals", "Team attendance", "Team leave"]
+  const own = [
+    "Home",
+    "My attendance",
+    "My leave",
+    "My requests",
+    "My tasks",
+    "Employees",
+  ]
+  const team = ["Approvals", "Team attendance", "Team leave", "Team tasks"]
   const hr = [
     "Approvals",
     "Attendance",
     "Leave",
+    "Team tasks",
     "Checklists",
     "Equipment",
     "Settings",
@@ -2347,4 +2360,147 @@ test("every list is a table from the same width on, and fits", async ({
     await page.setViewportSize({ width: 767, height: 900 })
     await expect(table).toBeHidden()
   }
+})
+
+test("a task goes to someone, back and forth, until it is checked", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const title = `Order chairs on the ${testInfo.project.name}`
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  const drawer = page.getByRole("dialog", { name: title, exact: true })
+  const task = drawer.getByRole("group", { name: "Task", exact: true })
+
+  // Giving it.
+  await page.goto("/tasks")
+  await page.getByRole("link", { name: "New task" }).first().click()
+  const form = page.getByRole("dialog", { name: "New task" })
+  await form.getByRole("button", { name: "Add task" }).click()
+  await expect(page.locator("#title-problem")).toBeVisible()
+  await form.getByLabel("Task", { exact: true }).fill(title)
+  await form
+    .getByLabel("Details (optional)")
+    .fill("See https://example.com/chairs.")
+  await expect(
+    form.getByRole("checkbox", { name: "Show this to my manager" })
+  ).toBeVisible()
+  await form.getByRole("combobox", { name: "Responsible" }).fill("Babul")
+  await page.getByRole("option", { name: "Babul Example" }).click()
+  await form.getByLabel("Due (optional)").fill(officeToday())
+  await form.getByRole("combobox", { name: "Followers (optional)" }).fill("Fa")
+  await page.getByRole("option", { name: "Farid Specimen" }).click()
+  await form.getByLabel("Steps (optional)").fill("Ask for a price\nOrder them")
+  await form.getByRole("checkbox", { name: "I want to check this" }).click()
+  await expectNoSidewaysScroll(page)
+  await form.getByRole("button", { name: "Give task" }).click()
+  await expect(form).toHaveCount(0)
+  await expect(page).toHaveURL(/list=given/)
+  await expect(listRow(page, title)).toContainText("Babul Example")
+
+  // The person who does it hears about it, and works on it.
+  await signInAs(2)
+  await page.goto("/")
+  await page.getByRole("button", { name: /^Notifications, / }).click()
+  await page.getByRole("link", { name: title }).last().click()
+  await expect(task).toContainText("To do")
+  await expect(
+    task.getByRole("link", { name: "https://example.com/chairs" })
+  ).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await drawer.getByRole("checkbox", { name: "Ask for a price" }).click()
+  await expect(drawer.getByText("1 of 2 done")).toBeVisible()
+  await drawer.getByLabel("New step").fill("Put them in the room")
+  await drawer.getByRole("button", { name: "Add step" }).click()
+  await expect(drawer.getByText("1 of 3 done")).toBeVisible()
+  await task.getByRole("button", { name: "In progress" }).click()
+  await expect(task).toContainText("In progress")
+  await task.getByRole("button", { name: "Send to check" }).click()
+  await answer(page, "Send to check")
+  await expect(task).toContainText("To check")
+
+  // It comes back once, with a word for someone else.
+  await signInAs(1)
+  await page.goto("/tasks?list=given")
+  await listRow(page, title).getByRole("link", { name: title }).click()
+  await task.getByRole("button", { name: "Send back" }).click()
+  const question = page.getByRole("dialog", { name: "Send this back?" })
+  await question.getByRole("button", { name: "Send back" }).click()
+  await expect(page.locator("#message-problem")).toBeVisible()
+  await question.getByLabel("Message").fill("One is still missing")
+  await question.getByRole("button", { name: "Send back" }).click()
+  await expect(question).toHaveCount(0)
+  await expect(drawer.getByText("One is still missing")).toBeVisible()
+  const comment = drawer.getByLabel("Comment", { exact: true })
+  await comment.pressSequentially("Please help, @cha")
+  await expect(page.getByRole("option")).toHaveText([/Champa Testwala/])
+  await expectNoSidewaysScroll(page)
+  await comment.press("Enter")
+  await expect(comment).toHaveValue("Please help, @Champa Testwala ")
+  await drawer.getByRole("button", { name: "Send", exact: true }).click()
+  await expect(comment).toHaveValue("")
+  await expect(task).toContainText("Champa Testwala")
+
+  // The giver can also decide that it is done, and changes what it asks for.
+  await task.getByRole("link", { name: "Edit" }).click()
+  const edit = page.getByRole("dialog", { name: "Edit task" })
+  await edit.getByRole("combobox", { name: "Priority" }).click()
+  await page.getByRole("option", { name: "High" }).click()
+  await edit.getByRole("button", { name: "Save changes" }).click()
+  await expect(edit).toHaveCount(0)
+  await expect(task).toContainText("High")
+  await task.getByRole("button", { name: "Done" }).click()
+  await answer(page, "Done")
+  await expect(task.getByRole("button", { name: "Open again" })).toBeVisible()
+  await drawer.getByRole("button", { name: "Close" }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(page).toHaveURL(/list=given/)
+
+  // Nobody else sees it.
+  await signInAs(4)
+  await page.goto("/tasks?list=following")
+  await expect(page.getByText("Nothing to follow")).toBeVisible()
+})
+
+test("a manager sees the tasks of the team, and gives one", async ({
+  page,
+}, testInfo) => {
+  const title = `Call the client on the ${testInfo.project.name}`
+  await page.goto("/tasks/team/new?person=NZ-0008")
+  const form = page.getByRole("dialog", { name: "New task" })
+  await form.getByLabel("Task", { exact: true }).fill(title)
+  await form.getByRole("button", { name: "Give task" }).click()
+  await expect(form).toHaveCount(0)
+  await listRow(page, title).getByRole("link", { name: title }).click()
+  const drawer = page.getByRole("dialog", { name: title, exact: true })
+  await drawer.getByRole("link", { name: "Give to someone else" }).click()
+  const assign = page.getByRole("dialog", { name: "Give to someone else" })
+  await assign.getByRole("combobox", { name: "Responsible" }).fill("Esha")
+  await page.getByRole("option", { name: "Esha Demo" }).click()
+  await assign.getByRole("button", { name: "Give task" }).click()
+  await expect(assign).toHaveCount(0)
+  await expect(drawer.getByText(/^Gave it to Esha Demo/)).toBeVisible()
+  await drawer.getByRole("button", { name: "Cancel task" }).click()
+  await answer(page, "Cancel task")
+  await drawer.getByRole("button", { name: "Close" }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(listRow(page, title)).toHaveCount(0)
+})
+
+test("an own task needs no questions", async ({ page }, testInfo) => {
+  const title = `Read the rules on the ${testInfo.project.name}`
+  await page.goto("/tasks/new")
+  const form = page.getByRole("dialog", { name: "New task" })
+  await form.getByLabel("Task", { exact: true }).fill(title)
+  await form.getByRole("button", { name: "Add task" }).click()
+  await expect(form).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+  await listRow(page, title).getByRole("button", { name: "Done" }).click()
+  await expect(listRow(page, title)).toHaveCount(0)
+  await page.getByRole("button", { name: "Reset", exact: true }).click()
+  await expect(listRow(page, title)).toContainText("Done")
 })
