@@ -4,6 +4,7 @@ import { Client } from "pg"
 
 import { freeLimits, shareUsed, usageLevels } from "../shared/limits"
 import type { LimitName } from "../shared/limits"
+import { spaceUsed } from "../worker/files"
 import { backups, emails, usageReadings } from "./schema"
 
 const env = (name: string) => (process.env[name] ?? "").trim()
@@ -32,6 +33,9 @@ async function readUsage() {
         sql`select pg_database_size(current_database()) as size`
       )
       readings.neon_database = Number(rows[0].size)
+    })
+    await read("The size of the files", async () => {
+      readings.neon_files = await spaceUsed(db)
     })
     await read("The size of the backups", async () => {
       const month = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)

@@ -49,6 +49,9 @@ jobs:
           database-url: ${{ secrets.TEST_DATABASE_URL }}
           key: ${{ secrets.TEST_ID_KEY }}
           store: admin-test-backups
+          files-address: ${{ secrets.TEST_FILES_ADDRESS }}
+          files-key-id: ${{ secrets.TEST_FILES_KEY_ID }}
+          files-key: ${{ secrets.TEST_FILES_KEY }}
           neon-api-key: ${{ secrets.TEST_NEON_API_KEY }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -76,6 +79,9 @@ jobs:
           database-url: ${{ secrets.DATABASE_URL }}
           key: ${{ secrets.ID_KEY }}
           store: admin-production-backups
+          files-address: ${{ secrets.FILES_ADDRESS }}
+          files-key-id: ${{ secrets.FILES_KEY_ID }}
+          files-key: ${{ secrets.FILES_KEY }}
           neon-api-key: ${{ secrets.NEON_API_KEY }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

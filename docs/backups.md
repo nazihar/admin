@@ -7,6 +7,8 @@ Every night, shortly after midnight in Dhaka, GitHub copies the database, encryp
 - **Missed:** admins see a warning on the home page 30 hours after the last good backup. GitHub stops nightly jobs after 60 days without any change to the repository, and this shows it.
 - **Try one now:** open [Backup](https://github.com/nazihar/admin/actions/workflows/backup.yml) and choose **Run workflow**.
 
+Files, such as documents of employees, are not in the copy. They are only at Neon. The same nightly job deletes files that were removed 30 days ago, and uploads that never finished.
+
 ## Restoring
 
 Neon can go back up to 6 hours by itself, without losing a day. Try that first, in the Neon console under **Backup & Restore**.

@@ -5,6 +5,7 @@ import { deviceInbox } from "./attendance-device"
 import type { AuthService, SignedIn } from "./auth-service"
 import { connect } from "./database"
 import { answerDevice, isDeviceCall } from "./device-calls"
+import type { FileStore } from "./file-store"
 import { DeviceInbox as Inbox } from "./device-inbox"
 
 const localHosts = ["localhost", "127.0.0.1"]
@@ -39,6 +40,25 @@ const openDatabase = ({ DATABASE_URL: url = "" }: Bindings) => {
   return connect(url)
 }
 
+/** Files are kept in memory, at an address of the local app itself. */
+const localFiles = new Map<string, ArrayBuffer>()
+const localFilesPath = "/api/local-files/"
+const fileStore: FileStore = {
+  uploadAddress: (id) => Promise.resolve(localFilesPath + id),
+  openAddress: (id) => Promise.resolve(localFilesPath + id),
+  sizeOf: (id) => Promise.resolve(localFiles.get(id)?.byteLength ?? null),
+  remove: (id) => Promise.resolve(void localFiles.delete(id)),
+}
+
+async function answerFile(request: Request, id: string): Promise<Response> {
+  if (request.method === "PUT") {
+    localFiles.set(id, await request.arrayBuffer())
+    return new Response(null, { status: 200 })
+  }
+  const file = localFiles.get(id)
+  return new Response(file, { status: file ? 200 : 404 })
+}
+
 // Used by wrangler.local.jsonc only, never published. Anyone can claim to be
 // anyone here, so it works only with a database on this machine.
 const app = createApp({
@@ -51,6 +71,7 @@ const app = createApp({
     return sampleAuth.find(id)
   },
   openDatabase,
+  fileStore,
 })
 
 export class DeviceInbox extends Inbox {
@@ -60,8 +81,11 @@ export class DeviceInbox extends Inbox {
 }
 
 export default {
-  fetch: (request, env, context) =>
-    isDeviceCall(request)
-      ? answerDevice(request, deviceInbox(env))
-      : app.fetch(request, env, context),
+  fetch: (request, env, context) => {
+    if (isDeviceCall(request)) return answerDevice(request, deviceInbox(env))
+    const [, fileId] = new URL(request.url).pathname.split(localFilesPath)
+    return fileId
+      ? answerFile(request, fileId)
+      : app.fetch(request, env, context)
+  },
 } satisfies ExportedHandler<Env>

@@ -33,6 +33,7 @@ export const statuses = {
   left: { label: "Left", tone: "gray" },
   pending: { label: "Waiting", tone: "amber" },
   waitingManager: { label: "Waiting for manager", tone: "amber" },
+  accepted: { label: "Accepted", tone: "green" },
   waitingHr: { label: "Waiting for HR", tone: "amber" },
   approved: { label: "Approved", tone: "green" },
   refused: { label: "Refused", tone: "red" },

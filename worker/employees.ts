@@ -43,6 +43,7 @@ import { explainRefusals, parseInput } from "./input"
 import { getLetters } from "./letters"
 import { getLists } from "./lists"
 import { savedOfficialIds } from "./official-ids"
+import { getDocuments } from "./documents"
 import { Refusal } from "./refusal"
 import { giveNewEmployeesLogins } from "./users"
 
@@ -290,6 +291,9 @@ export async function getEmployee(
     record.background = await getBackground(db, employee.id)
   }
   if (may("consent")) record.consents = await getConsents(db, employee.id)
+  if (may("documents")) {
+    record.documents = await getDocuments(db, employee.id)
+  }
   if (may("equipment")) {
     record.equipment = await getHeldEquipment(db, employee.id)
   }

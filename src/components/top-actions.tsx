@@ -17,6 +17,7 @@ import { OfficeRequestItem } from "@/components/office-request-item"
 import { PersonAvatar } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
 import { OwnRequestItem, RequestItem } from "@/components/request-item"
+import { StatusBadge } from "@/components/status-badge"
 import { WaitingTaskItem } from "@/components/waiting-task-item"
 import { WarrantyItem } from "@/components/warranty-item"
 import { useTheme } from "@/components/theme-provider"
@@ -44,7 +45,7 @@ import {
 import { useNewRequest } from "@/hooks/use-new-request"
 import { homeQuery, requestsQuery, useSignOut } from "@/lib/api"
 import { formatDay } from "@/lib/format"
-import { ownPartLabels } from "@/lib/labels"
+import { documentKindLabels, ownPartLabels } from "@/lib/labels"
 import { waitingTasksQuery } from "@/lib/task-api"
 import { requestTypesFor } from "@/lib/request-types"
 import type { Me } from "../../shared/employees"
@@ -140,6 +141,7 @@ function Notifications() {
   const exports = home?.exports ?? []
   const manyReveals = home?.manyReveals ?? []
   const ownChanges = home?.ownChanges ?? []
+  const documents = home?.waitingDocuments ?? []
   const warranties = home?.endingWarranties ?? []
   const waiting = lists?.toDecide ?? []
   const officeWork = home?.officeWork ?? []
@@ -158,6 +160,7 @@ function Notifications() {
   const needed =
     notices.length +
     waiting.length +
+    documents.length +
     officeWork.length +
     officeNews.length +
     tasks.length
@@ -217,6 +220,16 @@ function Notifications() {
             ))}
             {waiting.map((request) => (
               <RequestItem key={request.id} request={request} />
+            ))}
+            {documents.map(({ id, kind, employee }) => (
+              <PersonItem
+                key={id}
+                name={employee.fullName}
+                code={employee.code}
+                to={`/employees/${employee.code}/documents/${id}`}
+                description={`Sent a file: ${documentKindLabels[kind]}`}
+                badge={<StatusBadge status="waitingHr" />}
+              />
             ))}
             {officeWork.map((request) => (
               <OfficeRequestItem key={`work-${request.id}`} request={request} />

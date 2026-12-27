@@ -23,6 +23,7 @@ const plan: [Section, self: Level, manager: Level, hr: Level, other: Level][] =
     ["officialIds", "view", "none", "edit", "none"],
     ["background", "suggest", "none", "edit", "none"],
     ["consent", "view", "none", "edit", "none"],
+    ["documents", "suggest", "none", "edit", "none"],
     ["leave", "view", "view", "edit", "none"],
     ["attendance", "view", "view", "edit", "none"],
     ["equipment", "view", "view", "edit", "none"],

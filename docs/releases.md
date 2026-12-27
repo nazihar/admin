@@ -32,6 +32,7 @@ Do this only when the first release is ready. Everything fits the free plans.
 3. **Neon:** create a second project named `admin-production` in **AWS Asia Pacific (Singapore)** and enable **Auth**. Under Auth, add `https://admin.naziharitsolution.com` as a trusted domain and turn off localhost. Neon counts the free limits for each project separately. In the project's **Settings**, **Better Auth**:
    - Replace the shared email sender, which is only for testing, with a **custom SMTP provider**: host `smtp.resend.com`, port `465`, username `resend`, and Neon's Resend key as the password. Use `no-reply@naziharitsolution.com` as the sender, and `Nazihar Group` as its name. Then send a test email.
    - Set the application name to `Nazihar Group`, because it shows in the emails with the codes.
+     Create a third project named `admin-files` in Singapore too, only for files, so that many downloads can never stop the tool. Create a storage key there as in [setup.md](setup.md).
 4. **GitHub:** open [Environments](https://github.com/nazihar/admin/settings/environments) and create `production`:
    - **Required reviewers:** yourself. Without this the release refuses to run.
    - **Deployment branches:** only `master`.
@@ -44,8 +45,11 @@ Do this only when the first release is ready. Everything fits the free plans.
 | `ID_KEY`         | A new long random password. Keep it in two places: without it, ID numbers and backups are lost |
 | `ADMIN_EMAIL`    | The owner's email address, for the first login                                                 |
 | `RESEND_API_KEY` | The Resend key                                                                                 |
+| `FILES_ADDRESS`  | `AWS_ENDPOINT_URL_S3` from the Storage tab of `admin-files`                                    |
+| `FILES_KEY_ID`   | `AWS_ACCESS_KEY_ID` from there                                                                 |
+| `FILES_KEY`      | `AWS_SECRET_ACCESS_KEY` from there                                                             |
 
-5. **Nightly backups:** create a second environment, `production-nightly`, that allows only `master` and has no reviewer, because nobody can approve it at night. Add `DATABASE_URL` and `ID_KEY` with the same values, and `NEON_API_KEY`, a project-scoped key for `admin-production`. After the first release, add the [repository variable](https://github.com/nazihar/admin/settings/variables/actions) `LIVE` with the value `true`.
+5. **Nightly backups:** create a second environment, `production-nightly`, that allows only `master` and has no reviewer, because nobody can approve it at night. Add `DATABASE_URL`, `ID_KEY` and the three `FILES_` secrets with the same values, and `NEON_API_KEY`, a project-scoped key for `admin-production`. After the first release, add the [repository variable](https://github.com/nazihar/admin/settings/variables/actions) `LIVE` with the value `true`.
 
 The first login has the HR and admin roles, so that someone can add the first people. Add yourself as an employee with the same email address, then choose **Give a login** for that person under **Users**. The two become one, with the same password and roles.
 

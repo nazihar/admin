@@ -20,6 +20,15 @@ inputs:
   cloudflare-account-id:
     description: The Cloudflare account
     required: true
+  files-address:
+    description: Where the storage for files is. Can be empty
+    default: ""
+  files-key-id:
+    description: The name of its key
+    default: ""
+  files-key:
+    description: Its key
+    default: ""
 
 runs:
   using: composite
@@ -48,3 +57,12 @@ runs:
         CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
         RECORD: ${{ github.event_name != 'pull_request' }}
+    # A pull request only tries things, so it deletes nothing.
+    - run: npx tsx db/clean-files.ts
+      if: github.event_name != 'pull_request'
+      shell: bash
+      env:
+        DATABASE_URL: ${{ inputs.database-url }}
+        FILES_ADDRESS: ${{ inputs.files-address }}
+        FILES_KEY_ID: ${{ inputs.files-key-id }}
+        FILES_KEY: ${{ inputs.files-key }}

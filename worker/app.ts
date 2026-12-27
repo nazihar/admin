@@ -126,6 +126,14 @@ import {
   savePhoto,
 } from "./photos"
 import { addPunches, getUnknownNumbers } from "./punches"
+import {
+  acceptDocument,
+  finishDocument,
+  openDocument,
+  removeDocument,
+  startDocument,
+} from "./documents"
+import { neonFiles, type FileStore } from "./file-store"
 import { emailEndingWarranties } from "./office-emails"
 import {
   decideOfficeRequest,
@@ -225,6 +233,10 @@ export type Bindings = {
   RESEND_API_KEY?: string
   EMAIL_FROM?: string
   SITE_ADDRESS?: string
+  /** Secrets for the storage of files. See worker/file-store.ts. */
+  FILES_ADDRESS?: string
+  FILES_KEY_ID?: string
+  FILES_KEY?: string
   /** Where the attendance device's punches wait. Not there in tests. */
   DEVICE_INBOX?: Inboxes
 }
@@ -240,6 +252,19 @@ type Services = {
   /** Instead of the session cookie. For tests and the local app only. */
   identify?: (request: Request) => Promise<Identity | null>
   openDatabase: (env: Bindings) => Promise<OpenDatabase>
+  /** Instead of Neon's storage. For tests and the local app only. */
+  fileStore?: FileStore
+}
+
+function neonStore({ FILES_ADDRESS, FILES_KEY_ID, FILES_KEY }: Bindings) {
+  if (!FILES_ADDRESS || !FILES_KEY_ID || !FILES_KEY) {
+    throw new Error("The key for files is missing")
+  }
+  return neonFiles({
+    address: FILES_ADDRESS,
+    keyId: FILES_KEY_ID,
+    key: FILES_KEY,
+  })
 }
 
 const emailSettings = ({
@@ -287,7 +312,12 @@ export const runDaily = (
     if (settings) await sendWaitingEmails(db, settings)
   })
 
-export function createApp({ connectAuth, identify, openDatabase }: Services) {
+export function createApp({
+  connectAuth,
+  identify,
+  openDatabase,
+  fileStore,
+}: Services) {
   const app = new Hono<AppEnv>().basePath("/api")
 
   app.use(
@@ -546,6 +576,42 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   app.post("/employees/:code/officialIds/:field/reveal", async (c) =>
     c.json(await revealOfficialId(withKey(c), c.req.param("field")))
   )
+
+  const withFiles = (c: AppContext) => ({
+    ...editing(c),
+    files: {
+      store: fileStore ?? neonStore(c.env),
+      secret: c.env.ID_ENCRYPTION_KEY,
+    },
+  })
+
+  app.post("/employees/:code/documents", async (c) =>
+    c.json(await startDocument(withFiles(c), await input(c)), 201)
+  )
+
+  // Not a GET, because opening one is written to the activity log.
+  app.post("/employees/:code/documents/:id/open", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    return c.json(await openDocument(withFiles(c), id))
+  })
+
+  app.post("/employees/:code/documents/:id/finish", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await finishDocument(withFiles(c), id)
+    return c.body(null, 204)
+  })
+
+  app.post("/employees/:code/documents/:id/accept", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await acceptDocument(editing(c), id)
+    return c.body(null, 204)
+  })
+
+  app.delete("/employees/:code/documents/:id", async (c) => {
+    const id = parseInput(z.uuid(), c.req.param("id"))
+    await removeDocument(editing(c), id)
+    return c.body(null, 204)
+  })
 
   app.put("/employees/:code/attendance-setup", async (c) => {
     // Those that wait belong to whoever has the number until now.

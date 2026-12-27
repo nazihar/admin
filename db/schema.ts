@@ -22,6 +22,9 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core"
 
+import { documentKinds } from "../shared/documents"
+import type { FileType } from "../shared/files"
+
 // One table per section of the employee record, so a query for a public section
 // can never return a private one by accident.
 
@@ -172,6 +175,55 @@ export const emergencyContacts = pgTable(
 )
 
 // Dated history: a change adds a row and leaves the old one in place.
+
+/**
+ * What is known about each stored file. The file itself is encrypted and kept
+ * elsewhere, see worker/file-store.ts. Each feature has a table of its own that
+ * says what its files belong to.
+ */
+export const files = pgTable(
+  "files",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    type: text().$type<FileType>().notNull(),
+    /** In bytes, before it was encrypted. */
+    size: integer().notNull(),
+    /** SHA-256 of the file, before it was encrypted. */
+    fingerprint: text().notNull(),
+    /** The file's own key, which is encrypted itself. */
+    keyEncrypted: bytea("key_encrypted").notNull(),
+    addedBy: uuid("added_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    /** Empty until the upload is finished. */
+    storedAt: timestamp("stored_at", { withTimezone: true }),
+    /** It is kept for some more days. See db/clean-files.ts. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("files_to_clean_idx")
+      .on(table.createdAt)
+      .where(sql`${table.storedAt} is null or ${table.removedAt} is not null`),
+  ]
+)
+
+export const documentKindEnum = pgEnum("document_kind", documentKinds)
+
+export const employeeDocuments = pgTable(
+  "employee_documents",
+  {
+    fileId: uuid("file_id")
+      .primaryKey()
+      .references(() => files.id, { onDelete: "cascade" }),
+    employeeId: employeeId(),
+    kind: documentKindEnum().notNull(),
+    /** Empty while something that the person sent waits for HR. */
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  },
+  (table) => [index("employee_documents_employee_idx").on(table.employeeId)]
+)
 
 /** Small pictures, made in the browser. A new photo gets a new id. */
 export const employeePhotos = pgTable("employee_photos", {

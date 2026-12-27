@@ -8,6 +8,7 @@ import { BackgroundFields, BackgroundForm } from "@/components/background-form"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
+import { DocumentForm } from "@/components/document-form"
 import { FormSection } from "@/components/form-section"
 import { AttendanceSetupForm } from "@/components/attendance-setup-form"
 import {
@@ -87,6 +88,7 @@ const otherForms: Record<
   background: { title: "Background", Form: BackgroundForm },
   consent: { title: "Consent", Form: ConsentForm },
   "withdraw-consent": { title: "Withdraw consent", Form: WithdrawConsentForm },
+  document: { title: "Add a document", Form: DocumentForm },
   attendance: { title: "Attendance setup", Form: AttendanceSetupForm },
   note: { title: "HR note", Form: HrNoteForm },
   job: { title: "Job change", Form: JobForm },
@@ -101,7 +103,7 @@ const isSuggestable = (form: string): form is SuggestSection =>
   canSuggest("self", form as SuggestSection)
 
 /** People change these on their own record at once. */
-const ownForms = ["personalContact", "emergency-contacts", "photo"]
+const ownForms = ["personalContact", "emergency-contacts", "photo", "document"]
 
 /** These have one or two fields, so a dialog is enough. */
 const shortForms = ["photo", "consent", "withdraw-consent", "note"]

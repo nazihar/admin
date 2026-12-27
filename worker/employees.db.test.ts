@@ -145,6 +145,7 @@ describe("a record", () => {
       "officialIds",
       "background",
       "consents",
+      "documents",
       "customFields",
       "equipment",
     ].sort()
