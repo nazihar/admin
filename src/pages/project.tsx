@@ -288,9 +288,16 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
   const filtersOf = (view: TaskView) =>
     view === "board" ? { ...filters, statuses: [] } : filters
 
+  const tasksIn = (view: TaskView) =>
+    findTasks(tasks, filtersOf(view), today).filter(
+      ({ assignee }) =>
+        chosen.length === 0 || (assignee && chosen.includes(assignee.code))
+    )
+
   return (
     <TaskViews
       choices={["list", "board", "calendar"]}
+      tasksIn={tasksIn}
       bar={(view) => (
         <TaskFilterBar
           tasks={tasks}
@@ -318,11 +325,7 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
       )}
     >
       {(view) => {
-        const found = findTasks(tasks, filtersOf(view), today).filter(
-          ({ assignee }) =>
-            chosen.length === 0 || (assignee && chosen.includes(assignee.code))
-        )
-        const shown = project && found
+        const shown = project && tasksIn(view)
         if (view === "board") return <TaskBoard tasks={shown} linkTo={linkTo} />
         if (view === "calendar") {
           return <TaskCalendar tasks={shown} other="doer" linkTo={linkTo} />

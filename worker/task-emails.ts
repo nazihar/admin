@@ -206,6 +206,8 @@ function listFor(
     const waits = task.status === "todo" || task.status === "in_progress"
     return isMine && waits ? news.sentBack : null
   }
+  // Whoever has it knows that it comes back.
+  if (kind === "repeated") return null
   // Whoever started on it knows it already.
   const waits = (isMine || isOurs) && task.status === "todo"
   return waits && !(toldAt && toldAt >= at) ? news.fresh : null

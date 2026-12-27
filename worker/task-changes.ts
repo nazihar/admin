@@ -9,6 +9,7 @@ import {
   taskSteps,
   taskViews,
 } from "../db/schema"
+import { taskRepeats } from "../shared/repeats"
 import {
   isClosed,
   longestComment,
@@ -28,6 +29,7 @@ import { findPeople } from "./find-people"
 import { parseInput } from "./input"
 import { Refusal } from "./refusal"
 import { requireProject } from "./projects"
+import { repeatTask } from "./repeat-task"
 import { emailUrgentTask } from "./task-emails"
 import {
   canComment,
@@ -62,6 +64,7 @@ const editable = {
   priority: z.enum(taskPriorities),
   needsCheck: z.boolean(),
   isPrivate: z.boolean(),
+  repeats: z.enum(taskRepeats).nullable(),
   followers: codes,
   projectId: z.uuid().nullable(),
 }
@@ -69,6 +72,7 @@ const newTask = z.strictObject({
   ...editable,
   ...who,
   projectId: editable.projectId.default(null),
+  repeats: editable.repeats.default(null),
   steps: z.array(title).max(mostSteps),
 })
 const taskChanges = z.strictObject(editable).partial()
@@ -166,6 +170,7 @@ export async function addTask(
     newTask,
     input
   )
+  if (values.repeats && !values.dueOn) throw new Refusal("invalid", ["dueOn"])
   return db.transaction(async (tx) => {
     const forWhom = await findWho(tx, { person, team }, today)
     const isOwn = isOwnTask(actor, forWhom.assigneeId ?? null)
@@ -177,6 +182,7 @@ export async function addTask(
       .values({
         ...values,
         ...forWhom,
+        repeatsFrom: values.repeats && values.dueOn,
         givenBy: actor.userId,
         // Nobody checks their own work, and only an own task can be private.
         needsCheck: values.needsCheck && !isOwn,
@@ -235,6 +241,10 @@ export async function changeTask(
       throw new Refusal("invalid", ["isPrivate"])
     if (wanted.needsCheck && isOwn) throw new Refusal("invalid", ["needsCheck"])
 
+    const { dueOn = before.dueOn, repeats = before.repeats } = wanted
+    if (repeats && !dueOn) throw new Refusal("invalid", ["dueOn"])
+    const isMoved = dueOn !== before.dueOn || repeats !== before.repeats
+
     const changed = Object.entries(wanted).flatMap(([field, value]) =>
       value !== undefined && value !== before[field as keyof typeof wanted]
         ? [field]
@@ -274,6 +284,7 @@ export async function changeTask(
           ? { status: "in_progress" }
           : {}),
         title: wanted.title ?? before.title,
+        ...(isMoved && { repeatsFrom: repeats && dueOn }),
       })
       .where(eq(tasks.id, id))
     await addEvent(tx, actor, id, { kind: "changed", changed })
@@ -443,6 +454,9 @@ export async function moveTask(
       kind: eventOf(row.status, status, isSentBack),
       message,
     })
+    if (status === "done") {
+      await repeatTask(tx, context.actor, context.today, id)
+    }
   })
 }
 

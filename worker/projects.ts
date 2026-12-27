@@ -364,6 +364,7 @@ export async function moveProject(
       .update(tasks)
       .set({
         dueOn: sql`${tasks.dueOn} + (${date}::date - ${row.aboutDate}::date)`,
+        repeatsFrom: sql`${tasks.repeatsFrom} + (${date}::date - ${row.aboutDate}::date)`,
       })
       .where(and(eq(tasks.projectId, id), isOpenTask, isNotNull(tasks.dueOn)))
       .returning({ taskId: tasks.id })

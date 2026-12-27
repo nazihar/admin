@@ -1,4 +1,5 @@
 import type { PersonLink } from "./employees"
+import type { TaskRepeat } from "./repeats"
 import type { UserName } from "./users"
 
 export const taskStatuses = [
@@ -69,6 +70,10 @@ export type TaskEventKind =
   | "done"
   | "reopened"
   | "cancelled"
+  /** Came back by itself, once the last one was done. */
+  | "repeated"
+  /** Whoever had it left the company. */
+  | "handed_over"
 
 export type TaskProject = {
   id: string
@@ -89,6 +94,7 @@ export type TaskSummary = {
   giver: UserName
   needsCheck: boolean
   isPrivate: boolean
+  repeats: TaskRepeat | null
   steps: { done: number; total: number }
   closedAt: string | null
   /** The last thing others did that this person hasn't seen. */
@@ -126,7 +132,7 @@ export type TaskEvent = {
   by: UserName
   message: string | null
   changed: string[]
-  /** For "assigned": who got it. */
+  /** Who got it, for "assigned" and "handed_over". */
   assignee: PersonLink | null
   team: TaskTeam | null
 }
@@ -159,6 +165,8 @@ export type NewTask = {
   priority: TaskPriority
   needsCheck: boolean
   isPrivate: boolean
+  /** Only with a due date. */
+  repeats: TaskRepeat | null
   steps: string[]
   followers: string[]
   projectId: string | null

@@ -1,6 +1,7 @@
 import { Refused } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { addDays } from "../../shared/leave-days"
+import type { TaskRepeat } from "../../shared/repeats"
 import {
   isClosed,
   type TaskEvent,
@@ -20,6 +21,13 @@ export const taskPriorityLabels: Record<TaskPriority, string> = {
   normal: "Normal",
   high: "High",
   urgent: "Urgent",
+}
+
+export const taskRepeatLabels: Record<TaskRepeat, string> = {
+  day: "Every working day",
+  week: "Every week",
+  month: "Every month",
+  year: "Every year",
 }
 
 /** Whether it should have been done before today. */
@@ -113,6 +121,8 @@ const newsWords: Record<NonNullable<TaskSummary["news"]>, string> = {
   done: "Done",
   reopened: "Opened again",
   cancelled: "Cancelled",
+  repeated: "Came back",
+  handed_over: "New task, from someone who left",
 }
 
 /** Why a task is under the bell. */
@@ -134,12 +144,13 @@ const fieldWords: Record<string, string> = {
   priority: "priority",
   needsCheck: "check at the end",
   isPrivate: "who can see it",
+  repeats: "repeating",
   followers: "followers",
   projectId: "project",
 }
 
 const eventWords: Record<
-  Exclude<TaskEventKind, "comment" | "changed" | "assigned">,
+  Exclude<TaskEventKind, "comment" | "changed" | "assigned" | "handed_over">,
   string
 > = {
   created: "Gave this task",
@@ -152,7 +163,11 @@ const eventWords: Record<
   done: "Marked it as done",
   reopened: "Opened it again",
   cancelled: "Cancelled it",
+  repeated: "Finished the last one, so this one came",
 }
+
+const receiverOf = ({ assignee, team }: TaskEvent) =>
+  assignee?.fullName ?? team?.toUpperCase() ?? "someone else"
 
 /** What someone did, for the history. A comment needs no words. */
 export function describeTaskEvent(event: TaskEvent): string | null {
@@ -162,10 +177,9 @@ export function describeTaskEvent(event: TaskEvent): string | null {
     case "changed":
       return `Changed the ${event.changed.map((field) => fieldWords[field] ?? field).join(", ")}`
     case "assigned":
-      return `Gave it to ${
-        event.assignee?.fullName ??
-        (event.team ? event.team.toUpperCase() : "someone else")
-      }`
+      return `Gave it to ${receiverOf(event)}`
+    case "handed_over":
+      return `Went to ${receiverOf(event)}, because whoever had it left the company`
     default:
       return eventWords[event.kind]
   }

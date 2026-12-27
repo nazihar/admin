@@ -33,8 +33,13 @@ import {
   useAddTask,
   useChangeTask,
 } from "@/lib/task-api"
-import { taskPriorityLabels, taskTeamLabels } from "@/lib/task-words"
+import {
+  taskPriorityLabels,
+  taskRepeatLabels,
+  taskTeamLabels,
+} from "@/lib/task-words"
 import type { EmployeeSummary, Me, PersonLink } from "../../shared/employees"
+import { taskRepeats } from "../../shared/repeats"
 import {
   longestText,
   longestTitle,
@@ -53,6 +58,12 @@ const priorityItems = taskPriorities.map((value) => ({
   value,
   label: taskPriorityLabels[value],
 }))
+
+const never = "never"
+const repeatItems = [
+  { value: never, label: "Doesn't repeat" },
+  ...taskRepeats.map((value) => ({ value, label: taskRepeatLabels[value] })),
+]
 
 /** Someone's employee ID, or a team such as "hr". IDs start with "NZ-". */
 const teamOf = (doer: string | null): TaskTeam | null =>
@@ -164,6 +175,8 @@ function TaskFields({
 }) {
   const today = officeToday()
   const [dueOn, setDueOn] = useState(task?.dueOn ?? "")
+  const [repeats, setRepeats] = useState<string>(task?.repeats ?? never)
+  const isRepeating = repeats !== never
 
   return (
     <>
@@ -198,7 +211,7 @@ function TaskFields({
       {children}
       <FormField
         id="dueOn"
-        label="Due (optional)"
+        label={isRepeating ? "Due" : "Due (optional)"}
         problem={fieldProblem(error, "dueOn", "Enter a date.")}
       >
         <Input
@@ -207,10 +220,38 @@ function TaskFields({
           type="date"
           value={dueOn}
           onChange={(event) => setDueOn(event.target.value)}
+          required={isRepeating}
           // A task that is late can keep its day.
           min={task?.dueOn && task.dueOn < today ? task.dueOn : today}
         />
         <DayWarning doer={doer} date={dueOn} />
+      </FormField>
+      <FormField
+        id="repeats"
+        label="Repeats"
+        help={
+          isRepeating
+            ? "Once it is done, the next one comes, counted from the due date."
+            : undefined
+        }
+      >
+        <Select
+          name="repeats"
+          items={repeatItems}
+          value={repeats}
+          onValueChange={(value) => value && setRepeats(value)}
+        >
+          <SelectTrigger id="repeats" className="w-full">
+            <SelectValue placeholder="Choose one" />
+          </SelectTrigger>
+          <SelectContent>
+            {repeatItems.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </FormField>
       <FormField
         id="priority"
@@ -287,6 +328,9 @@ function CheckOrShare({
 const readPriority = (form: FormData) =>
   taskPriorities.find((one) => one === readText(form, "priority")) ?? "normal"
 
+const readRepeats = (form: FormData) =>
+  taskRepeats.find((one) => one === readText(form, "repeats")) ?? null
+
 export function NewTaskFormPage() {
   const { list } = useTasksPlace()
   const { me, people, projects, error, refetch } = useFormData()
@@ -345,6 +389,7 @@ function NewTaskForm({
       ...whoIs(doer),
       dueOn: readText(form, "dueOn") || null,
       priority: readPriority(form),
+      repeats: readRepeats(form),
       needsCheck: needsCheck && !isOwn,
       isPrivate: isOwn && !isShared && !projectId,
       steps: readText(form, "steps")
@@ -524,6 +569,7 @@ function EditTaskForm({
       details: readText(form, "details").trim() || null,
       dueOn: readText(form, "dueOn") || null,
       priority: readPriority(form),
+      repeats: readRepeats(form),
       projectId,
       ...(isOwn ? { isPrivate: !isOn && !projectId } : { needsCheck: isOn }),
     }

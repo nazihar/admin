@@ -110,6 +110,7 @@ export function MyTasksPage() {
           <TabsContent value={list} className="flex flex-col gap-4">
             <TaskViews
               choices={["list", "calendar"]}
+              tasksIn={() => found}
               bar={() => (
                 <TaskFilterBar
                   tasks={tasks}

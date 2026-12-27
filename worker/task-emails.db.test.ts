@@ -70,6 +70,7 @@ const give = async (
     priority: "normal",
     needsCheck: false,
     isPrivate: false,
+    repeats: null,
     steps: [],
     followers: [],
     projectId: null,
