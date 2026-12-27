@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
+import { EmptyState } from "@/components/empty-state"
 import { SettingsHeader } from "@/components/settings-header"
 import { LoadProblem } from "@/components/load-problem"
 import { StatusBadge } from "@/components/status-badge"
@@ -13,12 +14,14 @@ import {
 } from "@/components/ui/card"
 import { Progress, ProgressLabel } from "@/components/ui/progress"
 import { usageQuery } from "@/lib/api"
-import { formatMoment } from "@/lib/format"
+import { formatCount, formatDay, formatMoment } from "@/lib/format"
 import { formatBytes, usageStatus, usedWords } from "@/lib/limits"
 import {
   limitConsequences,
   limitLabels,
   shareUsed,
+  type FileOwner,
+  type FilesUsage,
   type Usage,
 } from "../../shared/limits"
 
@@ -42,8 +45,8 @@ export function UsagePage() {
   )
 }
 
-function UsageCards({ usage }: { usage: Usage }) {
-  const { limits, lastBackup } = usage
+function UsageCards({ usage }: { usage: Usage & { files: FilesUsage } }) {
+  const { limits, lastBackup, files } = usage
   return (
     <div className="flex flex-col gap-4">
       <Card role="group" aria-label="Free limits">
@@ -59,6 +62,7 @@ function UsageCards({ usage }: { usage: Usage }) {
           ))}
         </CardContent>
       </Card>
+      <FilesCard files={files} />
       <Card role="group" aria-label="Last backup">
         <CardHeader className="border-b">
           <CardTitle>Last backup</CardTitle>
@@ -70,6 +74,59 @@ function UsageCards({ usage }: { usage: Usage }) {
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+const ownerLabels: Record<FileOwner, string> = {
+  document: "Documents of employees",
+  leave: "Leave",
+  equipment: "Equipment",
+  office: "Office requests",
+  notice: "Notices",
+  task: "Tasks",
+  removed: "Removed, deleted after 30 days",
+}
+
+function FilesCard({ files: { places, largest } }: { files: FilesUsage }) {
+  return (
+    <Card role="group" aria-label="Space for files">
+      <CardHeader className="border-b">
+        <CardTitle>Space for files</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        {places.length === 0 ? (
+          <EmptyState title="No files yet" />
+        ) : (
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {places.map(({ place, count, size }) => (
+              <div key={place}>
+                <dt className="text-xs text-muted-foreground">
+                  {ownerLabels[place]}
+                </dt>
+                <dd>
+                  {formatBytes(size)} in {formatCount(count, "file", "files")}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {largest.length > 0 && (
+          <div>
+            <h3 className="mb-1 text-xs text-muted-foreground">
+              The largest files
+            </h3>
+            <ul className="flex flex-col gap-1">
+              {largest.map(({ id, place, size, addedAt }) => (
+                <li key={id}>
+                  {formatBytes(size)}, {ownerLabels[place]}, added on{" "}
+                  {formatDay(addedAt)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

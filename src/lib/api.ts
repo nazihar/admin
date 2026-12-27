@@ -93,7 +93,7 @@ import type {
   WorkPlace,
 } from "../../shared/requests"
 import type { SuggestSection } from "../../shared/suggestions"
-import type { Usage } from "../../shared/limits"
+import type { FilesUsage, Usage } from "../../shared/limits"
 import type { UserEntry } from "../../shared/users"
 import { managesEquipment, seesEquipment, type Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
@@ -441,7 +441,7 @@ export const usersQuery = queryOptions({
 
 export const usageQuery = queryOptions({
   queryKey: ["usage"],
-  queryFn: () => request<Usage>("/usage"),
+  queryFn: () => request<Usage & { files: FilesUsage }>("/usage"),
 })
 
 export type ActivityFilters = {
