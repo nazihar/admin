@@ -41,7 +41,8 @@ export function CorrectionFields({
   isOneDay = false,
 }: {
   kind: CorrectionKind
-  onKindChange: (kind: CorrectionKind) => void
+  /** Left out when the kind was chosen before. */
+  onKindChange?: (kind: CorrectionKind) => void
   error: Error | null
   firstDay: string
   lastDay: string
@@ -62,24 +63,26 @@ export function CorrectionFields({
 
   return (
     <FormSection title="Change">
-      <FormField id="kind" label="What should change?">
-        <Select
-          items={kindItems}
-          value={kind}
-          onValueChange={(value) => value && onKindChange(value)}
-        >
-          <SelectTrigger id="kind" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {kindItems.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FormField>
+      {onKindChange && (
+        <FormField id="kind" label="What should change?">
+          <Select
+            items={kindItems}
+            value={kind}
+            onValueChange={(value) => value && onKindChange(value)}
+          >
+            <SelectTrigger id="kind" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {kindItems.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+      )}
       <FormField
         id="date"
         label={canLast ? "First day" : "Day"}
