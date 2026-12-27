@@ -21,10 +21,11 @@ Never paste a key or a connection string into a chat, an issue or a pull request
 2. In that project, open **Auth** (it may be called **Better Auth**) and enable it. Copy the **Base URL**. If Neon says sign-in isn't available in Singapore, stop and say so before choosing another region.
 3. Open **Connect** and copy the connection string.
 4. Go to your organization's **Settings**, then **API keys**, and create a **project-scoped** key for `admin-test`. It can't touch other projects.
+5. Open **Connect** again, choose the **Storage** tab, then **Parameters only** and **Reveal credential**. These three values are for files. If Neon asks for a bucket first, create a **Private** one named `files`. Otherwise the first publish creates it.
 
 ## 3. GitHub
 
-Add these eight [repository secrets](https://github.com/nazihar/admin/settings/secrets/actions) with **New repository secret**:
+Add these eleven [repository secrets](https://github.com/nazihar/admin/settings/secrets/actions) with **New repository secret**:
 
 | Name                    | Value                                                        |
 | ----------------------- | ------------------------------------------------------------ |
@@ -35,6 +36,9 @@ Add these eight [repository secrets](https://github.com/nazihar/admin/settings/s
 | `TEST_ADMIN_EMAIL`      | Your email address, for the first login                      |
 | `TEST_NEON_API_KEY`     | The project-scoped Neon key                                  |
 | `TEST_RESEND_API_KEY`   | A Resend key that can only send, for `naziharitsolution.com` |
+| `TEST_FILES_ADDRESS`    | `AWS_ENDPOINT_URL_S3` from the Storage tab                   |
+| `TEST_FILES_KEY_ID`     | `AWS_ACCESS_KEY_ID` from there                               |
+| `TEST_FILES_KEY`        | `AWS_SECRET_ACCESS_KEY` from there                           |
 | `TEST_ID_KEY`           | A long random password of at least 40 characters             |
 
 `TEST_ID_KEY` encrypts NID, passport and TIN numbers. Let your password manager create it, and keep a copy there. **If it is lost, those numbers can't be read again.** Never replace it once numbers are saved.
