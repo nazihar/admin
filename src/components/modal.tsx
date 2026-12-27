@@ -79,7 +79,8 @@ function OneModal({
   const navigate = useNavigate()
   const isPhone = useMediaQuery("(max-width: 767px)")
   const [isOpen, setIsOpen] = useState(false)
-  const isClosing = useRef(false)
+  /** The address that it closes at. */
+  const closingAt = useRef<string>(null)
   const next = useRef(parent)
   const isChanged = useRef(false)
 
@@ -90,7 +91,7 @@ function OneModal({
   }, [])
 
   function close() {
-    isClosing.current = true
+    closingAt.current = window.location.pathname
     setIsOpen(false)
   }
 
@@ -123,7 +124,9 @@ function OneModal({
       else close()
     },
     onOpenChangeComplete: (open: boolean) => {
-      if (!open && isClosing.current) {
+      // Someone may have followed a link behind it while it closed. The
+      // address knows that before the page does.
+      if (!open && closingAt.current === window.location.pathname) {
         void navigate(next.current, { replace: true })
       }
     },
