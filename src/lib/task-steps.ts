@@ -24,7 +24,18 @@ export type Step = {
   ask?: { title: string; help: string; example: string; isRequired?: boolean }
 }
 
+const sendBack = {
+  title: "Send this back?",
+  help: "Say what is missing, so it can be finished.",
+  example: "Such as: please add last month's numbers",
+  isRequired: true,
+}
 const othersHear = "Everyone who has to do with this task hears about it."
+const reopen = {
+  title: "Open this task again?",
+  help: "Everyone who has to do with this task hears that it isn't finished.",
+  example: "Such as: one page is still missing",
+}
 
 /** The steps that make sense now, with the main one last. */
 export function stepsFor(task: Pick<TaskSummary, StepField>): Step[] {
@@ -53,13 +64,7 @@ export function stepsFor(task: Pick<TaskSummary, StepField>): Step[] {
         status: "todo",
         label: "Open again",
         icon: RotateCcwIcon,
-        ask: isOwn
-          ? undefined
-          : {
-              title: "Open this task again?",
-              help: `It goes back to do. ${othersHear}`,
-              example: "Such as: one page is still missing",
-            },
+        ask: isOwn ? undefined : reopen,
       })
     }
     return steps
@@ -69,12 +74,7 @@ export function stepsFor(task: Pick<TaskSummary, StepField>): Step[] {
       status: "in_progress",
       label: "Send back",
       icon: Undo2Icon,
-      ask: {
-        title: "Send this back?",
-        help: "Say what is missing, so it can be finished.",
-        example: "Such as: please add last month's numbers",
-        isRequired: true,
-      },
+      ask: sendBack,
     })
   } else if (works && status === "to_check" && can("in_progress")) {
     steps.push({
@@ -148,21 +148,21 @@ export function stepTo(
   task: Pick<TaskSummary, StepField>,
   status: TaskStatus
 ): Step {
-  const step = stepsFor(task).find((one) => one.status === status)
-  if (step) return step
+  const known = stepsFor(task).find((one) => one.status === status)
+  if (known) return known
   const { label, tone } = statuses[taskStatus[status]]
   const works = task.isMine || task.canTake
+  const isOwn = task.isMine && task.isGiver
+  const step = { status, label, icon: ArrowRightIcon, tone }
+  if (isClosed(task.status)) return isOwn ? step : { ...step, ask: reopen }
+  if (works) return step
+  if (task.status === "to_check") return { ...step, ask: sendBack }
   return {
-    status,
-    label: works ? label : "Move",
-    icon: ArrowRightIcon,
-    tone,
-    ask: works
-      ? undefined
-      : {
-          title: `Move this to "${label}"?`,
-          help: "Usually, whoever is responsible does this.",
-          example: "Such as: we talked about it this morning",
-        },
+    ...step,
+    ask: {
+      title: `Move this to "${label}"?`,
+      help: "Usually, whoever is responsible does this.",
+      example: "Such as: we talked about it this morning",
+    },
   }
 }

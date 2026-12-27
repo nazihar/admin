@@ -17,7 +17,7 @@ import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { TaskBoard } from "@/components/task-board"
 import { TaskCalendar } from "@/components/task-calendar"
 import { openTasks, TaskFilterBar, TaskTable } from "@/components/task-list"
-import { TaskViews } from "@/components/task-views"
+import { TaskViews, type TaskView } from "@/components/task-views"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
@@ -195,14 +195,22 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
   )
   const linkTo = ({ id }: { id: string }) => pathOf(id)
 
+  // A board shows every status, whatever the list and calendar leave out.
+  const filtersOf = (view: TaskView) =>
+    view === "board" ? { ...filters, statuses: [] } : filters
+
   return (
     <TaskViews
       choices={["list", "board", "calendar"]}
       bar={(view) => (
         <TaskFilterBar
           tasks={tasks}
-          filters={filters}
-          onChange={setFilters}
+          filters={filtersOf(view)}
+          onChange={(next) =>
+            setFilters(
+              view === "board" ? { ...next, statuses: filters.statuses } : next
+            )
+          }
           hasStatus={view !== "board"}
         >
           <FacetedFilter
@@ -210,7 +218,7 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
             options={[...people.values()].map(({ code, fullName }) => ({
               value: code,
               label: fullName,
-              count: findTasks(tasks, filters, today).filter(
+              count: findTasks(tasks, filtersOf(view), today).filter(
                 ({ assignee }) => assignee?.code === code
               ).length,
             }))}
@@ -221,11 +229,7 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
       )}
     >
       {(view) => {
-        const found = findTasks(
-          tasks,
-          view === "board" ? { ...filters, statuses: [] } : filters,
-          today
-        ).filter(
+        const found = findTasks(tasks, filtersOf(view), today).filter(
           ({ assignee }) =>
             chosen.length === 0 || (assignee && chosen.includes(assignee.code))
         )

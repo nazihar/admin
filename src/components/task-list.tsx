@@ -193,7 +193,6 @@ function columnsFor(other: Other): Column<TaskSummary>[] {
     { title: "Due", cell: dueWords },
     {
       title: "Priority",
-      from: "medium",
       cell: ({ priority }) =>
         priority === "normal" ? (
           taskPriorityLabels.normal

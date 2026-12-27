@@ -325,7 +325,10 @@ function NewTaskForm({
   const [doer, setDoer] = useState(
     address.get("person") ?? (isForOthers ? null : own)
   )
-  const [projectId, setProjectId] = useState(place.projectId ?? null)
+  const [projectId, setProjectId] = useState(
+    // One that is closed, or that they only read, takes no tasks from them.
+    projects.find(({ id }) => id === place.projectId)?.id ?? null
+  )
   const [followers, setFollowers] = useState<PersonLink[]>([])
   const [needsCheck, setNeedsCheck] = useState(false)
   const [isShared, setIsShared] = useState(false)
@@ -449,10 +452,14 @@ export function EditTaskFormPage() {
   const { pathOf } = useTasksPlace()
   const { people, projects, ...data } = useFormData()
   const task = useQuery(taskQuery(id))
+  // Kept here, because whoever takes a task out of their project may not see
+  // it anymore.
+  const change = useChangeTask(id)
+  const isSaving = change.isPending || change.isSuccess
   const error =
     data.error ??
-    task.error ??
-    (task.data && !task.data.canEdit
+    (isSaving ? null : task.error) ??
+    (task.data && !task.data.canEdit && !isSaving
       ? new Refused({ error: "not_allowed" })
       : null)
 
@@ -464,7 +471,12 @@ export function EditTaskFormPage() {
           retry={() => Promise.all([data.refetch(), task.refetch()])}
         />
       ) : people && projects && task.data ? (
-        <EditTaskForm people={people} projects={projects} task={task.data} />
+        <EditTaskForm
+          change={change}
+          people={people}
+          projects={projects}
+          task={task.data}
+        />
       ) : (
         <Loading>
           <FormSkeleton fields={5} />
@@ -475,10 +487,12 @@ export function EditTaskFormPage() {
 }
 
 function EditTaskForm({
+  change: { mutate, error, isPending, reset },
   people,
   projects,
   task,
 }: {
+  change: ReturnType<typeof useChangeTask>
   people: EmployeeSummary[]
   projects: ProjectChoice[]
   task: TaskDetails
@@ -496,7 +510,6 @@ function EditTaskForm({
       ? [task.project, ...projects]
       : projects
   const [isOn, setIsOn] = useState(isOwn ? !task.isPrivate : task.needsCheck)
-  const { mutate, error, isPending, reset } = useChangeTask(task.id)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

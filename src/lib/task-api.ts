@@ -1,6 +1,7 @@
 import {
   queryOptions,
   useMutation,
+  useMutationState,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
@@ -138,12 +139,24 @@ export function useChangeTask(id: string) {
   })
 }
 
-/** Moves any task of a board, which shows it in its new place meanwhile. */
-export function useMoveTask() {
+type TaskMove = { id: string; status: TaskStatus }
+const moveKey = [tasksKey, "move"]
+
+/** Moves any task of a board. */
+export function useMoveTask(onError: (error: Error) => void) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: TaskStatus }) =>
+    mutationKey: moveKey,
+    mutationFn: ({ id, status }: TaskMove) =>
       send(id, { type: "status", status, message: null }),
+    onError,
     onSettled: () => reload(queryClient),
   })
 }
+
+/** The moves that the server hasn't answered yet, with the last one at the end. */
+export const useOpenMoves = () =>
+  useMutationState({
+    filters: { mutationKey: moveKey, status: "pending" },
+    select: ({ state }) => state.variables as TaskMove,
+  })

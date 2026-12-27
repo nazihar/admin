@@ -33,7 +33,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { statuses, taskStatus } from "@/lib/status"
-import { useMoveTask } from "@/lib/task-api"
+import { useMoveTask, useOpenMoves } from "@/lib/task-api"
 import { stepTo } from "@/lib/task-steps"
 import { isOverdue, taskProblem } from "@/lib/task-words"
 import { cn } from "@/lib/utils"
@@ -59,7 +59,9 @@ type BoardProps = {
  */
 export function TaskBoard({ tasks, linkTo }: BoardProps) {
   const isPhone = useMediaQuery("(max-width: 767px)")
-  const { mutate, error, isPending, variables } = useMoveTask()
+  const [error, setError] = useState<Error | null>(null)
+  const { mutate } = useMoveTask(setError)
+  const openMoves = useOpenMoves()
   const [asked, setAsked] = useState<{
     task: TaskSummary
     status: TaskStatus
@@ -79,12 +81,13 @@ export function TaskBoard({ tasks, linkTo }: BoardProps) {
   }
 
   const move: Move = (task, status) => {
+    setError(null)
     if (stepTo(task, status).ask) setAsked({ task, status, isOpen: true })
     else mutate({ id: task.id, status })
   }
   // It stays where it was dropped while the server hears about it.
   const statusOf = (task: TaskSummary) =>
-    isPending && variables.id === task.id ? variables.status : task.status
+    openMoves.findLast(({ id }) => id === task.id)?.status ?? task.status
   const tasksIn = (status: TaskStatus) => {
     const found = tasks.filter((task) => statusOf(task) === status)
     return status === "done"
