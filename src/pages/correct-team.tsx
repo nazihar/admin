@@ -156,7 +156,6 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
           },
         }}
         readers="These people, their managers"
-        isForOthers
         isOneDay
       />
       <Card role="group" aria-label="People">

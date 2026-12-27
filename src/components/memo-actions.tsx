@@ -127,7 +127,7 @@ function CancelMemo({ id }: { id: string }) {
         <FormField id="cancel-reason" label="Reason (optional)">
           <Textarea
             id="cancel-reason"
-            placeholder="Such as: no longer needed"
+            placeholder="Why it is no longer needed"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             maxLength={longestNote}

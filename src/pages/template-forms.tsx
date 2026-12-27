@@ -103,7 +103,7 @@ function TemplateFields({
         <Input
           id="name"
           name="name"
-          placeholder="Such as: company picnic"
+          placeholder="What this template is for"
           defaultValue={template?.name}
           maxLength={longestProjectName}
           autoComplete="off"
@@ -114,7 +114,7 @@ function TemplateFields({
         <Textarea
           id="description"
           name="description"
-          placeholder="Such as: everything for the picnic each winter"
+          placeholder="When to use this template"
           defaultValue={template?.description ?? undefined}
           maxLength={longestText}
         />
@@ -406,7 +406,7 @@ function TaskForm({
           <Input
             id="title"
             name="title"
-            placeholder="Such as: book the bus"
+            placeholder="What needs to be done"
             defaultValue={task?.title}
             maxLength={longestTitle}
             autoComplete="off"
@@ -417,7 +417,7 @@ function TaskForm({
           <Textarea
             id="details"
             name="details"
-            placeholder="Such as: ask two companies for a price"
+            placeholder="Anything that helps to get it done"
             defaultValue={task?.details ?? undefined}
             maxLength={longestText}
           />
@@ -488,7 +488,7 @@ function TaskForm({
           <Textarea
             id="steps"
             name="steps"
-            placeholder="Such as: count the people"
+            placeholder="Add a step"
             defaultValue={task?.steps.join("\n")}
           />
         </FormField>

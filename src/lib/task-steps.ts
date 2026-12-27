@@ -21,20 +21,20 @@ export type Step = {
   /** Color of the status it leads to. Left out for a step back. */
   tone?: Tone
   /** What to ask before others hear about it. Without it, it happens at once. */
-  ask?: { title: string; help: string; example: string; isRequired?: boolean }
+  ask?: { title: string; help: string; hint: string; isRequired?: boolean }
 }
 
 const sendBack = {
   title: "Send this back?",
   help: "Say what is missing, so it can be finished.",
-  example: "Such as: please add last month's numbers",
+  hint: "What is missing or needs to change",
   isRequired: true,
 }
 const othersHear = "Everyone who has to do with this task hears about it."
 const reopen = {
   title: "Open this task again?",
   help: "Everyone who has to do with this task hears that it isn't finished.",
-  example: "Such as: one page is still missing",
+  hint: "What still needs to be done",
 }
 
 /** The steps that make sense now, with the main one last. */
@@ -58,7 +58,7 @@ export function stepsFor(
         help: repeats
           ? "Nobody has to do it anymore, and it doesn't come back. You can open it again later."
           : "Nobody has to do it anymore. You can open it again later.",
-        example: "Such as: the client called it off",
+        hint: "Why it is no longer needed",
       },
     })
   }
@@ -107,7 +107,7 @@ export function stepsFor(
       ask: {
         title: "Send this to be checked?",
         help: "Whoever gave you the task looks at it, and then it is done.",
-        example: "Such as: the report is in the shared folder",
+        hint: "What to look at, and where to find it",
       },
     })
   }
@@ -122,7 +122,7 @@ export function stepsFor(
         : {
             title: "Mark this as done?",
             help: othersHear,
-            example: "Such as: it is in the shared folder",
+            hint: "What was done, or where to find it",
           },
     })
   }
@@ -166,7 +166,7 @@ export function stepTo(
     ask: {
       title: `Move this to "${label}"?`,
       help: "Usually, whoever is responsible does this.",
-      example: "Such as: we talked about it this morning",
+      hint: "Why you are moving it",
     },
   }
 }

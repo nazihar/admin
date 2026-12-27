@@ -275,7 +275,11 @@ function LeaveForm({
             <Input
               id="note"
               name="note"
-              placeholder="Such as: Family wedding"
+              placeholder={
+                isForOther
+                  ? "Anything their manager should know"
+                  : "Anything your manager should know"
+              }
               maxLength={500}
               autoComplete="off"
             />

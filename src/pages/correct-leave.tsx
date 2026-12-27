@@ -136,7 +136,7 @@ function CorrectionForm({ leave }: { leave: EmployeeLeave }) {
             <Input
               id="note"
               name="note"
-              placeholder="Such as: Balance from before this tool"
+              placeholder="Why the balance needs to change"
               maxLength={300}
               autoComplete="off"
               required

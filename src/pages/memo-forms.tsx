@@ -257,7 +257,7 @@ function ReturnForm({
       >
         <Textarea
           id="reason"
-          placeholder="Such as: the second price is missing"
+          placeholder="What needs to change"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           maxLength={longestNote}
@@ -376,7 +376,7 @@ function ReplaceForm({
       <FormField id="reason" label="Reason" help="It is part of the history.">
         <Textarea
           id="reason"
-          placeholder="Such as: on leave until next month"
+          placeholder="Why someone else needs to sign"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           maxLength={longestNote}

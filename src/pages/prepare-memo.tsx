@@ -285,7 +285,7 @@ function PrepareForm({
             <FormField id="subject" label="Subject">
               <Input
                 id="subject"
-                placeholder="Such as: new chairs for the meeting room"
+                placeholder="What the memo is about"
                 value={subject}
                 onChange={(event) =>
                   change(() => setSubject(event.target.value))
@@ -309,7 +309,7 @@ function PrepareForm({
               >
                 <Textarea
                   id="note"
-                  placeholder="Such as: the price is for six chairs now"
+                  placeholder="What is different from the last version"
                   value={note}
                   onChange={(event) =>
                     change(() => setNote(event.target.value))

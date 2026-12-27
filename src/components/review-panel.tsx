@@ -168,7 +168,7 @@ function NewMark({
       >
         <Textarea
           id="mark-text"
-          placeholder="Such as: which month is this for?"
+          placeholder="Your question or comment"
           value={draft.text}
           onChange={(event) => write({ text: event.target.value })}
           maxLength={longestMemoComment}

@@ -62,7 +62,7 @@ function RefuseForm({
       <FormField id="reason" label="Reason" problem={answerProblem(error)}>
         <Textarea
           id="reason"
-          placeholder="Such as: please send a clearer document"
+          placeholder="Why you are refusing it"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           maxLength={1000}

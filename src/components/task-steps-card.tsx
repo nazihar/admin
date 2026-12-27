@@ -136,7 +136,7 @@ function NewStep({ taskId }: { taskId: string }) {
       <div className="flex gap-2">
         <Input
           aria-label="New step"
-          placeholder="Such as: ask for two prices"
+          placeholder="Add a step"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           maxLength={longestTitle}

@@ -477,7 +477,7 @@ function EmergencyContactsForm({ record }: FormProps) {
                 <Input
                   id={`relationship-${index}`}
                   name={`relationship-${index}`}
-                  placeholder="Such as sister or husband"
+                  placeholder="How they are related"
                   defaultValue={person?.relationship}
                   maxLength={100}
                   autoComplete="off"
@@ -784,7 +784,7 @@ function StatusForm({ record }: FormProps) {
             <Input
               id="leavingReason"
               name="leavingReason"
-              placeholder="Such as resigned"
+              placeholder="Why they are leaving"
               maxLength={500}
               autoComplete="off"
             />
