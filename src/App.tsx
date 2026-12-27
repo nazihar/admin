@@ -40,6 +40,7 @@ import {
   LeaveTypePage,
   WorkingWeekPage,
 } from "@/pages/leave-setting-forms"
+import { TryConverterPage } from "@/pages/try-converter"
 import { TeamLeavePage } from "@/pages/team-leave"
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
@@ -189,6 +190,7 @@ export function App() {
               path="/leave/team/calendar"
               element={<LeaveCalendarPage parent="leave" />}
             />
+            <Route path="/memos/try" element={<TryConverterPage />} />
             <Route path="/away" element={<LeaveCalendarPage parent="home" />} />
             <Route
               path="/attendance"
