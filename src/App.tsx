@@ -34,6 +34,7 @@ import { EquipmentPage } from "@/pages/equipment"
 import {
   EquipmentFormPage,
   GiveEquipmentPage,
+  RepairPage,
   ReturnEquipmentPage,
 } from "@/pages/equipment-forms"
 import { EquipmentListPage } from "@/pages/equipment-list"
@@ -263,6 +264,8 @@ export function App() {
               <Route path="edit" element={<EquipmentFormPage />} />
               <Route path="give" element={<GiveEquipmentPage />} />
               <Route path="return" element={<ReturnEquipmentPage />} />
+              <Route path="repairs/new" element={<RepairPage />} />
+              <Route path="repairs/:repairId" element={<RepairPage />} />
             </Route>
             <Route
               path="/notices"

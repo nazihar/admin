@@ -26,6 +26,7 @@ const refusalsByConstraint: Record<string, () => Refusal> = {
   letter_templates_name_key: () => new Refusal("name_taken", ["name"]),
   leave_types_name_key: () => new Refusal("name_taken", ["name"]),
   equipment_types_name_key: () => new Refusal("name_taken", ["name"]),
+  equipment_repairs_one_now_key: () => new Refusal("already_pending"),
   equipment_tag_key: () => new Refusal("number_taken", ["tag"]),
   equipment_type_id_equipment_types_id_fk: () =>
     new Refusal("invalid", ["typeId"]),

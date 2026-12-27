@@ -39,6 +39,12 @@ export const weekdays = [
 export const formatCount = (count: number, one: string, many: string) =>
   `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`
 
+const takaFormat = new Intl.NumberFormat("en-IN")
+
+/** Such as "1,25,000 taka", grouped as people here write it. */
+export const formatTaka = (amount: number) =>
+  `${takaFormat.format(amount)} taka`
+
 export const formatDays = (days: number) =>
   `${days} ${days === 1 ? "day" : "days"}`
 

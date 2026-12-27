@@ -55,6 +55,7 @@ import type {
   EquipmentDetails,
   EquipmentSummary,
   EquipmentValues,
+  RepairValues,
 } from "../../shared/equipment"
 import type {
   LetterDetails,
@@ -702,6 +703,19 @@ export function useSaveEquipment(id: string | undefined) {
       return { id }
     },
     onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
+/** Without a repair's ID, it adds a new one. */
+export function useSaveRepair(id: string, repairId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (values: RepairValues) =>
+      repairId
+        ? request<void>(`/equipment/${id}/repairs/${repairId}`, "PUT", values)
+        : request<void>(`/equipment/${id}/repairs`, "POST", values),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: equipmentListQuery.queryKey }),
   })
 }
 

@@ -239,6 +239,20 @@
       "when": 1798345274208,
       "tag": "0033_it_role",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798345683824,
+      "tag": "0034_equipment_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798345684491,
+      "tag": "0035_equipment_state",
+      "breakpoints": true
     }
   ]
 }

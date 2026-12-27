@@ -3,13 +3,15 @@
 
 import type { RequestSummary } from "../../shared/requests"
 
-export type Tone = "green" | "amber" | "blue" | "red" | "gray"
+export type Tone = "green" | "amber" | "blue" | "red" | "violet" | "gray"
 
 export const badgeTones: Record<Tone, string> = {
   green: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
   amber: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
   blue: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
   red: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+  violet:
+    "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
   gray: "bg-muted text-muted-foreground",
 }
 
@@ -18,6 +20,7 @@ export const buttonTones: Record<Tone, string> = {
   amber: "bg-amber-700 text-white hover:bg-amber-800",
   blue: "bg-blue-700 text-white hover:bg-blue-800",
   red: "bg-red-700 text-white hover:bg-red-800",
+  violet: "bg-violet-700 text-white hover:bg-violet-800",
   gray: "bg-muted text-foreground hover:bg-muted/80",
 }
 
@@ -52,6 +55,11 @@ export const statuses = {
   overdue: { label: "Overdue", tone: "red" },
   given: { label: "Given out", tone: "blue" },
   available: { label: "Available", tone: "green" },
+  shared: { label: "Shared", tone: "violet" },
+  repair: { label: "In repair", tone: "amber" },
+  repaired: { label: "Repaired", tone: "green" },
+  lost: { label: "Lost", tone: "red" },
+  sold: { label: "Sold", tone: "gray" },
   retired: { label: "Not in use", tone: "gray" },
   below: { label: "Fine", tone: "green" },
   near: { label: "Getting full", tone: "amber" },

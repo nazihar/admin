@@ -1721,10 +1721,31 @@ test("giving equipment to someone and taking it back", async ({
   await page.getByRole("button", { name: "Take back" }).click()
   await expect(listRow(page, "In good order")).toBeVisible()
 
+  await page.getByRole("link", { name: "Send to repair" }).click()
+  await page.getByLabel("Problem").fill("The screen flickers")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Add repair" }).click()
+  await expect(
+    page.getByText("In repair", { exact: true }).first()
+  ).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.getByRole("link", { name: "Finish repair" }).click()
+  await page.getByLabel("Came back on").fill(officeToday())
+  await page.getByLabel("Cost in taka").fill("125000")
+  await page.getByRole("button", { name: "Save repair" }).click()
+  await expect(listRow(page, "1,25,000 taka")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
   await page.getByRole("link", { name: "Edit" }).click()
-  await page.getByRole("checkbox", { name: "In use" }).click()
+  await page.getByLabel("Price in taka").fill("85000")
+  await page.getByLabel("Warranty until").fill(addDays(officeToday(), 10))
+  await page.getByRole("combobox", { name: "Condition" }).click()
+  await page.getByRole("option", { name: "Not in use" }).click()
+  await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(page.getByText("Not in use", { exact: true })).toBeVisible()
+  await expect(page.getByText("85,000 taka", { exact: true })).toBeVisible()
 
   await page
     .getByRole("navigation", { name: "breadcrumb" })

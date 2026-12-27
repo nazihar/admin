@@ -925,6 +925,14 @@ export const checklistTasks = pgTable(
 // Company equipment. Who has a thing is its own dated entry, so its history
 // stays when it moves on to the next person.
 
+export const equipmentStateEnum = pgEnum("equipment_state", [
+  "in_use",
+  "lost",
+  "sold",
+  /** Broken, or kept for spare parts. */
+  "retired",
+])
+
 export const equipment = pgTable(
   "equipment",
   {
@@ -937,8 +945,16 @@ export const equipment = pgTable(
     tag: text(),
     serialNumber: text("serial_number"),
     note: text(),
-    /** False when it is broken, sold or lost. */
-    active: boolean().notNull().default(true),
+    state: equipmentStateEnum().notNull().default("in_use"),
+    /** For everyone, such as a printer, so nobody gets it. */
+    shared: boolean().notNull().default(false),
+    /** Where it stands or is kept. */
+    location: text(),
+    purchasedOn: date("purchased_on"),
+    /** In whole taka, like the cost of a repair. */
+    price: integer(),
+    supplier: text(),
+    warrantyEndsOn: date("warranty_ends_on"),
     createdAt: createdAt(),
   },
   (table) => [uniqueIndex("equipment_tag_key").on(sql`lower(${table.tag})`)]
@@ -967,6 +983,36 @@ export const equipmentHolders = pgTable(
     check(
       "equipment_holders_dates",
       sql`${table.returnedOn} is null or ${table.givenOn} <= ${table.returnedOn}`
+    ),
+  ]
+)
+
+/** Without a last day, it is still being repaired. */
+export const equipmentRepairs = pgTable(
+  "equipment_repairs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    equipmentId: uuid("equipment_id")
+      .notNull()
+      .references(() => equipment.id),
+    problem: text().notNull(),
+    /** Who repairs it, such as a shop. */
+    repairer: text(),
+    startedOn: date("started_on").notNull(),
+    endedOn: date("ended_on"),
+    /** What was done. */
+    work: text(),
+    cost: integer(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("equipment_repairs_equipment_idx").on(table.equipmentId),
+    uniqueIndex("equipment_repairs_one_now_key")
+      .on(table.equipmentId)
+      .where(sql`${table.endedOn} is null`),
+    check(
+      "equipment_repairs_dates",
+      sql`${table.endedOn} is null or ${table.startedOn} <= ${table.endedOn}`
     ),
   ]
 )

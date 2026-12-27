@@ -55,9 +55,13 @@ const columns: Column<EquipmentSummary>[] = [
   { title: "Type", from: "medium", cell: ({ type }) => type },
   { title: "Sticker number", cell: ({ tag }) => tag },
   {
-    title: "Who has it",
-    cell: ({ holder }) =>
-      holder && <PersonName name={holder.fullName} code={holder.code} />,
+    title: "Who has it, or where",
+    cell: ({ holder, location }) =>
+      holder ? (
+        <PersonName name={holder.fullName} code={holder.code} />
+      ) : (
+        location
+      ),
   },
   { title: "Status", cell: ({ status }) => <StatusBadge status={status} /> },
 ]
@@ -103,7 +107,7 @@ function EquipmentList({
             <InputGroupInput
               type="search"
               aria-label="Search equipment"
-              placeholder="Name, number or person"
+              placeholder="Name, number, person or place"
               value={filters.search}
               onChange={(event) => change({ search: event.target.value })}
             />
@@ -160,7 +164,9 @@ function EquipmentList({
               <ItemContent className="min-w-0">
                 <ItemTitle>{one.name}</ItemTitle>
                 <ItemDescription>
-                  {[one.type, one.tag].filter(Boolean).join(", ")}
+                  {[one.type, one.tag, !one.holder && one.location]
+                    .filter(Boolean)
+                    .join(", ")}
                 </ItemDescription>
                 {one.holder && (
                   <div className="text-sm text-muted-foreground">
@@ -181,7 +187,7 @@ function EquipmentList({
           everything.length === 0
             ? {
                 title: "No equipment yet",
-                help: "Add laptops, phones, ID cards and other things that people get.",
+                help: "Add laptops, phones, ID cards and other things that belong to the company.",
                 action: canManage && (
                   <Link
                     to="/equipment/new"

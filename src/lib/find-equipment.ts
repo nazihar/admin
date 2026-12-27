@@ -16,7 +16,7 @@ export function findEquipment(
     chosen.length === 0 || chosen.includes(value)
 
   return everything.filter(
-    ({ name, type, tag, serialNumber, status, holder }) => {
+    ({ name, type, tag, serialNumber, status, holder, location }) => {
       const text = [
         name,
         type,
@@ -24,6 +24,7 @@ export function findEquipment(
         serialNumber,
         holder?.fullName,
         holder?.code,
+        location,
       ]
         .join(" ")
         .toLowerCase()

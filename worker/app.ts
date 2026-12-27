@@ -60,6 +60,7 @@ import {
   getEquipment,
   giveEquipment,
   listEquipment,
+  saveRepair,
   takeEquipmentBack,
 } from "./equipment"
 import { exportEmployees } from "./export"
@@ -752,6 +753,17 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
 
   app.post("/equipment/:id/return", async (c) => {
     await takeEquipmentBack(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/equipment/:id/repairs", async (c) => {
+    await saveRepair(c.var, idOf(c), null, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.put("/equipment/:id/repairs/:repairId", async (c) => {
+    const repairId = parseInput(z.uuid(), c.req.param("repairId"))
+    await saveRepair(c.var, idOf(c), repairId, await input(c))
     return c.body(null, 204)
   })
 

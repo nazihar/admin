@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import {
@@ -7,11 +8,13 @@ import {
   noAuth,
   testIdentify,
 } from "../db/sample-data"
+import { userRoles } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import type { Checklist } from "../shared/checklists"
 import type { EmployeeRecord } from "../shared/employees"
 import type { EquipmentDetails, EquipmentSummary } from "../shared/equipment"
 import { addDays } from "../shared/leave-days"
+import type { Home } from "../shared/home"
 import type { Lists } from "../shared/lists"
 import { officeToday } from "../shared/today"
 import { createApp } from "./app"
@@ -67,13 +70,22 @@ const typeCalled = async (name: string) =>
   )!.id
 const read = async (id: string) =>
   (await send(hr, "GET", `/equipment/${id}`)).body as EquipmentDetails
+const noDetails = {
+  tag: null,
+  serialNumber: null,
+  note: null,
+  location: null,
+  shared: false,
+  purchasedOn: null,
+  price: null,
+  supplier: null,
+  warrantyEndsOn: null,
+}
 const add = async (changes: Record<string, unknown> = {}) =>
   send(hr, "POST", "/equipment", {
     name: "Sample Book 14",
     typeId: await typeCalled("Laptop"),
-    tag: null,
-    serialNumber: null,
-    note: null,
+    ...noDetails,
     ...changes,
   })
 const idOf = ({ body }: { body: unknown }) => (body as { id: string }).id
@@ -122,9 +134,7 @@ it("is closed to everyone else", async () => {
       await send(person, "POST", "/equipment", {
         name: "Other",
         typeId: await typeCalled("Laptop"),
-        tag: null,
-        serialNumber: null,
-        note: null,
+        ...noDetails,
       }),
       await send(person, "PATCH", `/equipment/${id}`, { name: "Other" }),
       await send(person, "POST", `/equipment/${id}/give`, {
@@ -184,18 +194,135 @@ it("refuses people who left, and HR's own equipment", async () => {
   expect((await give(id, "NZ-0002", addDays(today, 1))).status).toBe(422)
 })
 
-it("switches equipment off only when nobody has it", async () => {
+const change = (id: string, changes: Record<string, unknown>, person = hr) =>
+  send(person, "PATCH", `/equipment/${id}`, changes)
+const repair = (changes: Record<string, unknown> = {}) => ({
+  problem: "The screen flickers",
+  repairer: null,
+  startedOn: daysAgo(5),
+  endedOn: null,
+  work: null,
+  cost: null,
+  ...changes,
+})
+
+it("retires or sells only what nobody has", async () => {
   const id = idOf(await add())
   await give(id, "NZ-0002")
-  const off = { active: false }
-  expect(await send(hr, "PATCH", `/equipment/${id}`, off)).toEqual({
-    status: 422,
-    body: { error: "invalid", fields: ["active"] },
-  })
+  for (const state of ["retired", "sold"]) {
+    expect(await change(id, { state })).toEqual({
+      status: 422,
+      body: { error: "invalid", fields: ["state"] },
+    })
+  }
   await takeBack(id)
-  expect((await send(hr, "PATCH", `/equipment/${id}`, off)).status).toBe(204)
-  expect((await read(id)).status).toBe("retired")
+  for (const state of ["retired", "sold"]) {
+    expect((await change(id, { state })).status).toBe(204)
+    expect((await read(id)).status).toBe(state)
+    expect((await give(id, "NZ-0002")).status).toBe(409)
+  }
+  expect((await change(id, { state: "in_use" })).status).toBe(204)
+  expect((await give(id, "NZ-0002")).status).toBe(204)
+})
+
+it("keeps who had it when it is lost", async () => {
+  const id = idOf(await add())
+  await give(id, "NZ-0004", daysAgo(3))
+  // Nobody ends what they have themselves.
+  expect((await change(id, { state: "lost" }, itPerson)).status).toBe(403)
+  expect((await change(id, { state: "lost" })).status).toBe(204)
+  expect(await read(id)).toMatchObject({
+    status: "lost",
+    holder: null,
+    history: [{ person: { code: "NZ-0004" }, returnedOn: today, note: "Lost" }],
+  })
+})
+
+it("never gives shared things to one person", async () => {
+  const id = idOf(
+    await add({ name: "Sample printer", shared: true, location: "2nd floor" })
+  )
+  expect(await read(id)).toMatchObject({
+    status: "shared",
+    location: "2nd floor",
+  })
   expect((await give(id, "NZ-0002")).status).toBe(409)
+  await change(id, { shared: false })
+  expect((await give(id, "NZ-0002")).status).toBe(204)
+  expect((await change(id, { shared: true })).status).toBe(422)
+})
+
+it("keeps repairs with their costs, one at a time", async () => {
+  const id = idOf(await add())
+  const path = `/equipment/${id}/repairs`
+  const save = (changes?: Record<string, unknown>, person = itPerson) =>
+    send(person, "POST", path, repair(changes))
+  for (const person of [admin, ...others]) {
+    expect((await save({}, person)).status).toBe(403)
+  }
+  await give(id, "NZ-0002", daysAgo(9))
+  expect((await save()).status).toBe(204)
+  expect(await save()).toMatchObject({ body: { error: "already_pending" } })
+  // It stays with whoever has it.
+  const going = await read(id)
+  expect(going).toMatchObject({
+    status: "repair",
+    holder: { code: "NZ-0002" },
+    repairs: [{ endedOn: null }],
+  })
+  expect((await change(id, { state: "lost" })).status).toBe(422)
+
+  const finish = (changes: Record<string, unknown>) =>
+    send(itPerson, "PUT", `${path}/${going.repairs[0].id}`, repair(changes))
+  expect((await finish({ endedOn: daysAgo(6) })).status).toBe(422)
+  expect((await finish({ endedOn: addDays(today, 1) })).status).toBe(422)
+  expect((await finish({ endedOn: today, cost: -1 })).status).toBe(422)
+  const done = { endedOn: today, work: "New screen", cost: 4500 }
+  expect((await finish(done)).status).toBe(204)
+  expect(await read(id)).toMatchObject({ status: "given", repairs: [done] })
+
+  // Another thing's repair can't be reached through this one.
+  const other = idOf(await add())
+  const wrong = `/equipment/${other}/repairs/${going.repairs[0].id}`
+  expect((await send(hr, "PUT", wrong, repair())).status).toBe(404)
+  // While it is in repair, nobody gets it.
+  await send(hr, "POST", `/equipment/${other}/repairs`, repair())
+  expect((await give(other, "NZ-0002")).status).toBe(409)
+})
+
+it("tells IT about warranties that end soon, and HR without IT", async () => {
+  const warranty = async (person: number) =>
+    ((await send(person, "GET", "/home")).body as Home).endingWarranties?.map(
+      ({ name }) => name
+    )
+  await add({ name: "Ends today", warrantyEndsOn: today })
+  await add({ name: "Ends in 30 days", warrantyEndsOn: addDays(today, 30) })
+  await add({ name: "Ends in 31 days", warrantyEndsOn: addDays(today, 31) })
+  await add({ name: "Ended", warrantyEndsOn: daysAgo(1) })
+  const sold = idOf(await add({ name: "Sold", warrantyEndsOn: today }))
+  await change(sold, { state: "sold" })
+
+  expect(await warranty(itPerson)).toEqual(["Ends today", "Ends in 30 days"])
+  for (const person of [hr, admin, ...others]) {
+    expect(await warranty(person)).toBeUndefined()
+  }
+  const isIt = eq(userRoles.role, "it")
+  const [role] = await db.delete(userRoles).where(isIt).returning()
+  expect(await warranty(hr)).toHaveLength(2)
+  expect(await warranty(admin)).toBeUndefined()
+  await db.insert(userRoles).values(role)
+})
+
+it("shows prices only to those who see all equipment", async () => {
+  const id = idOf(await add({ name: "Priced", price: 85000 }))
+  await give(id, "NZ-0003")
+  expect((await read(id)).price).toBe(85000)
+  for (const person of [3, 5]) {
+    const { body } = await send(person, "GET", "/employees/NZ-0003")
+    expect(JSON.stringify(body)).toContain("Priced")
+    expect(JSON.stringify(body)).not.toContain("85000")
+  }
+  await takeBack(id)
 })
 
 it("refuses a sticker number twice and an unknown type", async () => {

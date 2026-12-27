@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, asc, between, desc, eq, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -6,10 +6,16 @@ import {
   employees,
   equipment,
   equipmentHolders,
+  equipmentRepairs,
   equipmentTypes,
 } from "../db/schema"
+import { addDays } from "../shared/leave-days"
 import {
+  equipmentStates,
   equipmentStatus,
+  highestAmount,
+  warrantyDays,
+  type EndingWarranty,
   type EquipmentDetails,
   type EquipmentSummary,
   type HeldEquipment,
@@ -36,16 +42,35 @@ const optional = (longest: number) =>
     .nullable()
     .transform((text) => text || null)
 
+const amount = z.int().min(0).max(highestAmount).nullable()
+
 const newEquipment = z.strictObject({
   name: z.string().trim().min(1).max(150),
   typeId: z.uuid(),
   tag: optional(50),
   serialNumber: optional(100),
   note: optional(1000),
+  location: optional(100),
+  shared: z.boolean(),
+  purchasedOn: z.iso.date().nullable(),
+  price: amount,
+  supplier: optional(150),
+  warrantyEndsOn: z.iso.date().nullable(),
 })
-const equipmentChange = newEquipment.extend({ active: z.boolean() }).partial()
+const equipmentChange = newEquipment
+  .extend({ state: z.enum(equipmentStates) })
+  .partial()
 const giving = z.strictObject({ person: z.string(), date: z.iso.date() })
 const returning = z.strictObject({ date: z.iso.date(), note: optional(1000) })
+
+const repairInput = z.strictObject({
+  problem: z.string().trim().min(1).max(500),
+  repairer: optional(150),
+  startedOn: z.iso.date(),
+  endedOn: z.iso.date().nullable(),
+  work: optional(1000),
+  cost: amount,
+})
 
 const person = { code: employees.code, fullName: employees.fullName }
 
@@ -60,7 +85,18 @@ const withHolders = (db: Database) =>
       tag: equipment.tag,
       serialNumber: equipment.serialNumber,
       note: equipment.note,
-      active: equipment.active,
+      state: equipment.state,
+      shared: equipment.shared,
+      location: equipment.location,
+      purchasedOn: equipment.purchasedOn,
+      price: equipment.price,
+      supplier: equipment.supplier,
+      warrantyEndsOn: equipment.warrantyEndsOn,
+      isInRepair: sql<boolean>`exists (
+        select 1 from ${equipmentRepairs}
+        where ${equipmentRepairs.equipmentId} = ${equipment.id}
+          and ${equipmentRepairs.endedOn} is null
+      )`,
       holder: person,
     })
     .from(equipment)
@@ -84,14 +120,15 @@ export async function listEquipment({
     asc(equipment.name),
     asc(equipment.tag)
   )
-  return rows.map(({ id, name, type, tag, serialNumber, active, holder }) => ({
-    id,
-    name,
-    type,
-    tag,
-    serialNumber,
-    status: equipmentStatus(active, holder),
-    holder,
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    tag: row.tag,
+    serialNumber: row.serialNumber,
+    status: equipmentStatus(row),
+    holder: row.holder,
+    location: row.location,
   }))
 }
 
@@ -102,11 +139,27 @@ export async function getEquipment(
   requireSeesEquipment(actor)
   const [row] = await withHolders(db).where(eq(equipment.id, id))
   if (!row) throw new Refusal("not_found")
-  const { active, ...details } = row
+  const { isInRepair, ...details } = row
   const jobStatus = currentStatuses(db, today)
   return {
     ...details,
-    status: equipmentStatus(active, row.holder),
+    status: equipmentStatus({ ...row, isInRepair }),
+    repairs: await db
+      .select({
+        id: equipmentRepairs.id,
+        problem: equipmentRepairs.problem,
+        repairer: equipmentRepairs.repairer,
+        startedOn: equipmentRepairs.startedOn,
+        endedOn: equipmentRepairs.endedOn,
+        work: equipmentRepairs.work,
+        cost: equipmentRepairs.cost,
+      })
+      .from(equipmentRepairs)
+      .where(eq(equipmentRepairs.equipmentId, id))
+      .orderBy(
+        desc(equipmentRepairs.startedOn),
+        desc(equipmentRepairs.createdAt)
+      ),
     history: await db
       .select({
         id: equipmentHolders.id,
@@ -152,6 +205,30 @@ export function getHeldEquipment(
     .orderBy(asc(equipmentTypes.name), asc(equipment.name))
 }
 
+/** The soonest first. The caller checks who may know. */
+export async function findEndingWarranties(
+  db: Database,
+  today: string
+): Promise<EndingWarranty[]> {
+  const until = addDays(today, warrantyDays)
+  const rows = await db
+    .select({
+      id: equipment.id,
+      name: equipment.name,
+      tag: equipment.tag,
+      endsOn: sql<string>`${equipment.warrantyEndsOn}`,
+    })
+    .from(equipment)
+    .where(
+      and(
+        between(equipment.warrantyEndsOn, today, until),
+        eq(equipment.state, "in_use")
+      )
+    )
+    .orderBy(asc(equipment.warrantyEndsOn), asc(equipment.name))
+  return rows
+}
+
 export async function addEquipment(
   { db, actor }: Context,
   input: unknown
@@ -189,15 +266,25 @@ async function openEquipment(tx: Database, actor: Actor, id: string) {
     .where(eq(equipmentHolders.equipmentId, id))
     .orderBy(desc(equipmentHolders.givenOn), desc(equipmentHolders.createdAt))
     .limit(1)
+  const [repair] = await tx
+    .select({ id: equipmentRepairs.id })
+    .from(equipmentRepairs)
+    .where(
+      and(
+        eq(equipmentRepairs.equipmentId, id),
+        isNull(equipmentRepairs.endedOn)
+      )
+    )
   return {
     item,
+    isInRepair: repair !== undefined,
     latest,
     holding: latest && latest.returnedOn === null ? latest : undefined,
   }
 }
 
 export async function changeEquipment(
-  { db, actor }: Context,
+  { db, actor, today }: Context,
   id: string,
   input: unknown
 ): Promise<void> {
@@ -205,10 +292,19 @@ export async function changeEquipment(
   if (Object.keys(changes).length === 0) throw new Refusal("nothing_changed")
   await explainRefusals(
     db.transaction(async (tx) => {
-      const { item, holding } = await openEquipment(tx, actor, id)
-      // It has to come back first.
-      if (changes.active === false && holding) {
-        throw new Refusal("invalid", ["active"])
+      const opened = await openEquipment(tx, actor, id)
+      const { item, holding } = opened
+      const { state = item.state } = changes
+      if (state !== item.state && state !== "in_use") {
+        // The repair, or the time that someone has it, has to end first. Only
+        // what is lost never comes back.
+        if (opened.isInRepair || (holding && state !== "lost")) {
+          throw new Refusal("invalid", ["state"])
+        }
+        if (holding) await loseEquipment(tx, actor, today, item, holding)
+      }
+      if (changes.shared && !item.shared && holding) {
+        throw new Refusal("invalid", ["shared"])
       }
       await tx.update(equipment).set(changes).where(eq(equipment.id, id))
       await tx.insert(activityLog).values({
@@ -224,6 +320,26 @@ export async function changeEquipment(
   )
 }
 
+/** Whoever had it last stays in its history. */
+async function loseEquipment(
+  tx: Database,
+  actor: Actor,
+  today: string,
+  item: typeof equipment.$inferSelect,
+  holding: typeof equipmentHolders.$inferSelect
+) {
+  if (holding.employeeId === actor.employeeId) throw new Refusal("not_allowed")
+  await tx
+    .update(equipmentHolders)
+    .set({ returnedOn: today, note: "Lost" })
+    .where(eq(equipmentHolders.id, holding.id))
+  await log(tx, actor, holding.employeeId, "equipment.lost", {
+    id: item.id,
+    field: item.name,
+    date: today,
+  })
+}
+
 export async function giveEquipment(
   { db, actor, today }: Context,
   id: string,
@@ -231,8 +347,13 @@ export async function giveEquipment(
 ): Promise<void> {
   const { person: code, date } = parseInput(giving, input)
   await db.transaction(async (tx) => {
-    const { item, latest, holding } = await openEquipment(tx, actor, id)
-    if (holding || !item.active) throw new Refusal("already_decided")
+    const { item, latest, holding, isInRepair } = await openEquipment(
+      tx,
+      actor,
+      id
+    )
+    if (holding || isInRepair || item.shared || item.state !== "in_use")
+      throw new Refusal("already_decided")
     if (date > today || (latest?.returnedOn && date < latest.returnedOn)) {
       throw new Refusal("invalid", ["date"])
     }
@@ -275,4 +396,49 @@ export async function takeEquipmentBack(
       date,
     })
   })
+}
+
+/** Without a repair's ID, it adds one. Only one can go on at a time. */
+export async function saveRepair(
+  { db, actor, today }: Context,
+  id: string,
+  repairId: string | null,
+  input: unknown
+): Promise<void> {
+  const values = parseInput(repairInput, input)
+  const { startedOn, endedOn } = values
+  if (startedOn > today) throw new Refusal("invalid", ["startedOn"])
+  if (endedOn && (endedOn > today || endedOn < startedOn)) {
+    throw new Refusal("invalid", ["endedOn"])
+  }
+  await explainRefusals(
+    db.transaction(async (tx) => {
+      const { item } = await openEquipment(tx, actor, id)
+      // An old repair can still be written down.
+      if (!endedOn && item.state !== "in_use") {
+        throw new Refusal("invalid", ["endedOn"])
+      }
+      const saved = repairId
+        ? await tx
+            .update(equipmentRepairs)
+            .set(values)
+            .where(
+              and(
+                eq(equipmentRepairs.id, repairId),
+                eq(equipmentRepairs.equipmentId, id)
+              )
+            )
+            .returning({ id: equipmentRepairs.id })
+        : await tx
+            .insert(equipmentRepairs)
+            .values({ ...values, equipmentId: id })
+            .returning({ id: equipmentRepairs.id })
+      if (saved.length === 0) throw new Refusal("not_found")
+      await tx.insert(activityLog).values({
+        actorId: actor.userId,
+        action: repairId ? "repair.changed" : "repair.added",
+        details: { id, repairId: saved[0].id, field: item.name },
+      })
+    })
+  )
 }
