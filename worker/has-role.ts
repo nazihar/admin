@@ -59,6 +59,10 @@ async function hasIt(db: Database, today: string): Promise<boolean> {
   return user !== undefined
 }
 
+/** For a query on users. Whoever does IT's work today, as in worksForIt. */
+export const doesItWork = async (db: Database, today: string): Promise<SQL> =>
+  hasRole(db, (await hasIt(db, today)) ? "it" : "hr")
+
 /** IT does its own work, and HR does it while nobody is in IT. */
 export const worksForIt = async (
   db: Database,

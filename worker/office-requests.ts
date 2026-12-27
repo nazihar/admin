@@ -35,12 +35,18 @@ import { log } from "./editing"
 import { giveTo } from "./equipment"
 import { worksForIt } from "./has-role"
 import { parseInput } from "./input"
+import {
+  emailMovedOfficeRequests,
+  emailOfficeAnswer,
+  emailWhoAnswersOffice,
+} from "./office-emails"
 import { Refusal } from "./refusal"
 import { userName } from "./user-name"
 
 // What employees ask of IT. New equipment needs the manager's approval first,
 // and everything else goes straight to IT. If the manager can't answer, it
-// goes to IT too, for as long as that lasts. Nobody gets an email about these.
+// goes to IT too, for as long as that lasts. worker/office-emails.ts tells
+// whoever has to do something.
 
 type Context = { db: Database; actor: Actor; today: string }
 
@@ -310,7 +316,7 @@ export async function markOfficeRequestSeen(
 }
 
 export async function sendOfficeRequest(
-  { db, actor }: Context,
+  { db, actor, today }: Context,
   input: unknown
 ): Promise<string> {
   const { employeeId } = actor
@@ -342,6 +348,8 @@ export async function sendOfficeRequest(
       })
       .returning({ id: officeRequests.id })
     await log(tx, actor, employeeId, "request.sent", logged(id))
+    const row = await findOne(tx, today, id)
+    await emailWhoAnswersOffice(tx, today, row, "sent", actor)
     return id
   })
 }
@@ -388,7 +396,38 @@ async function change(
       .insert(officeEvents)
       .values({ requestId: id, userId: actor.userId, ...event })
     if (action) await log(tx, actor, row.employeeId, action, logged(id))
+    const changed = { ...row, status: values.status ?? row.status }
+    await emailChange(tx, today, actor, changed, event.kind)
   })
+}
+
+/** Not about work that only started, or a request that was taken back. */
+async function emailChange(
+  db: Database,
+  today: string,
+  actor: Actor,
+  row: Row,
+  kind: OfficeEvent["kind"]
+): Promise<void> {
+  const isMine = row.employeeId === actor.employeeId
+  if (kind === "approved" || kind === "reopened") {
+    await emailWhoAnswersOffice(db, today, row, kind, actor)
+  } else if (kind === "message" && isMine) {
+    await emailWhoAnswersOffice(db, today, row, kind, actor)
+  } else if (kind === "message" || kind === "done" || kind === "refused") {
+    await emailOfficeAnswer(db, today, row, kind, actor)
+  }
+}
+
+/** Once a day, for new equipment that the manager didn't answer yet. */
+export async function emailLateOfficeRequests(
+  db: Database,
+  today: string
+): Promise<void> {
+  const rows = await requestsOf(db, today).query.where(
+    eq(officeRequests.status, "pending")
+  )
+  await emailMovedOfficeRequests(db, today, rows)
 }
 
 /** The manager approves or refuses new equipment, and IT refuses anything. */

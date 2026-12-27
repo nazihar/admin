@@ -21,11 +21,13 @@ import {
   shareUsed,
   usageLevels,
 } from "../shared/limits"
+import type { RequestSummary } from "../shared/requests"
 import type { Actor } from "./actor"
 import { approversOf, isHrAway } from "./approvers"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { hasRole, isInHr, isStandIn } from "./has-role"
+import { officeReminder } from "./office-emails"
 import { isOverdue, readUsage } from "./usage"
 import { userName } from "./user-name"
 
@@ -34,14 +36,14 @@ import { userName } from "./user-name"
 // hold more than a name and the kind of request, because an email can be read
 // on a locked phone or forwarded. The details are behind the link.
 
-type Email = Pick<
+export type Email = Pick<
   typeof emails.$inferInsert,
   "kind" | "subject" | "text" | "button" | "path" | "requestIds"
 >
 type RequestKind = typeof requests.$inferSelect.kind
 
 /** For everyone who matches, can sign in, and still works here. */
-async function saveFor(
+export async function saveFor(
   db: Database,
   today: string,
   who: SQL | undefined,
@@ -141,29 +143,34 @@ export async function emailReminder(
   db: Database,
   today: string,
   userId: string,
-  requestIds: string[]
+  waiting: (RequestSummary & { list: string })[]
 ): Promise<void> {
+  const [first] = waiting
+  // Someone who answers for a team and for IT sees both on the home page.
+  const isOneList = waiting.every(({ list }) => list === first.list)
   const many = {
-    subject: `${requestIds.length} requests are waiting for your answer`,
-    text: `${requestIds.length} requests have waited for your answer for more than two working days. Open the list to see and answer them.`,
-    button: "Open the list",
-    path: "/approvals",
+    subject: `${waiting.length} requests are waiting for your answer`,
+    text: `${waiting.length} requests have waited for your answer for more than two working days. Open the list to see and answer them.`,
+    button: isOneList ? "Open the list" : "Open the home page",
+    path: isOneList ? first.list : "/",
   }
   const email =
-    requestIds.length > 1
+    waiting.length > 1
       ? many
-      : (
-          await requestEmail(
-            db,
-            requestIds[0],
-            " and has waited for your answer for more than two working days"
-          )
-        ).email
+      : first.kind === "office"
+        ? officeReminder(first)
+        : (
+            await requestEmail(
+              db,
+              first.id,
+              " and has waited for your answer for more than two working days"
+            )
+          ).email
   await saveFor(db, today, eq(users.id, userId), {
     ...email,
     kind: "reminder",
     subject: `Reminder: ${email.subject}`,
-    requestIds,
+    requestIds: waiting.map(({ id }) => id),
   })
 }
 
@@ -316,6 +323,18 @@ const requestWords: Record<RequestKind, string> = {
   attendance_correction: "attendance request",
 }
 
+export async function nameOfActor(
+  db: Database,
+  { userId }: Actor
+): Promise<string> {
+  const [{ name }] = await db
+    .select(userName(employees))
+    .from(users)
+    .leftJoin(employees, eq(employees.id, users.employeeId))
+    .where(eq(users.id, userId))
+  return name
+}
+
 /** Tells the person who asked. The reason is only on the request itself. */
 export async function emailAnswer(
   db: Database,
@@ -331,18 +350,14 @@ export async function emailAnswer(
     })
     .from(requests)
     .where(eq(requests.id, requestId))
-  const [answeredBy] = await db
-    .select(userName(employees))
-    .from(users)
-    .leftJoin(employees, eq(employees.id, users.employeeId))
-    .where(eq(users.id, actor.userId))
+  const answeredBy = await nameOfActor(db, actor)
   const answer = request.status === "approved" ? "approved" : "refused"
   const words = requestWords[request.kind]
 
   await saveFor(db, today, eq(users.employeeId, request.employeeId), {
     kind: "request_answered",
     subject: `Your ${words} was ${answer}`,
-    text: `${answeredBy.name} ${answer} your ${words}.`,
+    text: `${answeredBy} ${answer} your ${words}.`,
     button: "Open the request",
     path: `/requests/${requestId}`,
   })
