@@ -13,3 +13,5 @@ dist-local/
 test-results/
 playwright-report/
 db/migrations/meta/
+public/converter/
+public/pdf/

@@ -1683,6 +1683,10 @@ test("HR enters leave and corrects a day for someone", async ({
   await page.getByRole("button", { name: "Came back early" }).click()
   await page.getByLabel("Last day of leave").fill(date)
   await page.getByRole("button", { name: "Shorten leave" }).click()
+  // A click on what is behind it is lost while it closes.
+  await expect(
+    page.getByRole("dialog", { name: "Shorten this leave" })
+  ).toHaveCount(0)
   await expect(drawer.getByText("1 day", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Cancel this leave" }).click()
   await page

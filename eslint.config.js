@@ -10,6 +10,7 @@ export default defineConfig([
     "dist",
     "dist-local",
     ".wrangler",
+    "public",
     "worker-configuration.d.ts",
   ]),
   {
