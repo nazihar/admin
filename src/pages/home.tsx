@@ -19,6 +19,7 @@ import { NoticeItem } from "@/components/notice-item"
 import { OfficeRequestItem } from "@/components/office-request-item"
 import { OwnRequestItem } from "@/components/request-item"
 import { ExpectedPeople } from "@/components/expected-people"
+import { WaitingMemoItem } from "@/components/waiting-memo-item"
 import { WaitingTaskItem } from "@/components/waiting-task-item"
 import { WarrantyItem } from "@/components/warranty-item"
 import { WaitingRequests } from "@/components/waiting-requests"
@@ -40,6 +41,7 @@ import {
 } from "@/lib/api"
 import { formatDay, formatDays } from "@/lib/format"
 import { shownOnHome } from "@/lib/home-lists"
+import { waitingMemosQuery } from "@/lib/memo-api"
 import { ownActions } from "@/lib/request-words"
 import { waitingTasksQuery } from "@/lib/task-api"
 import { cn } from "@/lib/utils"
@@ -64,19 +66,22 @@ function HomeCards() {
   const requests = useQuery(requestsQuery)
 
   const tasks = useQuery(waitingTasksQuery)
+  const memos = useQuery(waitingMemosQuery)
 
-  const error = home.error ?? requests.error ?? tasks.error
+  const error = home.error ?? requests.error ?? tasks.error ?? memos.error
   if (error) {
     return (
       <LoadProblem
         error={error}
         retry={() =>
-          Promise.all([home.refetch(), requests.refetch(), tasks.refetch()])
+          Promise.all(
+            [home, requests, tasks, memos].map((query) => query.refetch())
+          )
         }
       />
     )
   }
-  if (!me || !home.data || !requests.data || !tasks.data) {
+  if (!me || !home.data || !requests.data || !tasks.data || !memos.data) {
     return (
       <Loading>
         <CardColumns>
@@ -138,6 +143,13 @@ function HomeCards() {
         {decides && <WaitingRequests requests={toDecide} />}
         {me.employee && toDecide.length > 0 && (
           <YourLeave code={me.employee.code} />
+        )}
+        {memos.data.length > 0 && (
+          <ListCard title="Memos" empty="" action={<ViewAll to="/memos" />}>
+            {memos.data.slice(0, shownOnHome).map((memo) => (
+              <WaitingMemoItem key={memo.id} memo={memo} />
+            ))}
+          </ListCard>
         )}
         {officeWork.length > 0 && (
           <ListCard

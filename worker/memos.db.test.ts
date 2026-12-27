@@ -29,6 +29,7 @@ import { createApp } from "./app"
 import type { AuthService } from "./auth-service"
 import type { FileStore } from "./file-store"
 import { handOverMemos } from "./memo-handover"
+import { remindApprovers } from "./reminders"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
@@ -693,6 +694,52 @@ it("sends few emails, and none says what it is about", async () => {
   )
   for (const { subject, text } of await sentEmails()) {
     expect(subject + text).not.toMatch(/printer|comment"|Sample reason/)
+  }
+})
+
+it("reminds whoever signs next once for each version", async () => {
+  /** Sunday 7 March 2027, 10 AM at the office. */
+  const markSent = () =>
+    db.update(emails).set({ sentAt: new Date("2027-03-07T04:00:00Z") })
+  const reminders = async () =>
+    (await sentEmails())
+      .filter(({ subject }) => subject.startsWith("Reminder"))
+      .map(({ to, subject }) => `${to.split("@")[0]}: ${subject}`)
+
+  const id = await publishNew([first, second])
+  await markSent()
+  await remindApprovers(db, "2027-03-09")
+  expect(await reminders()).toEqual([])
+  await remindApprovers(db, "2027-03-10")
+  await remindApprovers(db, "2027-03-11")
+  const once = [
+    `person${first}: Reminder: A memo from Champa Testwala is waiting for your signature`,
+  ]
+  expect(await reminders()).toEqual(once)
+
+  // Whoever returned it is only asked again with the next version.
+  await returnAs(first, id)
+  await db.delete(emails)
+  await markSent()
+  await remindApprovers(db, "2027-03-10")
+  expect(await reminders()).toEqual([])
+  await add(writer, id, "word")
+  await add(writer, id, "pdf")
+  const again = draftFor([first, second], { note: "Changed" })
+  await send(writer, "PUT", `/memos/${id}`, again)
+  expect((await publish(id)).status).toBe(204)
+  await markSent()
+  await remindApprovers(db, "2027-03-10")
+  expect(await reminders()).toEqual(once)
+
+  await signAs(first, id)
+  await markSent()
+  await remindApprovers(db, "2027-03-10")
+  expect((await reminders()).slice(1)).toEqual([
+    once[0].replace(`person${first}`, `person${second}`),
+  ])
+  for (const { text } of await sentEmails()) {
+    expect(text).not.toContain("printer")
   }
 })
 

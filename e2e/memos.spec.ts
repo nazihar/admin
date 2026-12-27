@@ -221,7 +221,14 @@ test("a memo goes from its writer to everyone who signs it", async ({
   const address = page.url()
 
   const other = await openAs(browser, baseURL!, approver)
-  await other.goto(address)
+  await other.goto("/")
+  await expect(
+    other.getByRole("button", { name: /^Notifications, \d+ waiting/ })
+  ).toBeVisible()
+  await other
+    .getByRole("group", { name: "Memos" })
+    .getByRole("link", { name: new RegExp(subject) })
+    .click()
   await expect(other.getByRole("heading", { name: subject })).toBeVisible()
   await expect(other.getByText("You sign here")).toBeVisible()
   expect(

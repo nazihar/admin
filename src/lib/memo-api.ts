@@ -36,6 +36,12 @@ export const memosQuery = queryOptions({
   queryFn: () => request<MemoSummary[]>("/memos"),
 })
 
+/** What someone has to do, or has not seen yet. */
+export const waitingMemosQuery = queryOptions({
+  queryKey: ["memos", "waiting"],
+  queryFn: () => request<MemoSummary[]>("/memos/waiting"),
+})
+
 const pathOf = (id: string) => `/memos/${encodeURIComponent(id)}`
 
 export const memoQuery = (id: string) =>
@@ -171,7 +177,10 @@ export function useSeeMemo(id: string) {
     mutationFn: (until: string) =>
       request<void>(`${pathOf(id)}/seen`, "POST", { until }),
     onSuccess: () =>
-      queryClient.invalidateQueries({ ...memosQuery, exact: true }),
+      Promise.all([
+        queryClient.invalidateQueries({ ...memosQuery, exact: true }),
+        queryClient.invalidateQueries(waitingMemosQuery),
+      ]),
   })
 }
 
@@ -231,6 +240,9 @@ export function useDeleteMemo(id: string) {
     mutationFn: () => request<void>(pathOf(id), "DELETE"),
     // The memo itself isn't asked for again.
     onSuccess: () =>
-      queryClient.invalidateQueries({ ...memosQuery, exact: true }),
+      Promise.all([
+        queryClient.invalidateQueries({ ...memosQuery, exact: true }),
+        queryClient.invalidateQueries(waitingMemosQuery),
+      ]),
   })
 }
