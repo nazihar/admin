@@ -49,7 +49,7 @@ import {
   employeeQuery,
   useChangeRecord,
   useDeleteRecord,
-  useIsHr,
+  useSeesEquipment,
 } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { formatDate, formatDay } from "@/lib/format"
@@ -159,7 +159,7 @@ function Record({ record }: { record: EmployeeRecord }) {
   const status = employmentDates?.current
   const isHr = record.relation === "hr"
   const { mutate, error } = useChangeRecord(identity.code)
-  const canOpenEquipment = useIsHr()
+  const canOpenEquipment = useSeesEquipment()
 
   const link = (form: string, label = "Edit") => ({
     to: `/employees/${identity.code}/edit/${form}`,

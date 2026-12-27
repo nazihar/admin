@@ -33,7 +33,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { fieldProblem, listsQuery, Refused, useChangeList } from "@/lib/api"
+import {
+  fieldProblem,
+  listsQuery,
+  Refused,
+  useChangeList,
+  useIsHr,
+} from "@/lib/api"
 import { listNames, type ListEntry, type ListName } from "../../shared/lists"
 
 const words: Record<ListName, { title: string; one: string; example: string }> =
@@ -73,6 +79,9 @@ function problemWith(error: Error | null): string | null {
 
 export function CompanyListsPage() {
   const { data: lists, error, refetch } = useQuery(listsQuery)
+  const isHr = useIsHr()
+  // IT changes only what is about equipment.
+  const shown = isHr ? listNames : (["equipmentTypes"] as const)
 
   return (
     <div className="flex flex-col gap-4">
@@ -84,13 +93,13 @@ export function CompanyListsPage() {
         <LoadProblem error={error} retry={refetch} />
       ) : lists ? (
         <CardColumns>
-          {listNames.map((list) => (
+          {shown.map((list) => (
             <EntriesCard key={list} list={list} entries={lists[list]} />
           ))}
         </CardColumns>
       ) : (
         <Loading className="grid items-start gap-4 @2xl:grid-cols-2">
-          {listNames.map((list) => (
+          {shown.map((list) => (
             <ListSkeleton key={list} title={words[list].title} />
           ))}
         </Loading>

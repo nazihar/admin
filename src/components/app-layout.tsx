@@ -45,6 +45,7 @@ import type { Me } from "../../shared/employees"
  */
 function menuFor({ roles, employee, isManager }: Me) {
   const isHr = roles.includes("hr")
+  const isIt = roles.includes("it")
   const isAdmin = roles.includes("admin")
   const own = [
     { to: "/", label: "Home", icon: HouseIcon },
@@ -58,6 +59,7 @@ function menuFor({ roles, employee, isManager }: Me) {
     { to: "/employees", label: "Employees", icon: UsersIcon },
   ]
   const approvals = { to: "/approvals", label: "Approvals", icon: InboxIcon }
+  const equipment = { to: "/equipment", label: "Equipment", icon: LaptopIcon }
   const settings = { to: "/settings", label: "Settings", icon: SettingsIcon }
   const groups = [{ label: "", links: own }]
 
@@ -73,13 +75,10 @@ function menuFor({ roles, employee, isManager }: Me) {
         },
         { to: "/leave/team", label: "Leave", icon: CalendarRangeIcon },
         { to: "/checklists", label: "Checklists", icon: ListChecksIcon },
-        { to: "/equipment", label: "Equipment", icon: LaptopIcon },
-        settings,
+        ...(isIt ? [] : [equipment]),
       ],
     })
-    return groups
-  }
-  if (isManager) {
+  } else if (isManager) {
     groups.push({
       label: "My team",
       links: [
@@ -93,13 +92,16 @@ function menuFor({ roles, employee, isManager }: Me) {
       ],
     })
   }
-  if (isAdmin) {
+  if (isIt) groups.push({ label: "IT", links: [equipment] })
+  if (isAdmin && !isHr) {
     // Requests of people in HR come to an admin, also to one without a team.
     groups.push({
       label: "Admin",
-      links: isManager ? [settings] : [approvals, settings],
+      links: [...(isManager ? [] : [approvals]), ...(isIt ? [] : [equipment])],
     })
   }
+  // The last link of the last group.
+  if (isHr || isIt || isAdmin) groups.at(-1)?.links.push(settings)
   return groups
 }
 

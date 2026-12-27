@@ -22,6 +22,8 @@ export type EquipmentDetails = EquipmentSummary & {
   history: {
     id: string
     person: PersonLink
+    /** Only HR can still open their record. */
+    hasLeft: boolean
     givenOn: string
     returnedOn: string | null
     note: string | null

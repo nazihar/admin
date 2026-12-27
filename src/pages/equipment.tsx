@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/status-badge"
 import { TableSection } from "@/components/table-section"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { equipmentQuery } from "@/lib/api"
+import { equipmentQuery, useIsHr, useManagesEquipment } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { buttonTones, statuses } from "@/lib/status"
 import { cn } from "@/lib/utils"
@@ -20,6 +20,7 @@ import type { EquipmentDetails } from "../../shared/equipment"
 export function EquipmentPage() {
   const { id = "" } = useParams()
   const { data: equipment, error, refetch } = useQuery(equipmentQuery(id))
+  const canManage = useManagesEquipment()
 
   return (
     <div className="flex flex-col gap-4">
@@ -28,7 +29,7 @@ export function EquipmentPage() {
         page={equipment?.name ?? "Details"}
         about={equipment?.type}
         badge={equipment && <StatusBadge status={equipment.status} />}
-        actions={equipment && <Actions equipment={equipment} />}
+        actions={equipment && canManage && <Actions equipment={equipment} />}
         isLoading={!equipment && !error}
       />
       {error ? (
@@ -71,12 +72,18 @@ function PastHolders({
 }: {
   equipment: EquipmentDetails | undefined
 }) {
+  const isHr = useIsHr()
+  const canManage = useManagesEquipment()
+  const pathOf = ({ person, hasLeft }: Holding) =>
+    hasLeft && !isHr ? null : `/employees/${person.code}`
+
   return (
     <TableSection
       title="Who had it"
       empty="Nobody has had it yet"
       columns={holdingColumns}
       emptyAction={
+        canManage &&
         equipment?.status === "available" && (
           <Link
             to={`/equipment/${equipment.id}/give`}
@@ -88,27 +95,30 @@ function PastHolders({
       }
       rows={equipment?.history}
       keyOf={({ id }) => id}
-      linkTo={({ person }) => `/employees/${person.code}`}
-      card={({ person, givenOn, returnedOn, note }) => (
-        <PersonItem
-          name={person.fullName}
-          code={person.code}
-          to={`/employees/${person.code}`}
-          description={
-            <>
-              {returnedOn
-                ? `${formatDate(givenOn)} to ${formatDate(returnedOn)}`
-                : `Since ${formatDate(givenOn)}`}
-              {note && (
-                <>
-                  <br />
-                  {note}
-                </>
-              )}
-            </>
-          }
-        />
-      )}
+      linkTo={pathOf}
+      card={(holding) => {
+        const { person, givenOn, returnedOn, note } = holding
+        return (
+          <PersonItem
+            name={person.fullName}
+            code={person.code}
+            to={pathOf(holding)}
+            description={
+              <>
+                {returnedOn
+                  ? `${formatDate(givenOn)} to ${formatDate(returnedOn)}`
+                  : `Since ${formatDate(givenOn)}`}
+                {note && (
+                  <>
+                    <br />
+                    {note}
+                  </>
+                )}
+              </>
+            }
+          />
+        )
+      }}
     />
   )
 }

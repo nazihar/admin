@@ -179,7 +179,10 @@ export async function giveNewEmployeesLogins(
 }
 
 const userChange = z
-  .strictObject({ disabled: z.boolean(), roles: z.array(z.enum(roles)).max(2) })
+  .strictObject({
+    disabled: z.boolean(),
+    roles: z.array(z.enum(roles)).max(roles.length),
+  })
   .partial()
 
 /**

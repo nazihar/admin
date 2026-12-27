@@ -188,6 +188,15 @@ export async function addSampleData(db: Database) {
   }
 }
 
+/** For someone at a position in the list, besides the roles they have there. */
+export async function giveRole(db: Database, position: number, role: Role) {
+  const [{ userId }] = await db
+    .select({ userId: users.id })
+    .from(users)
+    .where(eq(users.authUserId, sampleSignIn(position)))
+  await db.insert(userRoles).values({ userId, role })
+}
+
 const daysWithPunches = 40
 
 /** Attendance for one person, from the made-up device. */

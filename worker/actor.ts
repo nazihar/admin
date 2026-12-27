@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm"
 
 import { userRoles, users } from "../db/schema"
-import type { Viewer } from "../shared/access"
+import { managesEquipment, seesEquipment, type Viewer } from "../shared/access"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { Refusal } from "./refusal"
@@ -51,4 +51,12 @@ export function requireHrOrAdmin(actor: Actor): void {
 
 export function requireAdmin(actor: Actor): void {
   if (!actor.roles.includes("admin")) throw new Refusal("not_allowed")
+}
+
+export function requireSeesEquipment(actor: Actor): void {
+  if (!seesEquipment(actor)) throw new Refusal("not_allowed")
+}
+
+export function requireManagesEquipment(actor: Actor): void {
+  if (!managesEquipment(actor)) throw new Refusal("not_allowed")
 }

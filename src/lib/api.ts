@@ -97,7 +97,7 @@ import type {
 } from "../../shared/checklists"
 import type { Usage } from "../../shared/limits"
 import type { UserEntry } from "../../shared/users"
-import type { Role } from "../../shared/access"
+import { managesEquipment, seesEquipment, type Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
 
 /** The server refused, and said why. */
@@ -218,6 +218,16 @@ export const meQuery = queryOptions({
 /** Only for choosing what to show. The server decides what is allowed. */
 export function useIsHr() {
   return useQuery(meQuery).data?.roles.includes("hr") ?? false
+}
+
+export function useSeesEquipment() {
+  const { data: me } = useQuery(meQuery)
+  return me !== undefined && seesEquipment(me)
+}
+
+export function useManagesEquipment() {
+  const { data: me } = useQuery(meQuery)
+  return me !== undefined && managesEquipment(me)
 }
 
 export const homeQuery = queryOptions({

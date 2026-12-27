@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -14,7 +14,12 @@ import {
   type EquipmentSummary,
   type HeldEquipment,
 } from "../shared/equipment"
-import { requireHr, type Actor } from "./actor"
+import {
+  requireManagesEquipment,
+  requireSeesEquipment,
+  type Actor,
+} from "./actor"
+import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { log } from "./editing"
 import { explainRefusals, parseInput } from "./input"
@@ -73,7 +78,7 @@ export async function listEquipment({
   db,
   actor,
 }: Context): Promise<EquipmentSummary[]> {
-  requireHr(actor)
+  requireSeesEquipment(actor)
   const rows = await withHolders(db).orderBy(
     asc(equipmentTypes.name),
     asc(equipment.name),
@@ -91,13 +96,14 @@ export async function listEquipment({
 }
 
 export async function getEquipment(
-  { db, actor }: Context,
+  { db, actor, today }: Context,
   id: string
 ): Promise<EquipmentDetails> {
-  requireHr(actor)
+  requireSeesEquipment(actor)
   const [row] = await withHolders(db).where(eq(equipment.id, id))
   if (!row) throw new Refusal("not_found")
   const { active, ...details } = row
+  const jobStatus = currentStatuses(db, today)
   return {
     ...details,
     status: equipmentStatus(active, row.holder),
@@ -105,12 +111,14 @@ export async function getEquipment(
       .select({
         id: equipmentHolders.id,
         person,
+        hasLeft: sql<boolean>`coalesce(${jobStatus.status} = 'left', false)`,
         givenOn: equipmentHolders.givenOn,
         returnedOn: equipmentHolders.returnedOn,
         note: equipmentHolders.note,
       })
       .from(equipmentHolders)
       .innerJoin(employees, eq(employees.id, equipmentHolders.employeeId))
+      .leftJoin(jobStatus, eq(jobStatus.employeeId, employees.id))
       .where(eq(equipmentHolders.equipmentId, id))
       .orderBy(
         desc(equipmentHolders.givenOn),
@@ -148,7 +156,7 @@ export async function addEquipment(
   { db, actor }: Context,
   input: unknown
 ): Promise<string> {
-  requireHr(actor)
+  requireManagesEquipment(actor)
   const values = parseInput(newEquipment, input)
   return explainRefusals(
     db.transaction(async (tx) => {
@@ -168,7 +176,7 @@ export async function addEquipment(
 
 /** Locks one thing, so that two people can't give it out at once. */
 async function openEquipment(tx: Database, actor: Actor, id: string) {
-  requireHr(actor)
+  requireManagesEquipment(actor)
   const [item] = await tx
     .select()
     .from(equipment)

@@ -35,8 +35,9 @@ import { roles, type LoginState, type UserEntry } from "../../shared/users"
 
 const roleHelp: Record<Role, string> = {
   hr: "Sees and changes every employee's record, except their own.",
+  it: "Looks after equipment, with its prices. Doesn't see other people's private details.",
   admin:
-    "Manages logins and roles, and the records of people in HR. Answers leave and attendance requests while HR is away. Doesn't see other people's private details.",
+    "Manages logins and roles, and the records of people in HR. Answers leave and attendance requests while HR is away. Sees equipment. Doesn't see other people's private details.",
 }
 
 const loginHelp: Record<LoginState, string> = {

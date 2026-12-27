@@ -22,13 +22,18 @@ export function PersonItem({
   name: string
   /** Their employee ID, which leads to their photo. */
   code: string | null | undefined
-  to: string
+  /** Left out when there is nothing to open. */
+  to?: string | null
   description: ReactNode
   badge?: ReactNode
 }) {
   return (
     <div role="listitem">
-      <Item variant="outline" size="sm" render={<Link to={to} />}>
+      <Item
+        variant="outline"
+        size="sm"
+        render={to ? <Link to={to} /> : undefined}
+      >
         <ItemMedia>
           <PersonAvatar name={name} code={code} />
         </ItemMedia>

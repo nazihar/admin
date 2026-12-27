@@ -30,7 +30,11 @@ export const recordDetailLabels: Record<RecordDetail, string> = {
   consent: "Consent",
 }
 
-export const roleLabels: Record<Role, string> = { hr: "HR", admin: "Admin" }
+export const roleLabels: Record<Role, string> = {
+  hr: "HR",
+  it: "IT",
+  admin: "Admin",
+}
 
 export const customFieldKindLabels: Record<CustomFieldKind, string> = {
   text: "Text",
