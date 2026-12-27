@@ -10,7 +10,7 @@ import { projectKindLabels } from "@/lib/template-words"
 import type { ExpectedPerson } from "../../shared/projects"
 
 const startOf = ({ templateId, employee, date }: ExpectedPerson) =>
-  `/projects/start/${templateId}?${new URLSearchParams({ person: employee.code, date })}`
+  `/projects/new?${new URLSearchParams({ template: templateId, person: employee.code, date })}`
 
 /** For HR: who joins or leaves soon, to start the tasks for it. */
 export function ExpectedPeople() {

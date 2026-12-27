@@ -215,7 +215,7 @@ function Notifications() {
                 {...person}
                 to="/activity"
                 description={`Saw ${count} ID numbers in an hour, ${formatDay(at)}`}
-                badge={<Badge variant="destructive">Check</Badge>}
+                badge={<StatusBadge status="check" />}
               />
             ))}
             {waiting.map((request) => (

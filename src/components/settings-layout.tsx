@@ -7,6 +7,7 @@ import {
   GaugeIcon,
   HistoryIcon,
   KeyRoundIcon,
+  LayoutTemplateIcon,
   ListIcon,
   TextCursorInputIcon,
 } from "lucide-react"
@@ -75,6 +76,12 @@ const adminParts = [
     title: "Users",
     icon: KeyRoundIcon,
     about: "Who can sign in, and their roles",
+  },
+  {
+    to: "/settings/templates",
+    title: "Project templates",
+    icon: LayoutTemplateIcon,
+    about: "Tasks that a new project can start with",
   },
   {
     to: "/activity",

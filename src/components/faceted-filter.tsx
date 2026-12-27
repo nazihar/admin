@@ -111,7 +111,13 @@ export function FacetedFilter({
                     >
                       <CheckIcon className="size-3.5 text-primary-foreground!" />
                     </span>
-                    {option.label}
+                    {option.badgeClassName ? (
+                      <Badge className={option.badgeClassName}>
+                        {option.label}
+                      </Badge>
+                    ) : (
+                      option.label
+                    )}
                     <span className="ml-auto font-mono text-xs text-muted-foreground">
                       {option.count}
                     </span>

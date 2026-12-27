@@ -85,13 +85,13 @@ const projectAs = async (person: number, id: string) =>
 const tasksOf = async (person: number) =>
   (await send(person, "GET", "/tasks")).body as TaskLists
 const addTo = (templateId: string, values: Partial<TemplateTaskValues>) =>
-  send(hr, "POST", `/templates/${templateId}/tasks`, {
+  send(farid, "POST", `/templates/${templateId}/tasks`, {
     title: "Task",
     details: null,
     days: 0,
     doer: "self",
     person: null,
-    priority: "normal",
+    priority: "medium",
     steps: [],
     ...values,
   } satisfies TemplateTaskValues)
@@ -109,7 +109,7 @@ const start = (
   values: Partial<ProjectStart>
 ) =>
   send(person, "POST", `/templates/${templateId}/start`, {
-    name: null,
+    name: "Project",
     date: addDays(today, 30),
     person: null,
     members: [],
@@ -121,13 +121,18 @@ const startFor = async (
   kind: "joining" | "leaving" = "leaving",
   date = addDays(today, 30),
   starter = hr
-) => start(starter, await templateFor(kind), { person: codeOf(who), date })
+) =>
+  start(starter, await templateFor(kind), {
+    name: `${kind} ${codeOf(who)}`,
+    person: codeOf(who),
+    date,
+  })
 
 describe("an ordinary template", () => {
   let templateId = ""
   beforeAll(async () => {
     const values = { name: "Event", description: "Each year", projectId: null }
-    templateId = idOf(await send(hr, "POST", "/templates", values))
+    templateId = idOf(await send(farid, "POST", "/templates", values))
     await addTo(templateId, { title: "Book it", days: -10, steps: ["Call"] })
     await addTo(templateId, { title: "Approve it", days: -5, doer: "manager" })
     await addTo(templateId, {
@@ -182,12 +187,12 @@ describe("an ordinary template", () => {
     const person = codeOf(babul)
     const wrong = await start(champa, templateId, { name: "Event", person })
     expect(wrong.status).toBe(422)
-    expect((await start(champa, templateId, {})).status).toBe(422)
+    expect((await start(champa, templateId, { name: " " })).status).toBe(422)
   })
 
   it("doesn't change projects that were started before", async () => {
     const id = idOf(await start(champa, templateId, { name: "Event 2" }))
-    await send(hr, "DELETE", `/templates/${templateId}`)
+    await send(farid, "DELETE", `/templates/${templateId}`)
     expect((await projectAs(champa, id)).tasks).toHaveLength(5)
   })
 })
@@ -209,7 +214,7 @@ describe("when someone leaves", () => {
   it("works out who does what, and logs it", async () => {
     const project = await projectAs(hr, id)
     expect(project).toMatchObject({
-      name: "Leaving: Champa Testwala",
+      name: "leaving NZ-0003",
       kind: "leaving",
       isOwner: true,
       isOpen: false,
@@ -319,9 +324,29 @@ describe("when someone leaves", () => {
     }
   })
 
-  it("isn't edited like other projects, and has no second one", async () => {
-    const change = { name: "Other" }
-    expect(await statusOf(hr, "PATCH", `/projects/${id}`, change)).toBe(403)
+  it("can get another name, but keeps its people and date", async () => {
+    const path = `/projects/${id}`
+    const { members } = await projectAs(hr, id)
+    for (const change of [
+      { owner: codeOf(babul) },
+      { members: [codeOf(babul)] },
+      { isOpen: true },
+      { endsOn: today },
+    ]) {
+      const both = { name: "Other", ...change }
+      expect(await statusOf(hr, "PATCH", path, both)).toBe(403)
+    }
+    expect(await statusOf(hr, "PATCH", path, { name: "Goodbye" })).toBe(204)
+    expect(await statusOf(champa, "PATCH", path, { name: "Mine" })).toBe(404)
+    expect(await projectAs(hr, id)).toMatchObject({
+      name: "Goodbye",
+      kind: "leaving",
+      isOpen: false,
+      members,
+    })
+  })
+
+  it("has no second one", async () => {
     expect(await startFor(champa)).toEqual({
       status: 409,
       body: { error: "already_pending", fields: ["person"] },
@@ -383,7 +408,7 @@ it("gives back to HR, and takes it from whoever isn't in HR anymore", async () =
 
 it("sends one email to each person, also with many urgent tasks", async () => {
   const values = { name: "Rush", description: null, projectId: null }
-  const templateId = idOf(await send(hr, "POST", "/templates", values))
+  const templateId = idOf(await send(farid, "POST", "/templates", values))
   for (const title of ["One", "Two", "Three"]) {
     await addTo(templateId, {
       title,
@@ -447,7 +472,7 @@ it("keeps it from someone in HR who leaves", async () => {
   )
   // All of HR handles the others.
   const babuls = (await send(esha, "GET", "/projects")).body as ProjectSummary[]
-  expect(babuls.map(({ name }) => name)).toContain("Leaving: Babul Example")
+  expect(babuls.map(({ name }) => name)).toContain("leaving NZ-0002")
 })
 
 it("suggests people who join or leave soon to HR", async () => {

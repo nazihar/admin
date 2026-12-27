@@ -47,7 +47,7 @@ export function LetterTemplatesPage() {
             <RowCard
               to={`/settings/letters/${id}`}
               title={name}
-              badge={!active && <StatusBadge status="off" />}
+              badge={<StatusBadge status={active ? "on" : "off"} />}
             />
           )}
           empty={{

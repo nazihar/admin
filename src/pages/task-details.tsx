@@ -1,30 +1,28 @@
 import { useEffect, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { PencilIcon, UserPlusIcon } from "lucide-react"
-import { Link, Outlet, useParams } from "react-router"
+import { Link, useParams } from "react-router"
 
+import type { Parent } from "@/components/breadcrumbs"
+import { AttachedFilesCard } from "@/components/attached-files-card"
 import { CommentForm } from "@/components/comment-form"
 import { LinkedText } from "@/components/linked-text"
 import { LoadProblem } from "@/components/load-problem"
-import { Modal, useLeave } from "@/components/modal"
+import { useLeave } from "@/components/modal"
+import { PageHeader } from "@/components/page-header"
 import { PersonName } from "@/components/person"
-import { DetailsSkeleton, Loading } from "@/components/skeletons"
+import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import {
   HandBackButton,
   TakeButton,
   TaskSteps,
 } from "@/components/task-actions"
-import {
-  dueWords,
-  PriorityBadge,
-  TaskDoer,
-  TaskStatusBadges,
-} from "@/components/task-parts"
+import { StatusBadge } from "@/components/status-badge"
+import { dueWords, TaskDoer, TaskStatusBadges } from "@/components/task-parts"
 import { TaskStepsCard } from "@/components/task-steps-card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
-  CardAction,
   CardContent,
   CardFooter,
   CardHeader,
@@ -40,10 +38,14 @@ import {
 } from "@/lib/task-words"
 import type { TaskDetails } from "../../shared/tasks"
 
-/** One task, over the list it was opened from. */
+/** Everything about one task, on a page of its own. */
 export function TaskDetailsPage() {
   const { id = "" } = useParams()
-  const { list } = useTasksPlace()
+  // A comment that isn't sent yet never moves along to another task.
+  return <TaskPage key={id} id={id} />
+}
+
+function TaskPage({ id }: { id: string }) {
   const { data: task, error, refetch } = useQuery(taskQuery(id))
   const { mutate } = useChangeTask(id)
   const isNews = !!task?.news
@@ -55,64 +57,117 @@ export function TaskDetailsPage() {
   }, [isNews, lastEvent, mutate])
 
   return (
-    <Modal title={task?.title ?? "Task"} parent={list} isDetails>
+    <>
+      <PageHeader
+        parents={useParents(task)}
+        page={task?.title ?? "Task"}
+        actions={task && <Buttons task={task} />}
+        isLoading={!task && !error}
+      />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
-      ) : task ? (
-        // Without this, a low drawer would squeeze the cards.
-        <div className="flex flex-col gap-4">
-          <TaskCard task={task} />
-          <TaskStepsCard task={task} />
-          <History task={task} />
-        </div>
       ) : (
-        <Loading>
-          <DetailsSkeleton />
-        </Loading>
+        // On a phone, the status and the date come first.
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          {task ? (
+            <>
+              <Facts task={task} />
+              <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+                {task.details && (
+                  <Card role="group" aria-label="Details">
+                    <CardHeader className="border-b">
+                      <CardTitle>Details</CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-sm">
+                      <LinkedText text={task.details} />
+                    </CardContent>
+                  </Card>
+                )}
+                <TaskStepsCard task={task} />
+                <AttachedFilesCard place="task" id={task.id} />
+                <History task={task} />
+              </div>
+            </>
+          ) : (
+            <>
+              <Loading className="lg:col-start-2">
+                <DetailsSkeleton title="About this task" rows={6} />
+              </Loading>
+              <Loading className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1">
+                <ListSkeleton title="Steps" />
+                <ListSkeleton title="Comments and history" withAvatar />
+              </Loading>
+            </>
+          )}
+        </div>
       )}
-      <Outlet />
-    </Modal>
+    </>
+  )
+}
+
+/** The list it was opened from. */
+function useParents(task: TaskDetails | undefined): Parent[] {
+  const { list, isTeam, projectId } = useTasksPlace()
+  if (!projectId) {
+    return [{ to: list, label: isTeam ? "Team tasks" : "My tasks" }]
+  }
+  return [
+    { to: "/projects", label: "Projects" },
+    { to: list, label: task?.project?.name ?? "Project" },
+  ]
+}
+
+function Buttons({ task }: { task: TaskDetails }) {
+  const { pathOf } = useTasksPlace()
+  return (
+    <>
+      {task.canEdit && (
+        <Link
+          to={pathOf(task.id, "edit")}
+          className={buttonVariants({ variant: "outline" })}
+        >
+          <PencilIcon />
+          Edit
+        </Link>
+      )}
+      {task.canTake && <TakeButton task={task} />}
+      <TaskSteps task={task} />
+    </>
   )
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 break-words">
+    <div className="flex min-w-0 flex-col items-start gap-1 break-words">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd>{children}</dd>
+      <dd className="max-w-full">{children}</dd>
     </div>
   )
 }
 
-function TaskCard({ task }: { task: TaskDetails }) {
+/** Beside the task on a computer: where it stands, and whose it is. */
+function Facts({ task }: { task: TaskDetails }) {
   const leave = useLeave()
-  const { list, pathOf, projectId } = useTasksPlace()
-  const { id, project, canEdit, canAssign, canHandBack, canTake, moves } = task
-  const hasFooter =
-    canEdit || canAssign || canHandBack || canTake || moves.length > 0
+  const { list, pathOf } = useTasksPlace()
+  const { id, project, canAssign, canHandBack } = task
 
   return (
-    <Card role="group" aria-label="Task">
+    <Card
+      role="group"
+      aria-label="About this task"
+      className="lg:col-start-2 lg:row-start-1"
+    >
       <CardHeader className="border-b">
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          <TaskStatusBadges task={task} />
-          <PriorityBadge priority={task.priority} />
-        </CardTitle>
-        {canEdit && (
-          <CardAction>
-            <Link
-              to={pathOf(id, "edit")}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <PencilIcon />
-              Edit
-            </Link>
-          </CardAction>
-        )}
+        <CardTitle>About this task</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
-        {task.details && <LinkedText text={task.details} />}
-        <dl className="grid grid-cols-2 gap-4">
+        <dl className="grid grid-cols-2 gap-4 lg:grid-cols-1">
+          <Detail label="Status">
+            <TaskStatusBadges task={task} />
+          </Detail>
+          <Detail label="Priority">
+            <StatusBadge status={task.priority} />
+          </Detail>
           <Detail label="Responsible">
             <TaskDoer task={task} />
           </Detail>
@@ -124,23 +179,21 @@ function TaskCard({ task }: { task: TaskDetails }) {
           {task.repeats && (
             <Detail label="Repeats">{taskRepeatLabels[task.repeats]}</Detail>
           )}
-          {project && project.id !== projectId && (
-            <div className="col-span-2">
-              <Detail label="Project">
-                {project.canOpen ? (
-                  <Link to={`/projects/${project.id}`} className="underline">
-                    {project.name}
-                  </Link>
-                ) : (
-                  project.name
-                )}
-              </Detail>
-            </div>
+          {project && (
+            <Detail label="Project">
+              {project.canOpen ? (
+                <Link to={`/projects/${project.id}`} className="underline">
+                  {project.name}
+                </Link>
+              ) : (
+                project.name
+              )}
+            </Detail>
           )}
           {task.followers.length > 0 && (
-            <div className="col-span-2">
+            <div className="col-span-full">
               <Detail label="Following">
-                <span className="mt-1 flex flex-wrap gap-x-4 gap-y-2">
+                <span className="flex flex-wrap gap-x-4 gap-y-2">
                   {task.followers.map(({ code, fullName }) => (
                     <PersonName key={code} name={fullName} code={code} />
                   ))}
@@ -164,8 +217,8 @@ function TaskCard({ task }: { task: TaskDetails }) {
         )}
         {task.canUnfollow && <Unfollow id={id} />}
       </CardContent>
-      {hasFooter && (
-        <CardFooter className="flex-wrap justify-end gap-2">
+      {(canAssign || canHandBack) && (
+        <CardFooter className="flex-wrap gap-2">
           {canAssign && (
             <Link
               to={pathOf(id, "assign")}
@@ -176,8 +229,6 @@ function TaskCard({ task }: { task: TaskDetails }) {
             </Link>
           )}
           {canHandBack && <HandBackButton id={id} onDone={() => leave(list)} />}
-          {canTake && <TakeButton task={task} />}
-          <TaskSteps task={task} />
         </CardFooter>
       )}
     </Card>

@@ -50,6 +50,7 @@ import { LetterTemplatesPage } from "@/pages/letter-templates"
 import { MatchNumberPage } from "@/pages/match-number"
 import { ImportBalancesPage } from "@/pages/import-balances"
 import { LeaveSettingsPage } from "@/pages/leave-settings"
+import { NewProjectPage } from "@/pages/new-project"
 import { NewLetterPage } from "@/pages/new-letter"
 import { NewEmployeePage } from "@/pages/new-employee"
 import {
@@ -67,13 +68,8 @@ import { ApprovalPage } from "@/pages/approval"
 import { OwnRequestPage } from "@/pages/own-request"
 import { ApprovalsPage } from "@/pages/approvals"
 import { ProjectPage } from "@/pages/project"
-import {
-  EditProjectPage,
-  MoveProjectPage,
-  NewProjectPage,
-} from "@/pages/project-forms"
+import { EditProjectPage, MoveProjectPage } from "@/pages/project-forms"
 import { ProjectsPage } from "@/pages/projects"
-import { StartProjectPage } from "@/pages/start-project"
 import { TemplatePage } from "@/pages/template"
 import {
   EditTemplatePage,
@@ -266,10 +262,6 @@ export function App() {
             >
               <Route path="new" element={<NewTaskFormPage />} />
               <Route path="emails" element={<TaskEmailsPage />} />
-              <Route path=":id" element={<TaskDetailsPage />}>
-                <Route path="edit" element={<EditTaskFormPage />} />
-                <Route path="assign" element={<AssignTaskPage />} />
-              </Route>
             </Route>
             <Route
               path="/tasks/team"
@@ -280,10 +272,39 @@ export function App() {
               }
             >
               <Route path="new" element={<NewTaskFormPage />} />
-              <Route path=":id" element={<TaskDetailsPage />}>
-                <Route path="edit" element={<EditTaskFormPage />} />
-                <Route path="assign" element={<AssignTaskPage />} />
-              </Route>
+            </Route>
+            <Route
+              path="/tasks/:id"
+              element={
+                <Page>
+                  <TaskDetailsPage />
+                </Page>
+              }
+            >
+              <Route path="edit" element={<EditTaskFormPage />} />
+              <Route path="assign" element={<AssignTaskPage />} />
+            </Route>
+            <Route
+              path="/tasks/team/:id"
+              element={
+                <Page>
+                  <TaskDetailsPage />
+                </Page>
+              }
+            >
+              <Route path="edit" element={<EditTaskFormPage />} />
+              <Route path="assign" element={<AssignTaskPage />} />
+            </Route>
+            <Route
+              path="/projects/:projectId/tasks/:id"
+              element={
+                <Page>
+                  <TaskDetailsPage />
+                </Page>
+              }
+            >
+              <Route path="edit" element={<EditTaskFormPage />} />
+              <Route path="assign" element={<AssignTaskPage />} />
             </Route>
             <Route
               path="/projects"
@@ -294,29 +315,6 @@ export function App() {
               }
             >
               <Route path="new" element={<NewProjectPage />} />
-              <Route path="start/:templateId" element={<StartProjectPage />} />
-            </Route>
-            <Route
-              path="/projects/templates"
-              element={
-                <Page>
-                  <TemplatesPage />
-                </Page>
-              }
-            >
-              <Route path="new" element={<NewTemplatePage />} />
-            </Route>
-            <Route
-              path="/projects/templates/:templateId"
-              element={
-                <Page>
-                  <TemplatePage />
-                </Page>
-              }
-            >
-              <Route path="edit" element={<EditTemplatePage />} />
-              <Route path="tasks/new" element={<TemplateTaskPage />} />
-              <Route path="tasks/:taskId" element={<TemplateTaskPage />} />
             </Route>
             <Route
               path="/projects/:projectId"
@@ -329,10 +327,6 @@ export function App() {
               <Route path="edit" element={<EditProjectPage />} />
               <Route path="date" element={<MoveProjectPage />} />
               <Route path="tasks/new" element={<NewTaskFormPage />} />
-              <Route path="tasks/:id" element={<TaskDetailsPage />}>
-                <Route path="edit" element={<EditTaskFormPage />} />
-                <Route path="assign" element={<AssignTaskPage />} />
-              </Route>
             </Route>
             <Route
               path="/equipment"
@@ -426,6 +420,28 @@ export function App() {
                   <Route path="edit" element={<EditShiftPage />} />
                   <Route path="times" element={<ShiftTimesPage />} />
                 </Route>
+              </Route>
+              <Route
+                path="/settings/templates"
+                element={
+                  <Page>
+                    <TemplatesPage />
+                  </Page>
+                }
+              >
+                <Route path="new" element={<NewTemplatePage />} />
+              </Route>
+              <Route
+                path="/settings/templates/:templateId"
+                element={
+                  <Page>
+                    <TemplatePage />
+                  </Page>
+                }
+              >
+                <Route path="edit" element={<EditTemplatePage />} />
+                <Route path="tasks/new" element={<TemplateTaskPage />} />
+                <Route path="tasks/:taskId" element={<TemplateTaskPage />} />
               </Route>
               <Route
                 path="/settings/letters"

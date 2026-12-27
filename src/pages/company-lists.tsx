@@ -10,7 +10,7 @@ import { SettingsHeader } from "@/components/settings-header"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -151,7 +151,7 @@ function EntriesCard({
             {entries.map((entry) => (
               <li key={entry.id} className="flex items-center gap-2 text-sm">
                 <span className="min-w-0 flex-1 break-words">{entry.name}</span>
-                {!entry.active && <Badge variant="secondary">Off</Badge>}
+                <StatusBadge status={entry.active ? "on" : "off"} />
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={

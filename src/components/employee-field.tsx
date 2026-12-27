@@ -8,6 +8,7 @@ export function EmployeeField({
   label = "Person",
   people,
   code,
+  onChange,
   error,
   problem = "Choose someone who works here now.",
 }: {
@@ -15,6 +16,7 @@ export function EmployeeField({
   people: PersonLink[]
   /** Who is chosen at the start. */
   code?: string | null
+  onChange?: (code: string | null) => void
   error: Error | null
   problem?: string
 }) {
@@ -34,6 +36,7 @@ export function EmployeeField({
           detail: code,
         }))}
         defaultValue={code}
+        onChange={onChange}
         required
       />
     </FormField>

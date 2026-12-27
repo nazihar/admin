@@ -5,7 +5,7 @@ import { Modal } from "@/components/modal"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { History } from "@/components/history"
 import { LoadProblem } from "@/components/load-problem"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/status-badge"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -71,8 +71,8 @@ function ShiftDetails({ shift, isUsual }: { shift: Shift; isUsual: boolean }) {
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2 text-sm">
           <span className="min-w-0 break-words">{shift.name}</span>
-          {isUsual && <Badge variant="outline">Usual shift</Badge>}
-          {!shift.active && <Badge variant="secondary">Off</Badge>}
+          {isUsual && <StatusBadge status="usual" />}
+          <StatusBadge status={shift.active ? "on" : "off"} />
         </CardContent>
       </Card>
       <Card role="group" aria-label="Working hours">

@@ -100,7 +100,7 @@ function LeaveTypes({ types }: { types: LeaveType[] | undefined }) {
           to={`/settings/leave/types/${type.id}`}
           title={type.name}
           description={daysOf(type)}
-          badge={!type.active && <StatusBadge status="off" />}
+          badge={<StatusBadge status={type.active ? "on" : "off"} />}
         />
       )}
     />

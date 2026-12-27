@@ -75,7 +75,7 @@ const task = (values: Partial<NewTask>): NewTask => ({
   person: null,
   team: null,
   dueOn: null,
-  priority: "normal",
+  priority: "medium",
   needsCheck: false,
   isPrivate: false,
   repeats: null,

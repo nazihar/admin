@@ -11,7 +11,6 @@ import { Link, useParams } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
 import type { Column } from "@/components/data-table"
-import { FacetedFilter } from "@/components/faceted-filter"
 import { LinkedText } from "@/components/linked-text"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
@@ -25,16 +24,18 @@ import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { TableSection } from "@/components/table-section"
 import { TaskBoard } from "@/components/task-board"
 import { TaskCalendar } from "@/components/task-calendar"
-import { openTasks, TaskFilterBar, TaskTable } from "@/components/task-list"
+import { TaskFilterBar, tasksInView, TaskTable } from "@/components/task-list"
 import { TaskViews, type TaskView } from "@/components/task-views"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { useKept } from "@/hooks/use-kept"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { Refused } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { projectQuery, useChangeProject } from "@/lib/project-api"
 import { statuses } from "@/lib/status"
-import { findTasks, isOverdue } from "@/lib/task-words"
+import { readFilters, writeFilters } from "@/lib/task-filters"
+import { isOverdue } from "@/lib/task-words"
 import { mainDayLabel } from "@/lib/template-words"
 import type { HeldEquipment } from "../../shared/equipment"
 import type { ProjectDetails } from "../../shared/projects"
@@ -141,25 +142,22 @@ function OwnerButtons({ project }: { project: ProjectDetails }) {
         {closedAt ? <RotateCcwIcon /> : <ArchiveIcon />}
         {closedAt ? "Open again" : "Close project"}
       </Button>
-      {kind ? (
-        !closedAt && (
-          <Link
-            to={`/projects/${id}/date`}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            <CalendarIcon />
-            Change date
-          </Link>
-        )
-      ) : (
+      {kind && !closedAt && (
         <Link
-          to={`/projects/${id}/edit`}
+          to={`/projects/${id}/date`}
           className={buttonVariants({ variant: "outline" })}
         >
-          <PencilIcon />
-          Edit
+          <CalendarIcon />
+          Change date
         </Link>
       )}
+      <Link
+        to={`/projects/${id}/edit`}
+        className={buttonVariants({ variant: "outline" })}
+      >
+        <PencilIcon />
+        Edit
+      </Link>
       {closedAt ? (
         <AskDialog
           isOpen={isOpen}
@@ -273,9 +271,7 @@ function About({ project }: { project: ProjectDetails }) {
 
 function Tasks({ project }: { project: ProjectDetails | undefined }) {
   const { newTask, pathOf } = useTasksPlace()
-  const [filters, setFilters] = useState(openTasks)
-  const [chosen, setChosen] = useState<string[]>([])
-  const today = officeToday()
+  const [filters, setFilters] = useKept(readFilters, writeFilters)
   const tasks = project?.tasks ?? []
   const people = new Map(
     tasks.flatMap(({ assignee }) =>
@@ -284,17 +280,7 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
   )
   const linkTo = ({ id }: { id: string }) => pathOf(id)
 
-  // A board shows every status, whatever the list and calendar leave out.
-  const filtersOf = (view: TaskView) =>
-    view === "board" ? { ...filters, statuses: [] } : filters
-
-  const tasksIn = (view: TaskView) =>
-    findTasks(tasks, filtersOf(view), today).filter(
-      ({ assignee, status }) =>
-        (chosen.length === 0 || (assignee && chosen.includes(assignee.code))) &&
-        // A board has no column for them.
-        !(view === "board" && status === "cancelled")
-    )
+  const tasksIn = (view: TaskView) => tasksInView(tasks, filters, view)
 
   return (
     <TaskViews
@@ -303,32 +289,17 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
       bar={(view) => (
         <TaskFilterBar
           tasks={tasks}
-          filters={filtersOf(view)}
-          onChange={(next) =>
-            setFilters(
-              view === "board" ? { ...next, statuses: filters.statuses } : next
-            )
-          }
-          hasStatus={view !== "board"}
-        >
-          <FacetedFilter
-            title="Person"
-            options={[...people.values()].map(({ code, fullName }) => ({
-              value: code,
-              label: fullName,
-              count: findTasks(tasks, filtersOf(view), today).filter(
-                ({ assignee }) => assignee?.code === code
-              ).length,
-            }))}
-            selected={chosen}
-            onChange={setChosen}
-          />
-        </TaskFilterBar>
+          filters={filters}
+          onChange={setFilters}
+          view={view}
+          people={[...people.values()]}
+        />
       )}
     >
       {(view) => {
         const shown = project && tasksIn(view)
-        if (view === "board") return <TaskBoard tasks={shown} linkTo={linkTo} />
+        if (view === "board")
+          return <TaskBoard tasks={shown} other="doer" linkTo={linkTo} />
         if (view === "calendar") {
           return <TaskCalendar tasks={shown} other="doer" linkTo={linkTo} />
         }
@@ -353,10 +324,7 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
               ),
             }}
             isFiltered={tasks.length > 0}
-            onReset={(all) => {
-              setFilters(all)
-              setChosen([])
-            }}
+            onReset={setFilters}
           />
         )
       }}

@@ -261,7 +261,7 @@ function TaskFields({
         <Select
           name="priority"
           items={priorityItems}
-          defaultValue={task?.priority ?? "normal"}
+          defaultValue={task?.priority ?? "medium"}
         >
           <SelectTrigger id="priority" className="w-full">
             <SelectValue placeholder="Choose one" />
@@ -326,7 +326,7 @@ function CheckOrShare({
 }
 
 const readPriority = (form: FormData) =>
-  taskPriorities.find((one) => one === readText(form, "priority")) ?? "normal"
+  taskPriorities.find((one) => one === readText(form, "priority")) ?? "medium"
 
 const readRepeats = (form: FormData) =>
   taskRepeats.find((one) => one === readText(form, "repeats")) ?? null

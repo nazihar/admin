@@ -89,7 +89,7 @@ function Shifts({ shifts }: { shifts: Shift[] | undefined }) {
           to={`/settings/attendance/shifts/${shift.id}`}
           title={shift.name}
           description={hoursOf(shift)}
-          badge={!shift.active && <StatusBadge status="off" />}
+          badge={<StatusBadge status={shift.active ? "on" : "off"} />}
         />
       )}
     />

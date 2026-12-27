@@ -1,6 +1,6 @@
-import { useState } from "react"
 import { Link } from "react-router"
 
+import { useKept } from "@/hooks/use-kept"
 import { MonthPicker } from "@/components/date-pickers"
 import { ListCard } from "@/components/list-card"
 import { Loading } from "@/components/skeletons"
@@ -37,11 +37,21 @@ type CalendarProps = {
   other: Other
 }
 
+/** Whether something in the address is a date, such as "2026-03-10". */
+const isDay = (text: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text))
+
 /** When tasks are due: a month with their titles, and with dots on a phone. */
 export function TaskCalendar({ tasks, linkTo, other }: CalendarProps) {
   const isPhone = useMediaQuery("(max-width: 767px)")
   const today = officeToday()
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useKept(
+    (address) => {
+      const day = address.get("day") ?? ""
+      return isDay(day) ? day : today
+    },
+    (day) => ({ day: day === today ? null : day })
+  )
 
   if (!tasks) {
     return (

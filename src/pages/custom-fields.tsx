@@ -66,7 +66,7 @@ export function CustomFieldsPage() {
               to={`/settings/fields/${field.id}`}
               title={field.name}
               description={`${customFieldKindLabels[field.kind]}, ${readersOf(field)}`}
-              badge={!field.active && <StatusBadge status="off" />}
+              badge={<StatusBadge status={field.active ? "on" : "off"} />}
             />
           )}
         />

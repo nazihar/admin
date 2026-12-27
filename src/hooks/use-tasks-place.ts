@@ -1,10 +1,20 @@
 import { useLocation, useParams } from "react-router"
 
-/** What stays in the address behind a task: the open tab, and the view. */
-const kept = ["list", "view"]
+/** What stays in the address behind a task: the open tab, view and filters. */
+const kept = [
+  "list",
+  "view",
+  "search",
+  "status",
+  "due",
+  "priority",
+  "people",
+  "day",
+  "column",
+]
 
 /**
- * A task opens over the page it was chosen from: a person's own tasks, those
+ * A task's page knows the list it was opened from: a person's own tasks, those
  * of their team, or a project.
  */
 export function useTasksPlace() {

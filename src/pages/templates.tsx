@@ -5,9 +5,10 @@ import { Link } from "react-router"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
-import { PageHeader } from "@/components/page-header"
 import { RowCard } from "@/components/row-card"
+import { SettingsHeader } from "@/components/settings-header"
 import { buttonVariants } from "@/components/ui/button"
+import { Refused } from "@/lib/api"
 import { formatCount } from "@/lib/format"
 import { templatesQuery } from "@/lib/template-api"
 import type { TemplateSummary } from "../../shared/templates"
@@ -23,18 +24,21 @@ const columns: Column<TemplateSummary>[] = [
   { title: "Tasks", cell: ({ tasks }) => tasks },
 ]
 
-const pathOf = ({ id }: TemplateSummary) => `/projects/templates/${id}`
+const pathOf = ({ id }: TemplateSummary) => `/settings/templates/${id}`
 
 /** Work that comes back, ready to start as a project. */
 export function TemplatesPage() {
-  const { data, error, refetch } = useQuery(templatesQuery)
+  const { data, refetch, ...query } = useQuery(templatesQuery)
+  // Everyone else only starts projects from them.
+  const error =
+    query.error ??
+    (data && !data.canAdd ? new Refused({ error: "not_allowed" }) : null)
   const templates = data?.all
 
   return (
-    <>
-      <PageHeader
-        parents={[{ to: "/projects", label: "Projects" }]}
-        page="Templates"
+    <div className="flex flex-col gap-4">
+      <SettingsHeader
+        page="Project templates"
         about={
           !error && (
             <ListCount
@@ -45,8 +49,8 @@ export function TemplatesPage() {
           )
         }
         actions={
-          data?.canAdd && (
-            <Link to="/projects/templates/new" className={buttonVariants()}>
+          !error && (
+            <Link to="/settings/templates/new" className={buttonVariants()}>
               <PlusIcon />
               New template
             </Link>
@@ -82,9 +86,9 @@ export function TemplatesPage() {
           empty={{
             title: "No templates yet",
             help: "A template keeps the tasks of work that comes back, such as a yearly event, so that a project can start with them.",
-            action: data?.canAdd && (
+            action: (
               <Link
-                to="/projects/templates/new"
+                to="/settings/templates/new"
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 New template
@@ -93,6 +97,6 @@ export function TemplatesPage() {
           }}
         />
       )}
-    </>
+    </div>
   )
 }

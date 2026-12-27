@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useParams } from "react-router"
+import { useParams } from "react-router"
 
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
@@ -16,17 +16,12 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { employeesQuery, fieldProblem, Refused } from "@/lib/api"
 import { mainDayLabel } from "@/lib/template-words"
-import {
-  projectQuery,
-  useAddProject,
-  useChangeProject,
-} from "@/lib/project-api"
+import { projectQuery, useChangeProject } from "@/lib/project-api"
 import { readText } from "@/lib/record-form"
 import type { PersonLink } from "../../shared/employees"
 import {
   longestProjectName,
   mostMembers,
-  type NewProject,
   type ProjectDetails,
 } from "../../shared/projects"
 import { longestText } from "../../shared/tasks"
@@ -35,50 +30,6 @@ import { longestText } from "../../shared/tasks"
 export function usePeople() {
   const { data, ...query } = useQuery(employeesQuery)
   return { ...query, people: data?.filter(({ status }) => status !== "left") }
-}
-
-export function NewProjectPage() {
-  const { people, error, refetch } = usePeople()
-
-  return (
-    <Modal title="New project" parent="/projects">
-      {error ? (
-        <LoadProblem error={error} retry={refetch} />
-      ) : people ? (
-        <>
-          <p className="text-sm text-muted-foreground">
-            For work that comes back,{" "}
-            <Link to="/projects/templates" className="underline">
-              start from a template
-            </Link>
-            .
-          </p>
-          <NewProjectForm people={people} />
-        </>
-      ) : (
-        <Loading>
-          <FormSkeleton fields={4} />
-        </Loading>
-      )}
-    </Modal>
-  )
-}
-
-function NewProjectForm({ people }: { people: PersonLink[] }) {
-  const leave = useLeave()
-  const { mutate, ...state } = useAddProject()
-  return (
-    <ProjectForm
-      {...state}
-      title="New project"
-      label="Start project"
-      people={people}
-      cancelTo="/projects"
-      onSave={(project) =>
-        mutate(project, { onSuccess: ({ id }) => leave(`/projects/${id}`) })
-      }
-    />
-  )
 }
 
 export function EditProjectPage() {
@@ -91,7 +42,7 @@ export function EditProjectPage() {
   const error =
     everyone.error ??
     project.error ??
-    (project.data && (!project.data.isOwner || project.data.kind) && !isSaving
+    (project.data && !project.data.isOwner && !isSaving
       ? new Refused({ error: "not_allowed" })
       : null)
 
@@ -120,7 +71,7 @@ export function EditProjectPage() {
 function EditProjectForm({
   people,
   project,
-  change: { mutate, ...state },
+  change: { mutate, error, isPending, reset },
 }: {
   people: PersonLink[]
   project: ProjectDetails
@@ -128,21 +79,100 @@ function EditProjectForm({
 }) {
   const leave = useLeave()
   const backTo = `/projects/${project.id}`
+  // The people and date of one for joining or leaving have rules of their own.
+  const hasOwnRules = project.kind !== null
+  const [members, setMembers] = useState(project.members)
+  const [isOpen, setIsOpen] = useState(project.isOpen)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const words = {
+      name: readText(form, "name"),
+      description: readText(form, "description").trim() || null,
+    }
+    const changes = hasOwnRules
+      ? words
+      : {
+          ...words,
+          owner: people.find(({ code }) => code === readText(form, "owner"))
+            ?.code,
+          members: members.map(({ code }) => code),
+          isOpen,
+          endsOn: readText(form, "endsOn") || null,
+        }
+    mutate({ type: "edit", changes }, { onSuccess: () => leave(backTo) })
+  }
+
   return (
-    <ProjectForm
-      {...state}
-      title="Edit project"
-      label="Save changes"
-      project={project}
-      people={people}
-      cancelTo={backTo}
-      onSave={(changes, owner) =>
-        mutate(
-          { type: "edit", changes: { ...changes, owner } },
-          { onSuccess: () => leave(backTo) }
-        )
-      }
-    />
+    <Form
+      className="flex flex-col gap-4"
+      onSubmit={handleSubmit}
+      onChange={() => {
+        if (error) reset()
+      }}
+    >
+      <FormSection title="Edit project">
+        <FormField
+          id="name"
+          label="Name"
+          problem={fieldProblem(error, "name", "Enter a name.")}
+        >
+          <Input
+            id="name"
+            name="name"
+            placeholder="Such as: move to the new office"
+            defaultValue={project.name}
+            maxLength={longestProjectName}
+            autoComplete="off"
+            required
+          />
+        </FormField>
+        <DescriptionField description={project.description} />
+        {!hasOwnRules && (
+          <>
+            <FormField
+              id="owner"
+              label="Owner"
+              help="They decide about the project, its members and its tasks."
+              problem={fieldProblem(
+                error,
+                "owner",
+                "Choose someone who works here now."
+              )}
+            >
+              <SearchSelect
+                id="owner"
+                placeholder="Search employees"
+                people
+                options={people.map(({ code, fullName }) => ({
+                  value: code,
+                  label: fullName,
+                  detail: code,
+                }))}
+                defaultValue={project.owner.code}
+                required
+              />
+            </FormField>
+            <AccessFields
+              people={people}
+              members={members}
+              onMembersChange={setMembers}
+              isOpen={isOpen}
+              onOpenChange={setIsOpen}
+              error={error}
+            />
+            <EndField endsOn={project.endsOn} error={error} />
+          </>
+        )}
+      </FormSection>
+      <FormFooter
+        label="Save changes"
+        error={error}
+        isPending={isPending}
+        cancelTo={backTo}
+      />
+    </Form>
   )
 }
 
@@ -220,154 +250,93 @@ function MoveProjectForm({
   )
 }
 
-function ProjectForm({
-  title,
-  label,
-  project,
-  people,
-  cancelTo,
-  error,
-  isPending,
-  reset,
-  onSave,
+export function DescriptionField({
+  description,
 }: {
-  title: string
-  label: string
-  /** Left out for a new one, which belongs to whoever starts it. */
-  project?: ProjectDetails
-  people: PersonLink[]
-  cancelTo: string
-  error: Error | null
-  isPending: boolean
-  reset: () => void
-  onSave: (project: NewProject, owner: string | undefined) => void
+  description?: string | null
 }) {
-  const [members, setMembers] = useState(project?.members ?? [])
-  const [isOpen, setIsOpen] = useState(project?.isOpen ?? false)
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const owner =
-      project &&
-      people.find(({ code }) => code === readText(form, "owner"))?.code
-    onSave(
-      {
-        name: readText(form, "name"),
-        description: readText(form, "description").trim() || null,
-        members: members.map(({ code }) => code),
-        isOpen,
-        endsOn: readText(form, "endsOn") || null,
-      },
-      owner
-    )
-  }
-
   return (
-    <Form
-      className="flex flex-col gap-4"
-      onSubmit={handleSubmit}
-      onChange={() => {
-        if (error) reset()
-      }}
+    <FormField
+      id="description"
+      label="Description (optional)"
+      help="You can paste links to files, such as in OneDrive or SharePoint."
     >
-      <FormSection title={title}>
-        <FormField
-          id="name"
-          label="Name"
-          problem={fieldProblem(error, "name", "Enter a name.")}
-        >
-          <Input
-            id="name"
-            name="name"
-            placeholder="Such as: move to the new office"
-            defaultValue={project?.name}
-            maxLength={longestProjectName}
-            autoComplete="off"
-            required
-          />
-        </FormField>
-        <FormField
-          id="description"
-          label="Description (optional)"
-          help="You can paste links to files, such as in OneDrive or SharePoint."
-        >
-          <Textarea
-            id="description"
-            name="description"
-            placeholder="Such as: everything that has to happen before we move"
-            defaultValue={project?.description ?? undefined}
-            maxLength={longestText}
-          />
-        </FormField>
-        {project && (
-          <FormField
-            id="owner"
-            label="Owner"
-            help="They decide about the project, its members and its tasks."
-            problem={fieldProblem(
-              error,
-              "owner",
-              "Choose someone who works here now."
-            )}
-          >
-            <SearchSelect
-              id="owner"
-              placeholder="Search employees"
-              people
-              options={people.map(({ code, fullName }) => ({
-                value: code,
-                label: fullName,
-                detail: code,
-              }))}
-              defaultValue={project.owner.code}
-              required
-            />
-          </FormField>
-        )}
-        <FormField
-          id="members"
-          label="Members (optional)"
-          help="They see all of its tasks, and can add new ones."
-          problem={fieldProblem(
-            error,
-            "members",
-            `Choose people who work here now, at most ${mostMembers}.`
-          )}
-        >
-          <PeopleSelect
-            id="members"
-            people={people}
-            selected={members}
-            onChange={setMembers}
-          />
-        </FormField>
-        <FormField
-          id="endsOn"
-          label="Ends (optional)"
-          problem={fieldProblem(error, "endsOn", "Enter a date.")}
-        >
-          <Input
-            id="endsOn"
-            name="endsOn"
-            type="date"
-            defaultValue={project?.endsOn ?? undefined}
-          />
-        </FormField>
-        <CheckField
-          id="isOpen"
-          label="Everyone in the company can read it"
-          help="Otherwise only you and the members see it."
-          checked={isOpen}
-          onChange={setIsOpen}
-        />
-      </FormSection>
-      <FormFooter
-        label={label}
-        error={error}
-        isPending={isPending}
-        cancelTo={cancelTo}
+      <Textarea
+        id="description"
+        name="description"
+        placeholder="Such as: everything that has to happen before we move"
+        defaultValue={description ?? undefined}
+        maxLength={longestText}
       />
-    </Form>
+    </FormField>
+  )
+}
+
+export function EndField({
+  endsOn,
+  error,
+}: {
+  endsOn?: string | null
+  error: Error | null
+}) {
+  return (
+    <FormField
+      id="endsOn"
+      label="Ends (optional)"
+      problem={fieldProblem(error, "endsOn", "Enter a date.")}
+    >
+      <Input
+        id="endsOn"
+        name="endsOn"
+        type="date"
+        defaultValue={endsOn ?? undefined}
+      />
+    </FormField>
+  )
+}
+
+/** Who works on a project, and who else can read it. */
+export function AccessFields({
+  people,
+  members,
+  onMembersChange,
+  isOpen,
+  onOpenChange,
+  error,
+}: {
+  people: PersonLink[]
+  members: PersonLink[]
+  onMembersChange: (members: PersonLink[]) => void
+  isOpen: boolean
+  onOpenChange: (isOpen: boolean) => void
+  error: Error | null
+}) {
+  return (
+    <>
+      <FormField
+        id="members"
+        label="Members (optional)"
+        help="They see all of its tasks, and can add new ones."
+        problem={fieldProblem(
+          error,
+          "members",
+          `Choose people who work here now, at most ${mostMembers}.`
+        )}
+      >
+        <PeopleSelect
+          id="members"
+          people={people}
+          selected={members}
+          onChange={onMembersChange}
+        />
+      </FormField>
+      <CheckField
+        id="isOpen"
+        label="Everyone in the company can read it"
+        help="Otherwise only you and the members see it."
+        checked={isOpen}
+        onChange={onOpenChange}
+      />
+    </>
   )
 }

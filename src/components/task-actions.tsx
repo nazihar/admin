@@ -35,7 +35,7 @@ import {
   type TaskSummary,
 } from "../../shared/tasks"
 
-/** Everything this person can do with a task, in its drawer. */
+/** Everything this person can do with a task, on its page. */
 export function TaskSteps({
   task,
   onlyMain = false,

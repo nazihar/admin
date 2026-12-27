@@ -1,27 +1,11 @@
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
-import { Badge } from "@/components/ui/badge"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { formatDate } from "@/lib/format"
 import { taskStatus } from "@/lib/status"
-import {
-  isOverdue,
-  taskPriorityLabels,
-  taskRepeatLabels,
-  taskTeamLabels,
-} from "@/lib/task-words"
+import { isOverdue, taskRepeatLabels, taskTeamLabels } from "@/lib/task-words"
 import type { TaskSummary } from "../../shared/tasks"
 import { officeToday } from "../../shared/today"
-
-/** Only what is more than normal stands out. */
-export function PriorityBadge({ priority }: Pick<TaskSummary, "priority">) {
-  if (priority === "normal") return null
-  return (
-    <Badge variant={priority === "urgent" ? "destructive" : "outline"}>
-      {taskPriorityLabels[priority]}
-    </Badge>
-  )
-}
 
 /** The status, and that it is late. */
 export function TaskStatusBadges({
@@ -75,7 +59,7 @@ export function TaskTitle({
       <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 break-words">{title}</span>
         {news && <StatusBadge status="new" />}
-        {hasPriority && <PriorityBadge priority={priority} />}
+        {hasPriority && <StatusBadge status={priority} />}
       </span>
       {more.length > 0 && (
         <span className="block font-normal break-words text-muted-foreground">

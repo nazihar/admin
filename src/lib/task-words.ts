@@ -18,7 +18,8 @@ export const taskTeamLabels: Record<TaskTeam, string> = {
 }
 
 export const taskPriorityLabels: Record<TaskPriority, string> = {
-  normal: "Normal",
+  low: "Low",
+  medium: "Medium",
   high: "High",
   urgent: "Urgent",
 }
@@ -78,13 +79,15 @@ export type TaskFilters = {
   statuses: string[]
   dues: string[]
   priorities: string[]
+  /** The employee IDs of who does them. */
+  people: string[]
 }
 
 export const openStatuses: TaskStatus[] = ["todo", "in_progress", "to_check"]
 
 export function findTasks(
   tasks: TaskSummary[],
-  { search, statuses, dues, priorities }: TaskFilters,
+  { search, statuses, dues, priorities, people }: TaskFilters,
   today: string
 ): TaskSummary[] {
   const words = search.trim().toLowerCase().split(/\s+/)
@@ -101,7 +104,8 @@ export function findTasks(
       words.every((word) => text.includes(word)) &&
       (statuses.length === 0 || statuses.includes(task.status)) &&
       (dues.length === 0 || dues.includes(dueOf(task, today) ?? "")) &&
-      (priorities.length === 0 || priorities.includes(task.priority))
+      (priorities.length === 0 || priorities.includes(task.priority)) &&
+      (people.length === 0 || people.includes(task.assignee?.code ?? ""))
     )
   })
 }

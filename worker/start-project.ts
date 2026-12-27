@@ -28,20 +28,15 @@ import { refuseSecond } from "./projects"
 import { Refusal } from "./refusal"
 import { emailUrgentTask } from "./task-emails"
 import type { Context } from "./tasks"
-import { findTemplate } from "./templates"
+import { findTemplate, mayStart } from "./templates"
 
 const startInput = z.strictObject({
-  name: z.string().trim().min(1).max(longestProjectName).nullable(),
+  name: z.string().trim().min(1).max(longestProjectName),
   date: plannedDate,
   person: z.string().nullable(),
   members: z.array(z.string()).max(mostMembers),
   isOpen: z.boolean(),
 })
-
-const kindNames: Record<ProjectKind, string> = {
-  joining: "Joining",
-  leaving: "Leaving",
-}
 
 type Doer = { assigneeId: string | null; team: TaskTeam | null }
 const teamOnly = (team: TaskTeam): Doer => ({ assigneeId: null, team })
@@ -61,13 +56,11 @@ export async function startFromTemplate(
   const { person, name, date, members, isOpen } = parseInput(startInput, input)
 
   return db.transaction(async (tx) => {
-    const { kind, description } = await findTemplate(
-      { ...context, db: tx },
-      templateId
-    )
+    const template = await findTemplate({ ...context, db: tx }, templateId)
+    if (!mayStart(context, template)) throw new Refusal("not_allowed")
+    const { kind, description } = template
     const about = kind && (await findAbout(tx, ownerId, kind, person))
     if (!about && person !== null) throw new Refusal("invalid", ["person"])
-    if (!about && name === null) throw new Refusal("invalid", ["name"])
     const samples = await tx
       .select()
       .from(templateTasks)
@@ -87,7 +80,7 @@ export async function startFromTemplate(
     const [{ id: projectId }] = await tx
       .insert(projects)
       .values({
-        name: about ? `${kindNames[about.kind]}: ${about.fullName}` : name!,
+        name,
         description: about ? null : description,
         ownerId,
         ...(about

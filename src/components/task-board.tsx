@@ -12,7 +12,8 @@ import { Link } from "react-router"
 import { EmptyState } from "@/components/empty-state"
 import { Loading } from "@/components/skeletons"
 import { MoveDialog } from "@/components/task-actions"
-import { dueWords, TaskDoer, TaskTitle } from "@/components/task-parts"
+import { OtherPerson, type Other } from "@/components/task-list"
+import { dueWords, TaskTitle } from "@/components/task-parts"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,6 +32,7 @@ import {
 } from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useKept } from "@/hooks/use-kept"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { statuses, taskStatus } from "@/lib/status"
 import { useMoveTask, useOpenMoves } from "@/lib/task-api"
@@ -49,6 +51,7 @@ type Move = (task: TaskSummary, status: TaskStatus) => void
 type BoardProps = {
   /** The tasks that the filters leave. Left out while they load. */
   tasks: TaskSummary[] | undefined
+  other: Other
   linkTo: (task: TaskSummary) => string
 }
 
@@ -57,7 +60,7 @@ type BoardProps = {
  * menu of a task does the same, for the keyboard and for a phone, which shows
  * one status at a time.
  */
-export function TaskBoard({ tasks, linkTo }: BoardProps) {
+export function TaskBoard({ tasks, other, linkTo }: BoardProps) {
   const isPhone = useMediaQuery("(max-width: 767px)")
   const [error, setError] = useState<Error | null>(null)
   const { mutate } = useMoveTask(setError)
@@ -96,7 +99,7 @@ export function TaskBoard({ tasks, linkTo }: BoardProps) {
         )
       : found
   }
-  const parts = { tasksIn, linkTo, move }
+  const parts = { tasksIn, other, linkTo, move }
 
   return (
     <>
@@ -120,11 +123,12 @@ export function TaskBoard({ tasks, linkTo }: BoardProps) {
 
 type PartProps = {
   tasksIn: (status: TaskStatus) => TaskSummary[]
+  other: Other
   linkTo: (task: TaskSummary) => string
   move: Move
 }
 
-function AllColumns({ tasksIn, linkTo, move }: PartProps) {
+function AllColumns({ tasksIn, other, linkTo, move }: PartProps) {
   const all = columns.flatMap(tasksIn)
   const find = (id: unknown) => all.find((task) => task.id === id)
   const canMove = (id: unknown, status: TaskStatus) =>
@@ -160,7 +164,12 @@ function AllColumns({ tasksIn, linkTo, move }: PartProps) {
             >
               {(task) => (
                 <DragCard key={task.id} task={task}>
-                  <BoardCard task={task} to={linkTo(task)} move={move} />
+                  <BoardCard
+                    task={task}
+                    other={other}
+                    to={linkTo(task)}
+                    move={move}
+                  />
                 </DragCard>
               )}
             </Column>
@@ -260,10 +269,12 @@ function DragCard({
 
 function BoardCard({
   task,
+  other,
   to,
   move,
 }: {
   task: TaskSummary
+  other: Other
   to: string
   move: Move
 }) {
@@ -294,7 +305,7 @@ function BoardCard({
           {task.dueOn ? `Due ${dueWords(task)}` : "No date"}
         </ItemDescription>
         <div className="mt-1 text-sm">
-          <TaskDoer task={task} />
+          <OtherPerson task={task} other={other} />
         </div>
       </ItemContent>
       {task.moves.length > 0 && (
@@ -335,8 +346,12 @@ function BoardCard({
   )
 }
 
-function OneColumn({ tasksIn, linkTo, move }: PartProps) {
-  const [status, setStatus] = useState<(typeof columns)[number]>("todo")
+function OneColumn({ tasksIn, other, linkTo, move }: PartProps) {
+  const [status, setStatus] = useKept(
+    (address) =>
+      columns.find((one) => one === address.get("column")) ?? columns[0],
+    (column) => ({ column: column === columns[0] ? null : column })
+  )
   const tasks = tasksIn(status)
 
   return (
@@ -357,6 +372,7 @@ function OneColumn({ tasksIn, linkTo, move }: PartProps) {
               <BoardCard
                 key={task.id}
                 task={task}
+                other={other}
                 to={linkTo(task)}
                 move={move}
               />

@@ -1,19 +1,18 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { PencilIcon, PlayIcon, Trash2Icon } from "lucide-react"
+import { PencilIcon, Trash2Icon } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
 import type { Column } from "@/components/data-table"
 import { LinkedText } from "@/components/linked-text"
 import { LoadProblem } from "@/components/load-problem"
-import { PageHeader } from "@/components/page-header"
 import { PersonName } from "@/components/person"
 import { RowCard } from "@/components/row-card"
+import { SettingsHeader } from "@/components/settings-header"
+import { StatusBadge } from "@/components/status-badge"
 import { TableSection } from "@/components/table-section"
-import { PriorityBadge } from "@/components/task-parts"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { meQuery } from "@/lib/api"
 import { formatCount } from "@/lib/format"
 import { templateQuery, useRemoveTemplate } from "@/lib/template-api"
 import { describeDays, doerLabels } from "@/lib/template-words"
@@ -24,20 +23,15 @@ import {
   type TemplateTask,
 } from "../../shared/templates"
 
-const parents = [
-  { to: "/projects", label: "Projects" },
-  { to: "/projects/templates", label: "Templates" },
-]
-
 /** The tasks that a project gets when it starts from this template. */
 export function TemplatePage() {
   const { templateId = "" } = useParams()
   const { data: template, error, refetch } = useQuery(templateQuery(templateId))
 
   return (
-    <>
-      <PageHeader
-        parents={parents}
+    <div className="flex flex-col gap-4">
+      <SettingsHeader
+        parent="templates"
         page={template?.name ?? "Template"}
         about={
           template?.description && <LinkedText text={template.description} />
@@ -50,15 +44,13 @@ export function TemplatePage() {
       ) : (
         <Tasks template={template} />
       )}
-    </>
+    </div>
   )
 }
 
 function Buttons({ template }: { template: TemplateDetails }) {
-  const { id, canChange, canRemove, tasks } = template
+  const { id, canRemove } = template
   const navigate = useNavigate()
-  // Whoever starts a project owns it, which takes an employee record.
-  const { data: me } = useQuery(meQuery)
   const { mutate, error, isPending, reset } = useRemoveTemplate(id)
   const [isRemoving, setIsRemoving] = useState(false)
 
@@ -70,21 +62,13 @@ function Buttons({ template }: { template: TemplateDetails }) {
           Remove
         </Button>
       )}
-      {canChange && (
-        <Link
-          to={`/projects/templates/${id}/edit`}
-          className={buttonVariants({ variant: "outline" })}
-        >
-          <PencilIcon />
-          Edit
-        </Link>
-      )}
-      {me?.employee && tasks.length > 0 && (
-        <Link to={`/projects/start/${id}`} className={buttonVariants()}>
-          <PlayIcon />
-          Start project
-        </Link>
-      )}
+      <Link
+        to={`/settings/templates/${id}/edit`}
+        className={buttonVariants({ variant: "outline" })}
+      >
+        <PencilIcon />
+        Edit
+      </Link>
       <AskDialog
         isOpen={isRemoving}
         close={() => {
@@ -97,7 +81,7 @@ function Buttons({ template }: { template: TemplateDetails }) {
         isPending={isPending}
         onYes={() =>
           mutate(undefined, {
-            onSuccess: () => navigate("/projects/templates", { replace: true }),
+            onSuccess: () => navigate("/settings/templates", { replace: true }),
           })
         }
       >
@@ -126,11 +110,10 @@ const stepWords = ({ steps }: TemplateTask) =>
   steps.length > 0 && formatCount(steps.length, "step", "steps")
 
 function Tasks({ template }: { template: TemplateDetails | undefined }) {
-  const { id, tasks, canChange } = template ?? {}
+  const { id, tasks } = template ?? {}
   const kind = template?.kind ?? null
-  // Whoever only uses it has nothing to open.
   const pathOf = (task: TemplateTask) =>
-    canChange ? `/projects/templates/${id}/tasks/${task.id}` : null
+    `/settings/templates/${id}/tasks/${task.id}`
   const columns: Column<TemplateTask>[] = [
     {
       title: "Task",
@@ -156,12 +139,7 @@ function Tasks({ template }: { template: TemplateDetails | undefined }) {
     {
       title: "Priority",
       from: "medium",
-      cell: ({ priority }) =>
-        priority === "normal" ? (
-          "Normal"
-        ) : (
-          <PriorityBadge priority={priority} />
-        ),
+      cell: ({ priority }) => <StatusBadge status={priority} />,
     },
   ]
 
@@ -170,10 +148,10 @@ function Tasks({ template }: { template: TemplateDetails | undefined }) {
       title="Tasks"
       empty="No tasks yet"
       action={
-        canChange &&
-        (tasks?.length ?? 0) < mostTemplateTasks && (
+        tasks &&
+        tasks.length < mostTemplateTasks && (
           <Link
-            to={`/projects/templates/${id}/tasks/new`}
+            to={`/settings/templates/${id}/tasks/new`}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Add task
@@ -197,7 +175,7 @@ function Tasks({ template }: { template: TemplateDetails | undefined }) {
               <Doer task={task} kind={kind} />
             </>
           }
-          badge={<PriorityBadge priority={task.priority} />}
+          badge={<StatusBadge status={task.priority} />}
         />
       )}
     />

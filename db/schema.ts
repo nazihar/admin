@@ -1153,7 +1153,8 @@ export const taskStatusEnum = pgEnum("task_status", [
   "cancelled",
 ])
 export const taskPriorityEnum = pgEnum("task_priority", [
-  "normal",
+  "low",
+  "medium",
   "high",
   "urgent",
 ])
@@ -1224,7 +1225,7 @@ export const tasks = pgTable(
     title: text().notNull(),
     details: text(),
     status: taskStatusEnum().notNull().default("todo"),
-    priority: taskPriorityEnum().notNull().default("normal"),
+    priority: taskPriorityEnum().notNull().default("medium"),
     dueOn: date("due_on"),
     /** The one person responsible. Empty until someone in the team takes it. */
     assigneeId: uuid("assignee_id").references(() => employees.id),
@@ -1310,7 +1311,7 @@ export const templateTasks = pgTable(
     doer: templateDoerEnum().notNull(),
     /** For "someone" only. */
     personId: uuid("person_id").references(() => employees.id),
-    priority: taskPriorityEnum().notNull().default("normal"),
+    priority: taskPriorityEnum().notNull().default("medium"),
     steps: text().array().notNull().default([]),
   },
   (table) => [

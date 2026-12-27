@@ -83,10 +83,13 @@ export function useRemoveTemplate(id: string) {
   })
 }
 
-export function useStartProject(templateId: string) {
+export function useStartProject() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (start: ProjectStart) =>
+    mutationFn: ({
+      templateId,
+      ...start
+    }: ProjectStart & { templateId: string }) =>
       request<{ id: string }>(`${pathOf(templateId)}/start`, "POST", start),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [tasksKey] }),
   })

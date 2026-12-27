@@ -83,88 +83,88 @@ const task = (values: Partial<TemplateTaskValues> = {}) =>
     days: -3,
     doer: "self",
     person: null,
-    priority: "normal",
+    priority: "medium",
     steps: [],
     ...values,
   }) satisfies TemplateTaskValues
 
 describe("who makes templates", () => {
-  it("managers, HR, IT and admins, while everyone uses them", async () => {
-    for (const [person, isAllowed] of [
-      [hr, true],
-      [esha, true],
-      [itPerson, true],
-      [farid, true],
-      [babul, false],
-      [champa, false],
-    ] as const) {
-      expect((await list(person)).canAdd).toBe(isAllowed)
-      expect((await add(person)).status).toBe(isAllowed ? 201 : 403)
-    }
-    const id = idOf(await add(esha))
-    expect(await read(babul, id)).toMatchObject({
-      canChange: false,
-      canRemove: false,
-    })
-    for (const [method, path, body] of [
-      ["PATCH", `/templates/${id}`, { name: "Other" }],
-      ["DELETE", `/templates/${id}`, undefined],
-      ["POST", `/templates/${id}/tasks`, task()],
-    ] as const) {
-      expect(await statusOf(babul, method, path, body)).toBe(403)
-    }
-  })
-
-  it("only HR has the two for joining and leaving", async () => {
-    const kinds = (templates: Templates) =>
-      templates.all.flatMap(({ kind }) => kind ?? [])
-    expect(kinds(await list(hr))).toEqual(["joining", "leaving"])
-    const id = await joining()
-    for (const person of [babul, esha, itPerson, farid]) {
-      expect(kinds(await list(person))).toEqual([])
+  it("only admins, while everyone uses them", async () => {
+    const id = idOf(await add(farid))
+    await send(farid, "POST", `/templates/${id}/tasks`, task())
+    expect((await list(farid)).canAdd).toBe(true)
+    for (const person of [hr, esha, itPerson, babul, champa]) {
+      const { all, canAdd } = await list(person)
+      expect(canAdd).toBe(false)
+      expect(all.find((one) => one.id === id)?.canStart).toBe(true)
       for (const [method, path, body] of [
+        [
+          "POST",
+          "/templates",
+          { name: "X", description: null, projectId: null },
+        ],
         ["GET", `/templates/${id}`, undefined],
         ["PATCH", `/templates/${id}`, { name: "Other" }],
         ["DELETE", `/templates/${id}`, undefined],
         ["POST", `/templates/${id}/tasks`, task()],
-        [
-          "POST",
-          `/templates/${id}/start`,
-          {
-            name: null,
-            date: today,
-            person: codeOf(champa),
-            members: [],
-            isOpen: false,
-          },
-        ],
       ] as const) {
-        const status = await statusOf(person, method, path, body)
-        expect([403, 404]).toContain(status)
+        expect(await statusOf(person, method, path, body)).toBe(403)
       }
     }
-    expect(await read(hr, id)).toMatchObject({
-      canChange: true,
-      canRemove: false,
-    })
-    expect(await statusOf(hr, "DELETE", `/templates/${id}`)).toBe(403)
+    expect((await read(farid, id)).canRemove).toBe(true)
+  })
+
+  it("admins look after joining and leaving, but only HR starts them", async () => {
+    const kinds = ({ all }: Templates) =>
+      all
+        .filter(({ kind }) => kind)
+        .map(({ kind, canStart }) => [kind, canStart])
+    expect(kinds(await list(hr))).toEqual([
+      ["joining", true],
+      ["leaving", true],
+    ])
+    expect(kinds(await list(farid))).toEqual([
+      ["joining", false],
+      ["leaving", false],
+    ])
+    const id = await joining()
+    const start = {
+      name: "Joining",
+      date: today,
+      person: codeOf(champa),
+      members: [],
+      isOpen: false,
+    }
+    const path = `/templates/${id}/start`
+    expect(await statusOf(farid, "POST", path, start)).toBe(403)
+    for (const person of [babul, esha, itPerson]) {
+      expect(kinds(await list(person))).toEqual([])
+      expect(await statusOf(person, "POST", path, start)).toBe(404)
+    }
+
+    expect((await read(farid, id)).canRemove).toBe(false)
+    expect(await statusOf(farid, "DELETE", `/templates/${id}`)).toBe(403)
+    const changes = { description: "For someone new" }
+    expect(await statusOf(farid, "PATCH", `/templates/${id}`, changes)).toBe(
+      204
+    )
   })
 })
 
 it("gives the preparing of accounts to IT", async () => {
-  const { tasks } = await read(hr, await joining())
+  const { tasks } = await read(farid, await joining())
   expect(
     tasks.find(({ title }) => title.startsWith("Prepare a computer"))?.doer
   ).toBe("it")
 })
 
 it("adds, changes and removes tasks", async () => {
-  const id = idOf(await add(esha))
+  const id = idOf(await add(farid))
   const path = `/templates/${id}/tasks`
   const someone = { doer: "someone", person: codeOf(babul) } as const
-  expect(await statusOf(esha, "POST", path, task({ days: null }))).toBe(204)
-  expect(await statusOf(esha, "POST", path, task(someone))).toBe(204)
-  expect((await read(esha, id)).tasks).toMatchObject([
+  expect(await statusOf(farid, "POST", path, task({ days: null }))).toBe(204)
+  expect(await statusOf(farid, "POST", path, task(someone))).toBe(204)
+  expect((await read(farid, id)).tasks).toMatchObject([
     { days: -3, doer: "someone", person: { code: codeOf(babul) } },
     { days: null, doer: "self", person: null },
   ])
@@ -175,22 +175,22 @@ it("adds, changes and removes tasks", async () => {
     { doer: "someone", person: codeOf(7) },
     { days: 400 },
   ] as const) {
-    expect(await statusOf(esha, "POST", path, task(wrong))).toBe(422)
+    expect(await statusOf(farid, "POST", path, task(wrong))).toBe(422)
   }
 
-  const [first, second] = (await read(esha, id)).tasks
-  const other = idOf(await add(esha))
+  const [first, second] = (await read(farid, id)).tasks
+  const other = idOf(await add(farid))
   const wrongPlace = `/templates/${other}/tasks/${first.id}`
-  expect(await statusOf(esha, "PUT", wrongPlace, task())).toBe(404)
-  expect(await statusOf(esha, "DELETE", wrongPlace)).toBe(404)
+  expect(await statusOf(farid, "PUT", wrongPlace, task())).toBe(404)
+  expect(await statusOf(farid, "DELETE", wrongPlace)).toBe(404)
   const change = task({ title: "Label them", steps: ["Buy labels"] })
-  expect(await statusOf(esha, "PUT", `${path}/${first.id}`, change)).toBe(204)
-  expect(await statusOf(esha, "DELETE", `${path}/${second.id}`)).toBe(204)
-  expect((await read(esha, id)).tasks).toMatchObject([
+  expect(await statusOf(farid, "PUT", `${path}/${first.id}`, change)).toBe(204)
+  expect(await statusOf(farid, "DELETE", `${path}/${second.id}`)).toBe(204)
+  expect((await read(farid, id)).tasks).toMatchObject([
     { title: "Label them", steps: ["Buy labels"], person: null },
   ])
-  expect(await statusOf(esha, "DELETE", `/templates/${id}`)).toBe(204)
-  expect(await statusOf(esha, "GET", `/templates/${id}`)).toBe(404)
+  expect(await statusOf(farid, "DELETE", `/templates/${id}`)).toBe(204)
+  expect(await statusOf(farid, "GET", `/templates/${id}`)).toBe(404)
 })
 
 it("copies the tasks of a project, for whoever works on it", async () => {
@@ -201,15 +201,15 @@ it("copies the tasks of a project, for whoever works on it", async () => {
     isOpen: true,
     endsOn: addDays(today, 20),
   }
-  const projectId = idOf(await send(esha, "POST", "/projects", project))
+  const projectId = idOf(await send(farid, "POST", "/projects", project))
   const give = (values: Partial<NewTask>) =>
-    send(esha, "POST", "/tasks", {
+    send(farid, "POST", "/tasks", {
       title: "Task",
       details: null,
       person: null,
       team: null,
       dueOn: null,
-      priority: "normal",
+      priority: "medium",
       needsCheck: false,
       isPrivate: false,
       repeats: null,
@@ -225,10 +225,10 @@ it("copies the tasks of a project, for whoever works on it", async () => {
     priority: "high",
     steps: ["One", "Two"],
   })
-  await give({ title: "B", person: codeOf(esha), dueOn: addDays(today, 22) })
+  await give({ title: "B", person: codeOf(farid), dueOn: addDays(today, 22) })
   await give({ title: "C", team: "it" })
   const cancelled = idOf(await give({ title: "D", person: codeOf(babul) }))
-  await send(esha, "POST", `/tasks/${cancelled}/status`, {
+  await send(farid, "POST", `/tasks/${cancelled}/status`, {
     status: "cancelled",
     message: "Not needed",
   })
@@ -238,7 +238,7 @@ it("copies the tasks of a project, for whoever works on it", async () => {
   const first = idOf(await give({ ...weekly, person: codeOf(champa) }))
   await send(champa, "POST", `/tasks/${first}/status`, { status: "done" })
 
-  const copy = await read(esha, idOf(await add(esha, projectId)))
+  const copy = await read(farid, idOf(await add(farid, projectId)))
   expect(copy.tasks).toMatchObject([
     { title: "W", days: -20 },
     {
@@ -253,5 +253,7 @@ it("copies the tasks of a project, for whoever works on it", async () => {
     { title: "C", days: null, doer: "it", person: null },
   ])
   // The admin can read this open project, but doesn't work on it.
-  expect((await add(farid, projectId)).status).toBe(422)
+  const others = idOf(await send(esha, "POST", "/projects", project))
+  expect(await statusOf(farid, "GET", `/projects/${others}`)).toBe(200)
+  expect((await add(farid, others)).status).toBe(422)
 })

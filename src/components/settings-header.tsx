@@ -4,6 +4,7 @@ const parts = {
   leave: "Leave",
   attendance: "Attendance",
   letters: "Letters",
+  templates: "Project templates",
 }
 
 /** The top of a page in the settings, with the way back through its part. */

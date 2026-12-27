@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react"
 
 import { AskDialog } from "@/components/ask-dialog"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format"
 import { officeToday } from "../../shared/today"
@@ -40,7 +40,7 @@ export function History({
             {/* The oldest entry always stays. */}
             {effectiveFrom > today && index < entries.length - 1 && (
               <>
-                <Badge variant="outline">Planned</Badge>
+                <StatusBadge status="planned" />
                 {cancel && (
                   <Button
                     variant="outline"

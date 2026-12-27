@@ -51,8 +51,7 @@ import {
   type TemplateTask,
 } from "../../shared/templates"
 
-const listPath = "/projects/templates"
-const notAllowed = () => new Refused({ error: "not_allowed" })
+const listPath = "/settings/templates"
 
 export function NewTemplatePage() {
   const templates = useQuery(templatesQuery)
@@ -60,7 +59,9 @@ export function NewTemplatePage() {
   const error =
     templates.error ??
     projects.error ??
-    (templates.data && !templates.data.canAdd ? notAllowed() : null)
+    (templates.data && !templates.data.canAdd
+      ? new Refused({ error: "not_allowed" })
+      : null)
 
   return (
     <Modal title="New template" parent={listPath}>
@@ -187,14 +188,12 @@ function NewTemplateForm({ projects }: { projects: ProjectSummary[] }) {
 
 export function EditTemplatePage() {
   const { templateId = "" } = useParams()
-  const { data: template, ...query } = useQuery(templateQuery(templateId))
-  const error =
-    query.error ?? (template && !template.canChange ? notAllowed() : null)
+  const { data: template, error, refetch } = useQuery(templateQuery(templateId))
 
   return (
     <Modal title="Edit template" parent={`${listPath}/${templateId}`}>
       {error ? (
-        <LoadProblem error={error} retry={query.refetch} />
+        <LoadProblem error={error} retry={refetch} />
       ) : template ? (
         <EditTemplateForm template={template} />
       ) : (
@@ -252,7 +251,6 @@ export function TemplateTaskPage() {
   const error =
     everyone.error ??
     query.error ??
-    (template && !template.canChange ? notAllowed() : null) ??
     (template && taskId && !found && !isSaving
       ? new Refused({ error: "not_found" })
       : null)
@@ -351,7 +349,7 @@ function TaskForm({
     task?.doer ?? (kind ? "hr" : "self")
   )
   const [when, setWhen] = useState<When>(whenOf(task ? task.days : 0))
-  const [priority, setPriority] = useState(task?.priority ?? "normal")
+  const [priority, setPriority] = useState(task?.priority ?? "medium")
   const [isRemoving, setIsRemoving] = useState(false)
   const removeError = variables?.type === "removeTask" ? error : null
   const saveError = removeError ? null : error

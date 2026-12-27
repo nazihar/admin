@@ -85,7 +85,7 @@ const give = (
     person: codeOf(person),
     team: null,
     dueOn: null,
-    priority: "normal",
+    priority: "medium",
     needsCheck: false,
     isPrivate: false,
     repeats: null,
