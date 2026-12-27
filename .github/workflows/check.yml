@@ -72,6 +72,10 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # Only made-up people are in it, so it can be in the public log.
+      - name: Show what was on the screen when a test failed
+        if: failure()
+        run: find test-results -name error-context.md -exec cat {} +
       - name: Check that the published app has no made-up sign-in
         run: |
           npm run build
