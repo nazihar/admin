@@ -13,7 +13,7 @@ export function WaitingTaskItem({ task }: { task: WaitingTask }) {
     <PersonItem
       name={employee.fullName}
       code={employee.code}
-      to={`/tasks/${id}`}
+      to={`/checklist-tasks/${id}`}
       description={
         <>
           {title}

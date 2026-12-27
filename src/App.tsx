@@ -110,7 +110,7 @@ export function App() {
                 </Page>
               }
             >
-              <Route path="tasks/:id" element={<TaskPage />}>
+              <Route path="checklist-tasks/:id" element={<TaskPage />}>
                 <Route path="edit" element={<EditTaskPage />} />
               </Route>
             </Route>

@@ -1169,3 +1169,151 @@ export const noticeReads = pgTable(
   },
   (table) => [primaryKey({ columns: [table.noticeId, table.userId] })]
 )
+
+// Tasks that people give to themselves, to a colleague, or to HR or IT.
+
+export const taskStatusEnum = pgEnum("task_status", [
+  "todo",
+  "in_progress",
+  "to_check",
+  "done",
+  "cancelled",
+])
+export const taskPriorityEnum = pgEnum("task_priority", [
+  "normal",
+  "high",
+  "urgent",
+])
+export const taskTeamEnum = pgEnum("task_team", ["hr", "it"])
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    title: text().notNull(),
+    details: text(),
+    status: taskStatusEnum().notNull().default("todo"),
+    priority: taskPriorityEnum().notNull().default("normal"),
+    dueOn: date("due_on"),
+    /** The one person responsible. Empty until someone in the team takes it. */
+    assigneeId: uuid("assignee_id").references(() => employees.id),
+    /** For a task that was given to HR or IT, also after someone took it. */
+    team: taskTeamEnum(),
+    givenBy: uuid("given_by")
+      .notNull()
+      .references(() => users.id),
+    /** Whoever gave it wants to see the result before it is done. */
+    needsCheck: boolean("needs_check").notNull().default(false),
+    /** Someone's own task, which their manager doesn't see. */
+    isPrivate: boolean("is_private").notNull().default(false),
+    createdAt: createdAt(),
+    /** When it was done or cancelled. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("tasks_assignee_idx").on(table.assigneeId, table.status),
+    index("tasks_given_by_idx").on(table.givenBy, table.status),
+    index("tasks_team_idx")
+      .on(table.team)
+      .where(sql`${table.assigneeId} is null`),
+    check(
+      "tasks_for_someone",
+      sql`${table.assigneeId} is not null or ${table.team} is not null`
+    ),
+    check(
+      "tasks_closed",
+      sql`(${table.closedAt} is not null) = (${table.status} in ('done', 'cancelled'))`
+    ),
+  ]
+)
+
+/** People who can read a task and write on it, besides those who do it. */
+export const taskFollowers = pgTable(
+  "task_followers",
+  {
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id),
+    employeeId: employeeId(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.employeeId] }),
+    index("task_followers_employee_idx").on(table.employeeId),
+  ]
+)
+
+/** When someone last opened a task, so the bell knows what is new. */
+export const taskViews = pgTable(
+  "task_views",
+  {
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.taskId, table.userId] })]
+)
+
+/** A short list to tick off inside a task. */
+export const taskSteps = pgTable(
+  "task_steps",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id),
+    title: text().notNull(),
+    isDone: boolean("is_done").notNull().default(false),
+  },
+  (table) => [index("task_steps_task_idx").on(table.taskId, table.id)]
+)
+
+export const taskEventEnum = pgEnum("task_event", [
+  "created",
+  "comment",
+  "changed",
+  "assigned",
+  "taken",
+  "handed_back",
+  "started",
+  "stopped",
+  "sent_to_check",
+  "sent_back",
+  "done",
+  "reopened",
+  "cancelled",
+])
+
+/** The history of a task, with what people wrote on it. */
+export const taskEvents = pgTable(
+  "task_events",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    kind: taskEventEnum().notNull(),
+    message: text(),
+    /** The people named in a comment. */
+    mentions: uuid().array().notNull().default([]),
+    /** For "changed": the names of the fields. */
+    changed: text().array().notNull().default([]),
+    /** For "assigned": who got it. */
+    assigneeId: uuid("assignee_id").references(() => employees.id),
+    team: taskTeamEnum(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("task_events_task_idx").on(table.taskId, table.id),
+    check(
+      "task_events_message",
+      sql`${table.kind} not in ('comment', 'sent_back', 'handed_back') or length(trim(coalesce(${table.message}, ''))) > 0`
+    ),
+  ]
+)

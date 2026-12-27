@@ -9,5 +9,5 @@ export function useTaskAddress() {
         path: `/checklists/${id}/tasks/${taskId}`,
         parent: `/checklists/${id}`,
       }
-    : { id, path: `/tasks/${id}`, parent: "/" }
+    : { id, path: `/checklist-tasks/${id}`, parent: "/" }
 }

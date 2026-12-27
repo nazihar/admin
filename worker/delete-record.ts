@@ -31,6 +31,9 @@ import {
   requests,
   signInTries,
   statusHistory,
+  taskEvents,
+  taskFollowers,
+  tasks,
   userRoles,
   users,
   usualTasks,
@@ -51,6 +54,9 @@ const history = [
   checklists.employeeId,
   checklistTasks.assigneeId,
   usualTasks.personId,
+  tasks.assigneeId,
+  taskFollowers.employeeId,
+  taskEvents.assigneeId,
   jobHistory.managerId,
 ]
 

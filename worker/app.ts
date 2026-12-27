@@ -17,14 +17,14 @@ import {
   withdrawConsent,
 } from "./background"
 import {
-  addTask,
+  addTask as addChecklistTask,
   cancelChecklist,
-  changeTask,
+  changeTask as changeChecklistTask,
   finishTask,
   getChecklist,
-  getTask,
+  getTask as getChecklistTask,
   listChecklists,
-  listWaitingTasks,
+  listWaitingTasks as listWaitingChecklistTasks,
   moveChecklist,
   removeTask,
   reopenTask,
@@ -176,6 +176,26 @@ import {
 } from "./sign-in"
 import { getUsage } from "./usage"
 import { changeLoginEmail, changeUser, giveLogin, listUsers } from "./users"
+import {
+  addTask,
+  addTaskStep,
+  assignTask,
+  changeTask,
+  changeTaskStep,
+  commentOnTask,
+  handBackTask,
+  markTaskSeen,
+  moveTask,
+  takeTask,
+  unfollowTask,
+} from "./task-changes"
+import {
+  checkTaskDay,
+  getTask,
+  listTasks,
+  listTeamTasks,
+  listWaitingTasks,
+} from "./tasks"
 import { addUsualTask, changeUsualTask, listUsualTasks } from "./usual-tasks"
 import { moveWaiting } from "./waiting-punches"
 import { officeToday } from "../shared/today"
@@ -744,7 +764,7 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
   })
 
   app.post("/checklists/:id/tasks", async (c) => {
-    await addTask(c.var, idOf(c), await input(c))
+    await addChecklistTask(c.var, idOf(c), await input(c))
     return c.body(null, 204)
   })
 
@@ -837,7 +857,51 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.body(null, 204)
   })
 
-  app.get("/tasks", async (c) => c.json(await listWaitingTasks(c.var)))
+  app.get("/checklist-tasks", async (c) =>
+    c.json(await listWaitingChecklistTasks(c.var))
+  )
+
+  app.get("/checklist-tasks/:id", async (c) =>
+    c.json(await getChecklistTask(c.var, idOf(c)))
+  )
+
+  app.patch("/checklist-tasks/:id", async (c) => {
+    await changeChecklistTask(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/checklist-tasks/:id", async (c) => {
+    await removeTask(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/checklist-tasks/:id/done", async (c) => {
+    await finishTask(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/checklist-tasks/:id/reopen", async (c) => {
+    await reopenTask(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/requests", async (c) =>
+    c.json(await listRequests(c.var.db, c.var.actor, c.var.today))
+  )
+
+  app.get("/tasks", async (c) => c.json(await listTasks(c.var)))
+
+  app.get("/tasks/waiting", async (c) => c.json(await listWaitingTasks(c.var)))
+
+  app.get("/tasks/team", async (c) => c.json(await listTeamTasks(c.var)))
+
+  app.get("/tasks/day", async (c) =>
+    c.json(await checkTaskDay(c.var, c.req.query()))
+  )
+
+  app.post("/tasks", async (c) =>
+    c.json({ id: await addTask(c.var, await input(c)) }, 201)
+  )
 
   app.get("/tasks/:id", async (c) => c.json(await getTask(c.var, idOf(c))))
 
@@ -846,24 +910,58 @@ export function createApp({ connectAuth, identify, openDatabase }: Services) {
     return c.body(null, 204)
   })
 
-  app.delete("/tasks/:id", async (c) => {
-    await removeTask(c.var, idOf(c))
+  app.post("/tasks/:id/seen", async (c) => {
+    await markTaskSeen(c.var, idOf(c))
     return c.body(null, 204)
   })
 
-  app.post("/tasks/:id/done", async (c) => {
-    await finishTask(c.var, idOf(c))
+  app.post("/tasks/:id/status", async (c) => {
+    await moveTask(c.var, idOf(c), await input(c))
     return c.body(null, 204)
   })
 
-  app.post("/tasks/:id/reopen", async (c) => {
-    await reopenTask(c.var, idOf(c))
+  app.post("/tasks/:id/assign", async (c) => {
+    await assignTask(c.var, idOf(c), await input(c))
     return c.body(null, 204)
   })
 
-  app.get("/requests", async (c) =>
-    c.json(await listRequests(c.var.db, c.var.actor, c.var.today))
-  )
+  app.post("/tasks/:id/take", async (c) => {
+    await takeTask(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/tasks/:id/hand-back", async (c) => {
+    await handBackTask(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/tasks/:id/comments", async (c) => {
+    await commentOnTask(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/tasks/:id/unfollow", async (c) => {
+    await unfollowTask(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/tasks/:id/steps", async (c) => {
+    await addTaskStep(c.var, idOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  const stepOf = (c: AppContext) =>
+    parseInput(z.coerce.number().int().positive(), c.req.param("step"))
+
+  app.patch("/tasks/:id/steps/:step", async (c) => {
+    await changeTaskStep(c.var, idOf(c), stepOf(c), await input(c))
+    return c.body(null, 204)
+  })
+
+  app.delete("/tasks/:id/steps/:step", async (c) => {
+    await changeTaskStep(c.var, idOf(c), stepOf(c))
+    return c.body(null, 204)
+  })
 
   app.get("/office-requests", async (c) =>
     c.json(await listOfficeRequests(c.var))
