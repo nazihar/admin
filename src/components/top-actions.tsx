@@ -6,6 +6,7 @@ import {
   MonitorIcon,
   MoonIcon,
   PlusIcon,
+  SignatureIcon,
   SunIcon,
   UserIcon,
 } from "lucide-react"
@@ -43,6 +44,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { useNewRequest } from "@/hooks/use-new-request"
+import { usePageDrawer } from "@/hooks/use-page-drawer"
 import { homeQuery, requestsQuery, useSignOut } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { documentKindLabels, ownPartLabels } from "@/lib/labels"
@@ -283,6 +285,7 @@ function UserMenu({ me }: { me: Me }) {
   const name = me.employee?.fullName ?? me.email
   const navigate = useNavigate()
   const { mutate: signOut } = useSignOut()
+  const { path: pathToSignature } = usePageDrawer("signature")
 
   return (
     <DropdownMenu>
@@ -318,6 +321,12 @@ function UserMenu({ me }: { me: Me }) {
             >
               <UserIcon />
               My profile
+            </DropdownMenuItem>
+          )}
+          {me.employee && (
+            <DropdownMenuItem render={<Link to={pathToSignature} />}>
+              <SignatureIcon />
+              My signature
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
