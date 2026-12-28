@@ -113,6 +113,7 @@ export function useMemoFiles(onChange: (files: ChosenFiles) => void) {
 
   async function choosePdf(chosen: File) {
     const turn = ++latest.current
+    isReading.current = false
     setStep(null)
     setPdfProblem(null)
     setIsBusy(true)
