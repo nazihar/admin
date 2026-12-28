@@ -17,6 +17,7 @@ export function PrepareBar({
   isGoing,
   onSaveDraft,
   onPublish,
+  isTemplate = false,
 }: {
   /** What is still missing, or what happens now. */
   words: string
@@ -29,8 +30,10 @@ export function PrepareBar({
   isGoing: boolean
   onSaveDraft: () => void
   onPublish: () => void
+  isTemplate?: boolean
 }) {
-  const hasNote = problem !== null || isSaving || savedAt !== null
+  const hasNote =
+    !isTemplate && (problem !== null || isSaving || savedAt !== null)
 
   return (
     <div
@@ -54,6 +57,7 @@ export function PrepareBar({
           {problem}
         </p>
       ) : (
+        !isTemplate &&
         (isSaving || savedAt) && (
           <p className="ml-auto text-muted-foreground tabular-nums">
             {isSaving ? "Saving…" : savedAt && `Saved ${formatTime(savedAt)}`}
@@ -69,10 +73,10 @@ export function PrepareBar({
           disabled={isGoing}
           onClick={onSaveDraft}
         >
-          Save draft
+          {isTemplate ? "Cancel" : "Save draft"}
         </Button>
         <Button type="button" disabled={isGoing} onClick={onPublish}>
-          Sign and publish
+          {isTemplate ? "Save template" : "Sign and publish"}
         </Button>
       </div>
     </div>

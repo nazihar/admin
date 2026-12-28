@@ -2,6 +2,7 @@ import { useState, type DragEvent, type ReactNode } from "react"
 import { FileUpIcon, LoaderCircleIcon } from "lucide-react"
 
 import { FilePicker } from "@/components/file-picker"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Empty,
@@ -98,11 +99,13 @@ export function WordDrop({
   files,
   problem,
   isInCard = false,
+  isTemplate = false,
 }: {
   files: MemoFiles
   problem?: string | null
   /** Under the tabs for the attachments. */
   isInCard?: boolean
+  isTemplate?: boolean
 }) {
   const [isOver, setIsOver] = useState(false)
 
@@ -139,7 +142,14 @@ export function WordDrop({
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <WordPicker files={files}>Choose Word file</WordPicker>
+        <div className="flex flex-wrap justify-center gap-2">
+          <WordPicker files={files}>Choose Word file</WordPicker>
+          {isTemplate && (
+            <Button type="button" variant="outline">
+              Use one of your memos
+            </Button>
+          )}
+        </div>
         {/* It has its place already, so the rest doesn't move for it. */}
         <div className="flex min-h-10 w-full flex-col items-center">
           {problem ? (

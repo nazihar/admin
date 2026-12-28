@@ -224,6 +224,8 @@ export function App() {
               <Route path="start" element={<StartMemoPage />} />
             </Route>
             <Route path="/memos/new" element={<NewMemoPage />} />
+            <Route path="/settings/memos/new" element={<NewMemoPage />} />
+            <Route path="/settings/memos/:id" element={<PrepareMemoPage />} />
             <Route
               path="/memos/:id/prepare"
               element={

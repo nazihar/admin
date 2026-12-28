@@ -239,6 +239,7 @@ function PrepareForm({
     queryClient.invalidateQueries({ queryKey: ["memos"] })
   )
   const sketch = localStorage.getItem("sketch") as Sketch | null
+  const isTemplate = !!sketch?.startsWith("t")
   const files = useMemoFiles(({ word, pdf }) => {
     // Someone can read an attachment until the PDF is there.
     if (pdf) setChosenView("new")
@@ -283,7 +284,7 @@ function PrepareForm({
     {
       key: "own",
       person: own.code,
-      name: own.fullName,
+      name: isTemplate ? "The writer" : own.fullName,
       role,
       box,
       isOwn: true,
@@ -292,9 +293,13 @@ function PrepareForm({
     ...approvers.map((one) => ({
       ...one,
       name:
-        known.find(({ code }) => code === one.person)?.fullName ?? one.person,
+        (sketch === "tchange" && one.person === "NZ-0002" && "Gita Mockup") ||
+        known.find(({ code }) => code === one.person)?.fullName ||
+        one.person,
       isOwn: false,
-      isGone: !people.some(({ code }) => code === one.person),
+      isGone:
+        !people.some(({ code }) => code === one.person) ||
+        (sketch === "tchange" && one.person === "NZ-0002"),
     })),
   ]
   const firstOpen = signers.find(
@@ -559,11 +564,13 @@ function PrepareForm({
         id="subject"
         label="Subject"
         help={
-          subject && subject === fromFile
-            ? "Taken from the file's name. Change it if needed."
-            : !last && !wordName
-              ? "Filled in from the file's name. You can change it."
-              : undefined
+          isTemplate
+            ? "Also the name of the template. Writers can change it in their memo."
+            : subject && subject === fromFile
+              ? "Taken from the file's name. Change it if needed."
+              : !last && !wordName
+                ? "Filled in from the file's name. You can change it."
+                : undefined
         }
         problem={problemOf("subject")}
       >
@@ -775,8 +782,9 @@ function PrepareForm({
       <h2 className="font-medium">Document</h2>
       <p className="break-all">{wordName}</p>
       <p className="text-muted-foreground">
-        To change the text, open this draft on a computer and use Edit in Word.
-        Or add the changed Word file and its PDF here.
+        To change the text, open this {isTemplate ? "template" : "draft"} on a
+        computer and use Edit in Word. Or add the changed Word file and its PDF
+        here.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline">
@@ -893,7 +901,7 @@ function PrepareForm({
         <WordDrop files={files} problem={filesProblem} isInCard />
       </PagesCard>
     ) : (
-      <WordDrop files={files} problem={filesProblem} />
+      <WordDrop files={files} problem={filesProblem} isTemplate={isTemplate} />
     )
   ) : isWide || hasPdf || tabs || (files.isBusy && files.isConvertible) ? (
     <PagesCard
@@ -1005,32 +1013,48 @@ function PrepareForm({
                 memosParent,
                 { to: pathToMemo(memo.id), label: memo.number ?? "Memo" },
               ]
-            : [memosParent]
+            : isTemplate
+              ? [
+                  { to: "/settings", label: "Settings" },
+                  { to: "/settings/memos", label: "Memo templates" },
+                ]
+              : [memosParent]
         }
         page={
           last
             ? `Version ${version?.version}`
-            : memo && !sketch
-              ? "Draft memo"
-              : "New memo"
+            : isTemplate
+              ? sketch === "tchange"
+                ? subject
+                : "New template"
+              : memo && !sketch
+                ? "Draft memo"
+                : "New memo"
         }
         title={last ? `Prepare version ${version?.version}` : undefined}
         about={
           memo && last
             ? `${last.version.subject} · ${memo.number}`
-            : sketch
+            : sketch && !isTemplate
               ? "From the template Monthly internet bill"
               : undefined
         }
         actions={
-          savedId &&
-          !last && (
-            <DeleteDraft
-              id={savedId}
-              stop={autosave.stop}
-              goOn={autosave.goOn}
-            />
-          )
+          isTemplate
+            ? sketch === "tchange" && (
+                <Button variant="outline">
+                  <Trash2Icon />
+                  Delete template
+                </Button>
+              )
+            : savedId &&
+              !last && (
+                <DeleteDraft
+                  id={savedId}
+                  stop={autosave.stop}
+                  goOn={autosave.goOn}
+                />
+              )
         }
       />
       {isWide ? (
@@ -1070,13 +1094,14 @@ function PrepareForm({
       )}
       <PrepareBar
         words={sketch ? barFor[sketch] : barWords}
-        isReady={sketch ? sketch === "saved" : isReady}
+        isReady={sketch ? ["saved", "tready"].includes(sketch) : isReady}
         isSaving={autosave.isSaving}
         savedAt={autosave.savedAt}
         problem={memoProblem(autosave.error)}
         isGoing={isGoing}
         onSaveDraft={() => void saveDraft()}
         onPublish={() => void publish()}
+        isTemplate={isTemplate}
       />
     </>
   )

@@ -12,13 +12,17 @@ import { alertTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
 
 // SKETCH ONLY: how Edit in Word would look. Nothing here works.
-export type Sketch = "filled" | "open" | "saved" | "help"
+export type Sketch =
+  "filled" | "open" | "saved" | "help" | "tnew" | "tready" | "tchange"
 
 export const barFor: Record<Sketch, string> = {
   filled: "The text is still the template's",
   open: "Save and close it in Word first",
   saved: "Ready to sign and publish",
   help: "Save and close it in Word first",
+  tnew: "Start with your Word file",
+  tready: "Ready to save",
+  tchange: "Still missing: someone else for Gita Mockup",
 }
 
 export function WordButtons({ state }: { state: Sketch }) {
@@ -44,6 +48,14 @@ export function WordNote({ state }: { state: Sketch }) {
     return (
       <p className={cn(box, alertTones.amber)}>
         This is still the text of the template. Click Edit in Word to change it.
+      </p>
+    )
+  }
+  if (state.startsWith("t")) {
+    return (
+      <p className={cn(box, "text-muted-foreground")}>
+        Write words such as (month) or (amount) where the text changes each
+        time.
       </p>
     )
   }
