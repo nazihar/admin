@@ -4,12 +4,19 @@ import {
   ArrowDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CircleCheckIcon,
   MessagesSquareIcon,
   XIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react"
-import { Link, Navigate, useParams, useSearchParams } from "react-router"
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router"
 
 import { LinkedText } from "@/components/linked-text"
 import { LoadProblem } from "@/components/load-problem"
@@ -58,10 +65,11 @@ import { markBeside } from "@/lib/memo-review"
 import {
   awayWords,
   describeMemoEvent,
+  doneWords,
   numberWithVersion,
   pathToMemo,
 } from "@/lib/memo-words"
-import { badgeTones, memoStatus, type Status } from "@/lib/status"
+import { alertTones, badgeTones, memoStatus, type Status } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import type {
   MemoDetails,
@@ -136,9 +144,14 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
   const [tab, setTab] = useState("comments")
   const [isHidden, setIsHidden] = useState(false)
   const [isPlaceSeen, setIsPlaceSeen] = useState(true)
+  const navigate = useNavigate()
   const drawer = usePageDrawer("review")
   const isDrawerOpen = memo.canReview && !isWide && drawer.value !== null
-  const hasPanel = isWide && memo.canReview && !isHidden
+  // A link can ask for the comments too. On a computer they are beside it.
+  const isAsked = isWide && drawer.value !== null
+  const isClosed = isWide && isHidden && !isAsked
+  const hasPanel = isWide && memo.canReview && !isClosed
+  const done = doneWords(memo, address.get("done"))
 
   function withVersion(next: number) {
     const changed = new URLSearchParams(address)
@@ -160,6 +173,16 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
     review.choose(mark)
     setTab("comments")
     setIsHidden(false)
+  }
+
+  function hide(next: boolean) {
+    setIsHidden(next)
+    if (isAsked) void navigate(drawer.page, { replace: true })
+  }
+
+  function show(next: string) {
+    setTab(next)
+    if (isAsked) void navigate(drawer.page, { replace: true })
   }
 
   function handleSaved(id: string) {
@@ -205,7 +228,13 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
           </>
         }
       />
-      <div className={cn(isWide && isHidden ? "min-w-0" : layout)}>
+      {done && (
+        <Alert role="status" className={alertTones.green}>
+          <CircleCheckIcon />
+          <AlertTitle>{done}</AlertTitle>
+        </Alert>
+      )}
+      <div className={isClosed ? "min-w-0" : layout}>
         <div className="flex min-w-0 flex-col gap-3">
           {version.note && (
             <Alert role="group" aria-label="What changed">
@@ -231,9 +260,8 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
               )
             }
             last={
-              isWide &&
-              isHidden && (
-                <Button variant="outline" onClick={() => setIsHidden(false)}>
+              isClosed && (
+                <Button variant="outline" onClick={() => hide(false)}>
                   <MessagesSquareIcon />
                   Show comments
                   <Count count={count} />
@@ -257,8 +285,8 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
         </div>
         {hasPanel ? (
           <Tabs
-            value={tab}
-            onValueChange={(next: string) => setTab(next)}
+            value={isAsked ? "comments" : tab}
+            onValueChange={show}
             className="sticky top-14 -m-1 max-h-[calc(100svh-4.5rem)] min-w-0 gap-4 overflow-y-auto p-1"
           >
             <div className="flex items-center justify-between gap-2">
@@ -269,7 +297,7 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
                 </TabsTrigger>
                 <TabsTrigger value="details">Details</TabsTrigger>
               </TabsList>
-              <Button variant="outline" onClick={() => setIsHidden(true)}>
+              <Button variant="outline" onClick={() => hide(true)}>
                 Hide
               </Button>
             </div>
@@ -285,7 +313,7 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
             </TabsContent>
           </Tabs>
         ) : (
-          !(isWide && isHidden) && (
+          !isClosed && (
             <div className="flex min-w-0 flex-col gap-4">{details}</div>
           )
         )}

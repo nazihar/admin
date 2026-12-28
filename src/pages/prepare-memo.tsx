@@ -37,7 +37,12 @@ import {
   useDeleteMemo,
   useSaveMemo,
 } from "@/lib/memo-api"
-import { memoProblem, numberWithVersion, pathToMemo } from "@/lib/memo-words"
+import {
+  memoProblem,
+  numberWithVersion,
+  pathAfter,
+  pathToMemo,
+} from "@/lib/memo-words"
 
 import type { EmployeeSummary, PersonLink } from "../../shared/employees"
 import {
@@ -68,7 +73,9 @@ export function PrepareMemoPage() {
   }
   if (!memo) return <PrepareSkeleton />
   // Such as after it was published from here.
-  if (!memo.canPrepare) return <Navigate to={pathToMemo(id)} replace />
+  if (!memo.canPrepare) {
+    return <Navigate to={pathAfter(id, "published")} replace />
+  }
   return <PrepareMemo key={memo.versions[0].id} memo={memo} />
 }
 

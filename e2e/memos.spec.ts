@@ -224,9 +224,8 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
     await writer.getByRole("link", { name: "Comments, 0 open" }).click()
   }
   await writer.getByRole("button", { name: "Done 1" }).click()
-  await expect(
-    comment.getByRole("button", { name: "Open 1 again" })
-  ).toBeVisible()
+  await comment.getByRole("button", { name: "Open 1 again" }).click()
+  await expect(writer.getByRole("button", { name: "Done 0" })).toBeVisible()
   // What the approver keeps to themselves stays with them.
   await expect(writer.getByText("Only me")).toHaveCount(0)
   await expect(writer.getByRole("button", { name: /drawing/ })).toHaveCount(0)
@@ -289,8 +288,10 @@ test("a memo goes from its writer to everyone who signs it", async ({
   await expect(page.getByText("Offer.pdf")).toBeVisible()
   await page.getByRole("button", { name: "Sign and publish" }).click()
   await sign(page, "Sign and publish", "Sign and publish")
-  await expect(page.getByText(/NZ\/MEMO\/\d{4}\/\d{4}$/).first()).toBeVisible()
-  const address = page.url()
+  await expect(
+    page.getByText(`Published. ${name} got an email and signs next.`)
+  ).toBeVisible()
+  const address = page.url().split("?")[0]
 
   const other = await openAs(browser, baseURL!, approver)
   await other.goto("/")
@@ -313,9 +314,16 @@ test("a memo goes from its writer to everyone who signs it", async ({
     .getByRole("link", { name: "Return" })
     .filter({ visible: true })
     .click()
-  await other.getByLabel("Reason").fill("One is enough")
-  await other.getByRole("button", { name: "Return memo" }).click()
-  await expect(other.getByText("One is enough").first()).toBeVisible()
+  // The comment already says why.
+  const returning = other.getByRole("dialog", { name: "Return this memo" })
+  await expect(returning.getByLabel("Your comments")).toContainText(
+    "Which room are they for?"
+  )
+  await expect(returning.getByLabel(/^Anything to add/)).toBeVisible()
+  await returning.getByRole("button", { name: "Return memo" }).click()
+  await expect(
+    other.getByText(/^Returned\. .* prepares version 2/)
+  ).toBeVisible()
 
   await page.reload()
   await page.getByRole("link", { name: "Prepare version 2" }).click()
@@ -336,7 +344,23 @@ test("a memo goes from its writer to everyone who signs it", async ({
     .getByRole("link", { name: "Sign", exact: true })
     .filter({ visible: true })
     .click()
+  const signing = other.getByRole("dialog", { name: "Sign this memo" })
+  await signing.getByRole("button", { name: "Show it" }).click()
+  await expect(signing).toBeHidden()
+  await expect(
+    other.getByRole("group", { name: "Comment 1", exact: true })
+  ).toBeVisible()
+  if (isPhone) {
+    const all = other.getByRole("dialog", { name: "Comments" })
+    await all.getByRole("button", { name: "Close" }).click()
+    await expect(all).toBeHidden()
+  }
+  await other
+    .getByRole("link", { name: "Sign", exact: true })
+    .filter({ visible: true })
+    .click()
   await sign(other, "Sign this memo", "Sign")
+  await expect(other.getByText(/^Signed\. The memo is approved/)).toBeVisible()
   await expect(other.getByText("Approved", { exact: true })).toBeVisible()
   await expect(other.getByAltText(`Signature of ${name}`)).toBeVisible()
 
