@@ -77,7 +77,8 @@ test("turns a Word file into a PDF in the browser", async ({ page }, {
   // From here on it has to be on this computer, also after another visit.
   await page.unroute(pieces)
   await page.route(pieces, (route) => route.abort())
-  await page.reload()
+  // Not a reload, which opens the draft if it was saved by now.
+  await page.goto("/memos/new")
   const dropped = await page.evaluateHandle(
     (bytes) => {
       const content = Uint8Array.from(atob(bytes), (one) => one.charCodeAt(0))
