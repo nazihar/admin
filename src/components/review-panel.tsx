@@ -162,7 +162,7 @@ function VersionComments({
         className="flex flex-col gap-2"
       >
         {marks.map((mark) => (
-          <li key={mark.id} data-card>
+          <li key={mark.id}>
             <ReviewEntry
               mark={mark}
               memo={memo}
