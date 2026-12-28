@@ -22,6 +22,7 @@ import {
   memoReplies,
   memos,
   memoSteps,
+  memoTemplates,
   memoVersions,
   memoViews,
   users,
@@ -194,11 +195,11 @@ const link = ({ code, fullName }: PersonLink): PersonLink => ({
 })
 
 /** Everyone who can be asked to sign: with a login, and still working here. */
-export async function listMemoPeople({
-  db,
-  actor,
-  today,
-}: Context): Promise<MemoPerson[]> {
+export async function listMemoPeople(
+  { db, actor, today }: Context,
+  /** Whoever makes a template can also be one of its approvers. */
+  { withSelf = false } = {}
+): Promise<MemoPerson[]> {
   if (!actor.employeeId) throw new Refusal("not_allowed")
   const statuses = currentStatuses(db, today)
   return db
@@ -214,7 +215,7 @@ export async function listMemoPeople({
       and(
         isNull(users.disabledAt),
         ne(statuses.status, "left"),
-        ne(employees.id, actor.employeeId)
+        withSelf ? undefined : ne(employees.id, actor.employeeId)
       )
     )
     .orderBy(asc(employees.number))
@@ -365,13 +366,16 @@ export async function listMemos({
     .leftJoin(signerUser, eq(signerUser.employeeId, next.employeeId))
     .leftJoin(statuses, eq(statuses.employeeId, next.employeeId))
     .where(
-      or(
-        reviews,
-        and(
-          eq(memos.status, "approved"),
-          sql`exists (select 1 from ${memoCopies}
-            where ${memoCopies.memoId} = ${memos.id}
-              and ${memoCopies.employeeId} = ${employeeId})`
+      and(
+        eq(memos.isTemplate, false),
+        or(
+          reviews,
+          and(
+            eq(memos.status, "approved"),
+            sql`exists (select 1 from ${memoCopies}
+              where ${memoCopies.memoId} = ${memos.id}
+                and ${memoCopies.employeeId} = ${employeeId})`
+          )
         )
       )
     )
@@ -417,6 +421,7 @@ export async function getMemo(
     .select({ id: memoCopies.employeeId })
     .from(memoCopies)
     .where(eq(memoCopies.memoId, id))
+  const earlier = alias(memos, "earlier")
   const fromPerson = alias(employees, "event_from")
   const toPerson = alias(employees, "event_to")
   const events = await db
@@ -517,6 +522,22 @@ export async function getMemo(
         .map(stepOf),
     }
   }
+  const startedFrom = async () => {
+    if (!isInitiator || memo.status !== "draft" || !memo.firstWordId)
+      return null
+    const [from] = await db
+      .select({ template: memoTemplates.subject, memo: earlier.number })
+      .from(memos)
+      .leftJoin(memoTemplates, eq(memoTemplates.id, memos.templateId))
+      .leftJoin(earlier, eq(earlier.id, memos.earlierId))
+      .where(eq(memos.id, id))
+    return {
+      ...from,
+      hasSameText: versionFiles.some(
+        ({ kind, file }) => kind === "word" && file.id === memo.firstWordId
+      ),
+    }
+  }
   const versionNumbers = new Map(versions.map((one) => [one.id, one.version]))
   const isOpen = memo.status === "waiting" || isInPreparation(memo.status)
   const answered = steps.some(
@@ -554,5 +575,7 @@ export async function getMemo(
     canReview,
     canMark: (isInitiator || isApprover) && isOpen && memo.status !== "draft",
     readAt: readAt.toISOString(),
+    isTemplate: memo.isTemplate,
+    startedFrom: await startedFrom(),
   }
 }

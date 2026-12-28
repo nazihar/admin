@@ -24,6 +24,8 @@ import {
   memoCopies,
   memos,
   memoSteps,
+  memoTemplateCopies,
+  memoTemplateSteps,
   noticeReads,
   officeRequests,
   officialIds,
@@ -70,6 +72,8 @@ const history = [
   memos.initiatorId,
   memoSteps.employeeId,
   memoCopies.employeeId,
+  memoTemplateSteps.employeeId,
+  memoTemplateCopies.employeeId,
   jobHistory.managerId,
 ]
 

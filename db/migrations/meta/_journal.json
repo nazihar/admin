@@ -372,6 +372,13 @@
       "when": 1798461868249,
       "tag": "0052_notification_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798481169148,
+      "tag": "0053_memo_templates",
+      "breakpoints": true
     }
   ]
 }

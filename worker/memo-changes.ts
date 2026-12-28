@@ -21,6 +21,7 @@ import {
   memoNumbers,
   memos,
   memoSteps,
+  memoTemplateFiles,
   memoVersions,
   memoViews,
   users,
@@ -45,6 +46,7 @@ import {
 } from "../shared/memos"
 import { longestPassword } from "../shared/passwords"
 import type { AuthService } from "./auth-service"
+import { requireAdmin } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import {
@@ -155,9 +157,11 @@ const change = <T>(
   id: string,
   work: (tx: Database, found: FoundMemo) => Promise<T>
 ): Promise<T> =>
-  context.db.transaction(async (tx) =>
-    work(tx, await findMemo({ ...context, db: tx }, id, { isLocked: true }))
-  )
+  context.db.transaction(async (tx) => {
+    const found = await findMemo({ ...context, db: tx }, id, { isLocked: true })
+    if (found.memo.isTemplate) requireAdmin(context.actor)
+    return work(tx, found)
+  })
 
 /** The version that this person prepares. */
 function requireDraft({ draft, memo }: FoundMemo) {
@@ -184,21 +188,30 @@ const nameOf = async (tx: Database, employeeId: string) => {
 /** Starts a memo that only its initiator sees. */
 export async function addMemo(
   context: Context,
-  input: unknown
+  input: unknown,
+  /** For a new template. Runs first, in the same transaction. */
+  checkTemplate?: (tx: Database) => Promise<void>
 ): Promise<string> {
+  const isTemplate = checkTemplate !== undefined
   const { employeeId } = context.actor
   if (!employeeId) throw new Refusal("not_allowed")
   const draft = parseInput(draftInput, input)
   return context.db.transaction(async (tx) => {
+    await checkTemplate?.(tx)
     const [{ id }] = await tx
       .insert(memos)
-      .values({ subject: draft.subject, initiatorId: employeeId })
+      .values({ subject: draft.subject, initiatorId: employeeId, isTemplate })
       .returning({ id: memos.id })
     const [{ versionId }] = await tx
       .insert(memoVersions)
       .values({ memoId: id, version: 1, subject: draft.subject })
       .returning({ versionId: memoVersions.id })
-    await fillIn(tx, context, { id, versionId, initiatorId: employeeId }, draft)
+    await fillIn(
+      tx,
+      context,
+      { id, versionId, initiatorId: employeeId, isTemplate },
+      draft
+    )
     return id
   })
 }
@@ -210,9 +223,9 @@ export const saveMemoDraft = (
 ): Promise<void> =>
   change(context, id, async (tx, found) => {
     const { id: versionId } = requireDraft(found)
-    const { initiatorId, status } = found.memo
+    const { initiatorId, isTemplate, status } = found.memo
     const draft = parseInput(draftInput, input)
-    await fillIn(tx, context, { id, versionId, initiatorId }, draft)
+    await fillIn(tx, context, { id, versionId, initiatorId, isTemplate }, draft)
     await tx
       .update(memos)
       .set({
@@ -226,7 +239,12 @@ export const saveMemoDraft = (
 async function fillIn(
   tx: Database,
   { today }: Context,
-  memo: { id: string; versionId: string; initiatorId: string },
+  memo: {
+    id: string
+    versionId: string
+    initiatorId: string
+    isTemplate: boolean
+  },
   { subject, note, role, box, approvers, copied }: MemoDraft
 ) {
   const { versionId, initiatorId } = memo
@@ -236,7 +254,8 @@ async function fillIn(
     approvers.map(({ person }) => person),
     "approvers"
   )
-  if ([...signers.values()].includes(initiatorId)) {
+  // Whoever makes a template is not the one who writes the memos.
+  if (!memo.isTemplate && [...signers.values()].includes(initiatorId)) {
     throw new Refusal("invalid", ["approvers"])
   }
   await tx
@@ -435,8 +454,32 @@ async function dropFile(tx: Database, versionId: string, fileId: string) {
     .where(
       and(eq(memoFiles.versionId, versionId), eq(memoFiles.fileId, fileId))
     )
-  // The memo is locked, and a file never belongs to two memos.
-  const links = await tx.$count(memoFiles, eq(memoFiles.fileId, fileId))
+  await dropFileIfUnused(tx, fileId)
+}
+
+/**
+ * Memos and templates share files. Whoever adds or removes the last link locks
+ * the file first, so that a file never goes while another memo starts with it.
+ */
+export async function lockFiles(
+  tx: Database,
+  ids: string[]
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const there = await tx
+    .select({ id: files.id })
+    .from(files)
+    .where(and(inArray(files.id, ids), isNull(files.removedAt)))
+    .orderBy(asc(files.id))
+    .for("update")
+  return new Set(there.map(({ id }) => id))
+}
+
+export async function dropFileIfUnused(tx: Database, fileId: string) {
+  await lockFiles(tx, [fileId])
+  const links =
+    (await tx.$count(memoFiles, eq(memoFiles.fileId, fileId))) +
+    (await tx.$count(memoTemplateFiles, eq(memoTemplateFiles.fileId, fileId)))
   if (links === 0) await removeFile(tx, fileId)
 }
 
@@ -469,14 +512,26 @@ export async function openMemoFile(
 export const deleteMemoDraft = (context: Context, id: string): Promise<void> =>
   change(context, id, async (tx, { memo, draft }) => {
     if (memo.status !== "draft" || !draft) throw new Refusal("not_allowed")
-    await dropVersion(tx, draft.id)
-    await tx.delete(memos).where(eq(memos.id, id))
+    await deleteDraft(tx, id)
   })
 
+/** For a memo that is locked, and was never published. */
+export async function deleteDraft(tx: Database, id: string) {
+  const versions = await tx
+    .select({ id: memoVersions.id })
+    .from(memoVersions)
+    .where(eq(memoVersions.memoId, id))
+  for (const version of versions) await dropVersion(tx, version.id)
+  await tx.delete(memos).where(eq(memos.id, id))
+}
+
 async function dropVersion(tx: Database, versionId: string) {
-  for (const { id } of await filesOf(tx, versionId)) {
-    await dropFile(tx, versionId, id)
-  }
+  const own = await filesOf(tx, versionId)
+  await lockFiles(
+    tx,
+    own.map(({ id }) => id)
+  )
+  for (const { id } of own) await dropFile(tx, versionId, id)
   await tx.delete(memoVersions).where(eq(memoVersions.id, versionId))
 }
 
@@ -560,12 +615,40 @@ export async function publishMemo(
 }
 
 /** Says everything that is still missing at once. */
-async function checkDraft(tx: Database, { today }: Context, found: FoundMemo) {
+async function checkDraft(tx: Database, context: Context, found: FoundMemo) {
   const draft = requireDraft(found)
+  // Only a memo gets a number and signatures.
+  if (found.memo.isTemplate) throw new Refusal("not_allowed")
+  const { missing, pdf, approvers } = await checkContent(
+    tx,
+    context,
+    found,
+    draft
+  )
+  const signature = await currentSignature(tx, found.memo.initiatorId)
+  if (!signature) missing.push("signature")
+  if (!pdf || !signature || missing.length > 0) {
+    throw new Refusal("invalid", missing)
+  }
+  return {
+    draft,
+    signature,
+    fingerprint: pdf.fingerprint,
+    first: approvers[0],
+  }
+}
+
+/** What a memo needs before it is signed, and a template before it is saved. */
+export async function checkContent(
+  tx: Database,
+  { today }: Context,
+  found: FoundMemo,
+  draft: { id: string; subject: string; version: number; note: string | null }
+) {
   const missing: string[] = []
   if (!draft.subject) missing.push("subject")
   const steps = found.steps.filter(({ versionId }) => versionId === draft.id)
-  const [own, ...approvers] = steps
+  const approvers = steps.slice(1)
   const there = await tx
     .select({
       kind: memoFiles.kind,
@@ -579,19 +662,12 @@ async function checkDraft(tx: Database, { today }: Context, found: FoundMemo) {
   if (!there.some(({ kind }) => kind === "word")) missing.push("word")
   if (!pdf) missing.push("pdf")
   if (draft.version > 1 && !draft.note) missing.push("note")
-  if (approvers.length === 0) missing.push("approvers")
   if (
     pdf &&
     steps.some(({ page }) => page === null || page > (pdf.pages ?? 0))
   ) {
     missing.push("boxes")
   }
-  const signature = await currentSignature(tx, found.memo.initiatorId)
-  if (!signature) missing.push("signature")
-  if (!own || !pdf || !signature || missing.length > 0) {
-    throw new Refusal("invalid", missing)
-  }
-
   const statuses = currentStatuses(tx, today)
   const able = await tx
     .select({ id: users.employeeId })
@@ -607,15 +683,10 @@ async function checkDraft(tx: Database, { today }: Context, found: FoundMemo) {
         ne(statuses.status, "left")
       )
     )
-  if (able.length !== approvers.length) {
-    throw new Refusal("invalid", ["approvers"])
+  if (approvers.length === 0 || able.length !== approvers.length) {
+    missing.push("approvers")
   }
-  return {
-    draft,
-    signature,
-    fingerprint: pdf.fingerprint,
-    first: approvers[0],
-  }
+  return { missing, pdf, approvers }
 }
 
 /** Counted for each year of the office, and never given twice. */
