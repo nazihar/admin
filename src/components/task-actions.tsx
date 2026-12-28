@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { buttonTones, statuses } from "@/lib/status"
-import { useChangeTask, type TaskChange } from "@/lib/task-api"
+import { useChangeTask, useFailedMove, type TaskChange } from "@/lib/task-api"
 import {
   isMainStep,
   stepsFor,
@@ -66,7 +66,9 @@ function StepButton({
   size?: "sm"
 }) {
   const { status, label, icon: Icon, tone, ask } = step
-  const { mutate, error, isPending } = useChangeTask(task.id)
+  const { mutate, isPending } = useChangeTask(task.id)
+  const failed = useFailedMove(task.id, status)
+  const error = ask ? null : failed
 
   return (
     <>

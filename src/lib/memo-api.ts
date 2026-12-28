@@ -4,9 +4,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 
-import { ownName, request, sendPicture } from "@/lib/api"
+import { ownName, reloadAfter, request, sendPicture } from "@/lib/api"
+import { putBack, showAtOnce } from "@/lib/at-once"
 import { readFile, sendFile, type ReadyFile } from "@/lib/files"
 import type { ReadyPdf } from "@/lib/memo-files"
+import { nextNumber, withChange, type MarkChange } from "@/lib/memo-review"
 import type {
   LastSigners,
   MemoDetails,
@@ -172,10 +174,34 @@ export function useSeeMemo(id: string) {
   return useMutation({
     mutationFn: (until: string) =>
       request<void>(`${pathOf(id)}/seen`, "POST", { until }),
-    onSuccess: () =>
+    // The bell stops counting it at once.
+    onMutate: async () => {
+      const see = (memos: MemoSummary[]) =>
+        memos.map((memo) =>
+          memo.id === id ? { ...memo, hasNews: false } : memo
+        )
+      const stillWaits = (memo: MemoSummary) =>
+        memo.id !== id ||
+        memo.isMyTurn ||
+        memo.needsOther ||
+        (memo.isMine && memo.status === "returned")
+      const undo = (now: MemoSummary[], before: MemoSummary[]) =>
+        putBack(now, before, id)
+      return [
+        await showAtOnce(queryClient, memosQuery.queryKey, see, undo),
+        await showAtOnce(
+          queryClient,
+          waitingMemosQuery.queryKey,
+          (memos: MemoSummary[]) => see(memos).filter(stillWaits),
+          undo
+        ),
+      ]
+    },
+    onError: (_error, _until, undo) => undo?.forEach((one) => one()),
+    onSettled: (_, error) =>
       Promise.all([
-        queryClient.invalidateQueries({ ...memosQuery, exact: true }),
-        queryClient.invalidateQueries(waitingMemosQuery),
+        reloadAfter(queryClient, error, { ...memosQuery, exact: true }),
+        reloadAfter(queryClient, error, waitingMemosQuery),
       ]),
   })
 }
@@ -198,50 +224,50 @@ export const memoMarksQuery = (id: string) =>
     staleTime: 0,
   })
 
-/**
- * Shows a change to the review at once. The answer of the server takes its
- * place, also after a refusal.
- */
+/** What every change to the review has in common. It shows at once. */
 function useMarksAtOnce(id: string) {
   const queryClient = useQueryClient()
   const { queryKey } = memoMarksQuery(id)
   const mutationKey = [...queryKey, "change"]
   return {
-    mutationKey,
-    ownName: () => ownName(queryClient),
-    show: async (change: (marks: MemoMark[]) => MemoMark[]) => {
-      // An answer from before the change would hide it again.
-      await queryClient.cancelQueries({ queryKey })
-      queryClient.setQueryData(queryKey, (marks) => marks && change(marks))
+    options: {
+      mutationKey,
+      // One after the other, so the last change is also the last one saved.
+      scope: { id: mutationKey.join() },
     },
-    /** Only after the last one, for the same reason. */
-    reload: async () => {
+    ownName: () => ownName(queryClient),
+    show: (markId: string, change: (marks: MemoMark[]) => MemoMark[]) =>
+      showAtOnce(queryClient, queryKey, change, (now, before) =>
+        putBack(now, before, markId)
+      ),
+    /** Only after the last one, because its answer has all of them. */
+    reload: (error: Error | null) => {
       if (queryClient.isMutating({ mutationKey }) > 1) return
-      await queryClient.invalidateQueries({ queryKey })
+      void reloadAfter(queryClient, error, { queryKey })
     },
   }
 }
 
 const sendingMark = "sending-"
 
+/** What a new mark is called until the server has given it an ID. */
+export const newSendingId = () => sendingMark + crypto.randomUUID()
+
 /** The server doesn't know it yet, so nobody can answer it. */
 export const isSending = ({ id }: MemoMark) => id.startsWith(sendingMark)
 
 export function useAddMark(id: string, version: number) {
-  const { mutationKey, ownName, show, reload } = useMarksAtOnce(id)
+  const { options, ownName, show, reload } = useMarksAtOnce(id)
   return useMutation({
-    mutationKey,
-    mutationFn: (mark: NewMemoMark) =>
+    ...options,
+    mutationFn: ({ mark }: { mark: NewMemoMark; sending: string }) =>
       request<{ id: string }>(`${pathOf(id)}/marks`, "POST", mark),
-    onMutate: async ({ page, shape, text, isShared }) => {
-      const sending = sendingMark + crypto.randomUUID()
-      await show((marks) => [
+    onMutate: ({ mark: { page, shape, text, isShared }, sending }) =>
+      show(sending, (marks) => [
         ...marks,
         {
           id: sending,
-          number: isShared
-            ? Math.max(0, ...marks.map(({ number }) => number ?? 0)) + 1
-            : null,
+          number: isShared ? nextNumber(marks) : null,
           version,
           page,
           shape,
@@ -254,35 +280,30 @@ export function useAddMark(id: string, version: number) {
           resolved: null,
           replies: [],
         },
-      ])
-      return sending
-    },
-    onSuccess: ({ id }, _, sending) =>
-      show((marks) =>
+      ]),
+    onSuccess: ({ id }, { sending }) =>
+      show(id, (marks) =>
         marks.map((mark) =>
           mark.id === sending ? { ...mark, id, canChange: true } : mark
         )
       ),
-    // Nobody has to wait for it.
-    onSettled: () => void reload(),
+    onError: (_error, _mark, undo) => undo?.(),
+    onSettled: (_, error) => reload(error),
   })
 }
 
-export type MarkChange =
-  | { type: "share" | "unshare" | "delete" }
-  | { type: "text"; text: string | null }
-  | { type: "resolve"; isResolved: boolean }
-  | { type: "replies"; text: string }
-
-export function useChangeMark(id: string, markId: string) {
-  const { mutationKey, ownName, show, reload } = useMarksAtOnce(id)
-  const showMark = (change: (mark: MemoMark) => MemoMark) =>
-    show((marks) =>
-      marks.map((mark) => (mark.id === markId ? change(mark) : mark))
-    )
+export function useChangeMark(id: string) {
+  const { options, ownName, show, reload } = useMarksAtOnce(id)
   return useMutation({
-    mutationKey,
-    mutationFn: ({ type, ...details }: MarkChange) => {
+    ...options,
+    mutationFn: ({
+      markId,
+      change,
+    }: {
+      markId: string
+      change: MarkChange
+    }) => {
+      const { type, ...details } = change
       const path = `${pathOf(id)}/marks/${markId}`
       if (type === "delete") return request<void>(path, "DELETE")
       if (type === "text") return request<void>(path, "PUT", details)
@@ -292,26 +313,10 @@ export function useChangeMark(id: string, markId: string) {
         type === "resolve" || type === "replies" ? details : undefined
       )
     },
-    onMutate: async (change) => {
-      if (change.type !== "replies") return
-      const at = new Date()
-      const reply = {
-        id: -at.getTime(),
-        by: ownName(),
-        at: at.toISOString(),
-        text: change.text,
-      }
-      await showMark((mark) => ({ ...mark, replies: [...mark.replies, reply] }))
-    },
-    onSuccess: async (_, change) => {
-      if (change.type !== "text") return
-      await showMark((mark) => ({ ...mark, text: change.text }))
-    },
-    onSettled: (_, _error, { type }) => {
-      const reloaded = reload()
-      // What someone wrote is there already. The rest needs the answer.
-      if (type !== "replies" && type !== "text") return reloaded
-    },
+    onMutate: ({ markId, change }) =>
+      show(markId, (marks) => withChange(marks, markId, change, ownName())),
+    onError: (_error, _change, undo) => undo?.(),
+    onSettled: (_, error) => reload(error),
   })
 }
 

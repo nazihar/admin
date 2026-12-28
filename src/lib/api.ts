@@ -6,6 +6,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryKey,
 } from "@tanstack/react-query"
 
 import type { Background, NewConsent } from "../../shared/background"
@@ -98,6 +99,7 @@ import type { UserEntry, UserName } from "../../shared/users"
 import { managesEquipment, seesEquipment, type Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
 
+import { putBack, showAtOnce } from "./at-once"
 import { readFile, sendFile, type ReadyFile } from "./files"
 
 /** The server refused, and said why. */
@@ -166,6 +168,9 @@ export function createQueryClient() {
         refetchOnReconnect: false,
         retry: (failures, error) => !(error instanceof Refused) && failures < 1,
       },
+      // Without a connection it fails, instead of waiting for one while the
+      // screen already shows the change.
+      mutations: { networkMode: "always" },
     },
   })
   return queryClient
@@ -214,6 +219,22 @@ export const meQuery = queryOptions({
   queryFn: () => request<Me>("/me"),
   staleTime: 5 * 60_000,
 })
+
+/**
+ * Loads again what a change was about, also after a refusal, which often means
+ * that someone else was first. Without an answer from the server, asking again
+ * would only hide what is there, so it waits until someone opens it again.
+ */
+export const reloadAfter = (
+  queryClient: QueryClient,
+  error: Error | null,
+  { queryKey, exact }: { queryKey: QueryKey; exact?: boolean }
+) =>
+  queryClient.invalidateQueries({
+    queryKey,
+    exact,
+    refetchType: error && !(error instanceof Refused) ? "none" : "active",
+  })
 
 /** As others see this person, for what they just wrote. */
 export function ownName(queryClient: QueryClient): UserName {
@@ -452,6 +473,28 @@ export function useMoveOfficeRequest(id: string) {
         "POST",
         type === "start" || type === "seen" ? undefined : details
       ),
+    // The bell stops counting it at once. The open request keeps its own news,
+    // because that is what asks for this.
+    onMutate: ({ type }) =>
+      type === "seen"
+        ? showAtOnce(
+            queryClient,
+            requestsQuery.queryKey,
+            (lists: RequestLists) => ({
+              ...lists,
+              mine: lists.mine.map((one) =>
+                one.kind === "office" && one.id === id
+                  ? { ...one, hasNews: false }
+                  : one
+              ),
+            }),
+            (now, before) => ({
+              ...now,
+              mine: putBack(now.mine, before.mine, id),
+            })
+          )
+        : undefined,
+    onError: (_error, _move, undo) => undo?.(),
     // Also after a refusal, which often means someone else answered first.
     onSettled: () => queryClient.invalidateQueries(),
   })
@@ -743,6 +786,30 @@ export function useReadNotice() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => request<void>(`/notices/${id}/read`, "POST"),
+    // The bell stops counting it at once. The open notice waits for the
+    // answer, because it is what asks for this.
+    onMutate: async (id) => {
+      const read = (notices: NoticeSummary[]) =>
+        notices.map((one) => (one.id === id ? { ...one, isNew: false } : one))
+      return [
+        await showAtOnce(
+          queryClient,
+          noticesQuery.queryKey,
+          read,
+          (now, before) => putBack(now, before, id)
+        ),
+        await showAtOnce(
+          queryClient,
+          homeQuery.queryKey,
+          (home: Home) => ({ ...home, notices: read(home.notices) }),
+          (now, before) => ({
+            ...now,
+            notices: putBack(now.notices, before.notices, id),
+          })
+        ),
+      ]
+    },
+    onError: (_error, _id, undo) => undo?.forEach((one) => one()),
     onSuccess: async (_, id) => {
       // An answer from before it was read must not arrive after this.
       await Promise.allSettled(

@@ -27,20 +27,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
+import type { MemoReview } from "@/hooks/use-memo-review"
 import { focusInPlace } from "@/lib/focus"
 import { formatAgo, formatMoment } from "@/lib/format"
-import { isSending, useChangeMark } from "@/lib/memo-api"
+import { isSending } from "@/lib/memo-api"
 import { markNames } from "@/lib/memo-review"
 import { memoProblem } from "@/lib/memo-words"
 import { sendOnEnter } from "@/lib/send-on-enter"
 import { showInList } from "@/lib/show-in-list"
 import { badgeTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
-import {
-  longestMemoComment,
-  type MemoDetails,
-  type MemoMark,
-} from "../../shared/memos"
+import { longestMemoComment, type MemoMark } from "../../shared/memos"
 
 /** The colors of a mark's number, on the page and in the panel. */
 export const numberTone = ({ isShared, resolved }: MemoMark) =>
@@ -70,7 +67,7 @@ export const MarkNumber = ({ mark }: { mark: MemoMark }) => (
 /** One mark, what people wrote about it, and how to answer. */
 export function ReviewEntry({
   mark,
-  memo,
+  review,
   withVersion,
   isChosen,
   turn = 0,
@@ -79,7 +76,7 @@ export function ReviewEntry({
   onDone,
 }: {
   mark: MemoMark
-  memo: MemoDetails
+  review: MemoReview
   withVersion: boolean
   isChosen: boolean
   /** Goes up each time someone chooses it. */
@@ -90,14 +87,14 @@ export function ReviewEntry({
   onDone?: () => void
 }) {
   const entry = useRef<HTMLDivElement>(null)
-  const change = useChangeMark(memo.id, mark.id)
-  const { mutate, mutateAsync, isPending } = change
+  const { memo, change, forgetFailed } = review
+  const failed = review.failed?.markId === mark.id ? review.failed : null
   const [asks, setAsks] = useState<"share" | "delete" | null>(null)
-  const [isEditing, setIsEditing] = useState(false)
+  const [isEditing, setIsEditing] = useState(failed?.change.type === "text")
   const { number, shape, version, page, by, at, text, resolved } = mark
   const kind = markNames[shape.kind]
   const name = number === null ? `your own ${kind.toLowerCase()}` : `${number}`
-  const problem = memoProblem(change.error)
+  const problem = memoProblem(failed?.error ?? null)
   const canAnswer = memo.canMark && mark.isShared && !isSending(mark)
 
   /** The whole card shows its place, but what is inside keeps its own job. */
@@ -160,13 +157,10 @@ export function ReviewEntry({
             aria-label={
               resolved ? `Open ${name} again` : `Mark ${name} as done`
             }
-            disabled={isPending}
-            onClick={() =>
-              mutate(
-                { type: "resolve", isResolved: !resolved },
-                { onSuccess: onDone }
-              )
-            }
+            onClick={() => {
+              void change(mark, { type: "resolve", isResolved: !resolved })
+              onDone?.()
+            }}
           >
             {resolved ? <RotateCcwIcon /> : <CheckIcon />}
             {resolved ? "Open again" : "Done"}
@@ -194,7 +188,7 @@ export function ReviewEntry({
                   </DropdownMenuItem>
                   {mark.isShared ? (
                     <DropdownMenuItem
-                      onClick={() => mutate({ type: "unshare" })}
+                      onClick={() => void change(mark, { type: "unshare" })}
                     >
                       <LockIcon />
                       Only for me
@@ -223,10 +217,16 @@ export function ReviewEntry({
           label="Your comment"
           send="Save"
           start={text ?? ""}
+          failed={failed?.change.type === "text" ? failed.change.text : null}
           // A mark can also stand without words, but a comment can't.
           canBeEmpty={shape.kind !== "comment"}
-          change={change}
-          onSend={(next) => mutateAsync({ type: "text", text: next || null })}
+          onChange={forgetFailed}
+          onSend={async (next) => {
+            const text = next || null
+            if (!(await change(mark, { type: "text", text }))) {
+              setIsEditing(true)
+            }
+          }}
           onClose={() => setIsEditing(false)}
         />
       ) : (
@@ -261,8 +261,9 @@ export function ReviewEntry({
           label={`Reply to ${name}`}
           send="Reply"
           isAlwaysThere
-          change={change}
-          onSend={(text) => mutateAsync({ type: "replies", text })}
+          failed={failed?.change.type === "replies" ? failed.change.text : null}
+          onChange={forgetFailed}
+          onSend={(text) => change(mark, { type: "replies", text })}
         />
       )}
       {!asks && problem && (
@@ -276,11 +277,11 @@ export function ReviewEntry({
         title="Share this?"
         yes="Share"
         tone="blue"
-        problem={problem}
-        isPending={isPending}
-        onYes={() =>
-          mutate({ type: "share" }, { onSuccess: () => setAsks(null) })
-        }
+        isPending={false}
+        onYes={() => {
+          setAsks(null)
+          void change(mark, { type: "share" })
+        }}
       >
         The writer of the memo and all approvers see it then. You can change
         that until someone answers.
@@ -290,9 +291,11 @@ export function ReviewEntry({
         close={() => setAsks(null)}
         title="Delete this?"
         yes="Delete"
-        problem={problem}
-        isPending={isPending}
-        onYes={() => mutate({ type: "delete" })}
+        isPending={false}
+        onYes={() => {
+          setAsks(null)
+          void change(mark, { type: "delete" })
+        }}
       >
         {mark.isShared
           ? "Nobody sees it anymore, and it can't be brought back."
@@ -304,31 +307,35 @@ export function ReviewEntry({
 
 /**
  * A small form. The reply box is always there, and gets its buttons once
- * someone goes to it.
+ * someone goes to it. What they send shows at once, and if that was wrong, they
+ * get their words back.
  */
 function Writing({
   label,
   send,
   start = "",
+  failed = null,
   isAlwaysThere = false,
   canBeEmpty = false,
-  change: { isPending, reset },
+  onChange,
   onSend,
   onClose,
 }: {
   label: string
   send: string
   start?: string
+  /** What could not be sent, also if this form was gone meanwhile. */
+  failed?: string | null
   isAlwaysThere?: boolean
   canBeEmpty?: boolean
-  change: ReturnType<typeof useChangeMark>
-  onSend: (text: string) => Promise<unknown>
+  onChange: () => void
+  /** Answers whether it was sent, if this form is still there then. */
+  onSend: (text: string) => Promise<boolean | void>
   onClose?: () => void
 }) {
-  const [text, setText] = useState(start)
-  const [isOpen, setIsOpen] = useState(!isAlwaysThere)
-  const canSend =
-    (canBeEmpty || text.trim() !== "") && (isAlwaysThere || !isPending)
+  const [text, setText] = useState(failed ?? start)
+  const [isOpen, setIsOpen] = useState(!isAlwaysThere || failed !== null)
+  const canSend = canBeEmpty || text.trim() !== ""
 
   function close() {
     setText(start)
@@ -336,24 +343,21 @@ function Writing({
     onClose?.()
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canSend) return
     const sent = onSend(text.trim())
-    if (!isAlwaysThere) {
-      sent.then(close, () => {})
-      return
-    }
-    // A reply shows at once. If that was wrong, people get their words back.
     close()
-    sent.catch(() => {
-      setText((next) => next || text)
-      setIsOpen(true)
-    })
+    if ((await sent) !== false) return
+    setText((next) => next || text)
+    setIsOpen(true)
   }
 
   return (
-    <form className="flex flex-col gap-2" onSubmit={handleSubmit}>
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(event) => void handleSubmit(event)}
+    >
       <Textarea
         aria-label={label}
         placeholder={send}
@@ -362,7 +366,7 @@ function Writing({
         value={text}
         onFocus={() => setIsOpen(true)}
         onChange={(event) => {
-          reset()
+          onChange()
           setText(event.target.value)
           // After sending one with Enter, the next one starts right away.
           setIsOpen(true)
@@ -378,7 +382,7 @@ function Writing({
             variant="outline"
             size="sm"
             onClick={() => {
-              reset()
+              onChange()
               close()
             }}
           >

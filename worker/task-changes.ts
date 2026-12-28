@@ -146,12 +146,12 @@ export async function markTaskSeen(
 }
 
 /** Locks the task, so that two people can't change it at once. */
-async function change(
+async function change<T>(
   context: Context,
   id: string,
-  work: (tx: Database, row: TaskRow, roles: Roles) => Promise<void>
-): Promise<void> {
-  await context.db.transaction(async (tx) => {
+  work: (tx: Database, row: TaskRow, roles: Roles) => Promise<T>
+): Promise<T> {
+  return context.db.transaction(async (tx) => {
     // First its project, as whoever closes that does, so that nothing gets
     // added while it closes and neither waits for the other.
     await tx
@@ -170,7 +170,7 @@ async function change(
       .where(eq(tasks.id, id))
       .for("update")
     const { row, roles } = await findTask({ ...context, db: tx }, id)
-    await work(tx, row, roles)
+    return work(tx, row, roles)
   })
 }
 
@@ -520,16 +520,21 @@ function requireSteps(row: TaskRow, { works, gives }: Roles) {
   if (isClosed(row.status)) throw new Refusal("already_decided")
 }
 
+/** Answers the number of the new step. */
 export async function addTaskStep(
   context: Context,
   id: string,
   input: unknown
-): Promise<void> {
+): Promise<number> {
   const { title } = parseInput(stepInput, input)
-  await change(context, id, async (tx, row, roles) => {
+  return change(context, id, async (tx, row, roles) => {
     requireSteps(row, roles)
     if (row.steps.total >= mostSteps) throw new Refusal("invalid", ["title"])
-    await tx.insert(taskSteps).values({ taskId: id, title })
+    const [step] = await tx
+      .insert(taskSteps)
+      .values({ taskId: id, title })
+      .returning({ id: taskSteps.id })
+    return step.id
   })
 }
 

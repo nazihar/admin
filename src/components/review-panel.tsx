@@ -139,7 +139,7 @@ export function showComments(version: number) {
 
 /** The comments on one version. The newest version comes first. */
 function VersionComments({
-  review: { memo, version: shown, listed, chosen, turn },
+  review,
   version,
   onGoTo,
 }: {
@@ -147,6 +147,7 @@ function VersionComments({
   version: number
   onGoTo: (mark: MemoMark) => void
 }) {
+  const { memo, version: shown, listed, chosen, turn } = review
   const marks = listed.filter((mark) => mark.version === version)
   const id = sectionId(version)
   return (
@@ -165,7 +166,7 @@ function VersionComments({
           <li key={mark.id}>
             <ReviewEntry
               mark={mark}
-              memo={memo}
+              review={review}
               withVersion={false}
               isChosen={mark.id === chosen}
               turn={turn}

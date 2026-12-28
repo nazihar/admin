@@ -508,7 +508,7 @@ function PhoneBar({
             <ReviewEntry
               key={mark.id}
               mark={mark}
-              memo={memo}
+              review={review}
               withVersion={memo.version > 1}
               isChosen
               isPlain

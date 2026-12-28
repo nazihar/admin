@@ -2,11 +2,17 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { useSelectedWords } from "@/hooks/use-selected-words"
-import { memoMarksQuery, useAddMark } from "@/lib/memo-api"
+import {
+  memoMarksQuery,
+  newSendingId,
+  useAddMark,
+  useChangeMark,
+} from "@/lib/memo-api"
 import {
   filterMarks,
   listOf,
   noMarkFilters,
+  type MarkChange,
   type MarkFilters,
   type MarkList,
 } from "@/lib/memo-review"
@@ -16,6 +22,7 @@ import type {
   MemoMarkKind,
   MemoMarkShape,
   MemoVersion,
+  NewMemoMark,
 } from "../../shared/memos"
 
 /** A mark that someone is still writing. */
@@ -27,13 +34,19 @@ type MarkDraft = {
   isPrivate: boolean
 }
 
+/** A change that could not be saved, so the mark is as it was before. */
+type FailedChange = { markId: string; change: MarkChange; error: Error }
+
 /** The review of a memo, while someone looks at one of its versions. */
 export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
   const { data, error, refetch } = useQuery({
     ...memoMarksQuery(memo.id),
     enabled: memo.canReview,
   })
-  const add = useAddMark(memo.id, version.version)
+  const { mutateAsync: addMark } = useAddMark(memo.id, version.version)
+  const { mutateAsync: changeMark } = useChangeMark(memo.id)
+  const [saveError, setSaveError] = useState<Error | null>(null)
+  const [failed, setFailed] = useState<FailedChange | null>(null)
   const [tool, setTool] = useState<MemoMarkKind | null>(null)
   const [draft, setDraft] = useState<MarkDraft | null>(null)
   const [filters, setFilters] = useState<MarkFilters>(noMarkFilters)
@@ -48,9 +61,30 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
   const isWriting = draft?.version === version.id
   const { words, clear } = useSelectedWords(memo.canMark && !isWriting)
 
+  /** It is on the page at once, and answers the ID that it gets. */
+  async function add(mark: Omit<NewMemoMark, "version">): Promise<string> {
+    const sending = newSendingId()
+    setSaveError(null)
+    setList("open")
+    // Someone may click it before it has its ID, or before it is gone again.
+    const rename = (id: string | null) =>
+      setChosen((one) => (one === sending ? id : one))
+    try {
+      const { id } = await addMark({
+        mark: { ...mark, version: version.id },
+        sending,
+      })
+      rename(id)
+      return id
+    } catch (error) {
+      rename(null)
+      throw error
+    }
+  }
+
   /** A new place keeps what someone already wrote. */
   function place(page: number, shape: MemoMarkShape) {
-    add.reset()
+    setSaveError(null)
     setDraft({
       text: "",
       isPrivate: false,
@@ -78,7 +112,7 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
     refetch,
     tool: memo.canMark ? tool : null,
     setTool: (next: MemoMarkKind | null) => {
-      add.reset()
+      setSaveError(null)
       clear()
       setTool(next)
     },
@@ -89,57 +123,66 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
       place(words.page, { kind: "highlight", areas: words.areas })
       clear()
     },
-    /** Everyone in the review sees it at once. */
+    /** For everyone in the review. It is on the page at once. */
     highlightWords: () => {
       if (!words) return
       const { page, areas } = words
-      add.mutate(
-        {
-          version: version.id,
-          page,
-          shape: { kind: "highlight", areas },
-          text: null,
-          isShared: true,
-        },
-        {
-          onSuccess: () => {
-            setList("open")
-            clear()
-          },
-        }
-      )
+      const selectAgain = clear()
+      add({
+        page,
+        shape: { kind: "highlight", areas },
+        text: null,
+        isShared: true,
+      }).catch((error: Error) => {
+        setSaveError(error)
+        selectAgain()
+      })
     },
     draft: memo.canMark && isWriting ? draft : null,
     place,
     write: (changes: Partial<Pick<MarkDraft, "text" | "isPrivate">>) => {
-      add.reset()
+      setSaveError(null)
       if (draft) setDraft({ ...draft, ...changes })
     },
     discard: () => {
-      add.reset()
+      setSaveError(null)
       setDraft(null)
       setTool(null)
     },
     save: (onSaved: (id: string) => void) => {
       if (!draft) return
-      const { text, isPrivate, ...mark } = draft
+      const { text, isPrivate, page, shape } = draft
       // It is on the page at once. If that was wrong, people get it back.
       setDraft(null)
       setTool(null)
-      setList("open")
-      add
-        .mutateAsync({
-          ...mark,
-          text: text.trim() || null,
-          isShared: !isPrivate,
-        })
-        .then(
-          ({ id }) => onSaved(id),
-          () => setDraft((next) => next ?? draft)
-        )
+      add({
+        page,
+        shape,
+        text: text.trim() || null,
+        isShared: !isPrivate,
+      }).then(onSaved, (error: Error) => {
+        setSaveError(error)
+        setDraft((next) => next ?? draft)
+      })
     },
-    isSaving: add.isPending,
-    saveError: add.error,
+    saveError,
+    /**
+     * It shows at once. If it can't be saved, the mark goes back to how it was
+     * and comes into view again. Answers whether it was saved.
+     */
+    change: async (mark: MemoMark, change: MarkChange): Promise<boolean> => {
+      setFailed(null)
+      try {
+        await changeMark({ markId: mark.id, change })
+        return true
+      } catch (error) {
+        setFailed({ markId: mark.id, change, error: error as Error })
+        choose(mark)
+        return false
+      }
+    },
+    failed,
+    forgetFailed: () => setFailed(null),
     filters,
     setFilters,
     list,
