@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { CheckIcon, Trash2Icon } from "lucide-react"
+import { CheckIcon, DownloadIcon, Trash2Icon, UploadIcon } from "lucide-react"
 import { Navigate, useLocation, useNavigate, useParams } from "react-router"
 
 import { AttachmentBar, AttachmentView } from "@/components/attachment-view"
@@ -30,6 +30,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import {
+  barFor,
+  WordButtons,
+  WordNote,
+  type Sketch,
+} from "@/components/word-sketch"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useAutosave } from "@/hooks/use-autosave"
@@ -232,6 +238,7 @@ function PrepareForm({
   const autosave = useAutosave(save, () =>
     queryClient.invalidateQueries({ queryKey: ["memos"] })
   )
+  const sketch = localStorage.getItem("sketch") as Sketch | null
   const files = useMemoFiles(({ word, pdf }) => {
     // Someone can read an attachment until the PDF is there.
     if (pdf) setChosenView("new")
@@ -763,6 +770,25 @@ function PrepareForm({
       </div>
       {filesProblem && <FieldError>{filesProblem}</FieldError>}
     </Part>
+  ) : sketch ? (
+    <Part part="files">
+      <h2 className="font-medium">Document</h2>
+      <p className="break-all">{wordName}</p>
+      <p className="text-muted-foreground">
+        To change the text, open this draft on a computer and use Edit in Word.
+        Or add the changed Word file and its PDF here.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline">
+          <DownloadIcon />
+          Download
+        </Button>
+        <Button type="button" variant="outline">
+          <UploadIcon />
+          Add changed files
+        </Button>
+      </div>
+    </Part>
   ) : (
     <Part part="files">
       <h2 className="font-medium">Files</h2>
@@ -883,21 +909,26 @@ function PrepareForm({
                 </span>
               )}
             </p>
-            <div className="flex flex-wrap gap-2">
-              <WordPicker files={files} variant="outline">
-                Replace
-              </WordPicker>
-              {wrongPages}
-            </div>
+            {sketch ? (
+              <WordButtons state={sketch} />
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <WordPicker files={files} variant="outline">
+                  Replace
+                </WordPicker>
+                {wrongPages}
+              </div>
+            )}
           </div>
         ) : (
           <h2 className="font-medium">Pages</h2>
         )
       }
-      hint={hint}
+      hint={sketch ? null : hint}
       isHintStrong={pdf !== undefined && active !== null}
       problem={isWide ? problemOf("files") : null}
     >
+      {sketch && isWide && <WordNote state={sketch} />}
       {pageParts}
     </PagesCard>
   ) : null
@@ -979,13 +1010,17 @@ function PrepareForm({
         page={
           last
             ? `Version ${version?.version}`
-            : memo
+            : memo && !sketch
               ? "Draft memo"
               : "New memo"
         }
         title={last ? `Prepare version ${version?.version}` : undefined}
         about={
-          memo && last ? `${last.version.subject} · ${memo.number}` : undefined
+          memo && last
+            ? `${last.version.subject} · ${memo.number}`
+            : sketch
+              ? "From the template Monthly internet bill"
+              : undefined
         }
         actions={
           savedId &&
@@ -1034,8 +1069,8 @@ function PrepareForm({
         </div>
       )}
       <PrepareBar
-        words={barWords}
-        isReady={isReady}
+        words={sketch ? barFor[sketch] : barWords}
+        isReady={sketch ? sketch === "saved" : isReady}
         isSaving={autosave.isSaving}
         savedAt={autosave.savedAt}
         problem={memoProblem(autosave.error)}
