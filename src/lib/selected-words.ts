@@ -2,13 +2,15 @@ import { joinAreas } from "@/lib/areas"
 import { roundSpot } from "@/lib/memo-review"
 import { mostRects, type Area } from "../../shared/memos"
 
+export type SelectedWords = { page: number; areas: Area[] }
+
 /**
  * Where the selected words of a PDF lie. A mark belongs to one page, so what
  * goes on to the next page is left out. Empty if there are none.
  */
 export function selectedWords(
   selection: Selection | null
-): { page: number; areas: Area[] } | null {
+): SelectedWords | null {
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
     return null
   }

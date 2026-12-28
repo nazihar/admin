@@ -1,28 +1,34 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { MessagesSquareIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react"
 import {
-  Link,
-  Navigate,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router"
+  ArrowDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MessagesSquareIcon,
+  XIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "lucide-react"
+import { Link, Navigate, useParams, useSearchParams } from "react-router"
 
 import { LinkedText } from "@/components/linked-text"
 import { LoadProblem } from "@/components/load-problem"
 import { AnswerMemo, OwnMemoActions } from "@/components/memo-actions"
-import { MemoDocument } from "@/components/memo-document"
+import { goToOwnPlace, MemoDocument } from "@/components/memo-document"
 import { MemoFilesCard } from "@/components/memo-files-card"
 import { MemoPrint } from "@/components/memo-print"
 import { Modal, useLeave } from "@/components/modal"
 import { PageHeader } from "@/components/page-header"
 import { PersonName } from "@/components/person"
+import { ReviewEntry } from "@/components/review-entry"
 import { ReviewMarks } from "@/components/review-marks"
 import { ReviewPanel } from "@/components/review-panel"
 import { ReviewTools, toolHelp } from "@/components/review-tools"
+import { MarkForm, WordActions } from "@/components/review-writing"
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { StatusBadge } from "@/components/status-badge"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -40,6 +46,7 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useKeyboard } from "@/hooks/use-keyboard"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { useMemoReview, type MemoReview } from "@/hooks/use-memo-review"
 import { usePageDrawer } from "@/hooks/use-page-drawer"
@@ -47,15 +54,15 @@ import { largestZoom } from "@/hooks/use-pinch"
 import { useConverterInAdvance } from "@/lib/converter-files"
 import { formatMoment } from "@/lib/format"
 import { memoQuery, useSeeMemo } from "@/lib/memo-api"
-import { countOpen } from "@/lib/memo-review"
+import { markBeside } from "@/lib/memo-review"
 import {
   awayWords,
   describeMemoEvent,
   numberWithVersion,
   pathToMemo,
 } from "@/lib/memo-words"
-import { memoStatus, type Status } from "@/lib/status"
-import { selectedWords } from "@/lib/selected-words"
+import { badgeTones, memoStatus, type Status } from "@/lib/status"
+import { cn } from "@/lib/utils"
 import type {
   MemoDetails,
   MemoMark,
@@ -123,13 +130,15 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
   const version =
     published.find((one) => one.version === chosen) ?? published[0]
   const review = useMemoReview(memo, version)
-  const { marks, draft, tool } = review
+  const { marks } = review
   // Beside the page there is only room for the panel on a computer.
   const isWide = useMediaQuery("(min-width: 1024px)")
-  const [tab, setTab] = useState("details")
-  const navigate = useNavigate()
+  const [tab, setTab] = useState("comments")
+  const [isHidden, setIsHidden] = useState(false)
+  const [isPlaceSeen, setIsPlaceSeen] = useState(true)
   const drawer = usePageDrawer("review")
   const isDrawerOpen = memo.canReview && !isWide && drawer.value !== null
+  const hasPanel = isWide && memo.canReview && !isHidden
 
   function withVersion(next: number) {
     const changed = new URLSearchParams(address)
@@ -141,29 +150,26 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
   const choose = (next: number) =>
     setAddress(withVersion(next), { replace: true })
 
-  function showPanel() {
-    if (isWide) setTab("review")
-    else if (!isDrawerOpen) void navigate(drawer.path)
+  function goTo(mark: MemoMark) {
+    review.goTo(mark)
+    if (mark.version !== version.version) choose(mark.version)
   }
 
-  const place: MemoReview["place"] = (page, shape) => {
-    review.place(page, shape)
-    // A drawing can have more lines, so on a phone the drawer waits.
-    if (isWide || shape.kind !== "pen") showPanel()
+  function open(mark: MemoMark) {
+    if (!isWide) return goTo(mark)
+    review.choose(mark)
+    setTab("comments")
+    setIsHidden(false)
+  }
+
+  function handleSaved(id: string) {
+    if (!isWide) return
+    review.setChosen(id)
+    setTab("comments")
   }
 
   const details = (
     <>
-      {version.note && (
-        <Card role="group" aria-label="What changed">
-          <CardHeader className="border-b">
-            <CardTitle>What changed</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            <LinkedText text={version.note} />
-          </CardContent>
-        </Card>
-      )}
       <StepsCard
         memo={memo}
         version={version}
@@ -174,8 +180,8 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
       <HistoryCard memo={memo} />
     </>
   )
-  const open = countOpen(marks)
-  const hasBar = memo.isMyTurn || memo.canReview
+  const count = (marks ?? []).filter((mark) => !mark.resolved).length
+  const signsHere = memo.isMyTurn && version === published[0]
 
   return (
     <>
@@ -183,8 +189,11 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
         parents={parents}
         page={memo.number ?? "Memo"}
         title={version.subject}
-        badge={<StatusBadge status={memoStatus[memo.status]} />}
-        about={numberWithVersion(memo)}
+        badge={<MemoBadge memo={memo} latest={published[0]} />}
+        about={[
+          numberWithVersion(memo),
+          `from ${memo.isMine ? "you" : memo.initiator.fullName}`,
+        ].join(" · ")}
         actions={
           <>
             <OwnMemoActions memo={memo} />
@@ -196,95 +205,259 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
           </>
         }
       />
-      <div className={layout}>
+      <div className={cn(isWide && isHidden ? "min-w-0" : layout)}>
         <div className="flex min-w-0 flex-col gap-3">
+          {version.note && (
+            <Alert role="group" aria-label="What changed">
+              <AlertTitle>What changed in version {version.version}</AlertTitle>
+              <AlertDescription>
+                <LinkedText text={version.note} />
+              </AlertDescription>
+            </Alert>
+          )}
           <DocumentPart
             memo={memo}
             version={version}
             published={published}
             choose={choose}
+            onPlace={setIsPlaceSeen}
             tools={isWide && memo.canMark && <ReviewTools review={review} />}
+            others={
+              isWide &&
+              signsHere && (
+                <Button variant="outline" onClick={goToOwnPlace}>
+                  Go to where you sign
+                </Button>
+              )
+            }
+            last={
+              isWide &&
+              isHidden && (
+                <Button variant="outline" onClick={() => setIsHidden(false)}>
+                  <MessagesSquareIcon />
+                  Show comments
+                  <Count count={count} />
+                </Button>
+              )
+            }
           >
             {(page) =>
               memo.canReview && (
                 <ReviewMarks
-                  review={{ ...review, place }}
+                  review={review}
                   page={page}
                   canMove={!isDrawerOpen}
-                  onOpen={(mark) => {
-                    review.choose(mark)
-                    showPanel()
-                  }}
+                  isWide={isWide}
+                  onOpen={open}
+                  onSaved={handleSaved}
                 />
               )
             }
           </DocumentPart>
-          {tool === "highlight" && <SelectionWatcher place={place} />}
         </div>
-        {isWide && memo.canReview ? (
+        {hasPanel ? (
           <Tabs
             value={tab}
             onValueChange={(next: string) => setTab(next)}
-            className="sticky top-16 -m-1 max-h-[calc(100svh-5rem)] min-w-0 gap-4 overflow-y-auto p-1"
+            className="sticky top-14 -m-1 max-h-[calc(100svh-4.5rem)] min-w-0 gap-4 overflow-y-auto p-1"
           >
-            <TabsList>
-              <TabsTrigger value="details">Details</TabsTrigger>
-              <TabsTrigger value="review">
-                Review
-                {open > 0 && (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {open}
-                  </span>
-                )}
-              </TabsTrigger>
-            </TabsList>
+            <div className="flex items-center justify-between gap-2">
+              <TabsList>
+                <TabsTrigger value="comments">
+                  Comments
+                  <Count count={count} />
+                </TabsTrigger>
+                <TabsTrigger value="details">Details</TabsTrigger>
+              </TabsList>
+              <Button variant="outline" onClick={() => setIsHidden(true)}>
+                Hide
+              </Button>
+            </div>
+            <TabsContent value="comments" className="flex flex-col gap-3">
+              <ReviewPanel
+                review={review}
+                hint="Select words on the page to comment on them"
+                onGoTo={goTo}
+              />
+            </TabsContent>
             <TabsContent value="details" className="flex flex-col gap-4">
               {details}
             </TabsContent>
-            <TabsContent value="review" className="flex flex-col gap-4">
-              <ReviewPanel
-                review={review}
-                onSaved={() => {}}
-                onGoTo={(mark) => {
-                  review.goTo(mark)
-                  if (mark.version !== version.version) choose(mark.version)
-                }}
-              />
-            </TabsContent>
           </Tabs>
         ) : (
-          <div className="flex min-w-0 flex-col gap-4">{details}</div>
+          !(isWide && isHidden) && (
+            <div className="flex min-w-0 flex-col gap-4">{details}</div>
+          )
         )}
       </div>
-      {hasBar && (
-        <div className="sticky bottom-0 z-10 -mx-3 -mb-3 flex flex-col gap-2 border-t bg-background p-3 lg:hidden">
+      {!isWide && (memo.isMyTurn || memo.canReview) && (
+        <PhoneBar
+          memo={memo}
+          review={review}
+          count={count}
+          panelPath={drawer.path}
+          withPlace={signsHere && !isPlaceSeen}
+          onGoTo={goTo}
+        />
+      )}
+      {isDrawerOpen && (
+        <Modal title="Comments" parent={drawer.page} isDetails>
+          <DrawerPanel
+            review={review}
+            page={drawer.page}
+            pathTo={(mark) => `?${withVersion(mark.version)}`}
+          />
+        </Modal>
+      )}
+    </>
+  )
+}
+
+const Count = ({ count }: { count: number }) =>
+  count > 0 && (
+    <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
+  )
+
+/** While it waits, people want to know for whom. */
+function MemoBadge({
+  memo,
+  latest,
+}: {
+  memo: MemoDetails
+  latest: MemoVersion
+}) {
+  const next = latest.steps.find(({ status }) => status === "waiting")
+  if (memo.status !== "waiting" || !next) {
+    return <StatusBadge status={memoStatus[memo.status]} />
+  }
+  return (
+    <Badge className={badgeTones.amber}>
+      Waiting for {memo.isMyTurn ? "you" : next.person.fullName}
+    </Badge>
+  )
+}
+
+/**
+ * What a phone has instead of the tools and the panel. It stays at the bottom,
+ * so the page is in sight while someone reads or writes a comment.
+ */
+function PhoneBar({
+  memo,
+  review,
+  count,
+  panelPath,
+  withPlace,
+  onGoTo,
+}: {
+  memo: MemoDetails
+  review: MemoReview
+  count: number
+  /** The address of the drawer with every comment. */
+  panelPath: string
+  /** Whether the place to sign is somewhere else on the page. */
+  withPlace: boolean
+  onGoTo: (mark: MemoMark) => void
+}) {
+  const { draft, words, tool, chosen, listed, setChosen } = review
+  const bottom = useKeyboard()
+  const mark = review.marks?.find(({ id }) => id === chosen)
+  const isReading = !draft && !words && !tool
+
+  return (
+    <div
+      className="sticky z-10 -mx-3 -mb-3 flex flex-col gap-3 border-t bg-background p-3"
+      style={{ bottom }}
+    >
+      {withPlace && isReading && !mark && (
+        <Button
+          variant="outline"
+          className="absolute bottom-full left-1/2 mb-3 -translate-x-1/2 rounded-full bg-background shadow-md dark:bg-background"
+          onClick={goToOwnPlace}
+        >
+          Go to where you sign
+          <ArrowDownIcon />
+        </Button>
+      )}
+      {draft ? (
+        <MarkForm review={review} onSaved={() => {}} />
+      ) : words ? (
+        <div className="flex justify-center">
+          <WordActions review={review} />
+        </div>
+      ) : mark && !tool ? (
+        <>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Previous comment"
+              disabled={listed.length < 2}
+              onClick={() => onGoTo(markBeside(listed, chosen, -1)!)}
+            >
+              <ChevronLeftIcon />
+            </Button>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {listed.findIndex(({ id }) => id === chosen) + 1} of{" "}
+              {listed.length} {review.list}
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Next comment"
+              disabled={listed.length < 2}
+              onClick={() => onGoTo(markBeside(listed, chosen, 1)!)}
+            >
+              <ChevronRightIcon />
+            </Button>
+            <Link
+              to={panelPath}
+              className={cn(buttonVariants({ variant: "outline" }), "ml-auto")}
+            >
+              See all
+            </Link>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Close"
+              onClick={() => setChosen(null)}
+            >
+              <XIcon />
+            </Button>
+          </div>
+          <div className="-m-1 max-h-[40svh] overflow-y-auto p-1">
+            <ReviewEntry
+              key={mark.id}
+              mark={mark}
+              memo={memo}
+              withVersion={memo.version > 1}
+              isChosen
+              isPlain
+              onGoTo={() => onGoTo(mark)}
+              // The next one that is still open, if there is any.
+              onDone={() => {
+                const next = markBeside(listed, chosen, 1)
+                if (next && next.id !== chosen) onGoTo(next)
+                else setChosen(null)
+              }}
+            />
+          </div>
+        </>
+      ) : (
+        <>
           {memo.canReview && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {draft && !isDrawerOpen ? (
-                <>
-                  <Button variant="outline" onClick={review.discard}>
-                    Discard
-                  </Button>
-                  <Button onClick={showPanel}>Continue</Button>
-                </>
-              ) : (
-                <>
-                  {memo.canMark && <ReviewTools review={review} />}
-                  <Button
-                    variant="outline"
-                    className="ml-auto"
-                    onClick={showPanel}
-                  >
-                    <MessagesSquareIcon />
-                    Review
-                    {open > 0 && (
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {open}
-                      </span>
-                    )}
-                  </Button>
-                </>
-              )}
+              {memo.canMark && <ReviewTools review={review} withHighlight />}
+              <Link
+                to={panelPath}
+                aria-label={`Comments, ${count} open`}
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "ml-auto"
+                )}
+              >
+                <MessagesSquareIcon />
+                <span className="tabular-nums">{count}</span>
+              </Link>
             </div>
           )}
           {tool && (
@@ -297,18 +470,9 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
               <AnswerMemo memo={memo} />
             </div>
           )}
-        </div>
+        </>
       )}
-      {isDrawerOpen && (
-        <Modal title="Review" parent={drawer.page} isDetails>
-          <DrawerPanel
-            review={review}
-            page={drawer.page}
-            pathTo={(mark) => `?${withVersion(mark.version)}`}
-          />
-        </Modal>
-      )}
-    </>
+    </div>
   )
 }
 
@@ -328,29 +492,13 @@ function DrawerPanel({
   return (
     <ReviewPanel
       review={review}
-      onSaved={() => leave(page)}
+      hint="Close this and choose Comment to add one"
       onGoTo={(mark) => {
         review.goTo(mark)
         leave(pathname + pathTo(mark))
       }}
     />
   )
-}
-
-/** Highlights the words that someone selects, once they let go. */
-function SelectionWatcher({ place }: { place: MemoReview["place"] }) {
-  useEffect(() => {
-    const handleUp = () => {
-      const selection = window.getSelection()
-      const words = selectedWords(selection)
-      if (!words) return
-      selection?.removeAllRanges()
-      place(words.page, { kind: "highlight", areas: words.areas })
-    }
-    document.addEventListener("pointerup", handleUp)
-    return () => document.removeEventListener("pointerup", handleUp)
-  })
-  return null
 }
 
 const zooms = [1, 1.25, 1.5, 2, 3, largestZoom]
@@ -360,14 +508,22 @@ function DocumentPart({
   version,
   published,
   choose,
+  onPlace,
   tools,
+  others,
+  last,
   children,
 }: {
   memo: MemoDetails
   version: MemoVersion
   published: MemoVersion[]
   choose: (version: number) => void
+  onPlace: (isSeen: boolean) => void
+  /** For marking the page. */
   tools: ReactNode
+  /** On the other side, before and after the usual buttons. */
+  others: ReactNode
+  last: ReactNode
   /** What lies on a page. */
   children: (page: number) => ReactNode
 }) {
@@ -401,7 +557,8 @@ function DocumentPart({
           </Select>
         )}
         {tools}
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {others}
           <Button
             variant="outline"
             size="icon"
@@ -421,6 +578,7 @@ function DocumentPart({
             <ZoomInIcon />
           </Button>
           <MemoPrint memo={memo} version={version} />
+          {last}
         </div>
       </div>
       <MemoDocument
@@ -429,6 +587,7 @@ function DocumentPart({
         version={version}
         zoom={zoom}
         onZoom={setZoom}
+        onPlace={onPlace}
       >
         {children}
       </MemoDocument>
@@ -493,11 +652,10 @@ function StepsCard({
                   <Link
                     to={pathToMemo(memo.id, "replace", id)}
                     aria-label={`Someone else signs instead of ${person.fullName}`}
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                      className: "self-start",
-                    })}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "self-start"
+                    )}
                   >
                     Someone else signs
                   </Link>
@@ -523,7 +681,7 @@ function CopiesCard({ memo }: { memo: MemoDetails }) {
           <CardAction>
             <Link
               to={pathToMemo(id, "copies")}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
               Change
             </Link>

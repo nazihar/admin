@@ -24,6 +24,16 @@ export function formatMoment(moment: string): string {
   return momentFormat.format(new Date(moment))
 }
 
+/** Such as "2 hours ago". From the next day on, it is the moment itself. */
+export function formatAgo(moment: string, now = new Date()): string {
+  const minutes = Math.floor((now.getTime() - Date.parse(moment)) / 60_000)
+  if (minutes < 1) return "Just now"
+  if (minutes < 60) return `${formatCount(minutes, "minute", "minutes")} ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${formatCount(hours, "hour", "hours")} ago`
+  return formatMoment(moment)
+}
+
 /** In the order that the database and JavaScript count them. */
 export const weekdays = [
   "Sunday",

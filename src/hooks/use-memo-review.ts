@@ -1,8 +1,15 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
+import { useSelectedWords } from "@/hooks/use-selected-words"
 import { memoMarksQuery, useAddMark } from "@/lib/memo-api"
-import { noMarkFilters, type MarkFilters } from "@/lib/memo-review"
+import {
+  filterMarks,
+  listOf,
+  noMarkFilters,
+  type MarkFilters,
+  type MarkList,
+} from "@/lib/memo-review"
 import type {
   MemoDetails,
   MemoMark,
@@ -30,10 +37,33 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
   const [tool, setTool] = useState<MemoMarkKind | null>(null)
   const [draft, setDraft] = useState<MarkDraft | null>(null)
   const [filters, setFilters] = useState<MarkFilters>(noMarkFilters)
+  const [list, setList] = useState<MarkList>("open")
   /** The mark that stands out on the page and in the panel. */
   const [chosen, setChosen] = useState<string | null>(null)
   /** The mark that the page still has to move to. */
   const [target, setTarget] = useState<string | null>(null)
+  // Another version doesn't show it, but the words are still there after that.
+  const isWriting = draft?.version === version.id
+  const { words, clear } = useSelectedWords(memo.canMark && !isWriting)
+
+  /** A new place keeps what someone already wrote. */
+  function place(page: number, shape: MemoMarkShape) {
+    add.reset()
+    setDraft({
+      text: "",
+      isPrivate: false,
+      ...draft,
+      version: version.id,
+      page,
+      shape,
+    })
+    if (shape.kind !== "pen") setTool(null)
+  }
+
+  function choose(mark: MemoMark) {
+    setChosen(mark.id)
+    setList(listOf(mark))
+  }
 
   return {
     memo,
@@ -42,21 +72,40 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
     error,
     refetch,
     tool: memo.canMark ? tool : null,
-    setTool,
-    draft: memo.canMark ? draft : null,
-    /** A new place keeps what someone already wrote. */
-    place: (page: number, shape: MemoMarkShape) => {
+    setTool: (next: MemoMarkKind | null) => {
       add.reset()
-      setDraft({
-        text: "",
-        isPrivate: false,
-        ...draft,
-        version: version.id,
-        page,
-        shape,
-      })
-      if (shape.kind === "comment") setTool(null)
+      clear()
+      setTool(next)
     },
+    /** What someone has selected, but not marked yet. */
+    words,
+    commentOnWords: () => {
+      if (!words) return
+      place(words.page, { kind: "highlight", areas: words.areas })
+      clear()
+    },
+    /** Everyone in the review sees it at once. */
+    highlightWords: () => {
+      if (!words) return
+      const { page, areas } = words
+      add.mutate(
+        {
+          version: version.id,
+          page,
+          shape: { kind: "highlight", areas },
+          text: null,
+          isShared: true,
+        },
+        {
+          onSuccess: () => {
+            setList("open")
+            clear()
+          },
+        }
+      )
+    },
+    draft: memo.canMark && isWriting ? draft : null,
+    place,
     write: (changes: Partial<Pick<MarkDraft, "text" | "isPrivate">>) => {
       add.reset()
       if (draft) setDraft({ ...draft, ...changes })
@@ -64,8 +113,9 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
     discard: () => {
       add.reset()
       setDraft(null)
+      setTool(null)
     },
-    save: (onSaved: () => void) => {
+    save: (onSaved: (id: string) => void) => {
       if (!draft) return
       const { text, isPrivate, ...mark } = draft
       add.mutate(
@@ -73,10 +123,9 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
         {
           onSuccess: ({ id }) => {
             setDraft(null)
-            // People often highlight several places, one after another.
-            if (mark.shape.kind !== "highlight") setTool(null)
-            setChosen(id)
-            onSaved()
+            setTool(null)
+            setList("open")
+            onSaved(id)
           },
         }
       )
@@ -85,11 +134,21 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
     saveError: add.error,
     filters,
     setFilters,
+    list,
+    setList: (next: MarkList) => {
+      setList(next)
+      setChosen(null)
+    },
+    /** What fits the filters, in the list that is open. */
+    listed: filterMarks(data ?? [], filters).filter(
+      (mark) => listOf(mark) === list
+    ),
     chosen,
-    choose: (mark: MemoMark) => setChosen(mark.id),
+    setChosen,
+    choose,
     target,
     goTo: (mark: MemoMark) => {
-      setChosen(mark.id)
+      choose(mark)
       setTarget(mark.id)
     },
     arrive: () => setTarget(null),

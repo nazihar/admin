@@ -6,23 +6,26 @@ import {
 } from "lucide-react"
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useMediaQuery } from "@/hooks/use-media-query"
 import type { MemoReview } from "@/hooks/use-memo-review"
-import { markNames } from "@/lib/memo-review"
 import type { MemoMarkKind } from "../../shared/memos"
 
-const icons: Record<MemoMarkKind, LucideIcon> = {
-  highlight: HighlighterIcon,
-  comment: MessageCirclePlusIcon,
-  pen: PenIcon,
+const tools: Record<MemoMarkKind, { label: string; icon: LucideIcon }> = {
+  comment: { label: "Comment", icon: MessageCirclePlusIcon },
+  highlight: { label: "Highlight", icon: HighlighterIcon },
+  pen: { label: "Draw", icon: PenIcon },
 }
 
 /** Chooses how to mark the page. Pressed once more, it only reads again. */
-export function ReviewTools({ review }: { review: MemoReview }) {
-  // Selecting words with a finger is hard, so a phone has only the others.
-  const hasMouse = useMediaQuery("(any-pointer: fine)")
-  const kinds: MemoMarkKind[] = hasMouse
-    ? ["highlight", "comment", "pen"]
+export function ReviewTools({
+  review,
+  withHighlight = false,
+}: {
+  review: MemoReview
+  /** With a mouse, people just select words. A finger needs a hint. */
+  withHighlight?: boolean
+}) {
+  const kinds: MemoMarkKind[] = withHighlight
+    ? ["comment", "highlight", "pen"]
     : ["comment", "pen"]
 
   return (
@@ -36,11 +39,11 @@ export function ReviewTools({ review }: { review: MemoReview }) {
       }
     >
       {kinds.map((kind) => {
-        const Icon = icons[kind]
+        const { label, icon: Icon } = tools[kind]
         return (
           <ToggleGroupItem key={kind} value={kind}>
             <Icon />
-            {markNames[kind]}
+            {label}
           </ToggleGroupItem>
         )
       })}
@@ -50,7 +53,7 @@ export function ReviewTools({ review }: { review: MemoReview }) {
 
 /** What to do with the tool that is chosen. */
 export const toolHelp: Record<MemoMarkKind, string> = {
-  highlight: "Select words on the page.",
+  highlight: "Hold a finger on a word, then drag the ends over the others.",
   comment: "Choose the place on the page.",
   pen: "Draw on the page.",
 }
