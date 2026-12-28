@@ -1186,7 +1186,7 @@ export function createApp({
   })
 
   app.post("/memo-templates/:id/draft", async (c) =>
-    c.json({ id: await openTemplateDraft(c.var, idOf(c)) }, 201)
+    c.json(await openTemplateDraft(c.var, idOf(c)), 201)
   )
 
   app.delete("/memo-templates/:id", async (c) => {

@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react"
-import { PenLineIcon, Undo2Icon } from "lucide-react"
-import { Link } from "react-router"
+import { CopyPlusIcon, PenLineIcon, Undo2Icon } from "lucide-react"
+import { Link, useNavigate } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
 import { FormField } from "@/components/form-field"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { useChangeMemo } from "@/lib/memo-api"
-import { memoProblem, pathToMemo } from "@/lib/memo-words"
+import { WaitingButton } from "@/components/waiting-button"
+import { useChangeMemo, useStartMemo } from "@/lib/memo-api"
+import { canUseAgain, memoProblem, pathToMemo } from "@/lib/memo-words"
 import { buttonTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import { longestNote, type MemoDetails } from "../../shared/memos"
@@ -42,12 +43,42 @@ export function OwnMemoActions({ memo }: { memo: MemoDetails }) {
 
   return (
     <>
+      {canUseAgain(memo) && <UseAgain id={id} />}
       {canCancel && <CancelMemo id={id} />}
       {canTakeBack && <TakeBack id={id} />}
       {hasDraft && (
         <Link to={pathToMemo(id, "prepare")} className={buttonVariants()}>
           Prepare version {memo.versions[0].version}
         </Link>
+      )}
+    </>
+  )
+}
+
+/** Opens a new memo that is filled in from this one. */
+function UseAgain({ id }: { id: string }) {
+  const navigate = useNavigate()
+  const { mutate, isPending, error } = useStartMemo()
+  return (
+    <>
+      <WaitingButton
+        variant="outline"
+        waiting="Opening…"
+        isWaiting={isPending}
+        onClick={() =>
+          mutate(
+            { from: "memo", id },
+            { onSuccess: ({ id }) => navigate(pathToMemo(id, "prepare")) }
+          )
+        }
+      >
+        <CopyPlusIcon />
+        Use again
+      </WaitingButton>
+      {error && (
+        <p role="alert" className="order-last w-full text-sm text-destructive">
+          {memoProblem(error)}
+        </p>
       )}
     </>
   )

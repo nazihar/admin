@@ -50,7 +50,14 @@ import {
 } from "@/pages/memo-forms"
 import { MemoPage } from "@/pages/memo"
 import { MemosPage } from "@/pages/memos"
+import {
+  EditMemoTemplatePage,
+  NewTemplateFromMemo,
+  NewMemoTemplatePage,
+} from "@/pages/prepare-template"
 import { NewMemoPage, PrepareMemoPage } from "@/pages/prepare-memo"
+import { StartMemoPage } from "@/pages/start-memo"
+import { MemoTemplatesPage } from "@/pages/memo-templates"
 import { TeamLeavePage } from "@/pages/team-leave"
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
@@ -211,8 +218,24 @@ export function App() {
               path="/leave/team/calendar"
               element={<LeaveCalendarPage parent="leave" />}
             />
-            <Route path="/memos" element={<MemosPage />} />
+            <Route
+              path="/memos"
+              element={
+                <Page>
+                  <MemosPage />
+                </Page>
+              }
+            >
+              <Route path="start" element={<StartMemoPage />} />
+            </Route>
             <Route path="/memos/new" element={<NewMemoPage />} />
+            <Route path="/settings/memos/new" element={<NewMemoTemplatePage />}>
+              <Route path="from-memo" element={<NewTemplateFromMemo />} />
+            </Route>
+            <Route
+              path="/settings/memos/:id"
+              element={<EditMemoTemplatePage />}
+            />
             <Route
               path="/memos/:id/prepare"
               element={
@@ -484,6 +507,7 @@ export function App() {
                   <Route path="times" element={<ShiftTimesPage />} />
                 </Route>
               </Route>
+              <Route path="/settings/memos" element={<MemoTemplatesPage />} />
               <Route
                 path="/settings/templates"
                 element={

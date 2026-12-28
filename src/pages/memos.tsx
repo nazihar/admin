@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { PlusIcon } from "lucide-react"
-import { Link, useSearchParams } from "react-router"
+import { Link } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
 import { ResetFilters } from "@/components/empty-state"
@@ -16,6 +16,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useFilters } from "@/hooks/use-filters"
+import { useKept } from "@/hooks/use-kept"
 import { emptyOf } from "@/lib/address-filters"
 import { memosQuery } from "@/lib/memo-api"
 import { filterMemos, memoRules, peopleIn } from "@/lib/memo-filters"
@@ -90,7 +91,7 @@ const columns: Column<MemoSummary>[] = [
 ]
 
 const newMemo = (size?: "sm") => (
-  <Link to="/memos/new" className={cn(buttonVariants({ size }))}>
+  <Link to="/memos/start" className={cn(buttonVariants({ size }))}>
     <PlusIcon />
     New memo
   </Link>
@@ -98,12 +99,14 @@ const newMemo = (size?: "sm") => (
 
 /** Memos that someone wrote, signs or gets a copy of. */
 export function MemosPage() {
-  const [address, setAddress] = useSearchParams()
+  const [asked, setAsked] = useKept<ListName | null>(
+    (address) => names.find((name) => name === address.get("list")) ?? null,
+    (list) => ({ list })
+  )
   const { data, error, refetch } = useQuery(memosQuery)
   const { filters, change, reset, isFiltered } = useFilters(memoRules)
 
   const inList = (name: ListName) => data?.filter(lists[name].has)
-  const asked = names.find((name) => name === address.get("list"))
   // Without anything to do, people come for their own.
   const list =
     asked ?? (data && inList("waiting")?.length === 0 ? "mine" : "waiting")
@@ -135,16 +138,7 @@ export function MemosPage() {
       ) : (
         <Tabs
           value={list}
-          onValueChange={(name: string) =>
-            setAddress(
-              (earlier) => {
-                const changed = new URLSearchParams(earlier)
-                changed.set("list", name)
-                return changed
-              },
-              { replace: true }
-            )
-          }
+          onValueChange={(name: ListName) => setAsked(name)}
           className="gap-4"
         >
           <TabsList className="max-w-full">

@@ -11,6 +11,11 @@ import { Refused } from "@/lib/api"
 const quietFor = 1500
 const nextTryAfter = 20_000
 
+let leaving = Promise.resolve()
+
+/** For what must not be read again before the page that was left has saved it. */
+export const untilLeftIsSaved = () => leaving
+
 /**
  * Saves a moment after the last change, one save after the other. What wasn't
  * saved yet when someone goes to another page is saved then.
@@ -101,9 +106,8 @@ export function useAutosave(
       window.removeEventListener("beforeunload", warn)
       window.clearTimeout(timer.current)
       if (isStopped.current || (!isChanged.current && !running.current)) return
-      void saveNow()
-        .catch(() => undefined)
-        .then(() => latest.current.afterLeaving())
+      leaving = saveNow().catch(() => undefined)
+      void leaving.then(() => latest.current.afterLeaving())
     }
   }, [saveNow])
 

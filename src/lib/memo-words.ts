@@ -33,6 +33,12 @@ export function doneWords(memo: MemoDetails, done: string | null) {
 export const pathToOpen = ({ id, status }: MemoSummary) =>
   status === "draft" ? pathToMemo(id, "prepare") : pathToMemo(id)
 
+/** Someone's own memo that was published, so a new one can start with it. */
+export const canUseAgain = ({
+  isMine,
+  status,
+}: Pick<MemoSummary, "isMine" | "status">) => isMine && status !== "draft"
+
 /** Such as "NZ/MEMO/2026/0001, version 2". */
 export const numberWithVersion = ({
   number,
@@ -99,6 +105,9 @@ export function memoProblem(error: Error | null): string | null {
   if (error instanceof Refused) {
     if (error.code === "already_decided") {
       return "Not saved. This memo changed meanwhile. Reload the page."
+    }
+    if (error.code === "record_changed") {
+      return "Not saved. Someone changed this template meanwhile. Open it again from the list."
     }
     if (error.code === "wrong_password") return "This password isn't right."
     if (error.code === "too_many_tries") {

@@ -1,7 +1,21 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { CheckIcon, Trash2Icon } from "lucide-react"
-import { Navigate, useLocation, useNavigate, useParams } from "react-router"
+import { CheckIcon, CopyIcon, PencilLineIcon, Trash2Icon } from "lucide-react"
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router"
 
 import { AttachmentBar, AttachmentView } from "@/components/attachment-view"
 import { DocumentTabs } from "@/components/document-tabs"
@@ -9,6 +23,7 @@ import { DownloadMemoFile } from "@/components/download-memo-file"
 import { AskDialog } from "@/components/ask-dialog"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
+import { DeleteTemplate, LeaveTemplate } from "@/components/leave-template"
 import { MemoAttachmentsField } from "@/components/memo-attachments-field"
 import { MemoDocument } from "@/components/memo-document"
 import {
@@ -26,7 +41,8 @@ import { PrepareBar } from "@/components/prepare-bar"
 import { ReviewMarks } from "@/components/review-marks"
 import { SignatureBoxes } from "@/components/signature-boxes"
 import { FormSkeleton, Loading } from "@/components/skeletons"
-import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -47,8 +63,11 @@ import {
   memoFileQuery,
   memoPeopleQuery,
   memoQuery,
+  memoTemplatesQuery,
+  templatePeopleQuery,
   useDeleteMemo,
   useSaveMemo,
+  useSaveTemplate,
 } from "@/lib/memo-api"
 import {
   isPlaced,
@@ -59,6 +78,8 @@ import {
   type Signer,
 } from "@/lib/memo-draft"
 import { memoProblem, pathAfter, pathToMemo } from "@/lib/memo-words"
+import { alertTones } from "@/lib/status"
+import { cn } from "@/lib/utils"
 import type { EmployeeSummary, PersonLink } from "../../shared/employees"
 import {
   longestNote,
@@ -76,6 +97,41 @@ export function NewMemoPage() {
 /** The first version while it is a draft, and later the next one. */
 export function PrepareMemoPage() {
   const { id = "" } = useParams()
+  return <PrepareSaved id={id} />
+}
+
+/** What a page needs to prepare a template instead of a memo. */
+export type TemplateUse = {
+  /** The one that someone changes. Empty for a new one. */
+  id: string | null
+  /** They left it before without saving it. */
+  isResumed: boolean
+  /** For the drawer that fills it in from a memo. */
+  editing?: RefObject<Editing | null>
+}
+export type Editing = {
+  draftId: () => string | null
+  stop: () => Promise<void>
+  goOn: () => void
+}
+
+const templateParents = [
+  { to: "/settings", label: "Settings" },
+  { to: "/settings/memos", label: "Memo templates" },
+]
+export const parentsFor = (template?: TemplateUse) =>
+  template ? templateParents : [memosParent]
+
+/** Goes on with a draft that the server has. */
+export function PrepareSaved({
+  id,
+  template,
+}: {
+  id: string
+  template?: TemplateUse
+}) {
+  const parents = parentsFor(template)
+  const page = template ? "Template" : "Memo"
   const {
     data: memo,
     error,
@@ -86,38 +142,52 @@ export function PrepareMemoPage() {
   if (error) {
     return (
       <>
-        <PageHeader parents={[memosParent]} page="Memo" />
+        <PageHeader parents={parents} page={page} />
         <LoadProblem error={error} retry={refetch} />
       </>
     )
   }
   // What was loaded before can be older than what someone saved since, and the
   // page would save that again.
-  if (!memo || !isFetchedAfterMount) return <PrepareSkeleton />
+  if (!memo || !isFetchedAfterMount) {
+    return <PrepareSkeleton template={template} />
+  }
   // Such as after it was published from here.
   if (!memo.canPrepare) {
     return <Navigate to={pathAfter(id, "published")} replace />
   }
-  return <PrepareMemo key={memo.versions[0].id} memo={memo} />
+  return (
+    <PrepareMemo key={memo.versions[0].id} memo={memo} template={template} />
+  )
 }
 
 const memosParent = { to: "/memos", label: "Memos" }
 
-function PrepareSkeleton() {
+export function PrepareSkeleton({ template }: { template?: TemplateUse }) {
   return (
     <>
-      <PageHeader parents={[memosParent]} page="Memo" isLoading />
+      <PageHeader
+        parents={parentsFor(template)}
+        page={template ? "Template" : "Memo"}
+        isLoading
+      />
       <Loading>
-        <FormSkeleton title="Memo" fields={3} />
+        <FormSkeleton title={template ? "Template" : "Memo"} fields={3} />
         <FormSkeleton title="Who signs" fields={2} />
       </Loading>
     </>
   )
 }
 
-function PrepareMemo({ memo }: { memo: MemoDetails | null }) {
+export function PrepareMemo({
+  memo,
+  template,
+}: {
+  memo: MemoDetails | null
+  template?: TemplateUse
+}) {
   const me = useQuery(meQuery)
-  const people = useQuery(memoPeopleQuery)
+  const people = useQuery(template ? templatePeopleQuery : memoPeopleQuery)
   const everyone = useQuery(employeesQuery)
   useConverterInAdvance(!!me.data?.employee)
   const error =
@@ -131,7 +201,10 @@ function PrepareMemo({ memo }: { memo: MemoDetails | null }) {
   if (error) {
     return (
       <>
-        <PageHeader parents={[memosParent]} page="New memo" />
+        <PageHeader
+          parents={parentsFor(template)}
+          page={template ? "Template" : "New memo"}
+        />
         <LoadProblem
           error={error}
           retry={() =>
@@ -142,9 +215,10 @@ function PrepareMemo({ memo }: { memo: MemoDetails | null }) {
     )
   }
   if (!me.data?.employee || !people.data || !everyone.data) {
-    return <PrepareSkeleton />
+    return <PrepareSkeleton template={template} />
   }
   const props = {
+    template,
     own: me.data.employee,
     people: people.data,
     everyone: everyone.data,
@@ -170,6 +244,7 @@ type FormProps = {
   own: PersonLink
   people: MemoPerson[]
   everyone: EmployeeSummary[]
+  template?: TemplateUse
 }
 
 type Approver = Pick<Signer, "key" | "person" | "role" | "box">
@@ -181,6 +256,7 @@ function PrepareForm({
   own,
   people,
   everyone,
+  template,
   last,
 }: FormProps & { last?: { version: MemoVersion; review: MemoReview } }) {
   const navigate = useNavigate()
@@ -190,6 +266,8 @@ function PrepareForm({
   const [memo] = useState(current)
   const version = memo?.versions[0]
   const [ownStep, ...steps] = version?.steps ?? []
+
+  const isTemplate = template !== undefined
 
   const [savedId, setSavedId] = useState(memo?.id ?? null)
   const id = useRef(savedId)
@@ -225,13 +303,27 @@ function PrepareForm({
   const [isGoing, setIsGoing] = useState(false)
   const [isNothing, setIsNothing] = useState(false)
   const [opened, setOpened] = useState<string[]>([])
+  /** What someone is asked before it goes on. */
+  const [asks, setAsks] = useState<"same" | "leave" | null>(null)
+  const [isTouched, setIsTouched] = useState(false)
+  const saveTemplate = useSaveTemplate()
   const isWide = useMediaQuery("(min-width: 1024px)")
   const isTouch = useMediaQuery("(pointer: coarse)")
 
   const { mutateAsync } = useSaveMemo()
-  const autosave = useAutosave(save, () =>
-    queryClient.invalidateQueries({ queryKey: ["memos"] })
-  )
+  const autosave = useAutosave(save, () => {
+    void queryClient.invalidateQueries({ queryKey: ["memos"] })
+    if (isTemplate) void queryClient.invalidateQueries(memoTemplatesQuery)
+  })
+  const { stop, goOn } = autosave
+  const editing = template?.editing
+  useLayoutEffect(() => {
+    if (!editing) return
+    editing.current = { draftId: () => id.current, stop, goOn }
+    return () => {
+      editing.current = null
+    }
+  }, [editing, stop, goOn])
   const files = useMemoFiles(({ word, pdf }) => {
     // Someone can read an attachment until the PDF is there.
     if (pdf) setChosenView("new")
@@ -243,6 +335,7 @@ function PrepareForm({
       setSubject(next)
       setFromFile(next)
     }
+    setIsTouched(true)
     autosave.markChanged()
   })
   const { word, pdf: ownPdf } = files.files
@@ -275,8 +368,9 @@ function PrepareForm({
   const signers: Signer[] = [
     {
       key: "own",
-      person: own.code,
-      name: own.fullName,
+      // Whoever writes a memo from a template signs it, not who made it.
+      person: isTemplate ? "" : own.code,
+      name: isTemplate ? "The writer" : own.fullName,
       role,
       box,
       isOwn: true,
@@ -301,6 +395,7 @@ function PrepareForm({
     subject,
     note: last ? note : null,
     signers,
+    isTemplate,
   })
   const problemOf = (part: DraftPart) => {
     const words = missing.filter((one) => one.part === part)
@@ -321,7 +416,10 @@ function PrepareForm({
     setChosenView(next)
     openFile(null)
   }
-  const lastSigners = useQuery({ ...lastSignersQuery, enabled: !last })
+  const lastSigners = useQuery({
+    ...lastSignersQuery,
+    enabled: !last && !isTemplate,
+  })
 
   /** There is nothing to save as long as someone only looks at the page. */
   const isEmpty =
@@ -339,9 +437,8 @@ function PrepareForm({
       note: note.trim() || null,
       role,
       box,
-      // The server refuses those who can't sign, and then nothing is saved.
-      approvers: signers.flatMap(({ isOwn, isGone, person, role, box }) =>
-        isOwn || isGone ? [] : [{ person, role, box }]
+      approvers: signers.flatMap(({ isOwn, person, role, box }) =>
+        isOwn ? [] : [{ person, role, box }]
       ),
       copied: copied.map(({ code }) => code),
     }
@@ -351,6 +448,7 @@ function PrepareForm({
     )
     await mutateAsync({
       id: id.current,
+      isTemplate,
       draft,
       files: {
         word: word && isNew(word) ? word : null,
@@ -397,6 +495,7 @@ function PrepareForm({
   function change(run: () => void) {
     run()
     setIsNothing(false)
+    setIsTouched(true)
     autosave.markChanged()
   }
 
@@ -426,7 +525,38 @@ function PrepareForm({
     }
   }
 
-  async function publish() {
+  /** Nothing was saved for others yet, so it can go. */
+  function leaveTemplate() {
+    const isUnfinished = isTouched || template?.isResumed || !template?.id
+    if (isUnfinished && (savedId || !isEmpty)) setAsks("leave")
+    else void navigate("/settings/memos")
+  }
+
+  async function sendTemplate() {
+    setIsGoing(true)
+    try {
+      await autosave.saveNow()
+      // Nothing may save it again, because the draft goes with it.
+      await autosave.stop()
+      await saveTemplate.mutateAsync(id.current!)
+      void navigate("/settings/memos")
+    } catch {
+      // The bar says why.
+      autosave.goOn()
+      setIsGoing(false)
+    }
+  }
+
+  const startedFrom = isTemplate || last ? null : memo?.startedFrom
+  /** Where the text comes from that nobody changed yet. */
+  const sameText =
+    startedFrom?.hasSameText && !word
+      ? startedFrom.memo
+        ? "the earlier memo"
+        : "the template"
+      : null
+
+  async function publish(isSure = false) {
     if (missing.length > 0) {
       const [{ part }] = missing
       setIsChecked(true)
@@ -436,6 +566,9 @@ function PrepareForm({
       return
     }
     if (files.isBusy) return goToPart("pages")
+    if (isTemplate) return sendTemplate()
+    if (sameText && !isSure) return setAsks("same")
+    setAsks(null)
     setIsGoing(true)
     try {
       await autosave.saveNow()
@@ -448,18 +581,23 @@ function PrepareForm({
     setIsGoing(false)
   }
 
-  const isReady = missing.length === 0 && !files.isBusy && pages !== null
+  const isComplete = missing.length === 0 && !files.isBusy && pages !== null
+  const isReady = isComplete && !sameText
   const barWords = isNothing
     ? "There is nothing to save yet"
     : isReady
-      ? "Ready to sign and publish"
-      : wordName === null && isEmpty
-        ? "Start with your Word file"
-        : files.isBusy && missing.every(({ part }) => part === "files")
-          ? "Your file isn't ready yet"
-          : missing.length > 0
-            ? `Still missing: ${listWords(missing.map(({ words }) => words))}`
-            : "Opening the pages…"
+      ? isTemplate
+        ? "Ready to save"
+        : "Ready to sign and publish"
+      : isComplete
+        ? `The text is still ${sameText}'s`
+        : wordName === null && isEmpty
+          ? "Start with your Word file"
+          : files.isBusy && missing.every(({ part }) => part === "files")
+            ? "Your file isn't ready yet"
+            : missing.length > 0
+              ? `Still missing: ${listWords(missing.map(({ words }) => words))}`
+              : "Opening the pages…"
 
   const placeWords = isTouch ? "Tap the page" : "Click the page"
   const isWaiting = files.isBusy || (hasPdf && !pdf)
@@ -468,10 +606,12 @@ function PrepareForm({
       ? "You can fill in the rest meanwhile"
       : null
     : active
-      ? `${isTouch ? "Tap" : "Click"} the place where ${active.isOwn ? "you sign" : `${active.name} signs`}`
+      ? `${isTouch ? "Tap" : "Click"} the place where ${active.isOwn && !isTemplate ? "you sign" : isTemplate && active.isOwn ? "the writer signs" : `${active.name} signs`}`
       : isNewFile
         ? "Check that the signature boxes are still in the right place"
-        : "Drag a box to move it, or its corner to change its size"
+        : isTemplate || sameText
+          ? null // Their own line stands there.
+          : "Drag a box to move it, or its corner to change its size"
 
   const pdfHelp = (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3">
@@ -500,6 +640,18 @@ function PrepareForm({
   const hasFilesCard = !isWide || !!last
   const pageParts = (
     <>
+      {isTemplate && wordName && (
+        <PagesNote className="text-muted-foreground">
+          Write words such as (month) or (amount) where the text changes each
+          time.
+        </PagesNote>
+      )}
+      {sameText && (
+        <PagesNote className={alertTones.amber}>
+          This is still the text of {sameText}. Download it, change it in Word,
+          then add it here with Replace.
+        </PagesNote>
+      )}
       {wantsPdf && pdfHelp}
       {!hasFilesCard && hasPdf && files.pdfProblem && (
         <FieldError>{files.pdfProblem}</FieldError>
@@ -552,11 +704,13 @@ function PrepareForm({
         id="subject"
         label="Subject"
         help={
-          subject && subject === fromFile
-            ? "Taken from the file's name. Change it if needed."
-            : !last && !wordName
-              ? "Filled in from the file's name. You can change it."
-              : undefined
+          isTemplate
+            ? "Also the name of the template. Writers can change it in their memo."
+            : subject && subject === fromFile
+              ? "Taken from the file's name. Change it if needed."
+              : !last && !wordName
+                ? "Filled in from the file's name. You can change it."
+                : undefined
         }
         problem={problemOf("subject")}
       >
@@ -581,6 +735,7 @@ function PrepareForm({
         active={active?.key ?? null}
         placeWords={placeWords}
         problem={problemOf("signers")}
+        isTemplate={isTemplate}
         onAdd={(person, role) => {
           change(() =>
             setApprovers((all) => [
@@ -622,7 +777,7 @@ function PrepareForm({
         }
         onPlace={choosePlace}
         onRepeat={
-          approvers.length === 0 && lastSigners.data
+          approvers.length === 0 && !isTemplate && lastSigners.data
             ? () =>
                 change(() => {
                   const { role, approvers } = lastSigners.data!
@@ -670,7 +825,8 @@ function PrepareForm({
         <PeopleSelect
           id="copied"
           people={everyone.filter(
-            ({ code, status }) => status !== "left" && code !== own.code
+            ({ code, status }) =>
+              status !== "left" && (isTemplate || code !== own.code)
           )}
           selected={copied}
           onChange={(next) => change(() => setCopied(next))}
@@ -732,6 +888,25 @@ function PrepareForm({
     isOpen: isOpen(part),
   }))
 
+  // Only while there is nothing that it would replace.
+  const fromMemo = isTemplate && !template.id && !wordName && isEmpty && (
+    <Link
+      to="/settings/memos/new/from-memo"
+      className={cn(buttonVariants({ variant: "outline" }), "self-start")}
+    >
+      <CopyIcon />
+      Use one of your memos
+    </Link>
+  )
+  const savedWord = word ? { id: "", ...word.about } : (version?.word ?? null)
+  const downloadWord = (startedFrom || template?.id) && savedWord && (
+    <DownloadMemoFile
+      memoId={savedId}
+      file={savedWord}
+      content={word?.content}
+    />
+  )
+
   const filesProblem =
     files.wordProblem ?? files.pdfProblem ?? problemOf("files")
   const filesPart = last ? (
@@ -772,14 +947,21 @@ function PrepareForm({
           the Word file is enough.
         </p>
       )}
+      {fromMemo}
       <div className="flex flex-col divide-y">
         <FileRow
           name={wordName ?? "Word file"}
           about={wordName ? "Word file" : ".docx, up to 10 MB"}
         >
-          <WordPicker files={files} variant={wordName ? "outline" : "default"}>
-            {wordName ? "Replace" : "Choose"}
-          </WordPicker>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {downloadWord}
+            <WordPicker
+              files={files}
+              variant={wordName ? "outline" : "default"}
+            >
+              {wordName ? "Replace" : "Choose"}
+            </WordPicker>
+          </div>
         </FileRow>
         {(!files.isConvertible || (wordName && !files.isBusy)) && (
           <FileRow
@@ -864,10 +1046,14 @@ function PrepareForm({
   ) : isWide && !wordName ? (
     tabs ? (
       <PagesCard tabs={tabs}>
-        <WordDrop files={files} problem={filesProblem} isInCard />
+        <WordDrop files={files} problem={filesProblem} isInCard>
+          {fromMemo}
+        </WordDrop>
       </PagesCard>
     ) : (
-      <WordDrop files={files} problem={filesProblem} />
+      <WordDrop files={files} problem={filesProblem}>
+        {fromMemo}
+      </WordDrop>
     )
   ) : isWide || hasPdf || tabs || (files.isBusy && files.isConvertible) ? (
     <PagesCard
@@ -884,6 +1070,7 @@ function PrepareForm({
               )}
             </p>
             <div className="flex flex-wrap gap-2">
+              {downloadWord}
               <WordPicker files={files} variant="outline">
                 Replace
               </WordPicker>
@@ -958,6 +1145,8 @@ function PrepareForm({
       )}
     </>
   )
+  /** What someone changed now would go with the draft. */
+  const isSending = isTemplate && isGoing
   const pagesPlace = (
     <div id="part-pages" data-steady className="min-w-0 scroll-mt-16">
       <div ref={place} />
@@ -974,32 +1163,58 @@ function PrepareForm({
                 memosParent,
                 { to: pathToMemo(memo.id), label: memo.number ?? "Memo" },
               ]
-            : [memosParent]
+            : parentsFor(template)
         }
         page={
           last
             ? `Version ${version?.version}`
-            : memo
-              ? "Draft memo"
-              : "New memo"
+            : template
+              ? template.id
+                ? version?.subject || "Template"
+                : "New template"
+              : startedFrom || !memo
+                ? "New memo"
+                : "Draft memo"
         }
         title={last ? `Prepare version ${version?.version}` : undefined}
         about={
-          memo && last ? `${last.version.subject} · ${memo.number}` : undefined
+          memo && last
+            ? `${last.version.subject} · ${memo.number}`
+            : startedFrom?.memo
+              ? `From your memo ${startedFrom.memo}`
+              : startedFrom?.template
+                ? `From the template ${startedFrom.template}`
+                : undefined
         }
         actions={
-          savedId &&
-          !last && (
-            <DeleteDraft
-              id={savedId}
-              stop={autosave.stop}
-              goOn={autosave.goOn}
-            />
-          )
+          template
+            ? template.id && (
+                <DeleteTemplate id={template.id} stop={stop} goOn={goOn} />
+              )
+            : savedId &&
+              !last && (
+                <DeleteDraft
+                  id={savedId}
+                  stop={autosave.stop}
+                  goOn={autosave.goOn}
+                />
+              )
         }
       />
+      {template?.isResumed && (
+        <Alert role="status" className={alertTones.amber}>
+          <PencilLineIcon />
+          <AlertTitle>You didn't save this template last time</AlertTitle>
+          <AlertDescription>
+            Go on where you stopped, or choose Cancel to start again.
+          </AlertDescription>
+        </Alert>
+      )}
       {isWide ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_22rem] items-start gap-4">
+        <div
+          inert={isSending}
+          className="grid grid-cols-[minmax(0,1fr)_22rem] items-start gap-4"
+        >
           {pagesPlace}
           <div className="flex min-w-0 flex-col gap-4">
             {last ? (
@@ -1024,7 +1239,7 @@ function PrepareForm({
           {nextParts}
         </div>
       ) : (
-        <div className="flex min-w-0 flex-col gap-4">
+        <div inert={isSending} className="flex min-w-0 flex-col gap-4">
           {filesPart}
           {subjectPart}
           {signersPart}
@@ -1038,11 +1253,34 @@ function PrepareForm({
         isReady={isReady}
         isSaving={autosave.isSaving}
         savedAt={autosave.savedAt}
-        problem={memoProblem(autosave.error)}
+        problem={memoProblem(autosave.error ?? saveTemplate.error)}
+        isTemplate={isTemplate}
         isGoing={isGoing}
-        onSaveDraft={() => void saveDraft()}
+        onSaveDraft={() => (isTemplate ? leaveTemplate() : void saveDraft())}
         onPublish={() => void publish()}
       />
+      {isTemplate && (
+        <LeaveTemplate
+          isOpen={asks === "leave"}
+          close={() => setAsks(null)}
+          isNew={!template.id}
+          draftId={() => id.current}
+          stop={stop}
+          goOn={goOn}
+        />
+      )}
+      <AskDialog
+        isOpen={asks === "same"}
+        close={() => setAsks(null)}
+        title="Publish with the same text?"
+        yes="Publish anyway"
+        tone="violet"
+        isPending={false}
+        onYes={() => void publish(true)}
+      >
+        The document is still exactly that of {sameText ?? "the template"}.
+        Check that nothing in it has to change, such as a month or an amount.
+      </AskDialog>
     </>
   )
 }
@@ -1057,6 +1295,15 @@ function Part({ part, children }: { part?: DraftPart; children: ReactNode }) {
     </Card>
   )
 }
+
+/** A line above the pages. */
+const PagesNote = ({
+  className,
+  children,
+}: {
+  className: string
+  children: ReactNode
+}) => <p className={cn("rounded-lg border px-3 py-2", className)}>{children}</p>
 
 const FileRow = ({
   name,
@@ -1088,7 +1335,7 @@ function DeleteDraft({
 }) {
   const navigate = useNavigate()
   const [isAsking, setIsAsking] = useState(false)
-  const { mutate, error, isPending, reset } = useDeleteMemo(id)
+  const { mutate, error, isPending, reset } = useDeleteMemo()
 
   return (
     <>
@@ -1108,7 +1355,7 @@ function DeleteDraft({
         isPending={isPending}
         onYes={() =>
           void stop().then(() =>
-            mutate(undefined, {
+            mutate(id, {
               onSuccess: () => navigate("/memos?list=mine"),
               onError: goOn,
             })
