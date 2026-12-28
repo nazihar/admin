@@ -9,6 +9,10 @@ export function formatDay(moment: string): string {
   return formatDate(officeToday(new Date(moment)))
 }
 
+/** Such as "4 January", where the year is clear. */
+export const formatShortDate = (date: string) =>
+  formatDate(date).replace(/ \d{4}$/, "")
+
 const momentFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
