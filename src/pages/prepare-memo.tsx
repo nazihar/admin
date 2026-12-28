@@ -1,8 +1,11 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { CheckIcon, DownloadIcon, Trash2Icon } from "lucide-react"
+import { CheckIcon, Trash2Icon } from "lucide-react"
 import { Navigate, useLocation, useNavigate, useParams } from "react-router"
 
+import { AttachmentBar, AttachmentView } from "@/components/attachment-view"
+import { DocumentTabs } from "@/components/document-tabs"
+import { DownloadMemoFile } from "@/components/download-memo-file"
 import { AskDialog } from "@/components/ask-dialog"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
@@ -32,12 +35,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useAutosave } from "@/hooks/use-autosave"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { useMemoFiles } from "@/hooks/use-memo-files"
+import { useOpenedFile } from "@/hooks/use-opened-file"
 import { useMemoReview, type MemoReview } from "@/hooks/use-memo-review"
 import { usePdf } from "@/hooks/use-pdf"
 import { employeesQuery, meQuery, Refused } from "@/lib/api"
 import { useConverterInAdvance } from "@/lib/converter-files"
-import { download as downloadFile } from "@/lib/excel"
-import { readFile, type ReadyFile } from "@/lib/files"
+import { type ReadyFile } from "@/lib/files"
 import { formatCount } from "@/lib/format"
 import {
   lastSignersQuery,
@@ -62,7 +65,6 @@ import {
   longestSubject,
   type MemoDetails,
   type MemoDraft,
-  type MemoFile,
   type MemoPerson,
   type MemoVersion,
 } from "../../shared/memos"
@@ -215,7 +217,7 @@ function PrepareForm({
   const [added, setAdded] = useState<ReadyFile[]>([])
   const [removed, setRemoved] = useState<string[]>([])
 
-  const [chosenView, setView] = useState<"new" | "last" | null>(null)
+  const [chosenView, setChosenView] = useState<"new" | "last" | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const [wantsPdf, setWantsPdf] = useState(false)
   /** Whether someone tried to publish it, so what is missing turns red. */
@@ -231,7 +233,9 @@ function PrepareForm({
     queryClient.invalidateQueries({ queryKey: ["memos"] })
   )
   const files = useMemoFiles(({ word, pdf }) => {
-    setView("new")
+    // Someone can read an attachment until the PDF is there.
+    if (pdf) setChosenView("new")
+    else setView("new")
     setWantsPdf(false)
     // Its PDF comes later, and by then the subject can be a different one.
     if (word && !pdf && !last && (!subject.trim() || subject === fromFile)) {
@@ -307,6 +311,16 @@ function PrepareForm({
   const attachments = (version?.attachments ?? []).filter(
     ({ id }) => !removed.includes(id)
   )
+  const shownFiles = [
+    ...attachments,
+    ...added.map(({ about }) => ({ id: about.fingerprint, ...about })),
+  ]
+  const { file: openedFile, open: openFile, place } = useOpenedFile(shownFiles)
+  /** The memo itself, also when an attachment is open. */
+  function setView(next: "new" | "last") {
+    setChosenView(next)
+    openFile(null)
+  }
   const lastSigners = useQuery({ ...lastSignersQuery, enabled: !last })
 
   /** There is nothing to save as long as someone only looks at the page. */
@@ -736,7 +750,7 @@ function PrepareForm({
       )}
       <div className="flex flex-wrap gap-2">
         {!isNewFile && memo && version?.word && (
-          <DownloadWord memoId={memo.id} file={version.word} />
+          <DownloadMemoFile memoId={memo.id} file={version.word} />
         )}
         <WordPicker files={files} variant={isNewFile ? "outline" : "default"}>
           {isNewFile ? "Replace" : "Add the changed file"}
@@ -786,8 +800,26 @@ function PrepareForm({
     </Part>
   )
 
-  const pagesPart = last ? (
+  const attachment = openedFile && {
+    memoId: savedId,
+    file: openedFile,
+    content: added.find(({ about }) => about.fingerprint === openedFile.id)
+      ?.content,
+  }
+  const tabs = shownFiles.length > 0 && (
+    <DocumentTabs
+      files={shownFiles}
+      opened={openedFile?.id ?? null}
+      onOpen={openFile}
+    />
+  )
+  const pagesPart = attachment ? (
+    <PagesCard tabs={tabs} header={<AttachmentBar {...attachment} />}>
+      <AttachmentView key={attachment.file.id} {...attachment} />
+    </PagesCard>
+  ) : last ? (
     <PagesCard
+      tabs={tabs}
       header={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ToggleGroup
@@ -830,9 +862,16 @@ function PrepareForm({
       )}
     </PagesCard>
   ) : isWide && !wordName ? (
-    <WordDrop files={files} problem={filesProblem} />
-  ) : isWide || hasPdf || (files.isBusy && files.isConvertible) ? (
+    tabs ? (
+      <PagesCard tabs={tabs}>
+        <WordDrop files={files} problem={filesProblem} isInCard />
+      </PagesCard>
+    ) : (
+      <WordDrop files={files} problem={filesProblem} />
+    )
+  ) : isWide || hasPdf || tabs || (files.isBusy && files.isConvertible) ? (
     <PagesCard
+      tabs={tabs}
       header={
         isWide ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -921,6 +960,7 @@ function PrepareForm({
   )
   const pagesPlace = (
     <div id="part-pages" data-steady className="min-w-0 scroll-mt-16">
+      <div ref={place} />
       {pagesPart}
     </div>
   )
@@ -1035,47 +1075,6 @@ const FileRow = ({
     {children}
   </div>
 )
-
-/** The initiator edits the last Word file for the next version. */
-function DownloadWord({ memoId, file }: { memoId: string; file: MemoFile }) {
-  const [isBusy, setIsBusy] = useState(false)
-  const [hasFailed, setHasFailed] = useState(false)
-
-  async function download() {
-    setIsBusy(true)
-    setHasFailed(false)
-    try {
-      const { name, content } = await readFile(
-        `${pathToMemo(memoId)}/files`,
-        file.id
-      )
-      downloadFile(content, name)
-    } catch {
-      setHasFailed(true)
-    } finally {
-      setIsBusy(false)
-    }
-  }
-
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={isBusy}
-        onClick={() => void download()}
-      >
-        <DownloadIcon />
-        Download
-      </Button>
-      {hasFailed && (
-        <p role="alert" className="order-last w-full text-destructive">
-          Not downloaded. Check your connection, then try again.
-        </p>
-      )}
-    </>
-  )
-}
 
 function DeleteDraft({
   id,
