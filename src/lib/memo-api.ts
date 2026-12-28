@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query"
 
 import { ownName, reloadAfter, request, sendPicture } from "@/lib/api"
+import { untilLeftIsSaved } from "@/hooks/use-autosave"
 import { putBack, showAtOnce } from "@/lib/at-once"
 import { readFile, sendFile, type ReadyFile } from "@/lib/files"
 import type { ReadyPdf } from "@/lib/memo-files"
@@ -71,7 +72,10 @@ export const memoPeopleQuery = queryOptions({
 
 export const memoTemplatesQuery = queryOptions({
   queryKey: ["memo-templates"],
-  queryFn: () => request<MemoTemplates>("/memo-templates"),
+  queryFn: async () => {
+    await untilLeftIsSaved()
+    return request<MemoTemplates>("/memo-templates")
+  },
 })
 
 /** Everyone who can be asked to sign, and the admin who makes the template. */
@@ -87,11 +91,13 @@ export const templatePeopleQuery = queryOptions({
 export const templateDraftQuery = (id: string) =>
   queryOptions({
     queryKey: ["memo-template-draft", id],
-    queryFn: () =>
-      request<{ id: string; isResumed: boolean }>(
+    queryFn: async () => {
+      await untilLeftIsSaved()
+      return request<{ id: string; isResumed: boolean }>(
         `/memo-templates/${encodeURIComponent(id)}/draft`,
         "POST"
-      ),
+      )
+    },
     // Each visit asks once.
     staleTime: Infinity,
     gcTime: 0,

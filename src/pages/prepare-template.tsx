@@ -64,7 +64,7 @@ function NewTemplate({ unfinished }: { unfinished: string | null }) {
       const form = editing.current
       await form?.stop()
       try {
-        const replaces = form?.draftId() ?? null
+        const replaces = form?.draftId() ?? opened.draftId
         const { id } = await mutateAsync({ memo, replaces })
         setOpened({ draftId: id, isResumed: false })
       } catch (error) {

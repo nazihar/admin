@@ -2,6 +2,7 @@ import {
   and,
   asc,
   eq,
+  gt,
   inArray,
   isNotNull,
   isNull,
@@ -248,14 +249,28 @@ async function fillIn(
   { subject, note, role, box, approvers, copied }: MemoDraft
 ) {
   const { versionId, initiatorId } = memo
-  const signers = await findSigners(
-    tx,
-    today,
-    approvers.map(({ person }) => person),
-    "approvers"
-  )
+  const before = await tx
+    .select({ id: employees.id, code: employees.code })
+    .from(memoSteps)
+    .innerJoin(employees, eq(employees.id, memoSteps.employeeId))
+    .where(and(eq(memoSteps.versionId, versionId), gt(memoSteps.position, 0)))
+  // Someone who left stays until the writer chooses somebody else. Publishing
+  // checks everyone again.
+  const known = new Map(before.map(({ id, code }) => [code, id]))
+  const codes = approvers.map(({ person }) => person)
+  if (new Set(codes).size !== codes.length) {
+    throw new Refusal("invalid", ["approvers"])
+  }
+  const added = codes.filter((code) => !known.has(code))
+  const signers = new Map([
+    ...known,
+    ...(await findSigners(tx, today, added, "approvers")),
+  ])
   // Whoever makes a template is not the one who writes the memos.
-  if (!memo.isTemplate && [...signers.values()].includes(initiatorId)) {
+  if (
+    !memo.isTemplate &&
+    codes.some((code) => signers.get(code) === initiatorId)
+  ) {
     throw new Refusal("invalid", ["approvers"])
   }
   await tx

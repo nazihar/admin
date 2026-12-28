@@ -517,5 +517,12 @@ it("shows who can't sign any more", async () => {
   const memo = (await start(writer, "template", id)).body.id
   expect(signersOf(await read(writer, memo))).toContain(code(first))
   expect((await publish(writer, memo)).status).toBe(422)
+  // They stay until somebody else is chosen, and nobody can add them.
+  const path = `/memos/${memo}`
+  const draft = draftFor([first, second], { subject: "Rent for May" })
+  expect((await send(writer, "PUT", path, draft)).status).toBe(204)
+  expect(signersOf(await read(writer, memo))).toContain(code(first))
+  await send(writer, "PUT", path, draftFor([second]))
+  expect((await send(writer, "PUT", path, draft)).status).toBe(422)
   expect((await save(await open(id))).status).toBe(422)
 })

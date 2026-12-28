@@ -806,7 +806,11 @@ test("a template fills in new memos, and so does an earlier memo", async ({
     { name: "sample-person", value: "sample-1", url: baseURL },
   ])
   const writer = await context.newPage()
-  await writer.goto("/memos")
+  await writer.goto("/memos?list=mine")
+  await writer.getByRole("link", { name: "New memo" }).first().click()
+  await expect(writer.getByRole("dialog", { name: "New memo" })).toBeVisible()
+  await writer.keyboard.press("Escape")
+  await expect(writer).toHaveURL(/\/memos\?list=mine$/)
   await writer.getByRole("link", { name: "New memo" }).first().click()
   await writer.getByRole("button", { name: /^From a template/ }).click()
   await writer.getByLabel("Search templates").fill("babul")

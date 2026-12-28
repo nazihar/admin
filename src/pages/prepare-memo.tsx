@@ -437,9 +437,8 @@ function PrepareForm({
       note: note.trim() || null,
       role,
       box,
-      // The server refuses those who can't sign, and then nothing is saved.
-      approvers: signers.flatMap(({ isOwn, isGone, person, role, box }) =>
-        isOwn || isGone ? [] : [{ person, role, box }]
+      approvers: signers.flatMap(({ isOwn, person, role, box }) =>
+        isOwn ? [] : [{ person, role, box }]
       ),
       copied: copied.map(({ code }) => code),
     }
@@ -528,7 +527,7 @@ function PrepareForm({
 
   /** Nothing was saved for others yet, so it can go. */
   function leaveTemplate() {
-    const isUnfinished = isTouched || template?.isResumed
+    const isUnfinished = isTouched || template?.isResumed || !template?.id
     if (isUnfinished && (savedId || !isEmpty)) setAsks("leave")
     else void navigate("/settings/memos")
   }
@@ -890,7 +889,7 @@ function PrepareForm({
   }))
 
   // Only while there is nothing that it would replace.
-  const fromMemo = isTemplate && !template.id && !wordName && (
+  const fromMemo = isTemplate && !template.id && !wordName && isEmpty && (
     <Link
       to="/settings/memos/new/from-memo"
       className={cn(buttonVariants({ variant: "outline" }), "self-start")}
@@ -1146,6 +1145,8 @@ function PrepareForm({
       )}
     </>
   )
+  /** What someone changed now would go with the draft. */
+  const isSending = isTemplate && isGoing
   const pagesPlace = (
     <div id="part-pages" data-steady className="min-w-0 scroll-mt-16">
       <div ref={place} />
@@ -1210,7 +1211,10 @@ function PrepareForm({
         </Alert>
       )}
       {isWide ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_22rem] items-start gap-4">
+        <div
+          inert={isSending}
+          className="grid grid-cols-[minmax(0,1fr)_22rem] items-start gap-4"
+        >
           {pagesPlace}
           <div className="flex min-w-0 flex-col gap-4">
             {last ? (
@@ -1235,7 +1239,7 @@ function PrepareForm({
           {nextParts}
         </div>
       ) : (
-        <div className="flex min-w-0 flex-col gap-4">
+        <div inert={isSending} className="flex min-w-0 flex-col gap-4">
           {filesPart}
           {subjectPart}
           {signersPart}
