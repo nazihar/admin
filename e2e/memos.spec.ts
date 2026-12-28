@@ -523,7 +523,7 @@ test("a memo goes from its writer to everyone who signs it", async ({
   const other = await openAs(browser, baseURL!, approver)
   await other.goto("/")
   await expect(
-    other.getByRole("button", { name: /^Notifications, \d+ waiting/ })
+    other.getByRole("button", { name: /^Notifications, \d+ new/ })
   ).toBeVisible()
   await other
     .getByRole("group", { name: "Waiting for you" })

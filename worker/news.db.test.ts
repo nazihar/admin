@@ -354,7 +354,12 @@ describe("records and logins", () => {
     const contacts = [
       { name: "Secret Person", relationship: "Friend", phone: "01000 000777" },
     ]
+    // Twice the same is told once, and other details stand beside it.
     await saveEmergencyContacts(await as(champa), contacts)
+    await saveEmergencyContacts(await as(champa), contacts)
+    await editPart(await as(champa), "personalContact", {
+      secondMobile: "01000 000779",
+    })
     await editPart(await as(hr, codeOf(champa)), "personalContact", {
       presentAddress: "Secret street",
     })
@@ -363,6 +368,7 @@ describe("records and logins", () => {
       workPhone: "01000 000778",
     })
     expect(await told()).toEqual([
+      "1 own_details_changed changed their contact details",
       "1 own_details_changed changed their emergency contacts",
       "3 details_changed changed your contact details",
     ])

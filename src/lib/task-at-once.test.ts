@@ -134,7 +134,7 @@ it("changes a task in every list and puts it back in its place", () => {
   expect(changeLists([other], () => [])).toEqual([])
 })
 
-it("keeps under the bell what still needs someone", () => {
+it("keeps on the home page what still needs someone", () => {
   expect(stillWaits(task(), today)).toBe(false)
   expect(stillWaits(task({ dueOn: today }), today)).toBe(true)
   expect(stillWaits(task({ dueOn: "2026-12-29" }), today)).toBe(false)

@@ -26,7 +26,6 @@ import type {
   TaskChanges,
   TaskDay,
   TaskDetails,
-  TaskEmails,
   OwnTasks,
   TaskStatus,
   TaskSummary,
@@ -45,7 +44,7 @@ export const myTasksQuery = (isAll: boolean) =>
     queryFn: () => request<OwnTasks>(withOlder("/tasks", isAll)),
   })
 
-/** For the bell and the home page: news, what is due, and what to check. */
+/** For the home page: news, what is due, and what to check. */
 export const waitingTasksQuery = queryOptions({
   queryKey: [tasksKey, "waiting"],
   queryFn: () => request<TaskSummary[]>("/tasks/waiting"),
@@ -70,21 +69,6 @@ export const taskDayQuery = (person: string, date: string) =>
     queryFn: () =>
       request<TaskDay>(`/tasks/day?${new URLSearchParams({ person, date })}`),
   })
-
-export const taskEmailsQuery = queryOptions({
-  queryKey: ["task-emails"],
-  queryFn: () => request<TaskEmails>("/tasks/emails"),
-})
-
-export function useChangeTaskEmails() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (wanted: TaskEmails) =>
-      request<void>("/tasks/emails", "PUT", wanted),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: taskEmailsQuery.queryKey }),
-  })
-}
 
 const reload = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: [tasksKey] })
@@ -145,7 +129,7 @@ async function showInLists(
   queryClient: QueryClient,
   id: string,
   change: (task: TaskSummary) => TaskSummary,
-  /** Whether it stays under the bell and on the home page after that. */
+  /** Whether it stays on the home page after that. */
   stays: (task: TaskSummary) => boolean
 ): Promise<Undo> {
   const lists = queryClient.getQueryCache().findAll({

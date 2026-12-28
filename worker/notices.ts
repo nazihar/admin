@@ -60,7 +60,7 @@ export async function listNotices(context: Context): Promise<NoticeSummary[]> {
   return rows.map(withTime)
 }
 
-/** Those for the home page and the bell. */
+/** Those for the home page. */
 export async function shownNotices(context: Context): Promise<NoticeSummary[]> {
   const rows = await context.db
     .select(summary(context))

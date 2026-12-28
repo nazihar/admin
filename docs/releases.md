@@ -55,4 +55,4 @@ The first login has the HR and admin roles, so that someone can add the first pe
 
 ## Inviting everyone
 
-Resend's free plan sends 100 emails a day. Each invited person needs two: the invitation, and the code to set a password. So the tool sends at most 40 invitations a day and the rest on the following mornings. Inviting 200 people takes five days.
+Resend's free plan sends 100 emails a day, and the test site shares them. So the live site sends at most 90 (`EMAILS_A_DAY` in `wrangler.jsonc`). Each invited person needs two: the invitation, and the code to set a password. So the tool sends at most 40 invitations a day and the rest on the following mornings. Inviting 200 people takes five days.

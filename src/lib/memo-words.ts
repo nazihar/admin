@@ -50,7 +50,7 @@ export const needsMe = ({
   status,
 }: MemoSummary) => isMyTurn || needsOther || (isMine && status === "returned")
 
-/** Why a memo is on the home page or under the bell. */
+/** Why a memo is on the home page. */
 export function whyMemoWaits(memo: MemoSummary): string {
   if (memo.isMyTurn) return "Waiting for your signature"
   if (memo.needsOther) return "Choose someone else to sign"

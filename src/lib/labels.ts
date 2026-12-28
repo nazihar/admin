@@ -1,10 +1,11 @@
+import type { NewsArea } from "../../shared/notifications"
 import type { RequestSummary } from "../../shared/requests"
 import type { CustomFieldKind } from "../../shared/custom-fields"
 import type { LeaveEntryKind } from "../../shared/leave"
 import type { HalfDay } from "../../shared/leave-days"
 import type { LeaveGrant } from "../../shared/leave-settings"
 import type { Role } from "../../shared/access"
-import type { OwnPart, RecordDetail } from "../../shared/home"
+import type { RecordDetail } from "../../shared/home"
 import type { OfficialIdField } from "../../shared/official-ids"
 import type { EmploymentType } from "../../shared/employment"
 
@@ -48,13 +49,6 @@ export const customFieldKindLabels: Record<CustomFieldKind, string> = {
   choice: "List to choose from",
 }
 
-/** As in "Changed their photo". */
-export const ownPartLabels: Record<OwnPart, string> = {
-  personalContact: "personal contact",
-  emergencyContacts: "emergency contacts",
-  photo: "photo",
-}
-
 export const backgroundLabels = {
   education: "Education",
   employers: "Past employers",
@@ -83,4 +77,15 @@ export const requestKindLabels: Record<RequestSummary["kind"], string> = {
   attendance_correction: "Attendance",
   office: "Office",
   profile_change: "Change of details",
+}
+
+export const newsAreaLabels: Record<NewsArea, string> = {
+  logins: "Logins and security",
+  requests: "Leave and attendance",
+  records: "Employee records",
+  notices: "Notices",
+  office: "Office and equipment",
+  tasks: "Tasks and projects",
+  memos: "Memos",
+  system: "Reminders and warnings",
 }

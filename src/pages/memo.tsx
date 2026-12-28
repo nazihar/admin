@@ -102,7 +102,7 @@ function OneMemo({ id }: { id: string }) {
   // Such as after a return, which needs a new Word file.
   useConverterInAdvance(memo?.canPrepare ?? false)
 
-  // Whoever opens it has seen it, so the bell stops counting it.
+  // Whoever opens it has seen it, so it isn't new anymore.
   useEffect(() => {
     if (readAt) see(readAt)
   }, [readAt, see])

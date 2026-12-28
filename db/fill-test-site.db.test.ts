@@ -69,7 +69,6 @@ it("gives the owner something to answer and to look at", async () => {
   const home = await getHome(db, actor, today)
   expect(home.awayToday).not.toEqual([])
   expect(home.upcoming).not.toEqual([])
-  expect(home.ownChanges).toHaveLength(2)
 })
 
 it("adds notices only once, also after they are removed", async () => {

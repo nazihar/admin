@@ -15,7 +15,6 @@ import {
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import type { ExportedPerson } from "../shared/export"
-import type { Home } from "../shared/home"
 import { createApp } from "./app"
 
 const { db, close } = await freshDatabase()
@@ -46,14 +45,6 @@ const send = (person: number, include: string[]) =>
   )
 const people = async (include: string[]) =>
   (await send(hr, include)).json() as Promise<ExportedPerson[]>
-const homeOf = async (person: number) =>
-  (
-    await app.request(
-      "/api/home",
-      { headers: { "Test-Sign-In": sampleSignIn(person) } },
-      { APP_ENV: "test" }
-    )
-  ).json() as Promise<Home>
 
 it("is for HR only", async () => {
   for (const person of [2, 5, admin]) {
@@ -90,7 +81,7 @@ it("can include people who have left", async () => {
   expect(codes).toContain("NZ-0007")
 })
 
-it("logs each export and tells admins", async () => {
+it("logs each export", async () => {
   await people(["emergencyContacts"])
   const [entry] = await db
     .select()
@@ -101,11 +92,6 @@ it("logs each export and tells admins", async () => {
     action: "employees.exported",
     details: { sections: ["work", "emergencyContacts"], count: 7 },
   })
-
-  expect((await homeOf(admin)).exports?.[0]).toMatchObject({
-    person: { name: "Ayesha Sample", code: "NZ-0001" },
-  })
-  expect(await homeOf(hr)).not.toHaveProperty("exports")
 })
 
 it("has HR's own fields when asked, switched-off ones left out", async () => {

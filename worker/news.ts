@@ -52,6 +52,8 @@ export type NewsToTell = {
   status?: NewsStatus
   /** Otherwise the latest of several that nobody read stands for all. */
   isApart?: boolean
+  /** The latest stands only for those that say the same. */
+  isPerText?: boolean
   /** Other words for the email. With null it is only under the bell. */
   email?: Partial<Pick<Email, "subject" | "text" | "button">> | null
   /** It can't wait for the morning email. */
@@ -77,7 +79,7 @@ export async function tell(
   who: SQL | undefined,
   what: NewsToTell
 ): Promise<void> {
-  const { kind, by, text, detail = null, path, status, isApart } = what
+  const { kind, by, text, detail = null, path, status } = what
   const people = await findUsers(
     db,
     today,
@@ -89,12 +91,13 @@ export async function tell(
     people.map(({ id }) => id),
     what
   )
-  if (!isApart) {
+  if (!what.isApart) {
     // Several in a row that nobody read, such as comments, are one.
     await db.delete(news).where(
       and(
         eq(news.path, path),
         eq(news.kind, kind),
+        what.isPerText ? eq(news.text, text) : undefined,
         isNull(news.readAt),
         inArray(
           news.userId,

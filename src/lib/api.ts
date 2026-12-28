@@ -265,7 +265,7 @@ export const homeQuery = queryOptions({
   queryFn: () => request<Home>("/home"),
 })
 
-/** Only for Home, while the bell asks for the rest on every page. */
+/** Apart from the rest, so that Home can do without it. */
 export const homeAttendanceQuery = queryOptions({
   queryKey: ["home-attendance"],
   queryFn: () => request<HomeAttendance>("/home/attendance"),
@@ -481,7 +481,7 @@ export function useMoveOfficeRequest(id: string) {
         "POST",
         type === "start" || type === "seen" ? undefined : details
       ),
-    // The bell stops counting it at once. The open request keeps its own news,
+    // It isn't new anymore at once. The open request keeps its own news,
     // because that is what asks for this.
     onMutate: ({ type }) =>
       type === "seen"
@@ -794,7 +794,7 @@ export function useReadNotice() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => request<void>(`/notices/${id}/read`, "POST"),
-    // The bell stops counting it at once. The open notice waits for the
+    // It isn't new anymore at once. The open notice waits for the
     // answer, because it is what asks for this.
     onMutate: async (id) => {
       const read = (notices: NoticeSummary[]) =>

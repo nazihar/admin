@@ -126,7 +126,8 @@ for (const path of [
   "/tasks",
   "/tasks?list=given",
   "/tasks/new",
-  "/tasks/emails",
+  "/tasks?notifications",
+  "/notifications",
   "/tasks?view=board",
   "/tasks?view=calendar",
   "/tasks/team",
@@ -589,9 +590,9 @@ test("changing one's own contacts and photo at once", async ({
   await context.clearCookies({ name: "sample-person" })
   await page.goto("/")
   await page.getByRole("button", { name: /^Notifications/ }).click()
-  await expect(
-    page.getByText(/Changed their photo, personal contact/).first()
-  ).toBeVisible()
+  const tray = page.getByRole("dialog", { name: "Notifications" })
+  await expect(tray).toContainText("changed their photo")
+  await expect(tray).toContainText("changed their contact details")
   await expectNoSidewaysScroll(page)
 })
 
@@ -2337,6 +2338,7 @@ test("asking for equipment, and getting it from IT", async ({
   await page
     .locator('[data-slot="popover-content"]')
     .getByRole("link", { name: subject })
+    .first()
     .click()
   await drawer.getByLabel("Message", { exact: true }).fill("Yes, thank you")
   await drawer.getByRole("button", { name: "Send" }).click()
@@ -2718,8 +2720,13 @@ test("HR writes a notice, and everyone sees it until they read it", async ({
   await expect(drawer).toHaveCount(0)
   await expect(page).toHaveURL("/notices")
   await bell.click()
-  await expect(page.getByRole("dialog")).toContainText("Notifications")
-  await expect(page.getByRole("dialog")).not.toContainText(title)
+  // It stays there, but isn't new anymore.
+  const inTray = page
+    .getByRole("dialog", { name: "Notifications" })
+    .getByRole("listitem")
+    .filter({ hasText: title })
+  await expect(inTray).toBeVisible()
+  await expect(inTray.getByText("New", { exact: true })).toHaveCount(0)
   await page.goto("/")
   await expect(row).toBeVisible()
   await expect(row).not.toContainText("New")
@@ -2741,7 +2748,7 @@ test("HR writes a notice, and everyone sees it until they read it", async ({
   await unread.click()
   await expect(drawer).toBeVisible()
   await signInAs(5)
-  await page.route("**/api/home", async (route) => {
+  await page.route("**/api/news", async (route) => {
     const response = await route.fetch()
     await new Promise((resolve) => setTimeout(resolve, 1000))
     await route.fulfill({ response })
@@ -2750,12 +2757,11 @@ test("HR writes a notice, and everyone sees it until they read it", async ({
   await expect(drawer).toContainText("It closes at 4 pm.")
   await drawer.getByRole("button", { name: "Close" }).last().click()
   await expect(drawer).toHaveCount(0)
-  await expect(bell).toHaveAccessibleName(/waiting for you|^Notifications$/)
-  await page.waitForLoadState("networkidle")
   await bell.click()
-  await expect(page.getByRole("dialog")).toContainText("Notifications")
-  await expect(page.getByRole("dialog")).not.toContainText(title)
-  await page.unroute("**/api/home")
+  await expect(inTray).toBeVisible()
+  await expect(inTray.getByText("New", { exact: true })).toHaveCount(0)
+  await page.waitForLoadState("networkidle")
+  await page.unroute("**/api/news")
 
   await signInAs(1)
   await page.goto("/notices")
@@ -2764,6 +2770,151 @@ test("HR writes a notice, and everyone sees it until they read it", async ({
   await page.getByRole("button", { name: "Remove notice" }).click()
   await expect(drawer).toHaveCount(0)
   await expect(listRow(page, title)).toHaveCount(0)
+})
+
+test("the bell lists what others did until it is read, and a page keeps it", async ({
+  page,
+  baseURL,
+}, { project }) => {
+  const person = project.name === "phone" ? 2 : 4
+  const titles = ["one", "two"].map(
+    (number) => `Count the chairs, ${number}, on the ${project.name}`
+  )
+  for (const title of titles) {
+    const given = await page.request.post("/api/tasks", {
+      data: {
+        title,
+        details: null,
+        person: `NZ-000${person}`,
+        team: null,
+        dueOn: null,
+        priority: "medium",
+        needsCheck: false,
+        isPrivate: false,
+        repeats: null,
+        steps: [],
+        followers: [],
+        projectId: null,
+      },
+    })
+    expect(given.status()).toBe(201)
+  }
+
+  await page
+    .context()
+    .addCookies([
+      { name: "sample-person", value: `sample-${person}`, url: baseURL },
+    ])
+  await page.goto("/employees")
+  const bell = page.getByRole("button", { name: /^Notifications, \d+ new$/ })
+  await bell.click()
+  const tray = page.getByRole("dialog", { name: "Notifications" })
+  const today = tray.getByRole("list", { name: "Today" })
+  await expect(today).toContainText(titles[0])
+  await expectNoSidewaysScroll(page)
+  await today.getByRole("link", { name: new RegExp(titles[0]) }).click()
+  await expect(tray).toHaveCount(0)
+  await expect(
+    page.getByRole("heading", { name: titles[0], level: 1 })
+  ).toBeVisible()
+
+  // Everything stands on the page, and the filters find it.
+  await page.getByRole("button", { name: /^Notifications/ }).click()
+  await tray.getByRole("link", { name: "See all notifications" }).click()
+  await expect(page).toHaveURL("/notifications")
+  await expect(tray).toHaveCount(0)
+  const isNew = (title: string) =>
+    listRow(page, title).getByText("New", { exact: true })
+  await expect(listRow(page, titles[0])).toBeVisible()
+  await expect(isNew(titles[0])).toHaveCount(0)
+  await expect(isNew(titles[1])).toHaveCount(1)
+  await page.getByLabel("Search notifications").fill(titles[1])
+  await expect(listRow(page, titles[0])).toHaveCount(0)
+  await untilSaved(page, "/news/read", () =>
+    page.getByRole("button", { name: "Mark all as read" }).click()
+  )
+  await expect(isNew(titles[1])).toHaveCount(0)
+  await expect(
+    page.getByRole("button", { name: "Notifications", exact: true })
+  ).toBeVisible()
+  await page.reload()
+  await expect(listRow(page, titles[1])).toBeVisible()
+  await expect(isNew(titles[1])).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+})
+
+test("people choose their own notifications, over any page", async ({
+  page,
+  baseURL,
+}, { project }) => {
+  await page.context().addCookies([
+    {
+      name: "sample-person",
+      value: project.name === "phone" ? "sample-3" : "sample-4",
+      url: baseURL,
+    },
+  ])
+  await page.goto("/employees")
+  const drawer = page.getByRole("dialog", { name: "Notification settings" })
+  const followed = drawer.getByRole("checkbox", { name: "Tasks I only follow" })
+  await page.getByRole("button", { name: /^Notifications/ }).click()
+  await page.getByRole("link", { name: "Settings", exact: true }).last().click()
+  await expect(followed).toBeChecked()
+  await expect(
+    drawer.getByRole("checkbox", { name: "Morning email" })
+  ).toBeChecked()
+  await expectNoSidewaysScroll(page)
+  await followed.click()
+  await drawer.getByRole("button", { name: "Save changes" }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(page).toHaveURL("/employees")
+
+  await page.getByRole("button", { name: "Your account" }).click()
+  await page.getByRole("menuitem", { name: "Notifications" }).click()
+  await expect(followed).not.toBeChecked()
+
+  // The settings for the whole company are for admins only.
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-3", url: baseURL }])
+  await page.goto("/settings/notifications")
+  await expect(page.getByText("Not available to you")).toBeVisible()
+  problems = problems.filter((problem) => !problem.includes("403"))
+})
+
+test("admins choose what is emailed", async ({ page, baseURL }, {
+  project,
+}) => {
+  const [kind, search] =
+    project.name === "phone"
+      ? ["project_joined", "Added to a project"]
+      : ["task_named", "comment"]
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-6", url: baseURL }])
+  await openSettings(page, "Notifications")
+  const company = page.getByRole("group", { name: "Whole company" })
+  await expect(company).toContainText("After 2 working days")
+  await expect(company).toContainText(/\d+ of \d+ sent/)
+  await expectNoSidewaysScroll(page)
+
+  await page.goto(`/settings/notifications/${kind}?search=${search}`)
+  const dialog = page.getByRole("dialog", { name: "Email for this news" })
+  await dialog.getByRole("combobox", { name: "Email" }).click()
+  await page.getByRole("option", { name: "No email" }).click()
+  await expectNoSidewaysScroll(page)
+  await dialog.getByRole("button", { name: "Save changes" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL(/search=/)
+  await page.reload()
+  await expect(listRow(page, "No email").first()).toBeVisible()
+
+  await page.goto("/settings/notifications/company")
+  const drawer = page.getByRole("dialog", { name: "Whole company" })
+  await expectNoSidewaysScroll(page)
+  await drawer.getByLabel("Working days until a reminder").fill("20")
+  await drawer.getByRole("button", { name: "Save changes" }).click()
+  await expect(drawer.getByText("Enter a number from 1 to 10.")).toBeVisible()
 })
 
 test("only those who answer requests can open the approvals", async ({
@@ -3043,17 +3194,6 @@ test("a manager sees the tasks of the team, and gives one", async ({
 
 test("an own task needs no questions", async ({ page }, testInfo) => {
   const title = `Read the rules on the ${testInfo.project.name}`
-  await page.goto("/tasks")
-  await page.getByRole("link", { name: "Emails" }).click()
-  const emails = page.getByRole("dialog", { name: "Emails about tasks" })
-  const morning = emails.getByRole("checkbox")
-  const isOn = await morning.isChecked()
-  await morning.click()
-  await emails.getByRole("button", { name: "Save changes" }).click()
-  await expect(emails).toHaveCount(0)
-  await page.getByRole("link", { name: "Emails" }).click()
-  await expect(morning).toBeChecked({ checked: !isOn })
-
   await page.goto("/tasks/new")
   const form = page.getByRole("dialog", { name: "New task" })
   await form.getByLabel("Task", { exact: true }).fill(title)
