@@ -7,7 +7,8 @@ import { PageHeader } from "@/components/page-header"
 import { CheckField } from "@/components/check-field"
 import { ImportProblems, ImportSteps } from "@/components/import-steps"
 import { LoadProblem } from "@/components/load-problem"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -232,9 +233,13 @@ function CheckResult({
           >
             Cancel
           </Link>
-          <Button disabled={isBusy} onClick={() => onSave(giveLogins)}>
+          <WaitingButton
+            waiting="Importing…"
+            isWaiting={isBusy}
+            onClick={() => onSave(giveLogins)}
+          >
             Import {people.length} {people.length === 1 ? "person" : "people"}
-          </Button>
+          </WaitingButton>
         </CardFooter>
       )}
     </Card>

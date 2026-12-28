@@ -24,7 +24,7 @@ export function AnswerBar({
   answers: Answers
   chooseAllClassName?: string
 }) {
-  const { quick, chosen, isPending, chooseAll, approve } = answers
+  const { quick, chosen, chooseAll, approve } = answers
 
   return (
     <>
@@ -50,7 +50,6 @@ export function AnswerBar({
             <Button
               size="sm"
               className={buttonTones[statuses.approved.tone]}
-              disabled={isPending}
               onClick={() => approve(chosen)}
             >
               <CheckIcon />
@@ -95,7 +94,7 @@ export function ChooseRequest({ answers, request }: RowProps) {
 }
 
 export function AnswerButtons({ answers, request }: RowProps) {
-  const { isPending, approve, refuse } = answers
+  const { approve, refuse } = answers
 
   return (
     <>
@@ -103,7 +102,6 @@ export function AnswerButtons({ answers, request }: RowProps) {
         size="sm"
         className={buttonTones[statuses.refused.tone]}
         aria-label={`Refuse ${nameOf(request)}`}
-        disabled={isPending}
         onClick={() => refuse(request)}
       >
         <XIcon />
@@ -113,7 +111,6 @@ export function AnswerButtons({ answers, request }: RowProps) {
         size="sm"
         className={buttonTones[statuses.approved.tone]}
         aria-label={`Approve ${nameOf(request)}`}
-        disabled={isPending}
         onClick={() => approve([request])}
       >
         <CheckIcon />

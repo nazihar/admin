@@ -4,6 +4,7 @@ import { CheckIcon, PlayIcon } from "lucide-react"
 import { AskDialog } from "@/components/ask-dialog"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -121,14 +122,14 @@ function FinishForm({ request, close }: FormProps) {
         <Button type="button" variant="outline" onClick={close}>
           Go back
         </Button>
-        <Button
+        <WaitingButton
           type="submit"
           className={buttonTones[statuses.done.tone]}
-          disabled={isPending}
+          isWaiting={isPending}
         >
           <CheckIcon />
           Done
-        </Button>
+        </WaitingButton>
       </DialogFooter>
     </Form>
   )
@@ -187,9 +188,9 @@ function ReopenForm({ request, close }: FormProps) {
         <Button type="button" variant="outline" onClick={close}>
           Go back
         </Button>
-        <Button type="submit" disabled={isPending}>
+        <WaitingButton type="submit" isWaiting={isPending}>
           Open again
-        </Button>
+        </WaitingButton>
       </DialogFooter>
     </Form>
   )

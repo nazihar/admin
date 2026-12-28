@@ -32,6 +32,8 @@ export function useAnswers(requests: RequestSummary[]) {
       setChosenIds(isChosen ? quick.map(({ id }) => id) : []),
     /** Asks first. */
     approve: (which: RequestSummary[]) => {
+      // Someone closed the question before the last answer was saved.
+      if (isPending) return
       reset()
       setApproving(which)
       setIsApproving(true)
@@ -53,6 +55,7 @@ export function useAnswers(requests: RequestSummary[]) {
     isApproving,
     setIsApproving,
     refuse: (request: RequestSummary) => {
+      if (isPending) return
       reset()
       setRefusing(request)
       setIsRefusing(true)

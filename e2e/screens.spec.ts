@@ -238,6 +238,43 @@ test("a form shows what is wrong under each field", async ({ page }) => {
   await expect(field("joiningDate")).toContainText("Choose a date.")
 })
 
+test("a button shows that it is working, and nothing gets lost", async ({
+  page,
+}) => {
+  await page.goto("/tasks/new")
+  const form = page.getByRole("dialog", { name: "New task" })
+  const title = form.getByLabel("Task", { exact: true })
+  const add = form.getByRole("button", { name: "Add task" })
+  await title.fill("Never saved")
+  const { width } = (await add.boundingBox())!
+  const color = await add.evaluate((one) => getComputedStyle(one).opacity)
+  let asked = 0
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/tasks")) asked++
+  })
+  const saving = await holdSaving(page, "**/api/tasks")
+  // Enter in the field sends it too.
+  await title.press("Enter")
+  await expect(add).toHaveAttribute("aria-busy", "true")
+  await expect(form.getByRole("status")).toHaveText("Saving…")
+  await expect(add).toHaveCSS("opacity", color)
+  expect((await add.boundingBox())!.width).toBe(width)
+  // Neither a click, Enter nor the keyboard changes or sends anything.
+  await add.click({ force: true, position: { x: width / 2, y: 10 } })
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("more")
+  await expect(title).toHaveValue("Never saved")
+  await expect(form.getByRole("button", { name: "Cancel" })).toBeEnabled()
+
+  saving.lose()
+  await expect(form.getByRole("alert")).toContainText("Not saved")
+  await expect(add).not.toHaveAttribute("aria-busy")
+  await expect(title).toHaveValue("Never saved")
+  await expect(title).toBeFocused()
+  expect(asked).toBe(1)
+  await title.fill("Can be changed again")
+})
+
 test("choosing an employee number", async ({ page }) => {
   await page.goto("/employees/new")
   const number = page.getByLabel("Employee ID")

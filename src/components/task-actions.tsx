@@ -9,6 +9,7 @@ import { HandIcon, Undo2Icon } from "lucide-react"
 import { AskDialog } from "@/components/ask-dialog"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -93,7 +94,7 @@ function StepButton({
         variant={tone ? "default" : "outline"}
         className={tone && buttonTones[tone]}
         aria-label={size && `${label}: ${task.title}`}
-        disabled={isPending}
+        isWaiting={isPending}
         changeWith={(message) => ({ type: "status", status, message })}
         onClick={() => mutate({ type: "status", status, message: null })}
       />
@@ -148,6 +149,7 @@ function ButtonWithMessage({
   changeWith,
   onDone,
   onClick,
+  isWaiting = false,
   ...button
 }: {
   id: string
@@ -157,14 +159,20 @@ function ButtonWithMessage({
   yesClassName?: string
   changeWith: (message: string | null) => TaskChange
   onDone?: () => void
+  /** Only without a question, which has a button of its own that waits. */
+  isWaiting?: boolean
 } & ComponentProps<typeof Button>) {
   const [isOpen, setIsOpen] = useState(false)
 
   return (
     <>
-      <Button {...button} onClick={ask ? () => setIsOpen(true) : onClick}>
+      <WaitingButton
+        {...button}
+        isWaiting={isWaiting}
+        onClick={ask ? () => setIsOpen(true) : onClick}
+      >
         {yes}
-      </Button>
+      </WaitingButton>
       {ask && (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
           <DialogContent>
@@ -241,14 +249,14 @@ function MessageForm({
         <Button type="button" variant="outline" onClick={close}>
           Go back
         </Button>
-        <Button
+        <WaitingButton
           type="submit"
           variant={yesVariant}
           className={yesClassName}
-          disabled={isPending}
+          isWaiting={isPending}
         >
           {yes}
-        </Button>
+        </WaitingButton>
       </DialogFooter>
     </Form>
   )

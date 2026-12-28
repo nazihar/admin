@@ -7,6 +7,7 @@ import { FormButtons } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
 import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { deviceQuery, useReplaceDeviceAddress } from "@/lib/api"
 import { formatMoment } from "@/lib/format"
@@ -56,9 +57,9 @@ function FirstAddress() {
         that only it knows.
       </p>
       <FormButtons problem={error && notMade} cancelTo={settingsPath}>
-        <Button disabled={isPending} onClick={() => mutate(null)}>
+        <WaitingButton isWaiting={isPending} onClick={() => mutate(null)}>
           Make the address
-        </Button>
+        </WaitingButton>
       </FormButtons>
     </>
   )
@@ -168,15 +169,16 @@ function ReplaceQuestion() {
         It keeps them meanwhile, and sends them afterwards.
       </p>
       <FormButtons problem={error && notMade} cancelTo={drawerPath}>
-        <Button
+        <WaitingButton
           variant="destructive"
-          disabled={isPending || !data}
+          isWaiting={isPending}
+          disabled={!data}
           onClick={() =>
             mutate(data?.key ?? null, { onSuccess: () => leave(drawerPath) })
           }
         >
           Replace address
-        </Button>
+        </WaitingButton>
       </FormButtons>
     </>
   )

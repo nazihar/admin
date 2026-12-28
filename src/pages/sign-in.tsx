@@ -2,7 +2,8 @@ import { Link, useLocation, useNavigate } from "react-router"
 
 import { FormField } from "@/components/form-field"
 import { SignInCard } from "@/components/sign-in-card"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
+import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useSignIn } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -54,9 +55,9 @@ export function SignInPage() {
           required
         />
       </FormField>
-      <Button type="submit" disabled={isPending}>
+      <WaitingButton type="submit" isWaiting={isPending}>
         Sign in
-      </Button>
+      </WaitingButton>
       <Link
         to="/set-password"
         className={cn(buttonVariants({ variant: "link" }))}

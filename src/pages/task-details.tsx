@@ -20,7 +20,8 @@ import {
 import { StatusBadge } from "@/components/status-badge"
 import { dueWords, TaskDoer, TaskStatusBadges } from "@/components/task-parts"
 import { TaskStepsCard } from "@/components/task-steps-card"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -244,17 +245,17 @@ function Unfollow({ id }: { id: string }) {
   const { mutate, error, isPending } = useChangeTask(id)
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
+      <WaitingButton
         variant="outline"
         size="sm"
-        disabled={isPending}
+        isWaiting={isPending}
         onClick={() =>
           // Most people don't see the task anymore after this.
           mutate({ type: "unfollow" }, { onSuccess: () => leave(list) })
         }
       >
         Stop following
-      </Button>
+      </WaitingButton>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {taskProblem(error)}

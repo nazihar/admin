@@ -21,6 +21,7 @@ import { OfficialId } from "@/components/official-ids"
 import { PersonName } from "@/components/person"
 import { RecordHeader } from "@/components/record-header"
 import { StatusBadge } from "@/components/status-badge"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -608,9 +609,9 @@ function DeleteRecord({ record }: { record: EmployeeRecord }) {
             <Button variant="outline" onClick={() => setIsOpen(false)}>
               Keep it
             </Button>
-            <Button
+            <WaitingButton
               variant="destructive"
-              disabled={isPending}
+              isWaiting={isPending}
               onClick={() =>
                 mutate(undefined, {
                   onSuccess: () => void navigate("/employees"),
@@ -618,7 +619,7 @@ function DeleteRecord({ record }: { record: EmployeeRecord }) {
               }
             >
               Delete record
-            </Button>
+            </WaitingButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

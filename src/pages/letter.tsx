@@ -7,6 +7,7 @@ import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { RecordHeader } from "@/components/record-header"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -128,9 +129,9 @@ function RemoveLetter({
         <Button variant="outline" onClick={close}>
           Keep it
         </Button>
-        <Button
+        <WaitingButton
           variant="destructive"
-          disabled={isPending}
+          isWaiting={isPending}
           onClick={() =>
             mutate(undefined, {
               onSuccess: () =>
@@ -139,7 +140,7 @@ function RemoveLetter({
           }
         >
           Remove letter
-        </Button>
+        </WaitingButton>
       </DialogFooter>
     </>
   )

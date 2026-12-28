@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -55,14 +56,14 @@ export function AskDialog({
           <Button variant="outline" onClick={close}>
             {no}
           </Button>
-          <Button
+          <WaitingButton
             variant={tone ? "default" : "destructive"}
             className={tone && buttonTones[tone]}
-            disabled={isPending}
+            isWaiting={isPending}
             onClick={onYes}
           >
             {yes}
-          </Button>
+          </WaitingButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

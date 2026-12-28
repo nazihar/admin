@@ -1,6 +1,6 @@
 import { EyeIcon, EyeOffIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
 import { useRevealOfficialId } from "@/lib/api"
 import { officialIdLabels } from "@/lib/labels"
 import type { OfficialIdField } from "../../shared/official-ids"
@@ -19,16 +19,17 @@ export function OfficialId({
   return (
     <span className="flex flex-wrap items-center gap-2">
       <span>{data ? data.value : "Hidden"}</span>
-      <Button
+      <WaitingButton
+        waiting="Loading…"
         variant="outline"
         size="sm"
         aria-label={`${data ? "Hide" : "Show"}: ${label}`}
-        disabled={isPending}
+        isWaiting={isPending}
         onClick={() => (data ? reset() : mutate(field))}
       >
         {data ? <EyeOffIcon /> : <EyeIcon />}
         {data ? "Hide" : "Show"}
-      </Button>
+      </WaitingButton>
       {error && (
         <span role="alert" className="text-destructive">
           Not loaded. Try again.

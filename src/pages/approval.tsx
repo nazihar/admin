@@ -15,6 +15,7 @@ import { CancelLeaveDialog } from "@/components/request-questions"
 import { RequestInfo } from "@/components/request-info"
 import { RefuseDialog } from "@/components/refuse-dialog"
 import { StatusBadge } from "@/components/status-badge"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -260,9 +261,9 @@ function ShortenForm({
         <Button type="button" variant="outline" onClick={close}>
           Keep it
         </Button>
-        <Button type="submit" disabled={isPending}>
+        <WaitingButton type="submit" isWaiting={isPending}>
           Shorten leave
-        </Button>
+        </WaitingButton>
       </DialogFooter>
     </Form>
   )

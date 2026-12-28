@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router"
 
 import { FormField } from "@/components/form-field"
 import { SignInCard } from "@/components/sign-in-card"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { fieldProblem, useSendCode, useSetPassword } from "@/lib/api"
@@ -46,9 +47,9 @@ function AskForCode({ onSent }: { onSent: (email: string) => void }) {
           required
         />
       </FormField>
-      <Button type="submit" disabled={isPending}>
+      <WaitingButton type="submit" isWaiting={isPending}>
         Email me a code
-      </Button>
+      </WaitingButton>
       <Link to="/sign-in" className={cn(buttonVariants({ variant: "link" }))}>
         Back to sign in
       </Link>
@@ -119,9 +120,9 @@ function ChoosePassword({
           required
         />
       </FormField>
-      <Button type="submit" disabled={isPending}>
+      <WaitingButton type="submit" isWaiting={isPending}>
         Save and sign in
-      </Button>
+      </WaitingButton>
       <Button type="button" variant="link" onClick={onAskAgain}>
         Send a new code
       </Button>

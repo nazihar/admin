@@ -9,7 +9,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
 import { TableSection } from "@/components/table-section"
-import { Button } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
 import {
   Card,
   CardContent,
@@ -155,12 +155,14 @@ function DeviceFile({ startsOn }: { startsOn: string }) {
             )}
           </CardContent>
           <CardFooter className="justify-end">
-            <Button
-              disabled={isBusy || punches.length === 0}
+            <WaitingButton
+              waiting="Importing…"
+              isWaiting={isBusy}
+              disabled={punches.length === 0}
               onClick={() => void save()}
             >
               Import {formatCount(punches.length, "punch", "punches")}
-            </Button>
+            </WaitingButton>
           </CardFooter>
         </Card>
       )}
