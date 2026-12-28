@@ -90,7 +90,7 @@ const columns: Column<MemoSummary>[] = [
 ]
 
 const newMemo = (size?: "sm") => (
-  <Link to="/memos/new" className={cn(buttonVariants({ size }))}>
+  <Link to="/memos/start" className={cn(buttonVariants({ size }))}>
     <PlusIcon />
     New memo
   </Link>

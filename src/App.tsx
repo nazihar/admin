@@ -50,6 +50,7 @@ import {
 } from "@/pages/memo-forms"
 import { MemoPage } from "@/pages/memo"
 import { MemosPage } from "@/pages/memos"
+import { StartMemoPage } from "@/pages/start-memo"
 import { NewMemoPage, PrepareMemoPage } from "@/pages/prepare-memo"
 import { TeamLeavePage } from "@/pages/team-leave"
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
@@ -211,7 +212,16 @@ export function App() {
               path="/leave/team/calendar"
               element={<LeaveCalendarPage parent="leave" />}
             />
-            <Route path="/memos" element={<MemosPage />} />
+            <Route
+              path="/memos"
+              element={
+                <Page>
+                  <MemosPage />
+                </Page>
+              }
+            >
+              <Route path="start" element={<StartMemoPage />} />
+            </Route>
             <Route path="/memos/new" element={<NewMemoPage />} />
             <Route
               path="/memos/:id/prepare"
