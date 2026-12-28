@@ -6,6 +6,7 @@ import { readSheet } from "read-excel-file/universal-single-thread"
 import { makeExcel } from "../src/lib/excel"
 import { formatDate } from "../shared/format-date"
 import { addDays } from "../shared/leave-days"
+import type { HomeAttendance } from "../shared/home"
 import { officeToday } from "../shared/today"
 import { holdSaving } from "./lost-connection"
 
@@ -170,13 +171,15 @@ for (const path of [
 
 /** Scrolls down the page and looks for anything that lies over the top bar. */
 async function expectToScrollUnderTopBar(page: Page) {
-  const size = page.viewportSize()!
-  // Low enough that there is something to scroll.
-  await page.setViewportSize({ width: size.width, height: 300 })
   await expect(page.getByLabel("Loading")).toHaveCount(0)
-  const { end, found } = await page.evaluate(() => {
+  const found = await page.evaluate(() => {
     const bar = document.querySelector("header.sticky")
-    if (!bar) throw new Error("There is no top bar")
+    const page = bar?.parentElement
+    if (!page) throw new Error("There is no top bar")
+    // So that the end of a short page gets there too.
+    const space = document.createElement("div")
+    space.style.flex = "0 0 100vh"
+    page.append(space)
     const { left, right, top, height } = bar.getBoundingClientRect()
     const end = document.documentElement.scrollHeight - window.innerHeight
     const found = new Set<string>()
@@ -188,10 +191,9 @@ async function expectToScrollUnderTopBar(page: Page) {
       }
     }
     window.scrollTo({ top: 0, behavior: "instant" })
-    return { end, found: [...found] }
+    space.remove()
+    return [...found]
   })
-  await page.setViewportSize(size)
-  expect(end).toBeGreaterThan(0)
   expect(found).toEqual([])
 }
 
@@ -291,7 +293,8 @@ test("a button shows that it is working, and nothing gets lost", async ({
   await expect(add).toHaveAttribute("aria-busy", "true")
   await expect(form.getByRole("status")).toHaveText("Saving…")
   await expect(add).toHaveCSS("opacity", color)
-  expect((await add.boundingBox())!.width).toBe(width)
+  // The drawer may still be sliding, which rounds the width a little.
+  expect((await add.boundingBox())!.width).toBeCloseTo(width, 1)
   // Neither a click, Enter nor the keyboard changes or sends anything.
   await add.click({ force: true, position: { x: width / 2, y: 10 } })
   await page.keyboard.press("Enter")
@@ -908,8 +911,15 @@ test("requesting leave, and the manager deciding", async ({
 
   await signInAs(5)
   await page.goto("/")
-  await expect(page.getByText("Waiting for you")).toBeVisible()
-  // Its Approve and Refuse buttons lie above the link of the row.
+  await expect(
+    page.getByRole("link", { name: /^Requests to approve \d+$/ })
+  ).toHaveAttribute("href", "/approvals")
+  await expectNoSidewaysScroll(page)
+  // The buttons in its rows lie above the link of the row.
+  await page.goto("/approvals")
+  await expect(
+    page.getByRole("button", { name: /^Approve/ }).first()
+  ).toBeVisible()
   await expectToScrollUnderTopBar(page)
   // The link from the person's own list opens it among the approvals.
   await page.goto(address)
@@ -1067,13 +1077,79 @@ test("every kind of request from the top bar, over any page", async ({
   await expect(drawer).toHaveCount(0)
 })
 
+test("attendance on the home page, once a device sends punches", async ({
+  page,
+  baseURL,
+}) => {
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  const today = officeToday()
+  const missing = addDays(today, -1)
+  // What the server says is tested without a browser.
+  let attendance: HomeAttendance = {
+    today: { firstAt: null, isNotIn: true, isAsked: false },
+    missing: { date: missing, at: "09:02" },
+    team: null,
+    silentSince: null,
+  }
+  await page.route("**/api/home/attendance", (route) =>
+    route.fulfill({ json: attendance })
+  )
+
+  await signInAs(3)
+  await page.goto("/")
+  const main = page.getByRole("main")
+  await expect(main.getByRole("link", { name: "No punch today" })).toBeVisible()
+  const urgent = page.getByRole("group", { name: "Urgent" })
+  await expect(urgent).toContainText("Only one punch, at 9:02 am")
+  await expectNoSidewaysScroll(page)
+  await urgent.getByRole("link", { name: "Ask for a change" }).click()
+  await expect(page.getByLabel("Day", { exact: true })).toHaveValue(missing)
+  await page.goto("/")
+  await main
+    .getByRole("link", { name: "Fix today's attendance" })
+    .filter({ visible: true })
+    .click()
+  await expect(page.getByLabel("Day", { exact: true })).toHaveValue(today)
+  await expect(page.getByText("Finished at (optional)")).toBeVisible()
+
+  attendance = {
+    today: { firstAt: "08:57", isNotIn: false, isAsked: false },
+    missing: null,
+    team: { notIn: 3, late: 2, expected: 0 },
+    silentSince: null,
+  }
+  await signInAs(1)
+  await page.goto("/")
+  await expect(main.getByText("Punched in at 8:57 am")).toBeVisible()
+  await expect(
+    main.getByRole("link", { name: "Fix today's attendance" })
+  ).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+  await page
+    .getByRole("group", { name: "Today" })
+    .getByRole("link", { name: "3 not in yet" })
+    .click()
+  await expect(page).toHaveURL("/attendance/team?status=notIn")
+  await expect(page.getByRole("button", { name: "Status" })).toContainText(
+    "Not in yet"
+  )
+  await expectNoSidewaysScroll(page)
+})
+
 test("the home page leads to a record that needs details", async ({
   page,
 }, testInfo) => {
   await page.goto("/")
-  const card = page.getByRole("group", { name: "Records with missing details" })
-  await expect(card.getByRole("listitem")).toHaveCount(5)
-  await card.getByRole("link", { name: /^View all \d+$/ }).click()
+  const card = page.getByRole("group", { name: "Coming up" })
+  const records = card.getByRole("link", {
+    name: /^Records with missing details \d+$/,
+  })
+  await records.click()
   const drawer = page.getByRole("dialog", {
     name: "Records with missing details",
   })
@@ -1081,7 +1157,8 @@ test("the home page leads to a record that needs details", async ({
   await expectNoSidewaysScroll(page)
   await drawer.getByRole("button", { name: "Close" }).click()
   await expect(page).toHaveURL("/")
-  await card.getByRole("link", { name: /Champa Testwala/ }).click()
+  await records.click()
+  await drawer.getByRole("link", { name: /Champa Testwala/ }).click()
   await expect(page).toHaveURL("/employees/NZ-0003")
 
   if (testInfo.project.name === "phone") {
@@ -1717,7 +1794,16 @@ test("asking to correct a day, and the manager deciding", async ({
   const today = officeToday()
   const date = addDays(today, testInfo.project.name === "phone" ? -3 : -5)
 
+  // Today isn't over, so the end can stay empty.
   await signInAs(6)
+  await page.goto(`/attendance/change?date=${today}`)
+  const finished = page.getByLabel(/^Finished at/)
+  await expect(page.getByText("Finished at (optional)")).toBeVisible()
+  await expect(finished).not.toHaveAttribute("required")
+  await page.getByLabel("Day", { exact: true }).fill(date)
+  await expect(finished).toHaveAttribute("required")
+  await expectNoSidewaysScroll(page)
+
   await page.goto("/attendance")
   await page.getByRole("link", { name: "Ask for a change" }).click()
   await page.getByLabel("Day", { exact: true }).fill(date)
@@ -2435,7 +2521,7 @@ test("asking for leave from the home page, also for an absent day", async ({
   // Nobody changes this person's photo, which is on every page, meanwhile.
   await page
     .context()
-    .addCookies([{ name: "sample-person", value: "sample-5", url: baseURL }])
+    .addCookies([{ name: "sample-person", value: "sample-3", url: baseURL }])
   await page.goto("/")
   const leave = page.getByRole("group", { name: "Your leave" })
   await expect(leave).toContainText("Casual leave")
@@ -2606,8 +2692,17 @@ test("HR writes a notice, and everyone sees it until they read it", async ({
   // Someone else has it on the home page and under the bell, until it is read.
   await signInAs(3)
   await page.goto("/")
+  // The newest one stands on top, and goes to the others once it is read.
+  const newest = page
+    .getByRole("main")
+    .getByRole("link", { name: /New notice$/ })
+  const unread = page
+    .getByRole("main")
+    .getByRole("link", { name: new RegExp(`${title} New`) })
   const row = card.getByRole("listitem").filter({ hasText: title })
-  await expect(row).toContainText("New")
+  await expect(newest).toBeVisible()
+  await expect(unread).toBeVisible()
+  await expectNoSidewaysScroll(page)
   await expect(card.getByRole("link", { name: "New notice" })).toHaveCount(0)
   const bell = page.getByRole("button", { name: /^Notifications/ })
   await bell.click()
@@ -2641,10 +2736,9 @@ test("HR writes a notice, and everyone sees it until they read it", async ({
   await expect(drawer).toContainText("It closes at 4 pm.")
   await signInAs(3)
   await page.goto("/")
-  await expect(row).toContainText("New")
 
   // Opened by its address, while the bell is still loading.
-  await row.getByRole("link").click()
+  await unread.click()
   await expect(drawer).toBeVisible()
   await signInAs(5)
   await page.route("**/api/home", async (route) => {

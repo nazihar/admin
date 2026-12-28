@@ -36,6 +36,30 @@ export async function getDeviceConnection(
   return inbox.connection()
 }
 
+/**
+ * For Home, which also works without it. On the test site, made-up punches
+ * count as coming from a device until a real one calls.
+ */
+export async function connectionOf(
+  env: Bindings
+): Promise<Pick<DeviceConnection, "devices"> | null> {
+  const connection = await deviceInbox(env)
+    ?.connection()
+    .catch((error: Error) => {
+      console.error("The device could not be checked", { name: error.name })
+      return null
+    })
+  if (env.SAMPLE_DEVICE !== "on" || connection?.devices.length) {
+    return connection ?? null
+  }
+  const now = new Date().toISOString()
+  return {
+    devices: [
+      { serial: "Sample", seenAt: now, punchedAt: now, problemAt: null },
+    ],
+  }
+}
+
 const replacement = z.strictObject({
   /** The address that this person saw. Empty if there was none. */
   oldKey: z.string().nullable(),

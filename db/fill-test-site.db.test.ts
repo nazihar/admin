@@ -6,6 +6,7 @@ import { officeToday } from "../shared/today"
 import { findActor } from "../worker/actor"
 import { getAttendanceTeam } from "../worker/attendance"
 import { getHome } from "../worker/home"
+import { getHomeAttendance } from "../worker/home-attendance"
 import { getBalanceSheet } from "../worker/leave-import"
 import { getLeaveSettings } from "../worker/leave-settings"
 import { getMemo, listMemos, listWaitingMemos } from "../worker/memos"
@@ -156,11 +157,34 @@ it("adds the attendance of later days", async () => {
     holidays: new Set(holidays.map(({ date }) => date)),
   })
   await addPunchesUntil(db, new Date(`${day}T20:00:00+06:00`))
-  const { people } = await getAttendanceTeam(db, await owner(), day, {
-    date: day,
-  })
+  const now = new Date(`${day}T10:30:00+06:00`)
+  const { people } = await getAttendanceTeam(
+    db,
+    await owner(),
+    day,
+    { date: day },
+    now
+  )
   const present = people.filter(({ day }) => day.firstAt !== null)
   expect(present.length).toBeGreaterThan(people.length / 2)
+
+  // The owner forgot to punch, and before that the way out.
+  const device = {
+    serial: "Sample",
+    seenAt: now.toISOString(),
+    punchedAt: now.toISOString(),
+    problemAt: null,
+  }
+  const home = await getHomeAttendance(
+    db,
+    await owner(),
+    day,
+    { devices: [device] },
+    now
+  )
+  expect(home.today).toEqual({ firstAt: null, isNotIn: true, isAsked: false })
+  expect(home.missing).not.toBeNull()
+  expect(home.team!.notIn).toBeGreaterThan(0)
 })
 
 it("gives the owner memos to sign, to change and to read", async () => {

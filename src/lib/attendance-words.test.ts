@@ -9,6 +9,7 @@ const day: AttendanceDay = {
   firstAt: "09:20",
   lastAt: "17:50",
   lateMinutes: 20,
+  isNotIn: false,
   minutes: 510,
   leave: null,
   holiday: null,
@@ -39,6 +40,13 @@ it("shows late only on a day that is otherwise fine", () => {
   expect(statusOf(day)).toBe("late")
   expect(statusOf({ ...day, result: "half" })).toBe("half")
   expect(statusOf({ ...day, lateMinutes: null })).toBe("present")
+  expect(statusOf({ ...day, result: "open" })).toBe("late")
+})
+
+it("shows who isn't in yet", () => {
+  const today = { ...day, result: "open" as const, lateMinutes: null }
+  expect(statusOf(today)).toBe("open")
+  expect(statusOf({ ...today, isNotIn: true })).toBe("notIn")
 })
 
 it.each([

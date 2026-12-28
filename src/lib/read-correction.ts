@@ -12,7 +12,7 @@ export function readCorrection(
     ? {
         kind,
         startedAt: readText(form, "startedAt"),
-        endedAt: readText(form, "endedAt"),
+        endedAt: readText(form, "endedAt") || null,
         ...shared,
       }
     : { kind, endsOn: readText(form, "endsOn") || undefined, ...shared }

@@ -42,10 +42,11 @@ const newCorrection = z.discriminatedUnion("kind", [
     .strictObject({
       kind: z.literal("times"),
       startedAt: clock,
-      endedAt: clock,
+      /** Only today can do without, because it isn't over. */
+      endedAt: clock.nullable(),
       ...shared,
     })
-    .refine(({ startedAt, endedAt }) => startedAt < endedAt, {
+    .refine(({ startedAt, endedAt }) => !endedAt || startedAt < endedAt, {
       path: ["endedAt"],
     }),
   z
@@ -62,6 +63,13 @@ const lastDayOf = (correction: z.infer<typeof newCorrection>) =>
   correction.kind === "times"
     ? correction.date
     : (correction.endsOn ?? correction.date)
+
+function requireEnd(correction: z.infer<typeof newCorrection>, today: string) {
+  const { kind, date } = correction
+  if (kind === "times" && !correction.endedAt && date !== today) {
+    throw new Refusal("invalid", ["endedAt"])
+  }
+}
 
 /** Corrections with any day between two dates. */
 export const touchesDays = (from: string, to: string) =>
@@ -216,6 +224,7 @@ export async function enterTeamCorrection(
   if (date > today || lastDayOf(correction) !== date) {
     throw new Refusal("invalid", ["date"])
   }
+  requireEnd(correction, today)
 
   await db.transaction(async (tx) => {
     // In the same order each time, so that two of these can't block each other.
@@ -293,6 +302,7 @@ async function saveCorrection(
     throw new Refusal("invalid", ["date"])
   }
   if (endsOn > last) throw new Refusal("invalid", ["endsOn"])
+  requireEnd(correction, today)
   const waiting = await waitingCorrections(db, person.id, date, endsOn)
   if (Object.keys(waiting).length > 0) {
     throw new Refusal("already_pending", ["date"])

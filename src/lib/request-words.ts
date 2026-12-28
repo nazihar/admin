@@ -7,7 +7,7 @@ import {
   suggestSectionLabels,
 } from "@/lib/labels"
 import { recordForms } from "@/lib/record-fields"
-import { formatClock } from "@/lib/shifts"
+import { formatWorked } from "@/lib/shifts"
 import { isOpen } from "../../shared/office-requests"
 import type {
   ProfileChangeSummary,
@@ -38,8 +38,8 @@ export function detailsOf(request: RequestSummary): string {
       return `${formatLeave(request)} (${formatDays(request.days).replace(" ", "\u00a0")})`
     case "attendance_correction": {
       const { date, endsOn, startedAt, endedAt } = request
-      return startedAt && endedAt
-        ? `${formatDate(date)}, ${formatClock(startedAt)} to ${formatClock(endedAt)}`
+      return startedAt
+        ? `${formatDate(date)}, ${formatWorked(startedAt, endedAt)}`
         : formatLeave({ startsOn: date, endsOn, halfDay: null })
     }
     case "profile_change":

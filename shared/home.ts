@@ -33,6 +33,33 @@ export const ownParts = [
 ] as const
 export type OwnPart = (typeof ownParts)[number]
 
+/** Asked for apart from the rest, because the bell needs only the rest. */
+export type HomeAttendance = {
+  /** Only on a day when this person should punch, and while the device works. */
+  today: {
+    firstAt: string | null
+    /** No punch, and too late to come on time. */
+    isNotIn: boolean
+    /** A request for today waits for an answer. */
+    isAsked: boolean
+  } | null
+  /** The last working day, without the punches it needs. Not asked for yet. */
+  missing: {
+    date: string
+    /** The only punch, or empty if there was none. */
+    at: string | null
+  } | null
+  /** Of a manager's team, or of everyone for HR. */
+  team: {
+    notIn: number
+    late: number
+    /** Without a punch, but nobody expects one yet. */
+    expected: number
+  } | null
+  /** HR and admins only: when a device that worked before last called. */
+  silentSince: string | null
+}
+
 export type Home = {
   /** What HR tells everyone, until its last day. Newest first. */
   notices: NoticeSummary[]
