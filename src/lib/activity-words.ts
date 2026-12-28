@@ -72,6 +72,7 @@ const actionWords: Record<ActivityAction, string> = {
   "signature.removed": "Removed their signature",
   "notice.added": "Wrote a notice",
   "notice.changed": "Changed a notice",
+  "notifications.changed": "Changed the notification settings",
   "notice.removed": "Removed a notice",
   "employee.deleted": "Deleted a record that was added by mistake",
   "request.sent": "Sent a request",

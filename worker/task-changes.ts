@@ -28,11 +28,11 @@ import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { findPeople } from "./find-people"
 import { parseInput, plannedDate } from "./input"
+import { readPaths } from "./news"
 import { Refusal } from "./refusal"
 import { requireProject } from "./projects"
 import { repeatTask } from "./repeat-task"
-import { emailUrgentTask } from "./task-emails"
-import { tellAboutTask } from "./task-news"
+import { tellAboutTask, taskPath } from "./task-news"
 import {
   canComment,
   canHandBack,
@@ -128,6 +128,7 @@ export async function markTaskSeen(
   const { event } = parseInput(seenInput, input)
   const { db, actor } = context
   await findTask(context, id)
+  await readPaths(context, [taskPath(id)])
   await db
     .insert(taskViews)
     .select(
@@ -216,9 +217,6 @@ export async function addTask(
       await findPeople(tx, followers, today, "followers")
     )
     await addEvent(tx, context, id, { kind: "created" })
-    if (values.priority === "urgent") {
-      await emailUrgentTask(tx, today, actor, id)
-    }
     return id
   })
 }
@@ -241,7 +239,7 @@ export async function changeTask(
   input: unknown
 ): Promise<void> {
   const { followers, ...wanted } = parseInput(taskChanges, input)
-  const { actor, today } = context
+  const { today } = context
   await change(context, id, async (tx, row, roles) => {
     if (!roles.gives) throw new Refusal("not_allowed")
     if (isClosed(row.status)) throw new Refusal("already_decided")
@@ -304,9 +302,6 @@ export async function changeTask(
       })
       .where(eq(tasks.id, id))
     await addEvent(tx, context, id, { kind: "changed", changed })
-    if (wanted.priority === "urgent" && changed.includes("priority")) {
-      await emailUrgentTask(tx, today, actor, id)
-    }
   })
 }
 
@@ -357,9 +352,6 @@ export async function assignTask(
       await addFollowers(tx, id, [row.assigneeId])
     }
     await addEvent(tx, context, id, { kind: "assigned", ...forWhom })
-    if (row.priority === "urgent") {
-      await emailUrgentTask(tx, today, actor, id)
-    }
   })
 }
 
@@ -428,9 +420,6 @@ export async function handBackTask(
     // They still know how it ends.
     if (row.team === null) await addFollowers(tx, id, [actor.employeeId!])
     await addEvent(tx, context, id, { kind: "handed_back", message })
-    if (row.priority === "urgent") {
-      await emailUrgentTask(tx, context.today, actor, id, "handed back")
-    }
   })
 }
 

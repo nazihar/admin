@@ -33,7 +33,7 @@ import { createApp } from "./app"
 import type { AuthService } from "./auth-service"
 import type { FileStore } from "./file-store"
 import { handOverMemos } from "./memo-handover"
-import { remindApprovers } from "./reminders"
+import { emailMornings } from "./morning-email"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
@@ -770,25 +770,26 @@ it("sends few emails, and none says what it is about", async () => {
   expect(await sentTo(second)).toHaveLength(0)
   await signAs(first, id)
   expect(await sentTo(second)).toHaveLength(1)
+  await mark(second, id, true)
+  // Comments wait for the morning, and nothing else happened for the writer.
   expect(await sentTo(writer)).toHaveLength(0)
-
-  // Several comments are one, until the writer has seen them.
-  await mark(second, id, true)
-  await mark(first, id, true)
-  await mark(second, id, false)
-  expect(await sentTo(writer)).toHaveLength(1)
-  const { readAt } = await read(writer, id)
-  await send(writer, "POST", `/memos/${id}/seen`, { until: readAt })
-  await mark(second, id, true)
-  expect(await sentTo(writer)).toHaveLength(2)
-  await mark(writer, id, true)
   await returnAs(second, id)
-  expect((await sentTo(writer)).at(-1)?.subject).toBe(
-    "Babul Example returned your memo"
-  )
+  expect((await sentTo(writer)).map(({ subject }) => subject)).toEqual([
+    "Babul Example returned your memo",
+  ])
   for (const { subject, text } of await sentEmails()) {
     expect(subject + text).not.toMatch(/printer|comment"|Sample reason/)
   }
+})
+
+it("sends no answers to a writer who switched them off", async () => {
+  const them = eq(users.authUserId, sampleSignIn(writer))
+  await db.update(users).set({ wantsMemos: false }).where(them)
+  const id = await publishNew([first])
+  await signAs(first, id)
+  await db.update(users).set({ wantsMemos: true }).where(them)
+  expect(await sentTo(first)).toHaveLength(1)
+  expect(await sentTo(writer)).toHaveLength(0)
 })
 
 it("tells everyone in a memo what happened to it", async () => {
@@ -838,48 +839,47 @@ it("tells everyone in a memo what happened to it", async () => {
 
 it("reminds whoever signs next once for each version", async () => {
   /** Sunday 7 March 2027, 10 AM at the office. */
-  const markSent = () =>
-    db.update(emails).set({ sentAt: new Date("2027-03-07T04:00:00Z") })
-  const reminders = async () =>
-    (await sentEmails())
-      .filter(({ subject }) => subject.startsWith("Reminder"))
-      .map(({ to, subject }) => `${to.split("@")[0]}: ${subject}`)
+  const markAsked = () => {
+    const at = new Date("2027-03-07T04:00:00Z")
+    return db.update(news).set({ at, summedAt: at })
+  }
+  const reminders = async (date: string) => {
+    await db.delete(emails)
+    const now = new Date(`${date}T00:10:00Z`)
+    await emailMornings(db, date, { most: 90 }, now)
+    return (await sentEmails()).map(
+      ({ to, text }) => `${to.split("@")[0]}: ${text}`
+    )
+  }
+  await db.delete(news)
 
   const id = await publishNew([first, second])
-  await markSent()
-  await remindApprovers(db, "2027-03-09")
-  expect(await reminders()).toEqual([])
-  await remindApprovers(db, "2027-03-10")
-  await remindApprovers(db, "2027-03-11")
+  await markAsked()
+  expect(await reminders("2027-03-09")).toEqual([])
   const once = [
-    `person${first}: Reminder: A memo from Champa Testwala is waiting for your signature`,
+    `person${first}: Champa Testwala asks you to sign a memo, and has waited for you for more than 2 working days.`,
   ]
-  expect(await reminders()).toEqual(once)
+  expect(await reminders("2027-03-10")).toEqual(once)
+  expect(await reminders("2027-03-11")).toEqual([])
 
   // Whoever returned it is only asked again with the next version.
   await returnAs(first, id)
-  await db.delete(emails)
-  await markSent()
-  await remindApprovers(db, "2027-03-10")
-  expect(await reminders()).toEqual([])
+  await db.update(news).set({ remindedAt: null })
+  await markAsked()
+  expect(await reminders("2027-03-10")).toEqual([])
   await add(writer, id, "word")
   await add(writer, id, "pdf")
   const again = draftFor([first, second], { note: "Changed" })
   await send(writer, "PUT", `/memos/${id}`, again)
   expect((await publish(id)).status).toBe(204)
-  await markSent()
-  await remindApprovers(db, "2027-03-10")
-  expect(await reminders()).toEqual(once)
+  await markAsked()
+  expect(await reminders("2027-03-10")).toEqual(once)
 
   await signAs(first, id)
-  await markSent()
-  await remindApprovers(db, "2027-03-10")
-  expect((await reminders()).slice(1)).toEqual([
+  await markAsked()
+  expect(await reminders("2027-03-10")).toEqual([
     once[0].replace(`person${first}`, `person${second}`),
   ])
-  for (const { text } of await sentEmails()) {
-    expect(text).not.toContain("printer")
-  }
 })
 
 it("shows under the bell what someone has to do", async () => {
@@ -967,7 +967,8 @@ it("goes on when someone leaves", async () => {
   const comeBack = await leave(first)
   await handOverMemos(db, today)
   await handOverMemos(db, today)
-  expect(await db.$count(emails, like(emails.path, `%${stuck}`))).toBe(1)
+  const told = and(eq(news.kind, "memo_moved"), like(news.path, `%${stuck}`))
+  expect(await db.$count(news, told)).toBe(1)
   expect(await read(writer, stuck)).toMatchObject({ needsOther: true })
   expect(await waitsUnderBell(writer, stuck)).toBe(true)
   await comeBack()

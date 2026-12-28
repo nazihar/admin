@@ -87,12 +87,15 @@ export async function tellAboutTask(
   const everyone = or(
     task.assigneeId ? doer : undefined,
     giver,
-    inArray(
-      users.employeeId,
-      db
-        .select({ id: taskFollowers.employeeId })
-        .from(taskFollowers)
-        .where(eq(taskFollowers.taskId, id))
+    and(
+      eq(users.wantsFollowed, true),
+      inArray(
+        users.employeeId,
+        db
+          .select({ id: taskFollowers.employeeId })
+          .from(taskFollowers)
+          .where(eq(taskFollowers.taskId, id))
+      )
     )
   )
 
@@ -123,7 +126,7 @@ export async function tellAboutTask(
   }
 
   // It is someone else's turn now, or it has started.
-  await settle(db, taskPath(id))
+  await settle(db, [taskPath(id)])
   const ending = endings[kind]
   if (ending) return send(everyone, { kind: "task_news", ...ending })
   if (kind === "sent_to_check") {
@@ -206,7 +209,10 @@ export async function tellHandedOver(
   today: string,
   handed: (Omit<NewTask, "isUrgent"> & { fromId: string })[]
 ): Promise<void> {
-  await settle(db, ...handed.map(({ id }) => taskPath(id)))
+  await settle(
+    db,
+    handed.map(({ id }) => taskPath(id))
+  )
   const byDoer = groupBy(
     handed,
     ({ assigneeId, team, fromId }) => `${assigneeId ?? team} ${fromId}`

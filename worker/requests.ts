@@ -163,7 +163,7 @@ async function withdraw(
     .update(requests)
     .set({ status: "withdrawn" })
     .where(eq(requests.id, requestId))
-  await settle(db, `/approvals/${requestId}`)
+  await settle(db, [`/approvals/${requestId}`])
   await db.insert(activityLog).values({
     actorId: actor.userId,
     action: "request.withdrawn",

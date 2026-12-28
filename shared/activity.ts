@@ -94,6 +94,7 @@ export const activityActions = {
   "working_week.changed": "settings",
   "shift.added": "settings",
   "shift.changed": "settings",
+  "notifications.changed": "settings",
   "attendance_settings.changed": "settings",
   "letter_template.added": "settings",
   "letter_template.changed": "settings",

@@ -1,10 +1,9 @@
-import { and, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm"
-import type { AnyPgColumn } from "drizzle-orm/pg-core"
+import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm"
 
-import { emails, memoCopies, memoSteps, memoViews, users } from "../db/schema"
+import { memoCopies, memoSteps, users } from "../db/schema"
 import type { Actor } from "./actor"
 import type { Database } from "./database"
-import { nameOfActor, saveFor, type Email } from "./emails"
+import { nameOfActor } from "./emails"
 import { settle, tell, userOf, type NewsToTell } from "./news"
 
 // News about memos. The emails never say what a memo is about, not even its
@@ -13,23 +12,6 @@ import { settle, tell, userOf, type NewsToTell } from "./news"
 type Memo = { id: string; initiatorId: string; subject: string }
 
 export const memoPath = (id: string) => `/memos/${id}`
-
-/** The same for a column, to find the emails about a memo. */
-export const memoPathOf = (id: AnyPgColumn) => sql<string>`'/memos/' || ${id}`
-
-const send = (
-  db: Database,
-  today: string,
-  memoId: string,
-  employeeId: string,
-  email: Pick<Email, "subject" | "text"> & Partial<Email>
-) =>
-  saveFor(db, today, eq(users.employeeId, employeeId), {
-    kind: "memo",
-    button: "Open the memo",
-    path: memoPath(memoId),
-    ...email,
-  })
 
 const tellAbout = (
   db: Database,
@@ -53,16 +35,17 @@ export async function tellMemoTurn(
   memo: Memo & { initiator: string },
   employeeId: string
 ): Promise<void> {
-  await settle(db, memoPath(memo.id))
+  await settle(db, [memoPath(memo.id)])
   await tellAbout(db, today, memo, isEmployee(employeeId), {
     kind: "memo_turn",
     by: await userOf(db, memo.initiatorId),
     text: "asks you to sign a memo",
     status: "pending",
-  })
-  await send(db, today, memo.id, employeeId, {
-    subject: `A memo from ${memo.initiator} is waiting for your signature`,
-    text: `${memo.initiator} asks you to read a memo, and to sign or return it.`,
+    email: {
+      subject: `A memo from ${memo.initiator} is waiting for your signature`,
+      text: `${memo.initiator} asks you to read a memo, and to sign or return it.`,
+      button: "Open the memo",
+    },
   })
 }
 
@@ -74,7 +57,8 @@ export async function tellMemoAnswer(
   answer: "returned" | "approved",
   actor: Actor
 ): Promise<void> {
-  await settle(db, memoPath(memo.id))
+  await settle(db, [memoPath(memo.id)])
+  const name = await nameOfActor(db, actor)
   await tellAbout(db, today, memo, isEmployee(memo.initiatorId), {
     kind: answer === "returned" ? "memo_returned" : "memo_approved",
     by: actor.userId,
@@ -83,23 +67,19 @@ export async function tellMemoAnswer(
         ? "returned your memo"
         : "signed your memo as the last one",
     status: answer,
+    email: {
+      button: "Open the memo",
+      ...(answer === "returned"
+        ? {
+            subject: `${name} returned your memo`,
+            text: `${name} returned your memo. Open it to see why, and to prepare the next version.`,
+          }
+        : {
+            subject: "Your memo is approved",
+            text: `${name} signed your memo as the last one, so it is approved now.`,
+          }),
+    },
   })
-  const name = await nameOfActor(db, actor)
-  await send(
-    db,
-    today,
-    memo.id,
-    memo.initiatorId,
-    answer === "returned"
-      ? {
-          subject: `${name} returned your memo`,
-          text: `${name} returned your memo. Open it to see why, and to prepare the next version.`,
-        }
-      : {
-          subject: "Your memo is approved",
-          text: `${name} signed your memo as the last one, so it is approved now.`,
-        }
-  )
 }
 
 /** For the initiator, while others still have to sign. */
@@ -153,7 +133,7 @@ export async function tellMemoWithdrawn(
   actor: Actor,
   employeeId: string | undefined
 ): Promise<void> {
-  await settle(db, memoPath(memo.id))
+  await settle(db, [memoPath(memo.id)])
   if (!employeeId) return
   await tellAbout(db, today, memo, isEmployee(employeeId), {
     kind: "memo_withdrawn",
@@ -180,10 +160,7 @@ export async function tellMemoStuck(
     kind: "memo_moved",
     by: null,
     text: stuckText(gone),
-  })
-  await send(db, today, memo.id, memo.initiatorId, {
-    subject: "Your memo needs someone else's signature",
-    text: `${stuckText(gone)}. Open it to choose someone else.`,
+    email: { text: `${stuckText(gone)}. Open it to choose someone else.` },
   })
 }
 
@@ -198,10 +175,6 @@ export async function tellMemoHandedOver(
     kind: "memo_moved",
     by: null,
     text: `A memo of ${from}, who left, is yours now`,
-  })
-  await send(db, today, memo.id, memo.initiatorId, {
-    subject: `A memo of ${from} is yours now`,
-    text: `${from} left, so you decide what happens with this memo. Open it to see what it needs.`,
   })
 }
 
@@ -243,45 +216,4 @@ export async function tellMemoReview(
       text: what === "comment" ? "commented on a memo" : "answered a comment",
     }
   )
-}
-
-/**
- * For the initiator, about marks that someone shared. Several are one email,
- * until the initiator opens the memo again or a day has passed.
- */
-export async function emailMemoComment(
-  db: Database,
-  today: string,
-  memo: { id: string; initiatorId: string },
-  actor: Actor
-): Promise<void> {
-  if (actor.employeeId === memo.initiatorId) return
-  const [told] = await db
-    .select({ id: emails.id })
-    .from(emails)
-    .innerJoin(users, eq(users.id, emails.userId))
-    .where(
-      and(
-        eq(users.employeeId, memo.initiatorId),
-        eq(emails.kind, "memo_comment"),
-        eq(emails.path, memoPath(memo.id)),
-        gt(emails.createdAt, sql`now() - interval '1 day'`),
-        gt(
-          emails.createdAt,
-          sql`coalesce((
-            select ${memoViews.seenAt} from ${memoViews}
-            where ${memoViews.memoId} = ${memo.id}
-              and ${memoViews.userId} = ${users.id}
-          ), '-infinity')`
-        )
-      )
-    )
-    .limit(1)
-  if (told) return
-  const name = await nameOfActor(db, actor)
-  await send(db, today, memo.id, memo.initiatorId, {
-    kind: "memo_comment",
-    subject: `${name} commented on your memo`,
-    text: `${name} marked something in your memo. Open it to see and answer it.`,
-  })
 }

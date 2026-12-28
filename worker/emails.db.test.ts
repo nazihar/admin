@@ -1,4 +1,5 @@
-import { eq, isNull, sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
+import type { AnyPgColumn } from "drizzle-orm/pg-core"
 import {
   afterAll,
   afterEach,
@@ -16,6 +17,7 @@ import {
   emails,
   holidays,
   leaveTypes,
+  news,
   officeSettings,
   requests,
   usageReadings,
@@ -25,7 +27,6 @@ import { freshDatabase } from "../db/test-database"
 import { addDays } from "../shared/leave-days"
 import { findActor } from "./actor"
 import { editPart } from "./editing"
-import { emailWarnings } from "./emails"
 import { addEmployee, getNewEmployeeOptions } from "./employees"
 import { contentOf, forgetOldEmails, sendWaitingEmails } from "./email-sender"
 import {
@@ -34,7 +35,8 @@ import {
   enterLeave,
   requestLeave,
 } from "./leave-requests"
-import { remindApprovers } from "./reminders"
+import { emailMornings } from "./morning-email"
+import { getNotificationSettings } from "./notification-settings"
 import { tellLateRequests } from "./request-lists"
 import { decideProfileChange, suggestChange } from "./requests"
 import { changeLoginEmail, changeUser, giveLogin } from "./users"
@@ -61,6 +63,7 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   await db.delete(emails)
+  await db.delete(news)
 })
 
 const useRealAddresses = () =>
@@ -74,6 +77,36 @@ const waiting = () =>
     .from(emails)
     .innerJoin(users, eq(users.id, emails.userId))
     .orderBy(users.email)
+
+const isRecent = (at: AnyPgColumn) =>
+  sql`${at} between now() - interval '1 hour' and now()`
+/** The morning email of that date: to whom, and its lines. */
+const mornings = async (date = today, seenBy = {}) => {
+  const now = new Date(`${date}T00:10:00Z`)
+  // Saved with the real time, which is not the day of the test.
+  const at = new Date(now.getTime() - 1000)
+  await db.update(news).set({ at }).where(isRecent(news.at))
+  await db
+    .update(emails)
+    .set({ createdAt: at })
+    .where(isRecent(emails.createdAt))
+  await emailMornings(db, date, { most: 90, ...seenBy }, now)
+  const rows = await db
+    .select({ id: emails.id, to: users.email, text: emails.text })
+    .from(emails)
+    .innerJoin(users, eq(users.id, emails.userId))
+    .where(eq(emails.kind, "morning"))
+    .orderBy(users.email)
+  // So that the next look only has what is new.
+  await db
+    .update(emails)
+    .set({ kind: "news" })
+    .where(eq(emails.kind, "morning"))
+  return rows.map(({ to, text }) => ({
+    to,
+    lines: text.split("\n").filter((line) => !line.startsWith("You can")),
+  }))
+}
 
 let names = 0
 const suggest = async (person: number) =>
@@ -118,7 +151,7 @@ describe("who gets an email", () => {
     expect(await waiting()).toEqual([
       {
         to: address(manager),
-        kind: "request_sent",
+        kind: "news",
         subject: "Champa Testwala is waiting for your answer",
       },
     ])
@@ -129,23 +162,30 @@ describe("who gets an email", () => {
     expect(await waiting()).toEqual([
       {
         to: address(teamMember),
-        kind: "request_answered",
+        kind: "news",
         subject: "Your leave request was refused",
       },
     ])
   })
 
-  it("HR after the manager approves, or doesn't answer in time", async () => {
+  it("HR in the morning after the manager approves, or doesn't answer", async () => {
     const id = await askForLeave(teamMember)
     await tellLateRequests(db, today)
     expect((await waiting()).map(({ to }) => to)).toEqual([address(manager)])
     await db.delete(emails)
-    await decideLeave(db, await actor(manager), id, { approve: true }, today)
-    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+    await decideLeave(db, await actor(manager), id, approval, today)
     await tellLateRequests(db, today)
-    expect(await waiting()).toHaveLength(1)
+    expect(await waiting()).toEqual([])
+    expect(await mornings()).toEqual([
+      {
+        to: address(hr),
+        lines: [
+          "Champa Testwala asked for leave, and their manager approved it.",
+        ],
+      },
+    ])
     await db.delete(emails)
-    await decideLeave(db, await actor(hr), id, { approve: true }, today)
+    await decideLeave(db, await actor(hr), id, approval, today)
     expect(await waiting()).toMatchObject([
       { to: address(teamMember), subject: "Your leave request was approved" },
     ])
@@ -153,21 +193,37 @@ describe("who gets an email", () => {
     const late = await askForLeave(teamMember)
     await sentOn(late, "2027-03-01")
     await db.delete(emails)
-    // Someone who was the manager then got an email, which HR doesn't see.
-    await db.insert(emails).values({
-      userId: await userOf(4),
-      kind: "request_sent",
-      subject: "Sample",
-      text: "Sample",
-      button: "Open",
-      path: `/requests/${late}`,
-    })
     await tellLateRequests(db, today)
     await tellLateRequests(db, today)
-    expect((await waiting()).map(({ to }) => to)).toEqual([
-      address(hr),
-      address(4),
+    expect(await waiting()).toEqual([])
+    expect(await mornings()).toEqual([
+      {
+        to: address(hr),
+        lines: [
+          "Champa Testwala asked for leave, and their manager hasn't answered.",
+        ],
+      },
     ])
+  })
+
+  it("HR at once if the leave starts today or tomorrow", async () => {
+    const [{ id: typeId }] = await db
+      .select()
+      .from(leaveTypes)
+      .where(eq(leaveTypes.name, "Casual leave"))
+    const id = await requestLeave(db, await actor(teamMember), today, {
+      typeId,
+      startsOn: "2027-03-08",
+      endsOn: "2027-03-08",
+      halfDay: null,
+      note: null,
+    })
+    await db.delete(emails)
+    await decideLeave(db, await actor(manager), id, approval, today)
+    expect(await waiting()).toMatchObject([{ to: address(hr), kind: "news" }])
+    expect(await mornings()).toEqual([])
+    await decideLeave(db, await actor(hr), id, approval, today)
+    await cancelLeave(db, await actor(teamMember), id, today)
   })
 
   it("HR for leave when the manager can't sign in", async () => {
@@ -196,22 +252,29 @@ describe("who gets an email", () => {
     await db.delete(emails)
 
     await tellLateRequests(db, today)
-    const first = await waiting()
-    expect(new Set(first.map(({ to }) => to))).toEqual(
-      new Set([address(admin)])
-    )
     await tellLateRequests(db, today)
-    expect(await waiting()).toEqual(first)
-    await db.delete(emails)
+    const told = await db
+      .select({ to: users.email, path: news.path })
+      .from(news)
+      .innerJoin(users, eq(users.id, news.userId))
+      .where(eq(news.kind, "request_unanswered"))
+    expect(new Set(told.map(({ to }) => to))).toEqual(new Set([address(admin)]))
+    expect(new Set(told.map(({ path }) => path)).size).toBe(told.length)
+    await db.delete(news)
 
     const id = await askForLeave(teamMember)
-    await db.delete(emails)
     await decideLeave(db, await actor(manager), id, approval, today)
-    expect((await waiting()).map(({ to }) => to)).toEqual([address(admin)])
+    await db.delete(emails)
+    expect((await mornings("2027-03-08")).map(({ to }) => to)).toEqual([
+      address(admin),
+    ])
     await db.delete(emails)
     // Changes to a record can be private, so they wait for HR.
+    await db.delete(news)
     await suggest(4)
-    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+    expect((await mornings("2027-03-08")).map(({ to }) => to)).toEqual([
+      address(hr),
+    ])
 
     await db
       .update(requests)
@@ -221,7 +284,8 @@ describe("who gets an email", () => {
 
   it("HR for a changed record, and an admin when HR asks", async () => {
     const id = await suggest(teamMember)
-    expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
+    expect(await waiting()).toEqual([])
+    expect((await mornings()).map(({ to }) => to)).toEqual([address(hr)])
     await db.delete(emails)
 
     const approve = { approve: true } as const
@@ -235,7 +299,7 @@ describe("who gets an email", () => {
     await db.delete(emails)
 
     await suggest(hr)
-    expect((await waiting()).map(({ to }) => to)).toEqual([address(admin)])
+    expect((await mornings()).map(({ to }) => to)).toEqual([address(admin)])
   })
 
   it("someone with a new login, again if the address is corrected", async () => {
@@ -303,7 +367,7 @@ describe("who gets an email", () => {
     ])
   })
 
-  it("tells the person and their manager what HR entered", async () => {
+  it("only the person what HR entered, not their manager", async () => {
     await db.delete(emails)
     const [{ id: typeId }] = await db
       .select({ id: leaveTypes.id })
@@ -321,7 +385,6 @@ describe("who gets an email", () => {
     )
     const saved = await waiting()
     expect(saved.map(({ subject }) => subject).sort()).toEqual([
-      "Leave was entered for Champa Testwala",
       "Leave was entered for you",
     ])
   })
@@ -336,7 +399,7 @@ describe("who gets an email", () => {
     expect(await waiting()).toEqual([
       {
         to: address(manager),
-        kind: "request_answered",
+        kind: "news",
         subject: "Approved leave was cancelled for Champa Testwala",
       },
     ])
@@ -360,132 +423,108 @@ describe("reminders", () => {
   })
 
   /** Sunday 7 March, 10 AM at the office, unless the test says otherwise. */
-  const markSent = (at = "2027-03-07T04:00:00Z") =>
+  const markAsked = (at = "2027-03-07T04:00:00Z") =>
     db
-      .update(emails)
-      .set({ sentAt: new Date(at) })
-      .where(isNull(emails.sentAt))
-  /** The daily run of that date. */
-  const remind = async (date: string) => {
-    const before = new Set(
-      (await db.select({ id: emails.id }).from(emails)).map(({ id }) => id)
-    )
-    await remindApprovers(db, date)
-    const added = (
-      await db
-        .select({
-          id: emails.id,
-          to: users.email,
-          kind: emails.kind,
-          subject: emails.subject,
-          path: emails.path,
-        })
-        .from(emails)
-        .innerJoin(users, eq(users.id, emails.userId))
-    ).filter(({ id }) => !before.has(id))
-    for (const { id } of added) {
-      await db
-        .update(emails)
-        .set({ createdAt: new Date(`${date}T00:10:00Z`) })
-        .where(eq(emails.id, id))
-    }
-    return added.map(({ to, kind, subject, path }) => ({
-      to,
-      kind,
-      subject,
-      path,
-    }))
-  }
+      .update(news)
+      .set({ at: new Date(at), readAt: new Date(at) })
+      .where(isRecent(news.at))
+  const line =
+    "Champa Testwala asked for leave, and has waited for you for more than 2 working days."
 
-  it("come once, after two whole working days", async () => {
-    const id = await askForLeave(teamMember)
-    // Not sent yet, so there is nothing to be reminded of.
-    expect(await remind("2027-03-10")).toEqual([])
-    await markSent()
-    expect(await remind("2027-03-09")).toEqual([])
-    expect(await remind("2027-03-10")).toEqual([
-      {
-        to: address(manager),
-        kind: "reminder",
-        subject: "Reminder: Champa Testwala is waiting for your answer",
-        path: `/approvals/${id}`,
-      },
+  it("come once, after two whole working days, also without the morning email", async () => {
+    await askForLeave(teamMember)
+    await markAsked()
+    const login = eq(users.id, await userOf(manager))
+    await db.update(users).set({ wantsTaskSummary: false }).where(login)
+    expect(await mornings("2027-03-09")).toEqual([])
+    expect(await mornings("2027-03-10")).toEqual([
+      { to: address(manager), lines: [line] },
     ])
-    expect(await remind("2027-03-11")).toEqual([])
-    expect(await remind("2027-03-14")).toEqual([])
+    expect(await mornings("2027-03-11")).toEqual([])
+    await db.update(users).set({ wantsTaskSummary: true }).where(login)
+  })
+
+  it("follow the number of days that admins chose", async () => {
+    await askForLeave(teamMember)
+    await markAsked()
+    await db.update(officeSettings).set({ reminderDays: 1 })
+    const [email] = await mornings("2027-03-09")
+    expect(email.lines[0]).toMatch(/more than 1 working day\.$/)
+    await db.update(officeSettings).set({ reminderDays: 2 })
   })
 
   it("don't count the weekend or holidays, or come on them", async () => {
     await askForLeave(teamMember)
     // Tuesday, so two working days have passed on Friday.
-    await markSent("2027-03-09T04:00:00Z")
-    expect(await remind("2027-03-12")).toEqual([])
+    await markAsked("2027-03-09T04:00:00Z")
+    expect(await mornings("2027-03-12")).toEqual([])
     await db
       .insert(holidays)
       .values({ date: "2027-03-14", name: "Made-up holiday" })
-    expect(await remind("2027-03-14")).toEqual([])
-    expect(await remind("2027-03-15")).toHaveLength(1)
+    expect(await mornings("2027-03-14")).toEqual([])
+    expect(await mornings("2027-03-15")).toHaveLength(1)
     await db.delete(holidays).where(eq(holidays.date, "2027-03-14"))
   })
 
-  it("are one email for everything that is late", async () => {
+  it("are one line for everything that is late", async () => {
     await askForLeave(teamMember)
     await askForLeave(teamMember)
-    await markSent()
+    await markAsked()
     await askForLeave(teamMember)
-    await markSent("2027-03-08T04:00:00Z")
+    await markAsked("2027-03-08T04:00:00Z")
     const many = (count: number) => [
       {
         to: address(manager),
-        kind: "reminder",
-        subject: `Reminder: ${count} requests are waiting for your answer`,
-        path: "/approvals",
+        lines: [
+          `${count} requests have waited for you for more than 2 working days.`,
+        ],
       },
     ]
-    expect(await remind("2027-03-10")).toEqual(many(2))
+    expect(await mornings("2027-03-10")).toEqual(many(2))
     // Only because of the third, which wasn't late before.
-    expect(await remind("2027-03-11")).toEqual(many(3))
-    expect(await remind("2027-03-14")).toEqual([])
+    expect(await mornings("2027-03-11")).toEqual(many(3))
+    expect(await mornings("2027-03-14")).toEqual([])
   })
 
   it("go to whoever has to answer now", async () => {
     const id = await askForLeave(teamMember)
-    await markSent()
+    await markAsked()
     await decideLeave(db, await actor(manager), id, approval, today)
-    await markSent("2027-03-08T04:00:00Z")
-    expect(await remind("2027-03-10")).toEqual([])
-    expect((await remind("2027-03-11")).map(({ to }) => to)).toEqual([
+    await markAsked("2027-03-08T04:00:00Z")
+    expect(await mornings("2027-03-10")).toEqual([])
+    expect((await mornings("2027-03-11")).map(({ to }) => to)).toEqual([
       address(hr),
     ])
     await decideLeave(db, await actor(hr), id, approval, today)
-    await db.delete(emails).where(eq(emails.kind, "reminder"))
-    expect(await remind("2027-03-14")).toEqual([])
+    await db.delete(emails)
+    await db.update(news).set({ remindedAt: null })
+    expect(await mornings("2027-03-14")).toEqual([])
   })
 
-  it("still come for a request that was someone else's at the last one", async () => {
+  it("wait while the manager can answer again, for HR", async () => {
     const login = eq(users.id, await userOf(manager))
     await db.update(users).set({ disabledAt: new Date() }).where(login)
-    const id = await askForLeave(teamMember)
+    await askForLeave(teamMember)
     await suggest(teamMember)
-    await markSent()
+    await markAsked()
     await db.update(users).set({ disabledAt: null }).where(login)
-    // The manager can answer again, so HR hears only about the other one.
-    expect(await remind("2027-03-10")).toMatchObject([{ to: address(hr) }])
+    // HR hears only about the other one.
+    expect(await mornings("2027-03-10")).toMatchObject(
+      [{ to: address(hr), lines: [/suggested a change/] }].map(({ to }) => ({
+        to,
+      }))
+    )
 
     await db.update(users).set({ disabledAt: new Date() }).where(login)
-    const [reminder] = await remind("2027-03-11")
+    const [reminder] = await mornings("2027-03-11")
     await db.update(users).set({ disabledAt: null }).where(login)
-    expect(reminder).toMatchObject({ to: address(hr), path: "/approvals" })
-    const saved = await db
-      .select({ requestIds: emails.requestIds })
-      .from(emails)
-      .where(eq(emails.path, "/approvals"))
-    expect(saved[0].requestIds).toContain(id)
+    expect(reminder).toMatchObject({
+      to: address(hr),
+      lines: ["2 requests have waited for you for more than 2 working days."],
+    })
   })
 
   it("wait while someone is on leave", async () => {
-    await suggest(teamMember)
-    await markSent()
     const [{ id: typeId }] = await db
       .select()
       .from(leaveTypes)
@@ -498,8 +537,11 @@ describe("reminders", () => {
       note: null,
     })
     await decideLeave(db, await actor(admin), away, approval, today)
-    expect(await remind("2027-03-10")).toEqual([])
-    expect((await remind("2027-03-11")).map(({ to }) => to)).toEqual([
+    await db.delete(news)
+    await suggest(teamMember)
+    await markAsked()
+    expect(await mornings("2027-03-10")).toEqual([])
+    expect((await mornings("2027-03-11")).map(({ to }) => to)).toEqual([
       address(hr),
     ])
   })
@@ -507,32 +549,33 @@ describe("reminders", () => {
 
 describe("warnings for admins", () => {
   it("come once for each level, and once for a missed backup", async () => {
-    const warn = async (used: number, readAt: Date) => {
+    const now = new Date()
+    const warn = async (used: number) => {
       await db.delete(usageReadings)
       await db
         .insert(usageReadings)
-        .values({ name: "neon_hours", used, readAt })
-      await emailWarnings(db, today)
-      return (await waiting()).map(({ to, subject }) => [to, subject])
+        .values({ name: "neon_hours", used, readAt: now })
+      await emailMornings(db, today, { most: 90 }, now)
+      const rows = await db
+        .select({ to: users.email, text: emails.text })
+        .from(emails)
+        .innerJoin(users, eq(users.id, emails.userId))
+        .orderBy(emails.createdAt)
+      expect(rows.every(({ to }) => to === address(admin))).toBe(true)
+      return rows.map(({ text }) => text)
     }
-    const now = new Date()
-    expect(await warn(60, now)).toEqual([])
-
-    const near = [
-      address(admin),
-      "Database running time: over 70% of the free limit",
-    ]
-    expect(await warn(72, now)).toEqual([near])
-    expect(await warn(75, now)).toEqual([near])
-    expect(await warn(90, now)).toHaveLength(2)
+    expect(await warn(60)).toEqual([])
+    const near = expect.stringMatching(/^Database running time is at 72% of/)
+    expect(await warn(72)).toEqual([near])
+    expect(await warn(75)).toEqual([near])
+    expect(await warn(90)).toHaveLength(2)
 
     const at = new Date(now.getTime() - 31 * 60 * 60 * 1000)
     await db.insert(backups).values({ name: "daily-made-up", size: 1, at })
-    expect(await warn(90, now)).toHaveLength(3)
-    expect(await warn(90, now)).toContainEqual([
-      address(admin),
-      "A nightly backup is missing",
-    ])
+    expect(await warn(90)).toHaveLength(3)
+    const all = await warn(90)
+    expect(all).toHaveLength(3)
+    expect(all[2]).toContain("A nightly backup is missing")
   })
 })
 
@@ -541,6 +584,7 @@ describe("sending", () => {
     key: "made-up",
     from: "Nazihar Group <admin@office.test>",
     site: "https://office.test/",
+    most: 90,
   }
   const answers = vi.fn<(body: { to: string; subject: string }) => number>()
   beforeEach(() => {
@@ -567,7 +611,7 @@ describe("sending", () => {
     await db.insert(emails).values(
       Array.from({ length: many }, (_, index) => ({
         userId,
-        kind: "request_sent" as const,
+        kind: "news" as const,
         subject: `Email ${index}`,
         text: "Text",
         button: "Open",
@@ -597,34 +641,59 @@ describe("sending", () => {
     expect(await db.$count(emails, eq(emails.sentAt, now))).toBe(2)
   })
 
-  it("stays inside the free limit, and leaves room for requests", async () => {
-    await add(40, { kind: "invitation", sentAt: now })
-    await add(2, { kind: "invitation" })
+  it("keeps the last emails of a day for whoever has to act", async () => {
+    await add(40, { kind: "invitation", sentAt: now, mustAct: true })
+    await add(2, { kind: "invitation", mustAct: true })
     await add(1)
     await send()
     expect(answers).toHaveBeenCalledTimes(1)
 
-    await add(49, { kind: "sign_in_code", sentAt: now })
+    await add(29, { kind: "sign_in_code", sentAt: now })
     await add(5)
+    await add(1, { subject: "Your turn", mustAct: true })
     await send()
-    expect(answers).toHaveBeenCalledTimes(1)
+    expect(answers).toHaveBeenCalledTimes(2)
+    expect(answers.mock.lastCall![0].subject).toBe("Your turn")
+
+    await add(19, { kind: "sign_in_code", sentAt: now })
+    await add(1, { mustAct: true })
+    await send()
+    expect(answers).toHaveBeenCalledTimes(2)
 
     const tomorrow = new Date("2027-03-08T00:10:00Z")
     await sendWaitingEmails(db, settings, tomorrow)
-    expect(answers).toHaveBeenCalledTimes(8)
+    expect(answers).toHaveBeenCalledTimes(10)
   })
 
-  it("sends emails about tasks last, and only on the same day", async () => {
-    await add(1, { kind: "task", subject: "Task" })
-    await add(1, { subject: "Leave", createdAt: now })
+  it("sends the morning email only on the same day", async () => {
+    await add(1, { kind: "morning", subject: "Today" })
     await add(1, {
-      kind: "task",
+      kind: "morning",
       createdAt: new Date(now.getTime() - 20 * 60 * 60 * 1000),
     })
     await send()
     expect(answers.mock.calls.map(([{ subject }]) => subject)).toEqual([
-      "Leave",
-      "Task",
+      "Today",
+    ])
+  })
+
+  it("tells admins whose address doesn't accept emails", async () => {
+    await add(1)
+    answers.mockReturnValueOnce(422)
+    await send()
+    expect(await db.select().from(news)).toMatchObject([
+      {
+        userId: await userOf(admin),
+        kind: "address_refused",
+        text: "Emails to Ayesha Sample don't arrive",
+      },
+    ])
+    const settingsNow = await getNotificationSettings(
+      { db, actor: await actor(admin) },
+      90
+    )
+    expect(settingsNow.refused).toEqual([
+      { name: "Ayesha Sample", code: "NZ-0001" },
     ])
   })
 

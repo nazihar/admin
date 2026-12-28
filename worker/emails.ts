@@ -1,16 +1,4 @@
-import {
-  and,
-  eq,
-  gte,
-  inArray,
-  isNull,
-  ne,
-  notExists,
-  notLike,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm"
+import { and, eq, inArray, isNull, ne, or, type SQL } from "drizzle-orm"
 
 import {
   attendanceCorrections,
@@ -23,15 +11,8 @@ import {
 } from "../db/schema"
 import { appName } from "../shared/brand"
 import { formatLeave } from "../shared/format-date"
-import {
-  limitConsequences,
-  limitLabels,
-  percent,
-  shareUsed,
-  usageLevels,
-} from "../shared/limits"
+import { addDays } from "../shared/leave-days"
 import type { NewsKind } from "../shared/notifications"
-import type { RequestSummary } from "../shared/requests"
 import type { SuggestSection } from "../shared/suggestions"
 import { correctionLabels, suggestSectionLabels } from "../shared/words"
 import type { Actor } from "./actor"
@@ -39,49 +20,14 @@ import { approversOf, isHrAway } from "./approvers"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { hasRole, isInHr, isStandIn } from "./has-role"
-import {
-  findUsers,
-  settle,
-  tell,
-  wasNotAsked,
-  wasNotTold,
-  type NewsToTell,
-} from "./news"
-import { officeReminder } from "./office-emails"
-import { isOverdue, readUsage } from "./usage"
+import { settle, tell, wasNotAsked, wasNotTold, type NewsToTell } from "./news"
+import { findUsers, saveFor } from "./save-email"
 import { userName } from "./user-name"
 
-// Emails are saved together with what they are about, so none is lost or sent
-// for something that failed. worker/email-sender.ts sends them. They never
-// hold more than a name and the kind of request, because an email can be read
-// on a locked phone or forwarded. The details are behind the link.
+// What each person hears about requests, and the emails about logins. No email
+// says what kind of leave it is, or why.
 
-export type Email = Pick<
-  typeof emails.$inferInsert,
-  "kind" | "subject" | "text" | "button" | "path" | "requestIds"
->
 type RequestKind = typeof requests.$inferSelect.kind
-
-/** For everyone who matches, can sign in, and still works here. */
-export async function saveFor(
-  db: Database,
-  today: string,
-  who: SQL | undefined,
-  email: Email,
-  /** How many people can get it. */
-  most?: number
-): Promise<number> {
-  // Nobody reads the addresses of the made-up people.
-  const isReal = notLike(users.email, "%@example.com")
-  const query = findUsers(db, today, and(who, isReal)).$dynamic()
-  const people = await (most === undefined ? query : query.limit(most))
-  if (people.length > 0) {
-    await db
-      .insert(emails)
-      .values(people.map(({ id: userId }) => ({ userId, ...email })))
-  }
-  return people.length
-}
 
 export async function emailInvitations(
   db: Database,
@@ -90,6 +36,8 @@ export async function emailInvitations(
 ): Promise<void> {
   await saveFor(db, today, inArray(users.employeeId, employeeIds), {
     kind: "invitation",
+    newsKind: "login_given",
+    mustAct: true,
     subject: `You can now sign in to ${appName}`,
     text: `${appName} gave you a login for its HR tool, where you can see your record and ask for leave. Start by choosing a password. You will get a code by email to confirm your address.`,
     button: "Choose a password",
@@ -105,6 +53,8 @@ export async function emailNewAddress(
 ): Promise<void> {
   await saveFor(db, today, eq(users.id, userId), {
     kind: "invitation",
+    newsKind: "login_given",
+    mustAct: true,
     subject: `Your sign-in address for ${appName} changed`,
     text: `From now on you sign in to ${appName} with this email address. Choose a password to continue. You will get a code by email to confirm the address.`,
     button: "Choose a password",
@@ -161,16 +111,17 @@ async function describe(db: Database, requestId: string) {
   const { kind, section } = request
   if (kind === "leave") {
     const detail = `${typeName}, ${formatLeave(leave!)}`
-    return { ...request, ...newsWords.leave, detail }
+    const { startsOn } = leave!
+    return { ...request, ...newsWords.leave, detail, startsOn }
   }
   if (kind === "attendance_correction") {
     const { kind: how, date: startsOn, endsOn } = correction!
     const days = formatLeave({ startsOn, endsOn, halfDay: null })
     const detail = `${correctionLabels[how]}, ${days}`
-    return { ...request, ...newsWords[how], detail }
+    return { ...request, ...newsWords[how], detail, startsOn: null }
   }
   const detail = suggestSectionLabels[section as SuggestSection]
-  return { ...request, ...newsWords.profile_change, detail }
+  return { ...request, ...newsWords.profile_change, detail, startsOn: null }
 }
 
 type AskingKind = "request_sent" | "request_second" | "request_unanswered"
@@ -184,94 +135,30 @@ async function askToAnswer(
 ): Promise<{
   kind: RequestKind
   employeeId: string
-  email: Email
+  /** Only for leave. */
+  startsOn: string | null
   news: NewsToTell
 }> {
   const about = await describe(db, requestId)
-  const { kind, employeeId, name } = about
-  const path = `/approvals/${requestId}`
+  const { kind, employeeId, name, startsOn } = about
   return {
     kind,
     employeeId,
-    email: {
-      kind: "request_sent",
-      subject: `${name} is waiting for your answer`,
-      text: `${name} ${sentWords[kind]}${extra}. Open the request to see the details and answer it.`,
-      button: "Open the request",
-      path,
-    },
+    startsOn,
     news: {
       kind: kind === "profile_change" ? "change_suggested" : newsKind,
       by: about.userId,
       text: about.sent + extra,
       detail: about.detail,
-      path,
+      path: `/approvals/${requestId}`,
       status: "pending",
+      email: {
+        subject: `${name} is waiting for your answer`,
+        text: `${name} ${sentWords[kind]}${extra}. Open the request to see the details and answer it.`,
+        button: "Open the request",
+      },
     },
   }
-}
-
-/** The path in askToAnswer, to find the emails about a request. */
-export const pathToAnswer = (requestId: typeof requests.id) =>
-  sql<string>`'/approvals/' || ${requestId}`
-
-const tooLong = "has waited for your answer for more than two working days"
-
-/** A memo that waits for someone's signature. */
-export type WaitingMemo = {
-  kind: "memo"
-  /** Of the version, because each asks everyone again. */
-  id: string
-  memoId: string
-  initiator: string
-}
-
-/** Like the first email, it doesn't say what the memo is about. */
-const memoReminder = ({ memoId, initiator }: WaitingMemo) => ({
-  subject: `A memo from ${initiator} is waiting for your signature`,
-  text: `A memo from ${initiator} ${tooLong}.`,
-  button: "Open the memo",
-  path: `/memos/${memoId}`,
-})
-
-/** One email for everything that waited too long for this person. */
-export async function emailReminder(
-  db: Database,
-  today: string,
-  userId: string,
-  waiting: ((RequestSummary | WaitingMemo) & { list: string })[]
-): Promise<void> {
-  const [first] = waiting
-  // Someone who answers for a team and for IT sees both on the home page.
-  const isOneList = waiting.every(({ list }) => list === first.list)
-  const hasMemo = waiting.some(({ kind }) => kind === "memo")
-  const what = !hasMemo
-    ? "requests"
-    : waiting.every(({ kind }) => kind === "memo")
-      ? "memos"
-      : "requests and memos"
-  const many = {
-    subject: `${waiting.length} ${what} are waiting for your answer`,
-    text: `${waiting.length} ${what} have waited for your answer for more than two working days. Open the list to see and answer them.`,
-    button: isOneList ? "Open the list" : "Open the home page",
-    path: isOneList ? first.list : "/",
-  }
-  const email =
-    waiting.length > 1
-      ? many
-      : first.kind === "memo"
-        ? memoReminder(first)
-        : first.kind === "office"
-          ? officeReminder(first)
-          : (await askToAnswer(db, first.id, "request_sent", ` and ${tooLong}`))
-              .email
-  await saveFor(db, today, eq(users.id, userId), {
-    ...email,
-    kind: "reminder",
-    subject: `Reminder: ${email.subject}`,
-    // For a memo, the ID of its version.
-    requestIds: waiting.map(({ id }) => id),
-  })
 }
 
 /** Tells whoever answers it: the same people as in worker/approvers.ts. */
@@ -280,7 +167,7 @@ export async function tellNewRequest(
   today: string,
   requestId: string
 ): Promise<void> {
-  const { kind, employeeId, email, news } = await askToAnswer(db, requestId)
+  const { kind, employeeId, news } = await askToAnswer(db, requestId)
   const isForTeam = kind !== "profile_change"
 
   let who: SQL | undefined
@@ -299,7 +186,6 @@ export async function tellNewRequest(
   }
   who ??= await hrFor(db, today, employeeId, undefined, isForTeam)
   await tell(db, today, who, news)
-  await saveFor(db, today, who, email)
 }
 
 /** Leave and attendance need HR's answer too, from another person. */
@@ -309,18 +195,19 @@ export async function tellHrAfterManager(
   manager: Actor,
   requestId: string
 ): Promise<void> {
-  const { employeeId, email, news } = await askToAnswer(
+  const { employeeId, startsOn, news } = await askToAnswer(
     db,
     requestId,
     "request_second",
     ", and their manager approved it"
   )
   // Nobody else has to give the manager's answer anymore.
-  await settle(db, news.path)
+  await settle(db, [news.path])
   const isSomeoneElse = ne(users.id, manager.userId)
   const who = await hrFor(db, today, employeeId, isSomeoneElse)
-  await tell(db, today, who, news)
-  await saveFor(db, today, who, email)
+  // The next morning would be too late for some leave.
+  const isNow = startsOn !== null && startsOn <= addDays(today, 1)
+  await tell(db, today, who, { ...news, isNow })
 }
 
 /** Tells HR once when the manager didn't answer in time. */
@@ -330,7 +217,7 @@ export async function tellHrInstead(
   requestId: string,
   managerId: string | null
 ): Promise<void> {
-  const { employeeId, email, news } = await askToAnswer(
+  const { employeeId, news } = await askToAnswer(
     db,
     requestId,
     "request_unanswered",
@@ -341,23 +228,6 @@ export async function tellHrInstead(
     : undefined
   const who = await hrFor(db, today, employeeId, isNotManager)
   await tell(db, today, and(who, wasNotAsked(news.path)), news)
-  const [earlier] = await db
-    .select({ id: emails.id })
-    .from(emails)
-    .innerJoin(users, eq(users.id, emails.userId))
-    .where(
-      and(
-        eq(emails.path, email.path),
-        eq(emails.kind, "request_sent"),
-        isNotManager,
-        // An earlier manager, or an admin who stood in, may have had one too.
-        (await isInHr(db, employeeId))
-          ? or(hasRole(db, "hr"), hasRole(db, "admin"))
-          : hasRole(db, "hr")
-      )
-    )
-    .limit(1)
-  if (!earlier) await saveFor(db, today, who, email)
 }
 
 /**
@@ -369,7 +239,7 @@ export async function tellStandIns(
   today: string,
   requestId: string
 ): Promise<void> {
-  const { employeeId, email, news } = await askToAnswer(
+  const { employeeId, news } = await askToAnswer(
     db,
     requestId,
     "request_unanswered",
@@ -380,26 +250,6 @@ export async function tellStandIns(
     or(isNull(users.employeeId), ne(users.employeeId, employeeId))
   )
   await tell(db, today, and(who, wasNotAsked(news.path)), news)
-  await saveFor(
-    db,
-    today,
-    and(
-      who,
-      notExists(
-        db
-          .select({ id: emails.id })
-          .from(emails)
-          .where(
-            and(
-              eq(emails.userId, users.id),
-              eq(emails.path, email.path),
-              eq(emails.kind, "request_sent")
-            )
-          )
-      )
-    ),
-    email
-  )
 }
 
 /** Whoever answers for HR about this person, for a query on users. */
@@ -460,7 +310,7 @@ export async function tellAnswer(
   const path = `/requests/${requestId}`
   const isThem = eq(users.employeeId, request.employeeId)
 
-  await settle(db, `/approvals/${requestId}`)
+  await settle(db, [`/approvals/${requestId}`])
   await tell(db, today, isThem, {
     kind:
       request.kind === "profile_change"
@@ -471,6 +321,11 @@ export async function tellAnswer(
     detail: request.detail,
     path,
     status: answer,
+    email: {
+      subject: `Your ${words} was ${answer}`,
+      text: `${answeredBy} ${answer} your ${words}.`,
+      button: "Open the request",
+    },
   })
   if (request.managerApprovedBy) {
     await tell(db, today, eq(users.id, request.managerApprovedBy), {
@@ -482,13 +337,6 @@ export async function tellAnswer(
       status: answer,
     })
   }
-  await saveFor(db, today, isThem, {
-    kind: "request_answered",
-    subject: `Your ${words} was ${answer}`,
-    text: `${answeredBy} ${answer} your ${words}.`,
-    button: "Open the request",
-    path,
-  })
 }
 
 /** A holiday was added or removed on days of approved leave. */
@@ -504,13 +352,10 @@ export async function tellLeaveDaysChanged(
     text: "A holiday changed your leave",
     detail: (await describe(db, requestId)).detail,
     path: `/requests/${requestId}`,
-  })
-  await saveFor(db, today, eq(users.employeeId, employeeId), {
-    kind: "request_answered",
-    subject: "A holiday changed your leave",
-    text: "The office holidays changed after your leave was approved, so it now uses a different number of days. Your balance is already corrected.",
-    button: "Open your leave",
-    path: `/requests/${requestId}`,
+    email: {
+      text: "The office holidays changed after your leave was approved, so it now uses a different number of days. Your balance is already corrected.",
+      button: "Open your leave",
+    },
   })
 }
 
@@ -640,13 +485,10 @@ async function tellBoth(
       detail,
       path,
       ...(news.kind === "leave_cancelled" && { status: "cancelled" }),
-    })
-    await saveFor(db, today, and(isThem, ne(users.id, actor.userId)), {
-      kind: "request_answered",
-      subject: `${subject} for ${forWhom}`,
-      text: `${subject} for ${forWhom}. ${text}`,
-      button: "See the details",
-      path,
+      email: {
+        subject: `${subject} for ${forWhom}`,
+        text: `${subject} for ${forWhom}. ${text}`,
+      },
     })
   }
 
@@ -668,6 +510,7 @@ export async function countCodeEmail(
   await db.insert(emails).values({
     userId,
     kind: "sign_in_code",
+    newsKind: "sign_in_code",
     subject: "",
     text: "",
     button: "",
@@ -676,44 +519,31 @@ export async function countCodeEmail(
   })
 }
 
-const daysBetweenWarnings = 7
-
-/** Tells admins what the home page also shows, at most once a week for each. */
-export async function emailWarnings(
-  db: Database,
-  today: string
-): Promise<void> {
-  const { limits, lastBackup } = await readUsage(db)
-  const warnings = limits.flatMap(({ name, used }) => {
-    const share = shareUsed(name, used ?? 0)
-    if (share < usageLevels.warn) return []
-    const level =
-      share >= usageLevels.urgent ? usageLevels.urgent : usageLevels.warn
-    return {
-      // The level and not the exact share, so that each is sent once.
-      subject: `${limitLabels[name]}: over ${percent(level)} of the free limit`,
-      text: `${limitLabels[name]} is at ${percent(share)} of what is free. ${limitConsequences[name]}`,
-    }
+/** For whoever the login belongs to, in case it wasn't them. */
+export const emailPasswordSet = (db: Database, today: string, userId: string) =>
+  saveFor(db, today, eq(users.id, userId), {
+    kind: "news",
+    newsKind: "password_set",
+    mustAct: true,
+    subject: `Your password for ${appName} was set`,
+    text: `Someone chose a new password for your login to ${appName}. If it wasn't you, tell HR now and choose another password.`,
+    button: "Open the tool",
+    path: "/",
   })
-  if (lastBackup && isOverdue(lastBackup)) {
-    warnings.push({
-      subject: "A nightly backup is missing",
-      text: `The last good backup is ${lastBackup.name}. The Backup page on GitHub shows what went wrong.`,
-    })
-  }
 
-  const lately = new Date(Date.now() - daysBetweenWarnings * 24 * 3600 * 1000)
-  for (const warning of warnings) {
-    const earlier = await db.$count(
-      emails,
-      and(eq(emails.subject, warning.subject), gte(emails.createdAt, lately))
-    )
-    if (earlier > 0) continue
-    await saveFor(db, today, hasRole(db, "admin"), {
-      kind: "warning",
-      ...warning,
-      button: "See limits and backups",
-      path: "/usage",
-    })
-  }
-}
+/** The same for a login that is paused. */
+export const emailLoginPaused = (
+  db: Database,
+  today: string,
+  userId: string,
+  pause: string
+) =>
+  saveFor(db, today, eq(users.id, userId), {
+    kind: "news",
+    newsKind: "login_paused",
+    mustAct: true,
+    subject: `Your login to ${appName} is paused`,
+    text: `There were too many wrong tries to sign in to ${appName} with your address, so trying again is paused for ${pause}. If it wasn't you, tell HR.`,
+    button: "Choose a new password",
+    path: "/set-password",
+  })

@@ -60,6 +60,7 @@ import {
 import { findPeople } from "./find-people"
 import { parseInput } from "./input"
 import {
+  memoPath,
   tellMemoAnswer,
   tellMemoCopied,
   tellMemoSigned,
@@ -67,6 +68,7 @@ import {
   tellMemoWithdrawn,
 } from "./memo-emails"
 import { findMemo, type Context, type FoundMemo } from "./memos"
+import { readPaths } from "./news"
 import { Refusal } from "./refusal"
 import { confirmPassword } from "./sign-in"
 import { currentSignature, readSignature } from "./signatures"
@@ -939,6 +941,7 @@ export const markMemoSeen = (
   change(context, id, async (tx, { latest, isInitiator }) => {
     const { until } = parseInput(seenInput, input)
     const { userId } = context.actor
+    await readPaths({ db: tx, actor: context.actor }, [memoPath(id)])
     const seenAt = sql`least(${until}::timestamptz, now())`
     await tx
       .insert(memoViews)

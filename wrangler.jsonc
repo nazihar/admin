@@ -26,6 +26,8 @@
     "AUTH_ORIGIN": "http://localhost:5173",
     "SITE_ADDRESS": "https://admin-test.licence-7e7.workers.dev",
     "EMAIL_FROM": "Nazihar Group test site <no-reply@naziharitsolution.com>",
+    // Both sites share 100 free emails a day.
+    "EMAILS_A_DAY": "10",
   },
   "env": {
     "production": {
@@ -38,6 +40,7 @@
         "AUTH_ORIGIN": "https://admin.naziharitsolution.com",
         "SITE_ADDRESS": "https://admin.naziharitsolution.com",
         "EMAIL_FROM": "Nazihar Group <no-reply@naziharitsolution.com>",
+        "EMAILS_A_DAY": "90",
       },
       "durable_objects": {
         "bindings": [{ "name": "DEVICE_INBOX", "class_name": "DeviceInbox" }],

@@ -1,4 +1,4 @@
-import { eq, isNull, sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
 import {
@@ -13,6 +13,7 @@ import {
   equipment,
   equipmentTypes,
   leaveTypes,
+  news as newsTable,
   officeEvents,
   officeRequests,
   officeSettings,
@@ -26,9 +27,8 @@ import { officeToday } from "../shared/today"
 import { findActor } from "./actor"
 import { createApp } from "./app"
 import { requestLeave } from "./leave-requests"
-import { emailEndingWarranties } from "./office-emails"
 import { tellLateOfficeRequests } from "./office-requests"
-import { remindApprovers } from "./reminders"
+import { emailMornings } from "./morning-email"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
@@ -55,6 +55,7 @@ const address = (person: number) => `person${person}@office.test`
 
 beforeEach(async () => {
   await db.delete(emails)
+  await db.delete(newsTable)
   await db.delete(officeEvents)
   await db.delete(officeRequests)
   await db.delete(userRoles).where(eq(userRoles.role, "it"))
@@ -132,7 +133,7 @@ describe("who gets an email", () => {
     expect(await news()).toMatchObject([
       {
         to: address(manager),
-        kind: "request_sent",
+        kind: "news",
         subject: `${name} is waiting for your answer`,
         path: `/approvals/office/${id}`,
       },
@@ -152,7 +153,7 @@ describe("who gets an email", () => {
     expect(await news()).toMatchObject([
       {
         to: address(employee),
-        kind: "request_answered",
+        kind: "news",
         subject: "Your request for new equipment is done",
         path: `/requests/office/${id}`,
       },
@@ -235,7 +236,7 @@ describe("messages", () => {
 })
 
 describe("a request that moves", () => {
-  it("is emailed once to whoever has to answer it now", async () => {
+  it("is told once to whoever has to answer it now", async () => {
     const id = await ask("equipment")
     await news()
     await tellLateOfficeRequests(db, today)
@@ -245,68 +246,59 @@ describe("a request that moves", () => {
     await tellLateOfficeRequests(db, today)
     await tellLateOfficeRequests(db, today)
     await switchLogin(manager, true)
-    const moved = await news()
-    expect(moved).toMatchObject([
-      { to: address(it4), path: `/office-requests/${id}` },
-    ])
-    expect(moved[0].text).toContain("their manager can't answer now")
-    await tellLateOfficeRequests(db, today)
     expect(await news()).toEqual([])
+    const moved = await db
+      .select()
+      .from(newsTable)
+      .where(eq(newsTable.kind, "office_moved"))
+    expect(moved).toMatchObject([{ path: `/office-requests/${id}` }])
+    expect(moved[0].text).toContain("their manager can't answer now")
   })
 })
 
-describe("reminders", () => {
-  /** Sunday 7 March, 10 AM at the office. */
-  const markSent = () =>
-    db
-      .update(emails)
-      .set({ sentAt: new Date("2027-03-07T04:00:00Z") })
-      .where(isNull(emails.sentAt))
+/** Sunday 7 March, 10 AM at the office. */
+const markAsked = async () => {
+  const at = new Date("2027-03-07T04:00:00Z")
+  await db.update(newsTable).set({ at, summedAt: at })
+  await db.delete(emails)
+}
+const morning = (date: string) =>
+  emailMornings(db, date, { most: 90 }, new Date(`${date}T00:10:00Z`))
 
+describe("reminders", () => {
   it("come once, after two whole working days", async () => {
     const id = await ask("it_help")
-    await markSent()
-    await news()
-    await remindApprovers(db, "2027-03-09")
+    await markAsked()
+    await morning("2027-03-09")
     expect(await news()).toEqual([])
-    await remindApprovers(db, "2027-03-10")
+    await morning("2027-03-10")
     expect(await news()).toMatchObject([
       {
         to: address(it4),
-        kind: "reminder",
-        subject: `Reminder: ${name} is waiting for your answer`,
+        kind: "morning",
+        text: `${name} asked for IT help, and has waited for you for more than 2 working days.`,
         path: `/office-requests/${id}`,
       },
     ])
-    await remindApprovers(db, "2027-03-11")
+    await morning("2027-03-11")
     expect(await news()).toEqual([])
   })
 
   it("don't come after someone started, unless the person wrote", async () => {
     const id = await ask("it_help")
     await send(it4, `/${id}/start`)
-    await markSent()
-    await news()
-    await remindApprovers(db, "2027-03-10")
+    await markAsked()
+    await morning("2027-03-10")
     expect(await news()).toEqual([])
 
     await write(employee, id)
-    await markSent()
-    await news()
-    await remindApprovers(db, "2027-03-10")
-    expect(await news()).toMatchObject([{ to: address(it4), kind: "reminder" }])
+    await markAsked()
+    await morning("2027-03-10")
+    expect(await news()).toMatchObject([{ to: address(it4), kind: "morning" }])
   })
 
   it("go to the manager, together with leave that waits", async () => {
-    const id = await ask("equipment")
-    await markSent()
-    await news()
-    await remindApprovers(db, "2027-03-10")
-    expect(await news()).toMatchObject([
-      { to: address(manager), path: `/approvals/office/${id}` },
-    ])
-    await db.delete(emails).where(eq(emails.kind, "reminder"))
-
+    await ask("equipment")
     const [{ id: typeId }] = await db
       .select()
       .from(leaveTypes)
@@ -322,18 +314,18 @@ describe("reminders", () => {
     // Someone in IT too has to look at two lists.
     await giveRole(db, manager, "it")
     await ask("repair")
-    await markSent()
-    await news()
-    await remindApprovers(db, "2027-03-10")
-    const both = (await news()).find(({ to }) => to === address(manager))
-    expect(both).toMatchObject({
-      subject: "Reminder: 3 requests are waiting for your answer",
+    await markAsked()
+    await morning("2027-03-10")
+    const all = (await news()).find(({ to }) => to === address(manager))
+    expect(all).toMatchObject({
+      subject: "3 requests have waited for you for more than 2 working days",
       path: "/",
     })
   })
 })
 
 describe("warranties", () => {
+  const workday = "2027-03-07"
   const add = async (label: string, warrantyEndsOn: string) => {
     const [{ id: typeId }] = await db.select().from(equipmentTypes)
     const [{ id }] = await db
@@ -343,26 +335,26 @@ describe("warranties", () => {
     return id
   }
 
-  it("are emailed to IT once, and again for a new end", async () => {
+  it("are in the email of IT once, and again for a new end", async () => {
     await db.update(equipment).set({ warrantyEndsOn: null })
-    const id = await add("Sample Printer", addDays(today, 30))
-    await add("Sample Screen", addDays(today, 31))
-    await emailEndingWarranties(db, today)
-    await emailEndingWarranties(db, today)
+    const id = await add("Sample Printer", addDays(workday, 30))
+    await add("Sample Screen", addDays(workday, 31))
+    await morning(workday)
+    await morning(workday)
     expect(await news()).toMatchObject([
       {
         to: address(it4),
-        subject: "The warranty of Sample Printer ends soon",
+        subject: expect.stringMatching(/^The warranty of Sample Printer ends/),
         path: `/equipment/${id}`,
       },
     ])
 
-    const later = addDays(today, 20)
+    const later = addDays(workday, 20)
     await db.update(equipment).set({ warrantyEndsOn: later })
-    await emailEndingWarranties(db, today)
+    await morning(workday)
     const [many, ...others] = await news()
     expect(others).toEqual([])
-    expect(many.subject).toMatch(/^\d+ warranties end soon$/)
+    expect(many.text.match(/The warranty of/g)!.length).toBeGreaterThan(1)
     expect(many.path).toBe("/")
   })
 })

@@ -7,26 +7,34 @@ import {
   isNull,
   lt,
   ne,
-  or,
+  not,
   sql,
   type SQL,
 } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
-import { employees, news, users } from "../db/schema"
+import { emails, employees, news, users } from "../db/schema"
 import {
   daysOfNews,
   newsInTray,
+  newsKind,
   type NewsKind,
   type NewsList,
   type NewsStatus,
 } from "../shared/notifications"
 import type { Actor } from "./actor"
-import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { parseInput } from "./input"
-import { userName } from "./user-name"
+import {
+  findUsers,
+  findWays,
+  hasRealAddress,
+  wantsEmail,
+  wasJustEmailed,
+  type Email,
+} from "./save-email"
+import { nameOfUser, userName } from "./user-name"
 
 // The news under the bell: what someone did, for each person it concerns. It
 // is saved together with what happened, so it is never about something that
@@ -44,22 +52,10 @@ export type NewsToTell = {
   status?: NewsStatus
   /** Otherwise the latest of several that nobody read stands for all. */
   isApart?: boolean
-}
-
-/** Those who match, can sign in, and still work here. */
-export function findUsers(db: Database, today: string, who: SQL | undefined) {
-  const statuses = currentStatuses(db, today)
-  return db
-    .select({ id: users.id })
-    .from(users)
-    .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
-    .where(
-      and(
-        who,
-        isNull(users.disabledAt),
-        or(isNull(statuses.status), ne(statuses.status, "left"))
-      )
-    )
+  /** Other words for the email. With null it is only under the bell. */
+  email?: Partial<Pick<Email, "subject" | "text" | "button">> | null
+  /** It can't wait for the morning email. */
+  isNow?: boolean
 }
 
 /** The login of an employee, to say who did something. */
@@ -79,14 +75,20 @@ export async function tell(
   today: string,
   /** For a query on users. Nothing here means everyone. */
   who: SQL | undefined,
-  { kind, by, text, detail = null, path, status, isApart }: NewsToTell
+  what: NewsToTell
 ): Promise<void> {
+  const { kind, by, text, detail = null, path, status, isApart } = what
   const people = await findUsers(
     db,
     today,
     and(who, by ? ne(users.id, by) : undefined)
   )
   if (people.length === 0) return
+  await emailNews(
+    db,
+    people.map(({ id }) => id),
+    what
+  )
   if (!isApart) {
     // Several in a row that nobody read, such as comments, are one.
     await db.delete(news).where(
@@ -114,8 +116,44 @@ export async function tell(
   )
 }
 
+/** The email of its own, for the kinds of news that have one. */
+async function emailNews(
+  db: Database,
+  userIds: string[],
+  { kind, by, text, path, email, isNow = false }: NewsToTell
+) {
+  if (email === null) return
+  if (!isNow && (await findWays(db))(kind) !== "at_once") return
+  const people = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        inArray(users.id, userIds),
+        hasRealAddress,
+        wantsEmail(kind, path),
+        not(wasJustEmailed(kind, path))
+      )
+    )
+  if (people.length === 0) return
+  const words = by ? `${(await nameOfUser(db, by)).name} ${text}` : text
+  await db.insert(emails).values(
+    people.map(({ id: userId }) => ({
+      userId,
+      kind: "news" as const,
+      newsKind: kind,
+      mustAct: isNow || newsKind(kind).isFixed === true,
+      subject: words,
+      text: `${words}.`,
+      button: "See the details",
+      path,
+      ...email,
+    }))
+  )
+}
+
 /** News that asks for something, until someone did it. */
-const asking: NewsKind[] = [
+export const askingKinds: NewsKind[] = [
   "request_sent",
   "request_second",
   "request_unanswered",
@@ -124,6 +162,7 @@ const asking: NewsKind[] = [
   "office_sent",
   "office_approved",
   "office_moved",
+  "office_message",
   "task_urgent",
   "task_given",
   "task_to_check",
@@ -133,7 +172,11 @@ const asking: NewsKind[] = [
 ]
 
 /** Nobody has to do anymore what this news asked for. */
-export async function settle(db: Database, ...paths: string[]): Promise<void> {
+export async function settle(
+  db: Database,
+  paths: string[],
+  kinds = askingKinds
+): Promise<void> {
   if (paths.length === 0) return
   await db
     .update(news)
@@ -145,7 +188,7 @@ export async function settle(db: Database, ...paths: string[]): Promise<void> {
     .where(
       and(
         inArray(news.path, paths),
-        inArray(news.kind, asking),
+        inArray(news.kind, kinds),
         isNull(news.doneAt)
       )
     )
@@ -157,7 +200,7 @@ export const wasNotAsked = (path: string) =>
     select 1 from ${news}
     where ${news.userId} = ${users.id}
       and ${news.path} = ${path}
-      and ${inArray(news.kind, asking)}
+      and ${inArray(news.kind, askingKinds)}
   )`
 
 /** For a query on users, whether the same event told them nothing yet. */
@@ -224,6 +267,15 @@ export async function readNews(
   input: unknown
 ): Promise<void> {
   const read = parseInput(readInput, input)
+  await readPaths({ db, actor }, "path" in read ? [read.path] : null)
+}
+
+/** Also for whoever opens or answers something without the bell. */
+export async function readPaths(
+  { db, actor }: Context,
+  /** With null it is everything. */
+  paths: string[] | null
+): Promise<void> {
   await db
     .update(news)
     .set({ readAt: new Date() })
@@ -231,7 +283,7 @@ export async function readNews(
       and(
         eq(news.userId, actor.userId),
         isNull(news.readAt),
-        "path" in read ? eq(news.path, read.path) : undefined
+        paths ? inArray(news.path, paths) : undefined
       )
     )
 }

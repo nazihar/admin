@@ -38,6 +38,8 @@ import { worksForIt } from "./has-role"
 import { parseInput } from "./input"
 import {
   tellMovedOfficeRequests,
+  readOffice,
+  settleMessages,
   settleOffice,
   tellOfficeAnswer,
   tellOfficeStarted,
@@ -415,7 +417,9 @@ async function tellChange(
   kind: OfficeEvent["kind"]
 ): Promise<void> {
   const isMine = row.employeeId === actor.employeeId
+  await readOffice(db, actor, row.id)
   if (kind !== "message") await settleOffice(db, row.id)
+  else if (!isMine) await settleMessages(db, row.id)
   if (kind === "approved" || kind === "reopened") {
     await tellWhoAnswersOffice(db, today, row, kind, actor)
   } else if (kind === "message" && isMine) {

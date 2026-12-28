@@ -30,7 +30,7 @@ import {
   memoStatuses,
   type MemoMarkShape,
 } from "../shared/memos"
-import type { NewsKind, NewsStatus } from "../shared/notifications"
+import type { EmailWay, NewsKind, NewsStatus } from "../shared/notifications"
 
 // One table per section of the employee record, so a query for a public section
 // can never return a private one by accident.
@@ -634,6 +634,10 @@ export const officeSettings = pgTable(
     attendanceStartsOn: date("attendance_starts_on")
       .notNull()
       .default(sql`(now() at time zone 'Asia/Dhaka')::date`),
+    /** Whole working days until someone who has to answer is reminded. */
+    reminderDays: integer("reminder_days").notNull().default(2),
+    /** Whether HR may send important notices by email. */
+    emailsNotices: boolean("emails_notices").notNull().default(true),
   },
   (table) => [check("office_settings_one_row", sql`${table.id}`)]
 )
@@ -653,9 +657,16 @@ export const users = pgTable(
       .unique()
       .references(() => employees.id),
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
-    /** Whether they want an email in the morning about their tasks. */
+    // What they chose for themselves. Whatever needs them comes anyway.
+    /** The one email in the morning. */
     wantsTaskSummary: boolean("wants_task_summary").notNull().default(true),
-    /** Until when that email told what is new. */
+    /** Emails about answers to their requests. */
+    wantsAnswers: boolean("wants_answers").notNull().default(true),
+    /** Emails about their memos. */
+    wantsMemos: boolean("wants_memos").notNull().default(true),
+    /** News about tasks that they only follow, under the bell. */
+    wantsFollowed: boolean("wants_followed").notNull().default(true),
+    /** Until when the morning email told what is due. */
     tasksSummedAt: timestamp("tasks_summed_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -673,6 +684,9 @@ export const emailKindEnum = pgEnum("email_kind", [
   "memo",
   /** Apart from the others, because several in a row are one email. */
   "memo_comment",
+  /** One piece of news. The kinds of single features above are older. */
+  "news",
+  "morning",
 ])
 
 /**
@@ -692,7 +706,12 @@ export const emails = pgTable(
     button: text().notNull(),
     /** Where the button leads, such as /requests/1. */
     path: text().notNull(),
-    /** Only for a reminder: the requests it was about. */
+    newsKind: text("news_kind").$type<NewsKind>(),
+    /** Someone has to act, so it goes first and doesn't wait for a quiet day. */
+    mustAct: boolean("must_act").notNull().default(false),
+    /** What a morning email told, so that it says it once. */
+    topics: text().array().notNull().default([]),
+    /** Not used anymore. The next release removes it. */
     requestIds: uuid("request_ids").array().notNull().default([]),
     createdAt: createdAt(),
     sentAt: timestamp("sent_at", { withTimezone: true }),
@@ -704,6 +723,7 @@ export const emails = pgTable(
       .on(table.createdAt)
       .where(sql`${table.sentAt} is null and ${table.failedAt} is null`),
     index("emails_sent_idx").on(table.sentAt),
+    index("emails_path_idx").on(table.path),
   ]
 )
 
@@ -734,12 +754,22 @@ export const news = pgTable(
     readAt: timestamp("read_at", { withTimezone: true }),
     /** When someone did what it asks for. */
     doneAt: timestamp("done_at", { withTimezone: true }),
+    /** When a morning email told it, or left it out. */
+    summedAt: timestamp("summed_at", { withTimezone: true }),
+    /** When they were reminded that it waits for them. */
+    remindedAt: timestamp("reminded_at", { withTimezone: true }),
   },
   (table) => [
     index("news_user_idx").on(table.userId, table.id),
     index("news_path_idx").on(table.path),
   ]
 )
+
+/** Kinds of news that an admin emails in another way than the usual one. */
+export const emailWays = pgTable("email_ways", {
+  kind: text().$type<NewsKind>().primaryKey(),
+  way: text().$type<EmailWay>().notNull(),
+})
 
 /** One row for each copy of this database that was stored and restored well. */
 export const backups = pgTable("backups", {
@@ -973,7 +1003,7 @@ export const equipment = pgTable(
     price: integer(),
     supplier: text(),
     warrantyEndsOn: date("warranty_ends_on"),
-    /** The end that IT got an email about, so that they get one for each. */
+    /** Not used anymore. The next release removes it. */
     warrantyEmailedFor: date("warranty_emailed_for"),
     createdAt: createdAt(),
   },
@@ -1167,6 +1197,8 @@ export const notices = pgTable("notices", {
   body: text().notNull(),
   /** The last day on the home page. Later it is only in the list. */
   shownUntil: date("shown_until").notNull(),
+  /** Also in the morning email of whoever hasn't opened it. */
+  isImportant: boolean("is_important").notNull().default(false),
   writtenBy: uuid("written_by")
     .notNull()
     .references(() => users.id),
