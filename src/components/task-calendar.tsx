@@ -180,7 +180,7 @@ function Day({
           <PopoverTrigger
             render={
               <Button
-                variant="ghost"
+                variant="outline"
                 size="xs"
                 className="w-full justify-start px-1.5"
               />
@@ -246,6 +246,7 @@ function Phone({
           <Calendar
             mode="single"
             required
+            buttonVariant="outline"
             className="p-0 [--cell-size:--spacing(9)]"
             today={toDay(today)}
             selected={toDay(date)}

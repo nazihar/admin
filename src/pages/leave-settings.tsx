@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Trash2Icon } from "lucide-react"
+import { PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
@@ -54,7 +54,7 @@ export function LeaveSettingsPage() {
   )
 }
 
-function CardLink({ to, children }: { to: string; children: string }) {
+function CardLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link
       to={to}
@@ -90,7 +90,12 @@ function LeaveTypes({ types }: { types: LeaveType[] | undefined }) {
     <TableSection
       title="Leave types"
       empty="No leave types yet"
-      action={<CardLink to="/settings/leave/types/new">Add type</CardLink>}
+      action={
+        <CardLink to="/settings/leave/types/new">
+          <PlusIcon />
+          Add type
+        </CardLink>
+      }
       columns={typeColumns}
       rows={types}
       keyOf={({ id }) => id}
@@ -114,7 +119,10 @@ function Balances() {
         <CardTitle>Balances</CardTitle>
         <CardAction className="flex gap-2">
           <CardLink to="/leave/team">See all</CardLink>
-          <CardLink to="/settings/leave/balances">Import</CardLink>
+          <CardLink to="/settings/leave/balances">
+            <UploadIcon />
+            Import
+          </CardLink>
         </CardAction>
       </CardHeader>
       <CardContent className="text-sm text-muted-foreground">
@@ -166,8 +174,8 @@ function Holidays({ holidays }: { holidays: Holiday[] }) {
   }
   const removeButton = (holiday: Holiday) => (
     <Button
-      variant="ghost"
-      size="icon"
+      variant="outline"
+      size="icon-sm"
       aria-label={`Remove ${holiday.name}, ${formatDate(holiday.date)}`}
       onClick={() => {
         setAsked(holiday)
@@ -184,7 +192,10 @@ function Holidays({ holidays }: { holidays: Holiday[] }) {
         title="Holidays"
         empty="No holidays from this year on"
         action={
-          <CardLink to="/settings/leave/holidays/new">Add holiday</CardLink>
+          <CardLink to="/settings/leave/holidays/new">
+            <PlusIcon />
+            Add holiday
+          </CardLink>
         }
         columns={[
           {
@@ -194,7 +205,7 @@ function Holidays({ holidays }: { holidays: Holiday[] }) {
           },
           { title: "Date", cell: ({ date }) => formatDate(date) },
           { title: "Day", from: "medium", cell: ({ date }) => weekdayOf(date) },
-          { title: "Actions", cell: removeButton },
+          { title: "Actions", isActions: true, cell: removeButton },
         ]}
         rows={shown}
         keyOf={({ date }) => date}

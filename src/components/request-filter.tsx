@@ -1,7 +1,5 @@
-import { XIcon } from "lucide-react"
-
+import { TableBar } from "@/components/table-bar"
 import { FacetedFilter } from "@/components/faceted-filter"
-import { Button } from "@/components/ui/button"
 import { badgeTones, requestStatus, statuses, type Status } from "@/lib/status"
 import type { RequestSummary } from "../../shared/requests"
 
@@ -38,19 +36,13 @@ export function RequestFilter({
     .filter(({ value, count }) => count > 0 || selected.includes(value))
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <TableBar isFiltered={selected.length > 0} onReset={() => onChange([])}>
       <FacetedFilter
         title="Status"
         options={options}
         selected={selected}
         onChange={onChange}
       />
-      {selected.length > 0 && (
-        <Button variant="ghost" onClick={() => onChange([])}>
-          Reset
-          <XIcon />
-        </Button>
-      )}
-    </div>
+    </TableBar>
   )
 }

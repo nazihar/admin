@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { XIcon } from "lucide-react"
+import { PencilIcon, TableIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 
 import { ResetFilters } from "@/components/empty-state"
@@ -8,11 +8,13 @@ import { DataTable, type Column } from "@/components/data-table"
 import { PersonName } from "@/components/person"
 import { PageHeader } from "@/components/page-header"
 import { FacetedFilter } from "@/components/faceted-filter"
+import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
 import { DayPicker } from "@/components/date-pickers"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { TableBar } from "@/components/table-bar"
+import { buttonVariants } from "@/components/ui/button"
 import { attendanceTeamQuery, useIsHr } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
 import { badgeTones, statuses, type Status } from "@/lib/status"
@@ -57,6 +59,15 @@ export function AttendanceTeamPage() {
       <PageHeader
         page={isHr ? "Attendance" : "Team attendance"}
         title={isHr ? "Everyone's attendance" : undefined}
+        about={
+          !error && (
+            <ListCount
+              count={data && shown.length}
+              one="person"
+              many="people"
+            />
+          )
+        }
         actions={
           isHr && (
             <>
@@ -64,20 +75,25 @@ export function AttendanceTeamPage() {
                 to="/attendance/team/report"
                 className={cn(buttonVariants({ variant: "outline" }))}
               >
+                <TableIcon />
                 Monthly report
               </Link>
               <Link
                 to={`/attendance/team/correct?date=${date}`}
                 className={cn(buttonVariants({ variant: "outline" }))}
               >
+                <PencilIcon />
                 Correct this day
               </Link>
             </>
           )
         }
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <DayPicker date={date} onChange={setDate} />
+      <TableBar
+        isFiltered={selected.length > 0}
+        onReset={() => setSelected([])}
+        view={<DayPicker date={date} onChange={setDate} />}
+      >
         <FacetedFilter
           title="Status"
           options={options.map((status) => ({
@@ -89,13 +105,7 @@ export function AttendanceTeamPage() {
           selected={selected}
           onChange={setSelected}
         />
-        {selected.length > 0 && (
-          <Button variant="ghost" onClick={() => setSelected([])}>
-            Reset
-            <XIcon />
-          </Button>
-        )}
-      </div>
+      </TableBar>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : (

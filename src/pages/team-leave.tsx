@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { useMutation, useQuery } from "@tanstack/react-query"
-import { DownloadIcon, SearchIcon, XIcon } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { CalendarDaysIcon, UploadIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { ResetFilters } from "@/components/empty-state"
@@ -11,12 +11,9 @@ import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { PersonItem } from "@/components/person-item"
-import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
+import { ExportButton } from "@/components/export-button"
+import { TableBar } from "@/components/table-bar"
+import { buttonVariants } from "@/components/ui/button"
 import { balanceSheetQuery, useIsHr } from "@/lib/api"
 import { findEmployees } from "@/lib/find-employees"
 import { downloadBalances } from "@/lib/leave-file"
@@ -47,7 +44,11 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
   const sheet = loaded ?? nothing
   const [search, setSearch] = useState("")
   const [chosen, setChosen] = useState<string[]>([])
-  const file = useMutation({ mutationFn: () => downloadBalances(sheet) })
+
+  const reset = () => {
+    setSearch("")
+    setChosen([])
+  }
 
   const { types } = sheet
   const everyone = sheet.people.map((person) => ({
@@ -84,62 +85,52 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
         actions={
           <>
             {isHr && (
-              <Button
-                variant="outline"
-                disabled={!loaded || file.isPending}
-                onClick={() => file.mutate()}
-              >
-                <DownloadIcon />
-                Export to Excel
-              </Button>
+              <>
+                <Link
+                  to="/settings/leave/balances"
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  <UploadIcon />
+                  Import
+                </Link>
+                <ExportButton
+                  disabled={!loaded}
+                  save={() => downloadBalances(sheet)}
+                />
+              </>
             )}
             <Link
               to="/leave/team/calendar"
               className={cn(buttonVariants({ variant: "outline" }))}
             >
+              <CalendarDaysIcon />
               Who is away
             </Link>
           </>
         }
       />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              aria-label="Search employees"
-              placeholder="Name or ID"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </InputGroup>
-          <FacetedFilter
-            title="Department"
-            options={departments.map((name) => ({
-              value: name,
-              label: name,
-              count: matching.filter(({ department }) => department === name)
-                .length,
-            }))}
-            selected={chosen}
-            onChange={setChosen}
-          />
-          {chosen.length > 0 && (
-            <Button variant="ghost" onClick={() => setChosen([])}>
-              Reset
-              <XIcon />
-            </Button>
-          )}
-        </div>
-      </div>
-      {file.error && (
-        <p role="alert" className="text-sm text-destructive">
-          The file wasn't made. Reload the page, then try again.
-        </p>
-      )}
+      <TableBar
+        search={{
+          label: "Search employees",
+          placeholder: "Name or ID",
+          value: search,
+          onChange: setSearch,
+        }}
+        isFiltered={chosen.length > 0}
+        onReset={reset}
+      >
+        <FacetedFilter
+          title="Department"
+          options={departments.map((name) => ({
+            value: name,
+            label: name,
+            count: matching.filter(({ department }) => department === name)
+              .length,
+          }))}
+          selected={chosen}
+          onChange={setChosen}
+        />
+      </TableBar>
 
       <DataTable
         label="Leave balances"
@@ -179,14 +170,7 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
         empty={{
           title: "No one matches",
           help: "Try fewer words or reset the filters.",
-          action: (
-            <ResetFilters
-              onReset={() => {
-                setSearch("")
-                setChosen([])
-              }}
-            />
-          ),
+          action: <ResetFilters onReset={reset} />,
         }}
       />
     </>

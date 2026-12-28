@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { PlusIcon, UploadIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
@@ -77,6 +78,7 @@ function Shifts({ shifts }: { shifts: Shift[] | undefined }) {
       empty="No shifts yet"
       action={
         <Link to="/settings/attendance/shifts/new" className={cardButton}>
+          <PlusIcon />
           Add shift
         </Link>
       }
@@ -135,6 +137,7 @@ function Punches() {
         <CardTitle>Punches</CardTitle>
         <CardAction>
           <Link to="/settings/attendance/punches" className={cardButton}>
+            <UploadIcon />
             Import
           </Link>
         </CardAction>

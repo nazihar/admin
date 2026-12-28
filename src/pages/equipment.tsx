@@ -1,4 +1,12 @@
 import { useQuery } from "@tanstack/react-query"
+import {
+  CheckIcon,
+  PencilIcon,
+  PlusIcon,
+  Undo2Icon,
+  UserPlusIcon,
+  WrenchIcon,
+} from "lucide-react"
 import { Link, useParams } from "react-router"
 
 import { AttachedFilesCard } from "@/components/attached-files-card"
@@ -143,6 +151,7 @@ function Actions({ equipment }: { equipment: EquipmentDetails }) {
         to={`/equipment/${id}/edit`}
         className={cn(buttonVariants({ variant: "outline" }))}
       >
+        <PencilIcon />
         Edit
       </Link>
       {openRepair ? (
@@ -150,6 +159,7 @@ function Actions({ equipment }: { equipment: EquipmentDetails }) {
           to={`/equipment/${id}/repairs/${openRepair.id}`}
           className={cn(buttonVariants(), buttonTones[statuses.repaired.tone])}
         >
+          <CheckIcon />
           Finish repair
         </Link>
       ) : (
@@ -158,6 +168,7 @@ function Actions({ equipment }: { equipment: EquipmentDetails }) {
             to={`/equipment/${id}/repairs/new`}
             className={cn(buttonVariants(), buttonTones[statuses.repair.tone])}
           >
+            <WrenchIcon />
             Send to repair
           </Link>
         )
@@ -167,6 +178,7 @@ function Actions({ equipment }: { equipment: EquipmentDetails }) {
           to={`/equipment/${id}/give`}
           className={cn(buttonVariants(), buttonTones[statuses.given.tone])}
         >
+          <UserPlusIcon />
           Give to someone
         </Link>
       )}
@@ -175,6 +187,7 @@ function Actions({ equipment }: { equipment: EquipmentDetails }) {
           to={`/equipment/${id}/return`}
           className={cn(buttonVariants(), buttonTones[statuses.available.tone])}
         >
+          <Undo2Icon />
           Take back
         </Link>
       )}
@@ -232,6 +245,7 @@ function Repairs({ equipment }: { equipment: EquipmentDetails | undefined }) {
             to={`/equipment/${id}/repairs/new`}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
+            <PlusIcon />
             Add repair
           </Link>
         )

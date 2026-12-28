@@ -1075,7 +1075,7 @@ test("exporting people to Excel", async ({ page }) => {
   await page.getByRole("link", { name: "Export" }).click()
   await page.getByRole("checkbox", { name: "Personal contact" }).click()
   const downloading = page.waitForEvent("download")
-  await page.getByRole("button", { name: "Export to Excel" }).click()
+  await page.getByRole("button", { name: "Export" }).click()
 
   const file = await downloading
   expect(file.suggestedFilename()).toMatch(/^employees-\d{4}-\d\d-\d\d\.xlsx$/)
@@ -1230,7 +1230,7 @@ test("finding someone in everyone's leave balances", async ({ page }) => {
   await expectNoSidewaysScroll(page)
 
   const download = page.waitForEvent("download")
-  await page.getByRole("button", { name: "Export to Excel" }).click()
+  await page.getByRole("button", { name: "Export" }).click()
   expect((await download).suggestedFilename()).toBe("leave-balances.xlsx")
   await page.getByRole("link", { name: /Hasan/ }).click()
   await expect(page).toHaveURL("/employees/NZ-0008/leave")
@@ -1804,7 +1804,7 @@ test("the monthly attendance report", async ({ page }) => {
   await expect(listRow(page, "Farid Specimen")).toBeVisible()
   await expectNoSidewaysScroll(page)
   const download = page.waitForEvent("download")
-  await page.getByRole("button", { name: "Export to Excel" }).click()
+  await page.getByRole("button", { name: "Export" }).click()
   const [headers, first] = await readSheet(
     await readFile(await (await download).path())
   )
@@ -2897,7 +2897,7 @@ test("a task that repeats comes back, and the list goes to Excel", async ({
   await expect(row).toContainText(formatDate(addDays(officeToday(), 7)))
 
   const download = page.waitForEvent("download")
-  await page.getByRole("button", { name: "Export to Excel" }).click()
+  await page.getByRole("button", { name: "Export" }).click()
   const [headers, ...rows] = await readSheet(
     await readFile(await (await download).path())
   )

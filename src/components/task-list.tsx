@@ -1,8 +1,9 @@
-import { SearchIcon, XIcon } from "lucide-react"
+import type { ReactNode } from "react"
 import { Link } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
 import { ResetFilters, type EmptyWords } from "@/components/empty-state"
+import { TableBar } from "@/components/table-bar"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
@@ -14,12 +15,6 @@ import {
   TaskTitle,
 } from "@/components/task-parts"
 import type { TaskView } from "@/components/task-views"
-import { Button } from "@/components/ui/button"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import {
   Item,
   ItemContent,
@@ -70,9 +65,12 @@ export function TaskFilterBar({
   filters,
   onChange,
   view,
+  views,
   people,
 }: FilterProps & {
   view: TaskView
+  /** The choice of the view, from `TaskViews`. */
+  views: ReactNode
   /** Who can be chosen, where the tasks are of more than one person. */
   people?: PersonLink[]
 }) {
@@ -90,19 +88,28 @@ export function TaskFilterBar({
   const withAnyPerson = without("people")
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <InputGroup className="basis-full sm:max-w-52 sm:basis-auto">
-        <InputGroupAddon>
-          <SearchIcon />
-        </InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          aria-label="Search tasks"
-          placeholder="Task or person"
-          value={filters.search}
-          onChange={(event) => change({ search: event.target.value })}
-        />
-      </InputGroup>
+    <TableBar
+      search={{
+        label: "Search tasks",
+        placeholder: "Task or person",
+        value: filters.search,
+        onChange: (search) => change({ search }),
+      }}
+      isFiltered={
+        (hasStatus ? filters.statuses.length : 0) +
+          filters.dues.length +
+          filters.priorities.length +
+          filters.people.length >
+        0
+      }
+      onReset={() =>
+        // What a board leaves out still counts in the list.
+        onChange(
+          hasStatus ? allTasks : { ...allTasks, statuses: filters.statuses }
+        )
+      }
+      view={views}
+    >
       {people && (
         <FacetedFilter
           title="Person"
@@ -156,28 +163,7 @@ export function TaskFilterBar({
         selected={filters.priorities}
         onChange={(priorities) => change({ priorities })}
       />
-      {(hasStatus ? filters.statuses.length : 0) +
-        filters.dues.length +
-        filters.priorities.length +
-        filters.people.length >
-        0 && (
-        <Button
-          variant="ghost"
-          onClick={() =>
-            change({
-              // What a board leaves out still counts in the list.
-              ...(hasStatus && { statuses: [] }),
-              dues: [],
-              priorities: [],
-              people: [],
-            })
-          }
-        >
-          Reset
-          <XIcon />
-        </Button>
-      )}
-    </div>
+    </TableBar>
   )
 }
 
@@ -237,13 +223,8 @@ function columnsFor(other: Other): Column<TaskSummary>[] {
     },
     {
       title: "Actions",
-      cell: (task) =>
-        hasButtons(task) && (
-          // Above the link that covers the row.
-          <div className="relative z-10 flex w-fit flex-col gap-2 @4xl:flex-row">
-            <TaskButtons task={task} />
-          </div>
-        ),
+      isActions: true,
+      cell: (task) => <TaskButtons task={task} />,
     },
   ]
 }

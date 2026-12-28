@@ -25,7 +25,7 @@ import { TableSection } from "@/components/table-section"
 import { TaskBoard } from "@/components/task-board"
 import { TaskCalendar } from "@/components/task-calendar"
 import { TaskFilterBar, tasksInView, TaskTable } from "@/components/task-list"
-import { TaskViews, type TaskView } from "@/components/task-views"
+import { ExportTasks, TaskViews, type TaskView } from "@/components/task-views"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useKept } from "@/hooks/use-kept"
@@ -35,8 +35,9 @@ import { formatDate } from "@/lib/format"
 import { projectQuery, useChangeProject } from "@/lib/project-api"
 import { statuses } from "@/lib/status"
 import { readFilters, writeFilters } from "@/lib/task-filters"
-import { isOverdue } from "@/lib/task-words"
+import { isOverdue, type TaskFilters } from "@/lib/task-words"
 import { mainDayLabel } from "@/lib/template-words"
+import { cn } from "@/lib/utils"
 import type { HeldEquipment } from "../../shared/equipment"
 import type { ProjectDetails } from "../../shared/projects"
 import { officeToday } from "../../shared/today"
@@ -45,6 +46,7 @@ import { officeToday } from "../../shared/today"
 export function ProjectPage() {
   const { projectId = "" } = useParams()
   const { newTask } = useTasksPlace()
+  const [filters, setFilters] = useKept(readFilters, writeFilters)
   const { data: project, error, refetch } = useQuery(projectQuery(projectId))
 
   return (
@@ -56,9 +58,12 @@ export function ProjectPage() {
         actions={
           project && (
             <>
+              <ExportTasks
+                tasksIn={(view) => tasksInView(project.tasks, filters, view)}
+              />
               {project.isOwner && <OwnerButtons project={project} />}
               {project.canAddTasks && (
-                <Link to={newTask()} className={buttonVariants()}>
+                <Link to={newTask()} className={cn(buttonVariants())}>
                   <PlusIcon />
                   New task
                 </Link>
@@ -82,7 +87,7 @@ export function ProjectPage() {
           {project?.about && project.about.equipment.length > 0 && (
             <EquipmentToReturn equipment={project.about.equipment} />
           )}
-          <Tasks project={project} />
+          <Tasks project={project} filters={filters} setFilters={setFilters} />
         </>
       )}
     </>
@@ -145,7 +150,7 @@ function OwnerButtons({ project }: { project: ProjectDetails }) {
       {kind && !closedAt && (
         <Link
           to={`/projects/${id}/date`}
-          className={buttonVariants({ variant: "outline" })}
+          className={cn(buttonVariants({ variant: "outline" }))}
         >
           <CalendarIcon />
           Change date
@@ -153,7 +158,7 @@ function OwnerButtons({ project }: { project: ProjectDetails }) {
       )}
       <Link
         to={`/projects/${id}/edit`}
-        className={buttonVariants({ variant: "outline" })}
+        className={cn(buttonVariants({ variant: "outline" }))}
       >
         <PencilIcon />
         Edit
@@ -269,9 +274,16 @@ function About({ project }: { project: ProjectDetails }) {
   )
 }
 
-function Tasks({ project }: { project: ProjectDetails | undefined }) {
+function Tasks({
+  project,
+  filters,
+  setFilters,
+}: {
+  project: ProjectDetails | undefined
+  filters: TaskFilters
+  setFilters: (filters: TaskFilters) => void
+}) {
   const { newTask, pathOf } = useTasksPlace()
-  const [filters, setFilters] = useKept(readFilters, writeFilters)
   const tasks = project?.tasks ?? []
   const people = new Map(
     tasks.flatMap(({ assignee }) =>
@@ -284,14 +296,13 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
 
   return (
     <TaskViews
-      choices={["list", "board", "calendar"]}
-      tasksIn={tasksIn}
-      bar={(view) => (
+      bar={(view, choice) => (
         <TaskFilterBar
           tasks={tasks}
           filters={filters}
           onChange={setFilters}
           view={view}
+          views={choice}
           people={[...people.values()]}
         />
       )}
@@ -317,7 +328,9 @@ function Tasks({ project }: { project: ProjectDetails | undefined }) {
               action: project?.canAddTasks && (
                 <Link
                   to={newTask()}
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" })
+                  )}
                 >
                   New task
                 </Link>

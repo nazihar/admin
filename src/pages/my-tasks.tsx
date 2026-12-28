@@ -8,13 +8,14 @@ import { PageHeader } from "@/components/page-header"
 import { TaskFilterBar, tasksInView, TaskTable } from "@/components/task-list"
 import { TaskBoard } from "@/components/task-board"
 import { TaskCalendar } from "@/components/task-calendar"
-import { TaskViews } from "@/components/task-views"
+import { ExportTasks, TaskViews } from "@/components/task-views"
 import { buttonVariants } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useKept } from "@/hooks/use-kept"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { myTasksQuery } from "@/lib/task-api"
 import { readFilters, writeFilters } from "@/lib/task-filters"
+import { cn } from "@/lib/utils"
 import { isClosed, type TaskLists } from "../../shared/tasks"
 
 const lists = {
@@ -67,14 +68,17 @@ export function MyTasksPage() {
         }
         actions={
           <>
+            <ExportTasks
+              tasksIn={(view) => tasksInView(tasks, filters, view)}
+            />
             <Link
               to={`/tasks/emails${search}`}
-              className={buttonVariants({ variant: "outline" })}
+              className={cn(buttonVariants({ variant: "outline" }))}
             >
               <MailIcon />
               Emails
             </Link>
-            <Link to={newTask()} className={buttonVariants()}>
+            <Link to={newTask()} className={cn(buttonVariants())}>
               <PlusIcon />
               New task
             </Link>
@@ -108,14 +112,13 @@ export function MyTasksPage() {
           </TabsList>
           <TabsContent value={list} className="flex flex-col gap-4">
             <TaskViews
-              choices={["list", "board", "calendar"]}
-              tasksIn={(view) => tasksInView(tasks, filters, view)}
-              bar={(view) => (
+              bar={(view, choice) => (
                 <TaskFilterBar
                   tasks={tasks}
                   filters={filters}
                   onChange={setFilters}
                   view={view}
+                  views={choice}
                 />
               )}
             >
@@ -148,10 +151,12 @@ export function MyTasksPage() {
                       action: list !== "following" && (
                         <Link
                           to={newTask()}
-                          className={buttonVariants({
-                            variant: "outline",
-                            size: "sm",
-                          })}
+                          className={cn(
+                            buttonVariants({
+                              variant: "outline",
+                              size: "sm",
+                            })
+                          )}
                         >
                           New task
                         </Link>

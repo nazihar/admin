@@ -10,6 +10,7 @@ import { FormSkeleton, Loading } from "@/components/skeletons"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { deviceQuery, useReplaceDeviceAddress } from "@/lib/api"
 import { formatMoment } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import {
   devicePath,
   type DeviceConnection,
@@ -129,7 +130,7 @@ function Connection({
       <FormButtons>
         <Link
           to={`${drawerPath}/replace`}
-          className={buttonVariants({ variant: "outline" })}
+          className={cn(buttonVariants({ variant: "outline" }))}
         >
           Replace address
         </Link>

@@ -36,6 +36,7 @@ import {
   taskProblem,
   taskRepeatLabels,
 } from "@/lib/task-words"
+import { cn } from "@/lib/utils"
 import type { TaskDetails } from "../../shared/tasks"
 
 /** Everything about one task, on a page of its own. */
@@ -124,7 +125,7 @@ function Buttons({ task }: { task: TaskDetails }) {
       {task.canEdit && (
         <Link
           to={pathOf(task.id, "edit")}
-          className={buttonVariants({ variant: "outline" })}
+          className={cn(buttonVariants({ variant: "outline" }))}
         >
           <PencilIcon />
           Edit
@@ -222,7 +223,7 @@ function Facts({ task }: { task: TaskDetails }) {
           {canAssign && (
             <Link
               to={pathOf(id, "assign")}
-              className={buttonVariants({ variant: "outline" })}
+              className={cn(buttonVariants({ variant: "outline" }))}
             >
               <UserPlusIcon />
               Give to someone else

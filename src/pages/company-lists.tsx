@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { EllipsisIcon, PlusIcon, SearchIcon } from "lucide-react"
+import { EllipsisIcon, PlusIcon } from "lucide-react"
 import { useSearchParams } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
@@ -12,6 +12,7 @@ import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
 import { StatusBadge } from "@/components/status-badge"
+import { TableBar } from "@/components/table-bar"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -28,11 +29,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import {
   Select,
   SelectContent,
@@ -227,7 +223,7 @@ function Entries({
       <DropdownMenuTrigger
         render={
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon-sm"
             aria-label={`Change ${entry.name}`}
           />
@@ -253,18 +249,15 @@ function Entries({
 
   return (
     <>
-      <InputGroup className="sm:max-w-xs">
-        <InputGroupAddon>
-          <SearchIcon />
-        </InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          aria-label={`Search ${title.toLowerCase()}`}
-          placeholder={`Name of the ${one}`}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </InputGroup>
+      <TableBar
+        search={{
+          label: `Search ${title.toLowerCase()}`,
+          placeholder: `Name of the ${one}`,
+          value: search,
+          onChange: setSearch,
+        }}
+        onReset={() => setSearch("")}
+      />
       <DataTable
         label={title}
         columns={[
@@ -276,7 +269,7 @@ function Entries({
             ),
           },
           { title: "Status", cell: statusOf },
-          { title: "Actions", cell: menuOf },
+          { title: "Actions", isActions: true, cell: menuOf },
         ]}
         rows={entries?.filter(({ name }) =>
           name.toLowerCase().includes(wanted)

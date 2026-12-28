@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { PrinterIcon } from "lucide-react"
+import { PrinterIcon, Trash2Icon } from "lucide-react"
 import { useNavigate, useParams } from "react-router"
 
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
@@ -62,6 +62,7 @@ function Letter({ letter }: { letter: LetterDetails }) {
         actions={
           <>
             <Button variant="outline" onClick={() => setIsRemoving(true)}>
+              <Trash2Icon />
               Remove
             </Button>
             <Button onClick={() => printLetter(letter)}>

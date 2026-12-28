@@ -214,7 +214,7 @@ export function AppLayout() {
       <AppMenu groups={menuFor(me)} />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3 print:hidden">
-          <SidebarTrigger />
+          <SidebarTrigger variant="outline" size="icon" />
           <Separator
             orientation="vertical"
             className="mr-1 data-vertical:h-4 data-vertical:self-auto"

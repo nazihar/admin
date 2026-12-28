@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { SearchIcon, XIcon } from "lucide-react"
 
 import { ResetFilters } from "@/components/empty-state"
 import { SettingsHeader } from "@/components/settings-header"
@@ -11,12 +10,7 @@ import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
-import { Button } from "@/components/ui/button"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
+import { TableBar } from "@/components/table-bar"
 import { usersQuery } from "@/lib/api"
 import { roleLabels } from "@/lib/labels"
 import { badgeTones, statuses } from "@/lib/status"
@@ -57,6 +51,12 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
   const [logins, setLogins] = useState<string[]>([])
   const [chosenRoles, setChosenRoles] = useState<string[]>([])
 
+  const reset = () => {
+    setSearch("")
+    setLogins([])
+    setChosenRoles([])
+  }
+
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = users.filter(
     (user) =>
@@ -82,19 +82,26 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
           />
         }
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Search users"
-            placeholder="Name, ID or email"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </InputGroup>
+      <TableBar
+        search={{
+          label: "Search users",
+          placeholder: "Name, ID or email",
+          value: search,
+          onChange: setSearch,
+        }}
+        isFiltered={logins.length + chosenRoles.length > 0}
+        onReset={reset}
+      >
+        <FacetedFilter
+          title="Role"
+          options={roles.map((role) => ({
+            value: role,
+            label: roleLabels[role],
+            count: users.filter((user) => user.roles.includes(role)).length,
+          }))}
+          selected={chosenRoles}
+          onChange={setChosenRoles}
+        />
         <FacetedFilter
           title="Login"
           options={loginStates.map((state) => ({
@@ -106,29 +113,7 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
           selected={logins}
           onChange={setLogins}
         />
-        <FacetedFilter
-          title="Role"
-          options={roles.map((role) => ({
-            value: role,
-            label: roleLabels[role],
-            count: users.filter((user) => user.roles.includes(role)).length,
-          }))}
-          selected={chosenRoles}
-          onChange={setChosenRoles}
-        />
-        {logins.length + chosenRoles.length > 0 && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setLogins([])
-              setChosenRoles([])
-            }}
-          >
-            Reset
-            <XIcon />
-          </Button>
-        )}
-      </div>
+      </TableBar>
       <DataTable
         label="Users"
         columns={columns}
@@ -147,15 +132,7 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
         empty={{
           title: "No one matches",
           help: "Try fewer words or reset the filters.",
-          action: (
-            <ResetFilters
-              onReset={() => {
-                setSearch("")
-                setLogins([])
-                setChosenRoles([])
-              }}
-            />
-          ),
+          action: <ResetFilters onReset={reset} />,
         }}
       />
     </div>

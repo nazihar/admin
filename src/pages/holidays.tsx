@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { PencilIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
@@ -8,6 +9,7 @@ import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
 import { RowCard } from "@/components/row-card"
+import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
 import { holidaysQuery, useIsHr } from "@/lib/api"
 import { formatDays, formatLeave, weekdays } from "@/lib/format"
@@ -53,6 +55,7 @@ export function HolidaysPage() {
       to="/settings/leave"
       className={cn(buttonVariants({ variant: "outline" }))}
     >
+      <PencilIcon />
       Change holidays
     </Link>
   )
@@ -72,11 +75,15 @@ export function HolidaysPage() {
       ) : (
         <>
           {data && (
-            <YearPicker
-              year={year}
-              first={Math.min(...years)}
-              last={Math.max(...years)}
-              onChange={setChosen}
+            <TableBar
+              view={
+                <YearPicker
+                  year={year}
+                  first={Math.min(...years)}
+                  last={Math.max(...years)}
+                  onChange={setChosen}
+                />
+              }
             />
           )}
           <DataTable

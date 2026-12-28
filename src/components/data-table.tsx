@@ -27,6 +27,8 @@ export type Column<T> = {
   isLong?: boolean
   /** For names next to a long text, so they leave it room. */
   isShort?: boolean
+  /** The buttons of a row, above the link that covers it, at the right end. */
+  isActions?: boolean
   /** Left out of a narrower table, so what matters most fits. */
   from?: keyof typeof shownFrom
 }
@@ -100,19 +102,19 @@ export function DataTable<T>({
 
 type Title = Pick<
   Column<unknown>,
-  "title" | "head" | "isLink" | "isNumber" | "from"
+  "title" | "head" | "isLink" | "isNumber" | "isActions" | "from"
 >
 
 function Titles({ columns }: { columns: Title[] }) {
   return (
     <TableHeader className="bg-muted">
       <TableRow className="hover:bg-transparent">
-        {columns.map(({ title, head, isNumber, from }) => (
+        {columns.map(({ title, head, isNumber, isActions, from }) => (
           <TableHead
             key={title}
             className={cn(
               "font-semibold whitespace-normal",
-              isNumber && "text-right",
+              (isNumber || isActions) && "text-right",
               from && shownFrom[from]
             )}
           >
@@ -197,6 +199,11 @@ function DataRow<T>({
             >
               {column.cell(row)}
             </Link>
+          ) : column.isActions ? (
+            // Under each other in a narrow table.
+            <div className="relative z-10 ml-auto flex w-fit flex-col items-end gap-2 @4xl:flex-row">
+              {column.cell(row)}
+            </div>
           ) : (
             column.cell(row)
           )}
