@@ -4,7 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 
-import { request, sendPicture } from "@/lib/api"
+import { ownName, request, sendPicture } from "@/lib/api"
 import { readFile, sendFile, type ReadyFile } from "@/lib/files"
 import type { ReadyPdf } from "@/lib/memo-files"
 import type {
@@ -198,12 +198,73 @@ export const memoMarksQuery = (id: string) =>
     staleTime: 0,
   })
 
-export function useAddMark(id: string) {
+/**
+ * Shows a change to the review at once. The answer of the server takes its
+ * place, also after a refusal.
+ */
+function useMarksAtOnce(id: string) {
   const queryClient = useQueryClient()
+  const { queryKey } = memoMarksQuery(id)
+  const mutationKey = [...queryKey, "change"]
+  return {
+    mutationKey,
+    ownName: () => ownName(queryClient),
+    show: async (change: (marks: MemoMark[]) => MemoMark[]) => {
+      // An answer from before the change would hide it again.
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, (marks) => marks && change(marks))
+    },
+    /** Only after the last one, for the same reason. */
+    reload: async () => {
+      if (queryClient.isMutating({ mutationKey }) > 1) return
+      await queryClient.invalidateQueries({ queryKey })
+    },
+  }
+}
+
+const sendingMark = "sending-"
+
+/** The server doesn't know it yet, so nobody can answer it. */
+export const isSending = ({ id }: MemoMark) => id.startsWith(sendingMark)
+
+export function useAddMark(id: string, version: number) {
+  const { mutationKey, ownName, show, reload } = useMarksAtOnce(id)
   return useMutation({
+    mutationKey,
     mutationFn: (mark: NewMemoMark) =>
       request<{ id: string }>(`${pathOf(id)}/marks`, "POST", mark),
-    onSuccess: () => queryClient.invalidateQueries(memoMarksQuery(id)),
+    onMutate: async ({ page, shape, text, isShared }) => {
+      const sending = sendingMark + crypto.randomUUID()
+      await show((marks) => [
+        ...marks,
+        {
+          id: sending,
+          number: isShared
+            ? Math.max(0, ...marks.map(({ number }) => number ?? 0)) + 1
+            : null,
+          version,
+          page,
+          shape,
+          text,
+          by: ownName(),
+          at: new Date().toISOString(),
+          isMine: true,
+          isShared,
+          canChange: false,
+          resolved: null,
+          replies: [],
+        },
+      ])
+      return sending
+    },
+    onSuccess: ({ id }, _, sending) =>
+      show((marks) =>
+        marks.map((mark) =>
+          mark.id === sending ? { ...mark, id, canChange: true } : mark
+        )
+      ),
+    // Nobody has to wait for it.
+    onSettled: () => void reload(),
   })
 }
 
@@ -214,8 +275,13 @@ export type MarkChange =
   | { type: "replies"; text: string }
 
 export function useChangeMark(id: string, markId: string) {
-  const queryClient = useQueryClient()
+  const { mutationKey, ownName, show, reload } = useMarksAtOnce(id)
+  const showMark = (change: (mark: MemoMark) => MemoMark) =>
+    show((marks) =>
+      marks.map((mark) => (mark.id === markId ? change(mark) : mark))
+    )
   return useMutation({
+    mutationKey,
     mutationFn: ({ type, ...details }: MarkChange) => {
       const path = `${pathOf(id)}/marks/${markId}`
       if (type === "delete") return request<void>(path, "DELETE")
@@ -226,7 +292,26 @@ export function useChangeMark(id: string, markId: string) {
         type === "resolve" || type === "replies" ? details : undefined
       )
     },
-    onSettled: () => queryClient.invalidateQueries(memoMarksQuery(id)),
+    onMutate: async (change) => {
+      if (change.type !== "replies") return
+      const at = new Date()
+      const reply = {
+        id: -at.getTime(),
+        by: ownName(),
+        at: at.toISOString(),
+        text: change.text,
+      }
+      await showMark((mark) => ({ ...mark, replies: [...mark.replies, reply] }))
+    },
+    onSuccess: async (_, change) => {
+      if (change.type !== "text") return
+      await showMark((mark) => ({ ...mark, text: change.text }))
+    },
+    onSettled: (_, _error, { type }) => {
+      const reloaded = reload()
+      // What someone wrote is there already. The rest needs the answer.
+      if (type !== "replies" && type !== "text") return reloaded
+    },
   })
 }
 

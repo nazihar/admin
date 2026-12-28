@@ -33,7 +33,7 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
     ...memoMarksQuery(memo.id),
     enabled: memo.canReview,
   })
-  const add = useAddMark(memo.id)
+  const add = useAddMark(memo.id, version.version)
   const [tool, setTool] = useState<MemoMarkKind | null>(null)
   const [draft, setDraft] = useState<MarkDraft | null>(null)
   const [filters, setFilters] = useState<MarkFilters>(noMarkFilters)
@@ -118,17 +118,20 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
     save: (onSaved: (id: string) => void) => {
       if (!draft) return
       const { text, isPrivate, ...mark } = draft
-      add.mutate(
-        { ...mark, text: text.trim() || null, isShared: !isPrivate },
-        {
-          onSuccess: ({ id }) => {
-            setDraft(null)
-            setTool(null)
-            setList("open")
-            onSaved(id)
-          },
-        }
-      )
+      // It is on the page at once. If that was wrong, people get it back.
+      setDraft(null)
+      setTool(null)
+      setList("open")
+      add
+        .mutateAsync({
+          ...mark,
+          text: text.trim() || null,
+          isShared: !isPrivate,
+        })
+        .then(
+          ({ id }) => onSaved(id),
+          () => setDraft((next) => next ?? draft)
+        )
     },
     isSaving: add.isPending,
     saveError: add.error,

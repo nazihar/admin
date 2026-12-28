@@ -161,7 +161,12 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   await form.getByRole("button", { name: "Comment" }).click()
   await expect(form.getByText("Fill this in.")).toBeVisible()
   await form.getByLabel("Your comment").fill("Which room is it for?")
-  await form.getByRole("button", { name: "Comment" }).click()
+  if (isPhone) {
+    // Its Enter key starts a new line, so the button sends.
+    await form.getByLabel("Your comment").press("Enter")
+    await expect(form.getByLabel("Your comment")).toHaveValue(/\n$/)
+    await form.getByRole("button", { name: "Comment" }).click()
+  } else await form.getByLabel("Your comment").press("Enter")
   await expect(form).toBeHidden()
 
   await tools.getByRole("button", { name: "Draw" }).click()
@@ -226,11 +231,31 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   await writer.getByRole("button", { name: /^Comment 1 by/ }).click()
   const comment = writer.getByRole("group", { name: "Comment 1", exact: true })
   await expect(comment).toContainText("Which room are they for?")
-  await comment.getByLabel("Reply to 1").fill("For the front desk")
-  await comment.getByRole("button", { name: "Reply" }).click()
-  await expect(comment.getByLabel("Replies to 1")).toContainText(
-    "For the front desk"
-  )
+  const reply = comment.getByLabel("Reply to 1")
+  const replies = comment.getByLabel("Replies to 1")
+  await reply.fill("For the front desk")
+  if (isPhone) await comment.getByRole("button", { name: "Reply" }).click()
+  else {
+    // It is there before the server has answered.
+    let answer = () => {}
+    const isSeen = new Promise<void>((resolve) => (answer = resolve))
+    await writer.route("**/replies", async (route) => {
+      await isSeen
+      await route.abort()
+    })
+    await reply.press("Enter")
+    await expect(replies).toContainText("For the front desk")
+    await expect(reply).toHaveValue("")
+    // Without a connection, nobody loses what they wrote.
+    answer()
+    await expect(reply).toHaveValue("For the front desk")
+    await expect(replies).toBeHidden()
+    await writer.unroute("**/replies")
+    await reply.press("Shift+Enter")
+    await expect(reply).toHaveValue("For the front desk\n")
+    await reply.press("Enter")
+  }
+  await expect(replies).toContainText("For the front desk")
   await comment.getByRole("button", { name: "Mark 1 as done" }).click()
   await expect(comment).toBeHidden()
 

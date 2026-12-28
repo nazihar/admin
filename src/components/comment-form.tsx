@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { employeesQuery } from "@/lib/api"
 import { findNamed, mentionsIn, nameBeingTyped } from "@/lib/mentions"
+import { sendOnEnter } from "@/lib/send-on-enter"
 import { useChangeTask } from "@/lib/task-api"
 import { taskProblem } from "@/lib/task-words"
 import { cn } from "@/lib/utils"
@@ -17,7 +18,7 @@ import { longestComment } from "../../shared/tasks"
 
 /** A comment on a task. After an "@", it offers the names of people. */
 export function CommentForm({ id }: { id: string }) {
-  const { mutate, error, isPending } = useChangeTask(id)
+  const { mutateAsync, error } = useChangeTask(id)
   const { data: everyone } = useQuery(employeesQuery)
   const input = useRef<HTMLTextAreaElement>(null)
   const [message, setMessage] = useState("")
@@ -54,8 +55,9 @@ export function CommentForm({ id }: { id: string }) {
     )
   }
 
-  function handleKeyDown(event: KeyboardEvent) {
-    if (offered.length === 0 || event.nativeEvent.isComposing) return
+  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (offered.length === 0) return sendOnEnter(event)
+    if (event.nativeEvent.isComposing) return
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
     if (step) {
       setActive((current + step + offered.length) % offered.length)
@@ -73,24 +75,24 @@ export function CommentForm({ id }: { id: string }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isWaitingForNames) return
     // Someone who left still has their own name, but can't be told.
     const named = mentionsIn(message, everyone ?? [], chosen)
-    mutate(
-      {
-        type: "comments",
-        message,
-        mentions: named.filter((code) =>
-          people.some((person) => person.code === code)
-        ),
-      },
-      {
-        onSuccess: () => {
-          setMessage("")
-          setChosen([])
-          setCursor(0)
-        },
-      }
-    )
+    const sent = mutateAsync({
+      type: "comments",
+      message,
+      mentions: named.filter((code) =>
+        people.some((person) => person.code === code)
+      ),
+    })
+    // It shows at once. If that was wrong, people get their words back.
+    setMessage("")
+    setChosen([])
+    setCursor(0)
+    sent.catch(() => {
+      setMessage((next) => next || message)
+      setChosen((next) => [...next, ...chosen])
+    })
   }
 
   return (
@@ -158,7 +160,7 @@ export function CommentForm({ id }: { id: string }) {
         type="submit"
         variant="outline"
         className="self-end"
-        disabled={isPending || isWaitingForNames}
+        disabled={isWaitingForNames}
       >
         <SendIcon />
         Send

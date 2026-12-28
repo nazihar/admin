@@ -16,6 +16,7 @@ import type { MemoReview } from "@/hooks/use-memo-review"
 import { focusInPlace } from "@/lib/focus"
 import { boundsOf } from "@/lib/memo-review"
 import { memoProblem } from "@/lib/memo-words"
+import { sendOnEnter } from "@/lib/send-on-enter"
 import { cn } from "@/lib/utils"
 import {
   longestMemoComment,
@@ -37,7 +38,7 @@ export function MarkForm({
   review: MemoReview
   onSaved: (id: string) => void
 }) {
-  const { draft, write, discard, save, isSaving, saveError } = review
+  const { draft, write, discard, save, saveError } = review
   if (!draft) return null
   const { kind } = draft.shape
   const isDrawing = kind === "pen"
@@ -64,6 +65,7 @@ export function MarkForm({
           className="max-h-40"
           value={draft.text}
           onChange={(event) => write({ text: event.target.value })}
+          onKeyDown={sendOnEnter}
           maxLength={longestMemoComment}
           required={!isDrawing}
           // Someone who draws may want to add another line first.
@@ -82,7 +84,7 @@ export function MarkForm({
           <Button type="button" variant="outline" onClick={discard}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isSaving}>
+          <Button type="submit">
             {isDrawing ? "Save drawing" : "Comment"}
           </Button>
         </div>
