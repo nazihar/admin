@@ -41,6 +41,7 @@ export function SignForm({
   const own = useQuery(ownSignatureQuery)
   const save = useSaveSignature()
   const [ink, setInk] = useState<Ink | null>(null)
+  const [isChanging, setIsChanging] = useState(false)
   const [isMissing, setIsMissing] = useState(false)
   const [password, setPassword] = useState("")
 
@@ -55,9 +56,14 @@ export function SignForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (own.data) return onSign(password)
+    if (own.data && !isChanging) return onSign(password)
     if (!ink) return setIsMissing(true)
-    save.mutate(await cutSignature(ink), { onSuccess: () => onSign(password) })
+    save.mutate(await cutSignature(ink), {
+      onSuccess: () => {
+        setIsChanging(false)
+        onSign(password)
+      },
+    })
   }
 
   const isWrong = error instanceof Refused && error.code === "wrong_password"
@@ -67,25 +73,51 @@ export function SignForm({
       onSubmit={(event) => void handleSubmit(event)}
       onChange={onChange}
     >
-      <div className="text-sm text-muted-foreground">{children}</div>
-      {own.data ? (
-        <div className="flex justify-center rounded-lg border bg-white p-3">
-          <img
-            src={own.data.image}
-            alt="Your signature"
-            className="max-h-24 object-contain"
-          />
-        </div>
-      ) : (
-        <SignatureEditor
-          onChange={(next) => {
-            setInk(next)
-            setIsMissing(false)
-            save.reset()
-          }}
-          problem={isMissing ? "Add your signature first." : null}
-        />
-      )}
+      {children}
+      <div className="flex flex-col gap-2">
+        {own.data && (
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-medium">Your signature</h3>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setIsChanging(!isChanging)
+                setInk(null)
+                setIsMissing(false)
+              }}
+            >
+              {isChanging ? "Keep the last one" : "Change"}
+            </Button>
+          </div>
+        )}
+        {own.data && !isChanging ? (
+          <div className="flex justify-center rounded-lg border bg-white p-3">
+            <img
+              src={own.data.image}
+              alt="Your signature"
+              className="max-h-20 object-contain"
+            />
+          </div>
+        ) : (
+          <>
+            <SignatureEditor
+              onChange={(next) => {
+                setInk(next)
+                setIsMissing(false)
+                save.reset()
+              }}
+              problem={isMissing ? "Add your signature first." : null}
+            />
+            <p className="text-sm text-muted-foreground">
+              {own.data
+                ? "It takes the place of the last one for your next memos too."
+                : "It is kept for your next memos, so you do this only once."}
+            </p>
+          </>
+        )}
+      </div>
       <FormField
         id="password"
         label="Your password"
@@ -105,6 +137,7 @@ export function SignForm({
       <FormButtons
         problem={memoProblem(save.error ?? (isWrong ? null : error))}
         cancelTo={cancelTo}
+        cancelLabel="Back to the memo"
       >
         <Button
           type="submit"

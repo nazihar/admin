@@ -22,6 +22,14 @@ export const badgeTones: Record<Tone, string> = {
   gray: "bg-muted text-muted-foreground",
 }
 
+/** For a line that stands out on a page. */
+export const alertTones = {
+  green:
+    "border-green-200 bg-green-50 text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-200",
+  amber:
+    "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200",
+}
+
 export const buttonTones: Record<Tone, string> = {
   green: "bg-green-700 text-white hover:bg-green-800",
   amber: "bg-amber-700 text-white hover:bg-amber-800",

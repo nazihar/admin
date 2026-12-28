@@ -5,12 +5,15 @@ import { useParams } from "react-router"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormButtons } from "@/components/form-footer"
+import { MemoSigners } from "@/components/memo-signers"
+import { MarkNumber } from "@/components/review-entry"
 import { LoadProblem } from "@/components/load-problem"
 import { Modal, useLeave } from "@/components/modal"
 import { PeopleSelect } from "@/components/people-select"
 import { SearchSelect } from "@/components/search-select"
 import { SignForm } from "@/components/sign-form"
 import { FormSkeleton, Loading } from "@/components/skeletons"
+import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { employeesQuery, fieldProblem, Refused } from "@/lib/api"
@@ -21,9 +24,9 @@ import {
   useChangeMemo,
   useChangeMemoCopies,
 } from "@/lib/memo-api"
-import { countOpen } from "@/lib/memo-review"
-import { awayWords, memoProblem, pathToMemo } from "@/lib/memo-words"
-import { buttonTones } from "@/lib/status"
+import { countOpen, markNames } from "@/lib/memo-review"
+import { awayWords, memoProblem, pathAfter, pathToMemo } from "@/lib/memo-words"
+import { alertTones, buttonTones } from "@/lib/status"
 import { longestNote, type MemoDetails } from "../../shared/memos"
 
 /**
@@ -53,7 +56,7 @@ function MemoDrawer({
       : null)
 
   return (
-    <Modal title={title} parent={parent}>
+    <Modal title={title} about={memo?.subject} parent={parent}>
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : memo ? (
@@ -87,7 +90,11 @@ export function PublishMemoPage() {
 
 type Change = ReturnType<typeof useChangeMemo>
 
+const openWords = (count: number) =>
+  count === 1 ? "1 comment is still open" : `${count} comments are still open`
+
 const missingWords: Record<string, string> = {
+  subject: "the subject",
   word: "the Word file",
   pdf: "the PDF",
   note: "what changed",
@@ -105,7 +112,6 @@ function PublishForm({
   backTo: string
 }) {
   const leave = useLeave()
-  const [first] = memo.versions[0].steps.slice(1)
   const { data: marks } = useQuery({
     ...memoMarksQuery(memo.id),
     enabled: memo.canReview,
@@ -125,17 +131,32 @@ function PublishForm({
         onSign={(password) =>
           mutate(
             { type: "publish", password },
-            { onSuccess: () => leave(pathToMemo(memo.id)) }
+            { onSuccess: () => leave(pathAfter(memo.id, "published")) }
           )
         }
         onChange={() => error && reset()}
         cancelTo={backTo}
       >
-        Your signature publishes the memo, and nobody can change it then.
-        {first &&
-          ` ${first.person.fullName} is asked to sign first, and gets an email.`}
-        {open > 0 &&
-          ` ${open === 1 ? "1 mark in the review is" : `${open} marks in the review are`} still open, which is no problem.`}
+        <MemoSigners steps={memo.versions[0].steps}>
+          {({ awayUntil }, index) =>
+            [
+              index === 0
+                ? "You sign now"
+                : index === 1
+                  ? "Gets an email at once"
+                  : `After ${memo.versions[0].steps[index - 1].person.fullName}`,
+              awayUntil && awayWords(awayUntil).toLowerCase(),
+            ]
+              .filter(Boolean)
+              .join(", ")
+          }
+        </MemoSigners>
+        <p className="text-sm text-muted-foreground">
+          After this nobody can change the memo. An approver can still return it
+          to you.
+          {open > 0 &&
+            ` ${openWords(open)} from the last version, which is no problem.`}
+        </p>
       </SignForm>
       {missing.length > 0 && (
         <p role="alert" className="text-sm text-destructive">
@@ -176,11 +197,10 @@ function SignMemo({
   const backTo = pathToMemo(memo.id)
   // What they read stays what they sign, also if the memo changes meanwhile.
   const [version] = useState(latestOf(memo))
+  const open = countOpen(useQuery(memoMarksQuery(memo.id)).data)
   if (!version) return null
   const own = version.steps.find(({ status }) => status === "waiting")
-  const next = version.steps.find(
-    ({ position }) => own && position === own.position + 1
-  )
+  const isLast = own === version.steps.at(-1)
 
   return (
     <SignForm
@@ -190,15 +210,44 @@ function SignMemo({
       onSign={(password) =>
         mutate(
           { type: "sign", version: version.id, password },
-          { onSuccess: () => leave(backTo) }
+          { onSuccess: () => leave(pathAfter(memo.id, "signed")) }
         )
       }
       onChange={() => error && reset()}
       cancelTo={backTo}
     >
-      {next
-        ? `After you, ${next.person.fullName} is asked to sign. A signature can't be taken back.`
-        : "You are the last one, so the memo is approved then. A signature can't be taken back."}
+      <MemoSigners steps={version.steps}>
+        {(step, index) =>
+          step === own
+            ? isLast
+              ? "You sign now, as the last one"
+              : "You sign now"
+            : step.status === "signed"
+              ? "Signed"
+              : own && step.position === own.position + 1
+                ? "Gets an email after you"
+                : `After ${version.steps[index - 1].person.fullName}`
+        }
+      </MemoSigners>
+      <p className="text-sm text-muted-foreground">
+        {isLast
+          ? "Your signature approves the memo, and it can't be taken back."
+          : "Your signature can't be taken back."}
+      </p>
+      {open > 0 && (
+        <Alert role="note" className={alertTones.amber}>
+          <AlertTitle className="font-normal">
+            {openWords(open)}. You can sign anyway.{" "}
+            <button
+              type="button"
+              className="underline underline-offset-4"
+              onClick={() => leave(`${backTo}?review`)}
+            >
+              Show {open === 1 ? "it" : "them"}
+            </button>
+          </AlertTitle>
+        </Alert>
+      )}
     </SignForm>
   )
 }
@@ -230,13 +279,34 @@ function ReturnForm({
   const backTo = pathToMemo(memo.id)
   const [version] = useState(latestOf(memo))
   const [reason, setReason] = useState("")
+  const marks = useQuery(memoMarksQuery(memo.id))
+
+  if (marks.error) {
+    return <LoadProblem error={marks.error} retry={marks.refetch} />
+  }
+  if (!marks.data || !version) {
+    return (
+      <Loading>
+        <FormSkeleton fields={1} />
+      </Loading>
+    )
+  }
+  const own = marks.data.filter(
+    (mark) =>
+      mark.isMine &&
+      mark.isShared &&
+      !mark.resolved &&
+      mark.version === version.version
+  )
+  // What they wrote on the pages can be all there is to say.
+  const isSaid = own.some(({ text }) => text)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!version) return
     mutate(
-      { type: "return", version: version.id, reason },
-      { onSuccess: () => leave(backTo) }
+      { type: "return", version: version.id, reason: reason.trim() || null },
+      { onSuccess: () => leave(pathAfter(memo.id, "returned")) }
     )
   }
 
@@ -246,14 +316,29 @@ function ReturnForm({
       onSubmit={handleSubmit}
       onChange={() => error && reset()}
     >
-      <p className="text-sm text-muted-foreground">
-        {memo.initiator.fullName} prepares a new version, and everyone signs
-        that one again.
-      </p>
+      {own.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">Your comments go back with it</h3>
+          <ol
+            aria-label="Your comments"
+            className="flex flex-col divide-y rounded-lg border px-3 text-sm"
+          >
+            {own.map((mark) => (
+              <li key={mark.id} className="flex items-start gap-2 py-2.5">
+                <MarkNumber mark={mark} />
+                <span className="line-clamp-3 min-w-0 break-words">
+                  {mark.text ?? markNames[mark.shape.kind]}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       <FormField
         id="reason"
-        label="Reason"
-        help={`Everyone in the review sees it.`}
+        label={isSaid ? "Anything to add? (optional)" : "Reason"}
+        help={`${memo.initiator.fullName} gets an email and prepares version ${version.version + 1}. Then everyone signs again.`}
+        problem={fieldProblem(error, "reason", "Say what needs to change.")}
       >
         <Textarea
           id="reason"
@@ -261,10 +346,14 @@ function ReturnForm({
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           maxLength={longestNote}
-          required
+          required={!isSaid}
         />
       </FormField>
-      <FormButtons problem={memoProblem(error)} cancelTo={backTo}>
+      <FormButtons
+        problem={memoProblem(error)}
+        cancelTo={backTo}
+        cancelLabel="Back to the memo"
+      >
         <Button
           type="submit"
           className={buttonTones.orange}

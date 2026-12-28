@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -21,6 +22,7 @@ import {
   Drawer,
   DrawerClose,
   DrawerContent,
+  DrawerDescription,
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
@@ -46,6 +48,8 @@ export function useLeave() {
 
 type ModalProps = {
   title: string
+  /** A short line under it, such as what the form is about. */
+  about?: string
   /** The address of the page or drawer behind it. */
   parent: string
   kind?: Kind
@@ -71,6 +75,7 @@ const floating =
 
 function OneModal({
   title,
+  about,
   parent,
   kind = "drawer",
   isDetails = false,
@@ -146,6 +151,7 @@ function OneModal({
         <DrawerContent className={floating}>
           <DrawerHeader>
             <DrawerTitle>{title}</DrawerTitle>
+            {about && <DrawerDescription>{about}</DrawerDescription>}
           </DrawerHeader>
           <div
             onChange={markChanged}
@@ -171,6 +177,7 @@ function OneModal({
       <DialogContent className="flex max-h-[calc(100svh-2rem)] flex-col overflow-hidden sm:max-w-lg">
         <DialogHeader className="pr-8">
           <DialogTitle>{title}</DialogTitle>
+          {about && <DialogDescription>{about}</DialogDescription>}
         </DialogHeader>
         <div
           onChange={markChanged}
