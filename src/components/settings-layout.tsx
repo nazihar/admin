@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
 import {
-  BellIcon,
   CalendarDaysIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -77,12 +76,6 @@ const adminParts = [
     title: "Users",
     icon: KeyRoundIcon,
     about: "Who can sign in, and their roles",
-  },
-  {
-    to: "/settings/notifications",
-    title: "Notifications",
-    icon: BellIcon,
-    about: "What is emailed, and how many emails went out",
   },
   {
     to: "/settings/templates",

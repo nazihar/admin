@@ -8,7 +8,7 @@ import type { Actor } from "./actor"
 import { canDecideForTeam, hasOtherHr, standsInForHr } from "./approvers"
 import type { Database } from "./database"
 import { log } from "./editing"
-import { emailAnswer, emailHrAfterManager } from "./emails"
+import { tellAnswer, tellHrAfterManager } from "./emails"
 import { isInHr } from "./has-role"
 import { Refusal } from "./refusal"
 import { canDecideAsHr, type Decision } from "./requests"
@@ -136,7 +136,7 @@ export async function answerTeamRequest(
         requestId,
         part,
       })
-      await emailHrAfterManager(db, today, actor, requestId)
+      await tellHrAfterManager(db, today, actor, requestId)
       return false
     }
   }
@@ -157,7 +157,7 @@ export async function answerTeamRequest(
     decision.approve ? "request.approved" : "request.refused",
     { requestId, part }
   )
-  await emailAnswer(db, today, actor, requestId)
+  await tellAnswer(db, today, actor, requestId)
   return decision.approve
 }
 

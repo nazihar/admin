@@ -38,10 +38,10 @@ import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
 import {
-  emailCancelledLeave,
-  emailEntered,
-  emailNewRequest,
-  emailShortenedLeave,
+  tellCancelledLeave,
+  tellEntered,
+  tellNewRequest,
+  tellShortenedLeave,
 } from "./emails"
 import { parseInput } from "./input"
 import { balanceOf, bringUpToDate } from "./leave-entries"
@@ -177,7 +177,7 @@ export async function requestLeave(
       requestId,
       part: "leave",
     })
-    await emailNewRequest(tx, today, requestId)
+    await tellNewRequest(tx, today, requestId)
     return requestId
   })
 }
@@ -204,7 +204,7 @@ export async function enterLeave(
       requestId,
       part: "leave",
     })
-    await emailEntered(tx, today, actor, requestId)
+    await tellEntered(tx, today, actor, requestId)
     return requestId
   })
 }
@@ -413,7 +413,7 @@ export async function cancelLeave(
       .set({ status: "cancelled" })
       .where(eq(requests.id, requestId))
     await log(tx, actor, request.employeeId, "leave.cancelled", { requestId })
-    await emailCancelledLeave(tx, today, actor, requestId)
+    await tellCancelledLeave(tx, today, actor, requestId)
   })
 }
 
@@ -477,7 +477,7 @@ export async function shortenLeave(
       .set({ endsOn, daysByYear })
       .where(eq(leaveRequests.requestId, requestId))
     await log(tx, actor, request.employeeId, "leave.shortened", { requestId })
-    await emailShortenedLeave(tx, today, actor, requestId)
+    await tellShortenedLeave(tx, today, actor, requestId)
   })
 }
 

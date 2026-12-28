@@ -12,8 +12,17 @@ import {
   type SQL,
 } from "drizzle-orm"
 
-import { emails, employees, requests, users } from "../db/schema"
+import {
+  attendanceCorrections,
+  emails,
+  employees,
+  leaveRequests,
+  leaveTypes,
+  requests,
+  users,
+} from "../db/schema"
 import { appName } from "../shared/brand"
+import { formatLeave } from "../shared/format-date"
 import {
   limitConsequences,
   limitLabels,
@@ -21,12 +30,23 @@ import {
   shareUsed,
   usageLevels,
 } from "../shared/limits"
+import type { NewsKind } from "../shared/notifications"
 import type { RequestSummary } from "../shared/requests"
+import type { SuggestSection } from "../shared/suggestions"
+import { correctionLabels, suggestSectionLabels } from "../shared/words"
 import type { Actor } from "./actor"
 import { approversOf, isHrAway } from "./approvers"
-import { currentJobs, currentStatuses } from "./current"
+import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { hasRole, isInHr, isStandIn } from "./has-role"
+import {
+  findUsers,
+  settle,
+  tell,
+  wasNotAsked,
+  wasNotTold,
+  type NewsToTell,
+} from "./news"
 import { officeReminder } from "./office-emails"
 import { isOverdue, readUsage } from "./usage"
 import { userName } from "./user-name"
@@ -51,26 +71,14 @@ export async function saveFor(
   /** How many people can get it. */
   most?: number
 ): Promise<number> {
-  const statuses = currentStatuses(db, today)
-  const query = db
-    .select({ userId: users.id })
-    .from(users)
-    .leftJoin(statuses, eq(statuses.employeeId, users.employeeId))
-    .where(
-      and(
-        who,
-        isNull(users.disabledAt),
-        or(isNull(statuses.status), ne(statuses.status, "left")),
-        // Nobody reads the addresses of the made-up people.
-        notLike(users.email, "%@example.com")
-      )
-    )
-    .$dynamic()
+  // Nobody reads the addresses of the made-up people.
+  const isReal = notLike(users.email, "%@example.com")
+  const query = findUsers(db, today, and(who, isReal)).$dynamic()
   const people = await (most === undefined ? query : query.limit(most))
   if (people.length > 0) {
     await db
       .insert(emails)
-      .values(people.map(({ userId }) => ({ userId, ...email })))
+      .values(people.map(({ id: userId }) => ({ userId, ...email })))
   }
   return people.length
 }
@@ -110,21 +118,78 @@ const sentWords: Record<RequestKind, string> = {
   attendance_correction: "asked to correct their attendance",
 }
 
-async function requestEmail(
-  db: Database,
-  requestId: string,
-  extra = ""
-): Promise<{ kind: RequestKind; employeeId: string; email: Email }> {
-  const [request] = await db
+/** Such as in "approved your leave". */
+const newsWords = {
+  leave: { sent: "asked for leave", thing: "leave" },
+  times: {
+    sent: "asked to correct their attendance",
+    thing: "attendance correction",
+  },
+  home: { sent: "asked to work from home", thing: "work from home" },
+  visit: { sent: "asked for field work", thing: "field work" },
+  profile_change: {
+    sent: "suggested a change to their record",
+    thing: "suggested change",
+  },
+}
+
+/** What the bell says about a request, for those who may open it. */
+async function describe(db: Database, requestId: string) {
+  const [{ correction, leave, typeName, ...request }] = await db
     .select({
       kind: requests.kind,
+      status: requests.status,
+      section: requests.section,
       employeeId: requests.employeeId,
       name: employees.fullName,
+      userId: users.id,
+      managerApprovedBy: requests.managerApprovedBy,
+      leave: leaveRequests,
+      typeName: leaveTypes.name,
+      correction: attendanceCorrections,
     })
     .from(requests)
     .innerJoin(employees, eq(employees.id, requests.employeeId))
+    .leftJoin(users, eq(users.employeeId, requests.employeeId))
+    .leftJoin(leaveRequests, eq(leaveRequests.requestId, requests.id))
+    .leftJoin(leaveTypes, eq(leaveTypes.id, leaveRequests.typeId))
+    .leftJoin(
+      attendanceCorrections,
+      eq(attendanceCorrections.requestId, requests.id)
+    )
     .where(eq(requests.id, requestId))
-  const { kind, employeeId, name } = request
+  const { kind, section } = request
+  if (kind === "leave") {
+    const detail = `${typeName}, ${formatLeave(leave!)}`
+    return { ...request, ...newsWords.leave, detail }
+  }
+  if (kind === "attendance_correction") {
+    const { kind: how, date: startsOn, endsOn } = correction!
+    const days = formatLeave({ startsOn, endsOn, halfDay: null })
+    const detail = `${correctionLabels[how]}, ${days}`
+    return { ...request, ...newsWords[how], detail }
+  }
+  const detail = suggestSectionLabels[section as SuggestSection]
+  return { ...request, ...newsWords.profile_change, detail }
+}
+
+type AskingKind = "request_sent" | "request_second" | "request_unanswered"
+
+/** For whoever has to answer: what the bell says, and the email. */
+async function askToAnswer(
+  db: Database,
+  requestId: string,
+  newsKind: AskingKind = "request_sent",
+  extra = ""
+): Promise<{
+  kind: RequestKind
+  employeeId: string
+  email: Email
+  news: NewsToTell
+}> {
+  const about = await describe(db, requestId)
+  const { kind, employeeId, name } = about
+  const path = `/approvals/${requestId}`
   return {
     kind,
     employeeId,
@@ -133,12 +198,20 @@ async function requestEmail(
       subject: `${name} is waiting for your answer`,
       text: `${name} ${sentWords[kind]}${extra}. Open the request to see the details and answer it.`,
       button: "Open the request",
-      path: `/approvals/${requestId}`,
+      path,
+    },
+    news: {
+      kind: kind === "profile_change" ? "change_suggested" : newsKind,
+      by: about.userId,
+      text: about.sent + extra,
+      detail: about.detail,
+      path,
+      status: "pending",
     },
   }
 }
 
-/** The path in requestEmail, to find the emails about a request. */
+/** The path in askToAnswer, to find the emails about a request. */
 export const pathToAnswer = (requestId: typeof requests.id) =>
   sql<string>`'/approvals/' || ${requestId}`
 
@@ -190,7 +263,8 @@ export async function emailReminder(
         ? memoReminder(first)
         : first.kind === "office"
           ? officeReminder(first)
-          : (await requestEmail(db, first.id, ` and ${tooLong}`)).email
+          : (await askToAnswer(db, first.id, "request_sent", ` and ${tooLong}`))
+              .email
   await saveFor(db, today, eq(users.id, userId), {
     ...email,
     kind: "reminder",
@@ -201,14 +275,16 @@ export async function emailReminder(
 }
 
 /** Tells whoever answers it: the same people as in worker/approvers.ts. */
-export async function emailNewRequest(
+export async function tellNewRequest(
   db: Database,
   today: string,
   requestId: string
 ): Promise<void> {
-  const { kind, employeeId, email } = await requestEmail(db, requestId)
+  const { kind, employeeId, email, news } = await askToAnswer(db, requestId)
+  const isForTeam = kind !== "profile_change"
 
-  if (kind !== "profile_change") {
+  let who: SQL | undefined
+  if (isForTeam) {
     const approvers = approversOf(db, today)
     const [approver] = await db
       .select({
@@ -218,44 +294,53 @@ export async function emailNewRequest(
       .from(approvers)
       .where(eq(approvers.employeeId, employeeId))
     if (approver?.managerId && approver.canManagerAnswer) {
-      await saveFor(db, today, eq(users.employeeId, approver.managerId), email)
-      return
+      who = eq(users.employeeId, approver.managerId)
     }
   }
-  const hasStandIn = kind !== "profile_change"
-  await saveForHr(db, today, employeeId, email, undefined, hasStandIn)
+  who ??= await hrFor(db, today, employeeId, undefined, isForTeam)
+  await tell(db, today, who, news)
+  await saveFor(db, today, who, email)
 }
 
 /** Leave and attendance need HR's answer too, from another person. */
-export async function emailHrAfterManager(
+export async function tellHrAfterManager(
   db: Database,
   today: string,
   manager: Actor,
   requestId: string
 ): Promise<void> {
-  const { employeeId, email } = await requestEmail(
+  const { employeeId, email, news } = await askToAnswer(
     db,
     requestId,
+    "request_second",
     ", and their manager approved it"
   )
-  await saveForHr(db, today, employeeId, email, ne(users.id, manager.userId))
+  // Nobody else has to give the manager's answer anymore.
+  await settle(db, news.path)
+  const isSomeoneElse = ne(users.id, manager.userId)
+  const who = await hrFor(db, today, employeeId, isSomeoneElse)
+  await tell(db, today, who, news)
+  await saveFor(db, today, who, email)
 }
 
 /** Tells HR once when the manager didn't answer in time. */
-export async function emailHrInstead(
+export async function tellHrInstead(
   db: Database,
   today: string,
   requestId: string,
   managerId: string | null
 ): Promise<void> {
-  const { employeeId, email } = await requestEmail(
+  const { employeeId, email, news } = await askToAnswer(
     db,
     requestId,
+    "request_unanswered",
     ", and their manager hasn't answered"
   )
   const isNotManager = managerId
     ? or(isNull(users.employeeId), ne(users.employeeId, managerId))
     : undefined
+  const who = await hrFor(db, today, employeeId, isNotManager)
+  await tell(db, today, and(who, wasNotAsked(news.path)), news)
   const [earlier] = await db
     .select({ id: emails.id })
     .from(emails)
@@ -272,29 +357,34 @@ export async function emailHrInstead(
       )
     )
     .limit(1)
-  if (!earlier) await saveForHr(db, today, employeeId, email, isNotManager)
+  if (!earlier) await saveFor(db, today, who, email)
 }
 
 /**
- * Tells admins about a request that waits while HR is away, unless they got an
- * email about it before.
+ * Tells admins about a request that waits while HR is away, unless they heard
+ * about it before.
  */
-export async function emailStandIns(
+export async function tellStandIns(
   db: Database,
   today: string,
   requestId: string
 ): Promise<void> {
-  const { employeeId, email } = await requestEmail(
+  const { employeeId, email, news } = await askToAnswer(
     db,
     requestId,
+    "request_unanswered",
     ", and HR is away"
   )
+  const who = and(
+    isStandIn(db),
+    or(isNull(users.employeeId), ne(users.employeeId, employeeId))
+  )
+  await tell(db, today, and(who, wasNotAsked(news.path)), news)
   await saveFor(
     db,
     today,
     and(
-      isStandIn(db),
-      or(isNull(users.employeeId), ne(users.employeeId, employeeId)),
+      who,
       notExists(
         db
           .select({ id: emails.id })
@@ -312,35 +402,30 @@ export async function emailStandIns(
   )
 }
 
-async function saveForHr(
+/** Whoever answers for HR about this person, for a query on users. */
+export async function hrFor(
   db: Database,
   today: string,
   employeeId: string,
-  email: Email,
   who?: SQL,
   /** An admin answers these while HR is away. */
   hasStandIn = true
-): Promise<void> {
+): Promise<SQL | undefined> {
   const isSomeoneElse = and(
     or(isNull(users.employeeId), ne(users.employeeId, employeeId)),
     who
   )
+  const isAnyone = async (wanted: SQL | undefined) =>
+    (await findUsers(db, today, wanted).limit(1)).length > 0
+
   const isForAdmins = await isInHr(db, employeeId)
   if (hasStandIn && !isForAdmins && (await isHrAway(db, today))) {
     const admins = and(isSomeoneElse, isStandIn(db))
-    if ((await saveFor(db, today, admins, email)) > 0) return
+    if (await isAnyone(admins)) return admins
   }
-  const saved = await saveFor(
-    db,
-    today,
-    and(isSomeoneElse, hasRole(db, "hr")),
-    email
-  )
-  if (saved > 0) return
-
-  if (isForAdmins) {
-    await saveFor(db, today, and(isSomeoneElse, hasRole(db, "admin")), email)
-  }
+  const hr = and(isSomeoneElse, hasRole(db, "hr"))
+  if (!isForAdmins || (await isAnyone(hr))) return hr
+  return and(isSomeoneElse, hasRole(db, "admin"))
 }
 
 const requestWords: Record<RequestKind, string> = {
@@ -362,40 +447,64 @@ export async function nameOfActor(
 }
 
 /** Tells the person who asked. The reason is only on the request itself. */
-export async function emailAnswer(
+export async function tellAnswer(
   db: Database,
   today: string,
   actor: Actor,
   requestId: string
 ): Promise<void> {
-  const [request] = await db
-    .select({
-      kind: requests.kind,
-      employeeId: requests.employeeId,
-      status: requests.status,
-    })
-    .from(requests)
-    .where(eq(requests.id, requestId))
+  const request = await describe(db, requestId)
   const answeredBy = await nameOfActor(db, actor)
   const answer = request.status === "approved" ? "approved" : "refused"
   const words = requestWords[request.kind]
+  const path = `/requests/${requestId}`
+  const isThem = eq(users.employeeId, request.employeeId)
 
-  await saveFor(db, today, eq(users.employeeId, request.employeeId), {
+  await settle(db, `/approvals/${requestId}`)
+  await tell(db, today, isThem, {
+    kind:
+      request.kind === "profile_change"
+        ? "change_answered"
+        : "request_answered",
+    by: actor.userId,
+    text: `${answer} your ${request.thing}`,
+    detail: request.detail,
+    path,
+    status: answer,
+  })
+  if (request.managerApprovedBy) {
+    await tell(db, today, eq(users.id, request.managerApprovedBy), {
+      kind: "request_final",
+      by: actor.userId,
+      text: `${answer} the ${request.thing} of ${request.name}, which you approved`,
+      detail: request.detail,
+      path,
+      status: answer,
+    })
+  }
+  await saveFor(db, today, isThem, {
     kind: "request_answered",
     subject: `Your ${words} was ${answer}`,
     text: `${answeredBy} ${answer} your ${words}.`,
     button: "Open the request",
-    path: `/requests/${requestId}`,
+    path,
   })
 }
 
 /** A holiday was added or removed on days of approved leave. */
-export async function emailLeaveDaysChanged(
+export async function tellLeaveDaysChanged(
   db: Database,
   today: string,
   employeeId: string,
   requestId: string
 ): Promise<void> {
+  await tell(db, today, eq(users.employeeId, employeeId), {
+    kind: "leave_days_changed",
+    by: null,
+    text: "A holiday changed your leave",
+    detail: (await describe(db, requestId)).detail,
+    path: `/requests/${requestId}`,
+  })
   await saveFor(db, today, eq(users.employeeId, employeeId), {
     kind: "request_answered",
     subject: "A holiday changed your leave",
@@ -409,36 +518,71 @@ export async function emailLeaveDaysChanged(
  * Tells the person and their manager what HR wrote down, or an admin for someone
  * in HR. Nobody has to answer.
  */
-export async function emailEntered(
+export async function tellEntered(
   db: Database,
   today: string,
   actor: Actor,
   requestId: string
 ): Promise<void> {
-  await tellBoth(db, today, actor, requestId, (kind) => {
+  await tellBoth(db, today, actor, requestId, ({ kind, thing }) => {
     const words = kind === "leave" ? "Leave" : "A change to attendance"
     return {
       subject: `${words} was entered`,
       ownText: "If it isn't right, please tell HR.",
+      own: { kind: "request_entered", text: `entered ${thing} for you` },
+      team: {
+        kind: "team_entered",
+        text: (name) => `entered ${thing} for ${name}`,
+      },
     }
   })
 }
 
-/** Tells the person and their manager, except for whoever cancelled it. */
-export async function emailCancelledLeave(
+/**
+ * Tells the person and their manager, except for whoever cancelled it. HR hears
+ * when people cancel their own.
+ */
+export async function tellCancelledLeave(
   db: Database,
   today: string,
   actor: Actor,
   requestId: string
 ): Promise<void> {
-  await tellBoth(db, today, actor, requestId, () => ({
-    subject: "Approved leave was cancelled",
-    ownText: "The days are back in your balance.",
-  }))
+  const { employeeId, detail } = await tellBoth(
+    db,
+    today,
+    actor,
+    requestId,
+    ({ isOwn }) => ({
+      subject: "Approved leave was cancelled",
+      ownText: "The days are back in your balance.",
+      own: { kind: "leave_cancelled", text: "cancelled your leave" },
+      team: {
+        kind: "leave_cancelled",
+        text: (name) =>
+          isOwn ? "cancelled their leave" : `cancelled the leave of ${name}`,
+      },
+    })
+  )
+  if (employeeId !== actor.employeeId) return
+  const path = `/requests/${requestId}`
+  await tell(
+    db,
+    today,
+    and(await hrFor(db, today, employeeId), wasNotTold(path)),
+    {
+      kind: "own_leave_cancelled",
+      by: actor.userId,
+      text: "cancelled their approved leave",
+      detail,
+      path,
+      status: "cancelled",
+    }
+  )
 }
 
 /** Someone came back early. */
-export async function emailShortenedLeave(
+export async function tellShortenedLeave(
   db: Database,
   today: string,
   actor: Actor,
@@ -448,6 +592,11 @@ export async function emailShortenedLeave(
     subject: "Approved leave was shortened",
     ownText:
       "The days that are left over are back in your balance. If it isn't right, please tell HR.",
+    own: { kind: "request_entered", text: "shortened your leave" },
+    team: {
+      kind: "team_entered",
+      text: (name) => `shortened the leave of ${name}`,
+    },
   }))
 }
 
@@ -457,37 +606,58 @@ async function tellBoth(
   today: string,
   actor: Actor,
   requestId: string,
-  describe: (kind: RequestKind) => { subject: string; ownText: string }
-): Promise<void> {
+  wordsFor: (
+    request: Awaited<ReturnType<typeof describe>> & { isOwn: boolean }
+  ) => {
+    subject: string
+    ownText: string
+    own: Pick<NewsToTell, "kind" | "text">
+    team: { kind: NewsKind; text: (name: string) => string }
+  }
+) {
+  const about = await describe(db, requestId)
+  const { employeeId, name, detail } = about
   const jobs = currentJobs(db, today)
-  const [{ kind, employeeId, name, managerId }] = await db
-    .select({
-      kind: requests.kind,
-      employeeId: requests.employeeId,
-      name: employees.fullName,
-      managerId: jobs.managerId,
+  const [job] = await db
+    .select({ managerId: jobs.managerId })
+    .from(jobs)
+    .where(eq(jobs.employeeId, employeeId))
+  const { subject, ownText, own, team } = wordsFor({
+    ...about,
+    isOwn: employeeId === actor.employeeId,
+  })
+  const path = `/requests/${requestId}`
+  const send = async (
+    toEmployee: string,
+    forWhom: string,
+    text: string,
+    news: Pick<NewsToTell, "kind" | "text">
+  ) => {
+    const isThem = eq(users.employeeId, toEmployee)
+    await tell(db, today, isThem, {
+      ...news,
+      by: actor.userId,
+      detail,
+      path,
+      ...(news.kind === "leave_cancelled" && { status: "cancelled" }),
     })
-    .from(requests)
-    .innerJoin(employees, eq(employees.id, requests.employeeId))
-    .leftJoin(jobs, eq(jobs.employeeId, requests.employeeId))
-    .where(eq(requests.id, requestId))
-  const { subject, ownText } = describe(kind)
-  const tell = (toEmployee: string, forWhom: string, text: string) =>
-    saveFor(
-      db,
-      today,
-      and(eq(users.employeeId, toEmployee), ne(users.id, actor.userId)),
-      {
-        kind: "request_answered",
-        subject: `${subject} for ${forWhom}`,
-        text: `${subject} for ${forWhom}. ${text}`,
-        button: "See the details",
-        path: `/requests/${requestId}`,
-      }
-    )
+    await saveFor(db, today, and(isThem, ne(users.id, actor.userId)), {
+      kind: "request_answered",
+      subject: `${subject} for ${forWhom}`,
+      text: `${subject} for ${forWhom}. ${text}`,
+      button: "See the details",
+      path,
+    })
+  }
 
-  await tell(employeeId, "you", ownText)
-  if (managerId) await tell(managerId, name, "You don't have to do anything.")
+  await send(employeeId, "you", ownText, own)
+  if (job?.managerId) {
+    await send(job.managerId, name, "You don't have to do anything.", {
+      kind: team.kind,
+      text: team.text(name),
+    })
+  }
+  return about
 }
 
 /** Neon sends the code through the same email service, with the same limit. */

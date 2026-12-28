@@ -8,14 +8,19 @@ import {
   userRoles,
   users,
 } from "../db/schema"
+import type { Role } from "../shared/access"
 import type { LoginState, UserEntry } from "../shared/users"
 import { roles } from "../shared/users"
 import { requireAdmin, requireHr, type Actor } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { emailInvitations, emailNewAddress } from "./emails"
+import { hasRole } from "./has-role"
 import { explainRefusals, parseInput } from "./input"
+import { tell } from "./news"
+import { recordPath } from "./record-news"
 import { Refusal } from "./refusal"
+import { nameOfUser } from "./user-name"
 
 type Context = { db: Database; actor: Actor; today: string }
 
@@ -178,6 +183,8 @@ export async function giveNewEmployeesLogins(
   return existing
 }
 
+const roleNames: Record<Role, string> = { hr: "HR", it: "IT", admin: "Admin" }
+
 const userChange = z
   .strictObject({
     disabled: z.boolean(),
@@ -296,6 +303,26 @@ export async function changeUser(
           .values(wanted.map((role) => ({ userId: user.id, role })))
       }
       await log("user.roles_changed", { from: existing, to: wanted })
+      const { name, code } = await nameOfUser(tx, user.id)
+      const detail =
+        wanted.map((role) => roleNames[role]).join(", ") || "No roles now"
+      const by = actor.userId
+      await tell(tx, today, eq(users.id, user.id), {
+        kind: "roles_changed",
+        by,
+        text: "changed your roles",
+        detail,
+        path: code ? recordPath(code) : "/",
+        isApart: true,
+      })
+      await tell(tx, today, and(hasRole(tx, "admin"), ne(users.id, user.id)), {
+        kind: "roles_changed",
+        by,
+        text: `changed the roles of ${name}`,
+        detail,
+        path: `/users/${id}`,
+        isApart: true,
+      })
     }
   })
 }

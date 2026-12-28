@@ -1,22 +1,22 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 
 import {
-  emails,
   employees,
   memoEvents,
   memos,
   memoSteps,
   memoVersions,
+  news,
   users,
 } from "../db/schema"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { findHeirs } from "./handover"
 import {
-  emailMemoHandedOver,
-  emailMemoStuck,
+  tellMemoHandedOver,
+  tellMemoStuck,
   memoPath,
-  stuckSubject,
+  stuckText,
 } from "./memo-emails"
 
 /**
@@ -137,10 +137,10 @@ export async function handOverMemos(
         fromId: memo.initiatorId,
         toId: heir,
       })
-      await emailMemoHandedOver(
+      await tellMemoHandedOver(
         tx,
         today,
-        { id: memo.id, initiatorId: heir },
+        { ...memo, initiatorId: heir },
         initiator.name
       )
     }
@@ -150,12 +150,16 @@ export async function handOverMemos(
 async function tellOnce(
   tx: Database,
   today: string,
-  memo: { id: string; initiatorId: string },
+  memo: typeof memos.$inferSelect,
   gone: string
 ) {
   const told = await tx.$count(
-    emails,
-    and(eq(emails.path, memoPath(memo.id)), eq(emails.subject, stuckSubject))
+    news,
+    and(
+      eq(news.path, memoPath(memo.id)),
+      eq(news.kind, "memo_moved"),
+      eq(news.text, stuckText(gone))
+    )
   )
-  if (told === 0) await emailMemoStuck(tx, today, memo, gone)
+  if (told === 0) await tellMemoStuck(tx, today, memo, gone)
 }

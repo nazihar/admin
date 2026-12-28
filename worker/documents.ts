@@ -9,9 +9,11 @@ import {
   type EmployeeDocument,
 } from "../shared/documents"
 import type { OpenedFile, Upload } from "../shared/files"
+import { documentKindLabels } from "../shared/words"
 import type { Actor } from "./actor"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
+import { hrFor } from "./emails"
 import {
   addFile,
   finishFile,
@@ -24,6 +26,8 @@ import {
 } from "./files"
 import { isHrPerson } from "./has-role"
 import { parseInput } from "./input"
+import { settle, tell } from "./news"
+import { recordPath } from "./record-news"
 import { Refusal } from "./refusal"
 import { userName } from "./user-name"
 
@@ -143,8 +147,28 @@ export async function finishDocument(
       field: kind,
       fileId: id,
     })
+    const isOwn = employeeId === context.actor.employeeId
+    await tell(
+      tx,
+      context.today,
+      isOwn
+        ? await hrFor(tx, context.today, employeeId, undefined, false)
+        : eq(users.employeeId, employeeId),
+      {
+        kind: isOwn ? "document_sent" : "document_changed",
+        by: context.actor.userId,
+        text: isOwn ? "sent in a document" : "added a document to your record",
+        detail: documentKindLabels[kind],
+        path: documentPath(context.code, id),
+        ...(isOwn && { status: "pending" }),
+      }
+    )
   })
 }
+
+/** Where a document opens. */
+const documentPath = (code: string, id: string) =>
+  `${recordPath(code)}/documents/${id}`
 
 /** Also those that are still being sent. */
 const allOf = (tx: Database, employeeId: string) =>
@@ -188,6 +212,16 @@ export async function acceptDocument(
       field: document.kind,
       fileId: id,
     })
+    const path = documentPath(context.code, id)
+    await settle(tx, path)
+    await tell(tx, context.today, eq(users.employeeId, document.employeeId), {
+      kind: "document_changed",
+      by: context.actor.userId,
+      text: "accepted your document",
+      detail: documentKindLabels[document.kind],
+      path,
+      status: "approved",
+    })
   })
 }
 
@@ -205,6 +239,17 @@ export async function removeDocument(
     await log(tx, context.actor, document.employeeId, "document.removed", {
       field: document.kind,
       fileId: id,
+    })
+    await settle(tx, documentPath(context.code, id))
+    await tell(tx, context.today, eq(users.employeeId, document.employeeId), {
+      kind: "document_changed",
+      by: context.actor.userId,
+      text: document.acceptedAt
+        ? "removed a document from your record"
+        : "didn't accept your document",
+      detail: documentKindLabels[document.kind],
+      path: recordPath(context.code),
+      ...(!document.acceptedAt && { status: "refused" }),
     })
   })
 }

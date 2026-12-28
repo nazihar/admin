@@ -8,7 +8,14 @@ import {
   sampleSignIn,
   testIdentify,
 } from "../db/sample-data"
-import { employees, jobHistory, statusHistory, taskEvents } from "../db/schema"
+import {
+  employees,
+  jobHistory,
+  news,
+  statusHistory,
+  taskEvents,
+  users,
+} from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { addDays } from "../shared/leave-days"
 import type { ProjectDetails } from "../shared/projects"
@@ -147,8 +154,8 @@ it("gives the open tasks and projects of someone who left to their manager", asy
     needsCheck: false,
   })
   const { body } = await send(esha, "GET", "/tasks/waiting")
-  const news = (body as TaskSummary[]).find((one) => one.id === open)?.news
-  expect(news).toBe("handed_over")
+  const waiting = (body as TaskSummary[]).find((one) => one.id === open)
+  expect(waiting?.news).toBe("handed_over")
 
   expect((await read(babul, done)).assignee?.code).toBe(codeOf(champa))
   expect((await send(esha, "GET", `/tasks/${hidden}`)).status).toBe(404)
@@ -161,6 +168,17 @@ it("gives the open tasks and projects of someone who left to their manager", asy
     isOwner: true,
     members: [{ code: codeOf(babul) }],
   })
+
+  const told = await db
+    .select({ kind: news.kind, path: news.path })
+    .from(news)
+    .innerJoin(users, eq(users.id, news.userId))
+    .where(eq(users.authUserId, sampleSignIn(esha)))
+  // Their private task is nobody else's news.
+  expect(told.map(({ path }) => path)).not.toContain(`/tasks/${hidden}`)
+  expect(told.map(({ kind }) => kind)).toEqual(
+    expect.arrayContaining(["task_handed_over", "project_joined"])
+  )
 
   // The next morning finds nothing more to do.
   const before = await db.$count(taskEvents)

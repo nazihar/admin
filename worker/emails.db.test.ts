@@ -35,7 +35,7 @@ import {
   requestLeave,
 } from "./leave-requests"
 import { remindApprovers } from "./reminders"
-import { emailLateRequests } from "./request-lists"
+import { tellLateRequests } from "./request-lists"
 import { decideProfileChange, suggestChange } from "./requests"
 import { changeLoginEmail, changeUser, giveLogin } from "./users"
 
@@ -137,12 +137,12 @@ describe("who gets an email", () => {
 
   it("HR after the manager approves, or doesn't answer in time", async () => {
     const id = await askForLeave(teamMember)
-    await emailLateRequests(db, today)
+    await tellLateRequests(db, today)
     expect((await waiting()).map(({ to }) => to)).toEqual([address(manager)])
     await db.delete(emails)
     await decideLeave(db, await actor(manager), id, { approve: true }, today)
     expect((await waiting()).map(({ to }) => to)).toEqual([address(hr)])
-    await emailLateRequests(db, today)
+    await tellLateRequests(db, today)
     expect(await waiting()).toHaveLength(1)
     await db.delete(emails)
     await decideLeave(db, await actor(hr), id, { approve: true }, today)
@@ -162,8 +162,8 @@ describe("who gets an email", () => {
       button: "Open",
       path: `/requests/${late}`,
     })
-    await emailLateRequests(db, today)
-    await emailLateRequests(db, today)
+    await tellLateRequests(db, today)
+    await tellLateRequests(db, today)
     expect((await waiting()).map(({ to }) => to)).toEqual([
       address(hr),
       address(4),
@@ -195,12 +195,12 @@ describe("who gets an email", () => {
     await decideLeave(db, await actor(admin), hrLeave, approval, today)
     await db.delete(emails)
 
-    await emailLateRequests(db, today)
+    await tellLateRequests(db, today)
     const first = await waiting()
     expect(new Set(first.map(({ to }) => to))).toEqual(
       new Set([address(admin)])
     )
-    await emailLateRequests(db, today)
+    await tellLateRequests(db, today)
     expect(await waiting()).toEqual(first)
     await db.delete(emails)
 

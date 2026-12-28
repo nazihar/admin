@@ -10,6 +10,7 @@ import {
   memoMarks,
   memos,
   memoSteps,
+  news,
   signatures,
   signInTries,
   statusHistory,
@@ -788,6 +789,51 @@ it("sends few emails, and none says what it is about", async () => {
   for (const { subject, text } of await sentEmails()) {
     expect(subject + text).not.toMatch(/printer|comment"|Sample reason/)
   }
+})
+
+it("tells everyone in a memo what happened to it", async () => {
+  const told = async () => {
+    const rows = await db
+      .select({ to: users.email, kind: news.kind })
+      .from(news)
+      .innerJoin(users, eq(users.id, news.userId))
+      .where(isNull(news.readAt))
+      .orderBy(news.id)
+    await db.delete(news)
+    return rows.map(({ to, kind }) => `${to.split("@")[0]} ${kind}`).sort()
+  }
+  await db.delete(news)
+  const id = await publishNew([first, second], { copied: [code(other)] })
+  expect(await told()).toEqual([`person${first} memo_turn`])
+  await signAs(first, id)
+  expect(await told()).toEqual([
+    `person${second} memo_turn`,
+    `person${writer} memo_signed`,
+  ])
+  await mark(second, id, true)
+  expect(await told()).toEqual([
+    `person${writer} memo_comment`,
+    `person${first} memo_reply`,
+  ])
+  // A private mark is nobody else's.
+  await mark(second, id, false)
+  expect(await told()).toEqual([])
+  await signAs(second, id)
+  // What it is about is only in the detail, which never goes into an email.
+  for (const { text, detail } of await db.select().from(news)) {
+    expect(text).not.toContain("printer")
+    expect(detail).toBe("Two sample printers")
+  }
+  expect(await told()).toEqual([
+    `person${writer} memo_approved`,
+    `person${other} memo_copy`,
+  ])
+
+  const back = await publishNew([first, second])
+  await signAs(first, back)
+  await db.delete(news)
+  await returnAs(second, back)
+  expect(await told()).toEqual([`person${writer} memo_returned`])
 })
 
 it("reminds whoever signs next once for each version", async () => {

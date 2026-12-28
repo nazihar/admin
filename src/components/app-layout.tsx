@@ -42,7 +42,6 @@ import {
 import { meQuery, Refused } from "@/lib/api"
 import { useConverterCheck } from "@/lib/converter-files"
 import { NewRequest } from "@/pages/new-request"
-import { OwnNotificationsDrawer } from "@/components/own-notifications-drawer"
 import { OwnSignatureDrawer } from "@/pages/own-signature"
 import { appName } from "../../shared/brand"
 import type { Me } from "../../shared/employees"
@@ -231,7 +230,6 @@ export function AppLayout() {
       </SidebarInset>
       <NewRequest me={me} />
       <OwnSignatureDrawer me={me} />
-      <OwnNotificationsDrawer />
     </SidebarProvider>
   )
 }

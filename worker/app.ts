@@ -108,6 +108,7 @@ import {
   removeLetter,
 } from "./letters"
 import { addListEntry, changeListEntry, getLists } from "./lists"
+import { forgetOldNews, listNews, readNews } from "./news"
 import {
   addNotice,
   changeNotice,
@@ -144,7 +145,7 @@ import { neonFiles, type FileStore } from "./file-store"
 import { emailEndingWarranties } from "./office-emails"
 import {
   decideOfficeRequest,
-  emailLateOfficeRequests,
+  tellLateOfficeRequests,
   finishOfficeRequest,
   getOfficeRequest,
   giveForOfficeRequest,
@@ -156,9 +157,10 @@ import {
   withdrawOfficeRequest,
   writeOnOfficeRequest,
 } from "./office-requests"
+import { tellStartedJobs } from "./record-news"
 import { Refusal } from "./refusal"
 import { remindApprovers } from "./reminders"
-import { emailLateRequests, getRequest, listRequests } from "./request-lists"
+import { tellLateRequests, getRequest, listRequests } from "./request-lists"
 import {
   decideProfileChange,
   kindOfRequest,
@@ -347,9 +349,11 @@ export const runDaily = (
 ) =>
   inBackground(env, openDatabase, async (db) => {
     await forgetOldEmails(db)
+    await forgetOldNews(db)
+    await tellStartedJobs(db, officeToday(), officeToday())
     await emailWarnings(db, officeToday())
-    await emailLateRequests(db, officeToday())
-    await emailLateOfficeRequests(db, officeToday())
+    await tellLateRequests(db, officeToday())
+    await tellLateOfficeRequests(db, officeToday())
     await emailEndingWarranties(db, officeToday())
     await remindApprovers(db, officeToday())
     await handOverWork(db, officeToday())
@@ -888,6 +892,13 @@ export function createApp({
   const wantsAll = (c: AppContext) => c.req.query("all") !== undefined
 
   const idOf = (c: AppContext) => parseInput(z.uuid(), c.req.param("id"))
+
+  app.get("/news", async (c) => c.json(await listNews(c.var, wantsAll(c))))
+
+  app.post("/news/read", async (c) => {
+    await readNews(c.var, await input(c))
+    return c.body(null, 204)
+  })
 
   app.get("/equipment", async (c) => c.json(await listEquipment(c.var)))
 

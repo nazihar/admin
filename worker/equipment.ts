@@ -8,6 +8,7 @@ import {
   equipmentHolders,
   equipmentRepairs,
   equipmentTypes,
+  users,
 } from "../db/schema"
 import { addDays } from "../shared/leave-days"
 import {
@@ -30,6 +31,8 @@ import type { Database } from "./database"
 import { log } from "./editing"
 import { findPeople } from "./find-people"
 import { explainRefusals, parseInput } from "./input"
+import { tell } from "./news"
+import { recordPath } from "./record-news"
 import { Refusal } from "./refusal"
 
 type Context = { db: Database; actor: Actor; today: string }
@@ -340,6 +343,31 @@ async function loseEquipment(
     field: item.name,
     date: today,
   })
+  await tellHolder(tx, actor, today, holding.employeeId, {
+    text: "recorded equipment in your name as lost",
+    item: item.name,
+  })
+}
+
+async function tellHolder(
+  tx: Database,
+  actor: Actor,
+  today: string,
+  employeeId: string,
+  { text, item }: { text: string; item: string }
+) {
+  const [{ code }] = await tx
+    .select({ code: employees.code })
+    .from(employees)
+    .where(eq(employees.id, employeeId))
+  await tell(tx, today, eq(users.employeeId, employeeId), {
+    kind: "equipment_recorded",
+    by: actor.userId,
+    text,
+    detail: item,
+    path: recordPath(code),
+    isApart: true,
+  })
 }
 
 export const giveEquipment = (
@@ -348,17 +376,25 @@ export const giveEquipment = (
   input: unknown
 ): Promise<void> => {
   const values = parseInput(giving, input)
-  return context.db.transaction((tx) =>
-    giveTo({ ...context, db: tx }, id, values)
-  )
+  return context.db.transaction(async (tx) => {
+    const { employeeId, item } = await giveTo(
+      { ...context, db: tx },
+      id,
+      values
+    )
+    await tellHolder(tx, context.actor, context.today, employeeId, {
+      text: "recorded equipment in your name",
+      item,
+    })
+  })
 }
 
-/** Inside the caller's transaction. */
+/** Inside the caller's transaction, which also tells the person. */
 export async function giveTo(
   { db: tx, actor, today }: Context,
   id: string,
   { person: code, date }: z.output<typeof giving>
-): Promise<void> {
+): Promise<{ employeeId: string; item: string }> {
   const { item, latest, holding, isInRepair } = await openEquipment(
     tx,
     actor,
@@ -381,6 +417,7 @@ export async function giveTo(
     field: item.name,
     date,
   })
+  return { employeeId, item: item.name }
 }
 
 export async function takeEquipmentBack(
@@ -406,6 +443,10 @@ export async function takeEquipmentBack(
       id,
       field: item.name,
       date,
+    })
+    await tellHolder(tx, actor, today, holding.employeeId, {
+      text: "recorded that you returned equipment",
+      item: item.name,
     })
   })
 }

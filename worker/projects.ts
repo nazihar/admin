@@ -4,6 +4,7 @@ import {
   eq,
   gt,
   gte,
+  inArray,
   isNotNull,
   isNull,
   notInArray,
@@ -21,6 +22,7 @@ import {
   taskEvents,
   tasks,
   templates,
+  users,
 } from "../db/schema"
 import {
   longestProjectName,
@@ -31,13 +33,16 @@ import {
   type ProjectSummary,
 } from "../shared/projects"
 import { longestText } from "../shared/tasks"
+import type { Actor } from "./actor"
 import type { Database } from "./database"
 import { log } from "./editing"
 import { getHeldEquipment } from "./equipment"
 import { findPeople } from "./find-people"
 import { parseInput, plannedDate } from "./input"
+import { settle, tell } from "./news"
 import { Refusal } from "./refusal"
 import { addDays } from "../shared/leave-days"
+import { taskPath } from "./task-news"
 import { isInProject, listProjectTasks, type Context } from "./tasks"
 
 // A project is seen by its owner and members, and by everyone if it is open.
@@ -201,6 +206,40 @@ async function setMembers(
     .values(members.map((employeeId) => ({ projectId, employeeId })))
 }
 
+/** For those who weren't in it before. */
+export async function tellNewMembers(
+  tx: Database,
+  today: string,
+  actor: Actor,
+  { id, name }: { id: string; name: string },
+  before: string[] = []
+): Promise<void> {
+  const isMember = inArray(
+    users.employeeId,
+    tx
+      .select({ id: projectMembers.employeeId })
+      .from(projectMembers)
+      .where(eq(projectMembers.projectId, id))
+  )
+  await tell(
+    tx,
+    today,
+    and(
+      isMember,
+      before.length > 0 ? notInArray(users.employeeId, before) : undefined
+    ),
+    {
+      kind: "project_joined",
+      by: actor.userId,
+      text: "added you to a project",
+      detail: name,
+      path: projectPath(id),
+    }
+  )
+}
+
+export const projectPath = (id: string) => `/projects/${id}`
+
 export async function addProject(
   { db, actor, today }: Context,
   input: unknown
@@ -215,6 +254,7 @@ export async function addProject(
       .values({ ...values, ownerId })
       .returning({ id: projects.id })
     await setMembers(tx, id, ownerId, people)
+    await tellNewMembers(tx, today, actor, { id, name: values.name })
     return id
   })
 }
@@ -276,6 +316,21 @@ export async function changeProject(
       .update(projects)
       .set({ ...values, ownerId })
       .where(eq(projects.id, id))
+    const { actor, today } = context
+    const name = values.name ?? row.name
+    if (ownerId !== row.ownerId) {
+      await tell(tx, today, eq(users.employeeId, ownerId), {
+        kind: "project_joined",
+        by: actor.userId,
+        text: "made you the owner of a project",
+        detail: name,
+        path: projectPath(id),
+      })
+    }
+    await tellNewMembers(tx, today, actor, { id, name }, [
+      ...earlier.map((one) => one.id),
+      row.ownerId,
+    ])
   })
 }
 
@@ -322,6 +377,24 @@ export async function closeProject(
       .update(projects)
       .set({ closedAt: isClosing ? new Date() : null })
       .where(eq(projects.id, id))
+    await tell(
+      tx,
+      context.today,
+      inArray(
+        users.employeeId,
+        tx
+          .select({ id: projectMembers.employeeId })
+          .from(projectMembers)
+          .where(eq(projectMembers.projectId, id))
+      ),
+      {
+        kind: "project_closed",
+        by: context.actor.userId,
+        text: isClosing ? "closed a project" : "opened a project again",
+        detail: row.name,
+        path: projectPath(id),
+      }
+    )
     if (!row.kind) return
     await log(
       tx,
@@ -336,6 +409,7 @@ export async function closeProject(
       .set({ status: "cancelled", closedAt: new Date() })
       .where(and(eq(tasks.projectId, id), isOpenTask))
       .returning({ taskId: tasks.id })
+    await settle(tx, ...cancelled.map(({ taskId }) => taskPath(taskId)))
     if (cancelled.length > 0) {
       await tx.insert(taskEvents).values(
         cancelled.map(({ taskId }) => ({

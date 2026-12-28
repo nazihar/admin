@@ -20,7 +20,7 @@ import {
 import type { Database } from "./database"
 import { parseInput } from "./input"
 import { share } from "./memo-changes"
-import { emailMemoComment } from "./memo-emails"
+import { emailMemoComment, tellMemoReview } from "./memo-emails"
 import { findMemo, type Context, type FoundMemo } from "./memos"
 import { Refusal } from "./refusal"
 import { userName } from "./user-name"
@@ -203,6 +203,16 @@ const nextMark = async (tx: Database, memoId: string) => {
   return last + 1
 }
 
+async function tellComment(
+  tx: Database,
+  { today, actor }: Context,
+  memo: FoundMemo["memo"],
+  versionId: string
+) {
+  await tellMemoReview(tx, today, memo, versionId, "comment", actor)
+  await emailMemoComment(tx, today, memo, actor)
+}
+
 export const addMark = (
   context: Context,
   memoId: string,
@@ -235,7 +245,7 @@ export const addMark = (
       })
       .returning({ id: memoMarks.id })
     if (isShared) {
-      await emailMemoComment(tx, context.today, memo, context.actor)
+      await tellComment(tx, context, memo, version)
     }
     return id
   })
@@ -269,7 +279,7 @@ export const shareMark = (
       .update(memoMarks)
       .set({ sharedAt: new Date(), number: await nextMark(tx, memoId) })
       .where(eq(memoMarks.id, markId))
-    await emailMemoComment(tx, context.today, memo, context.actor)
+    await tellComment(tx, context, memo, mark.versionId)
   })
 
 /** Refuses unless this person made it, and nobody has answered it. */
@@ -369,11 +379,13 @@ export const replyToMark = (
   markId: string,
   input: unknown
 ): Promise<void> =>
-  review(context, memoId, async (tx) => {
+  review(context, memoId, async (tx, { memo }) => {
     const { text } = parseInput(z.strictObject({ text: textInput }), input)
     const mark = await findMark(tx, context, memoId, markId)
     if (!mark.sharedAt) throw new Refusal("not_allowed")
     await tx
       .insert(memoReplies)
       .values({ markId, userId: context.actor.userId, text })
+    const { today, actor } = context
+    await tellMemoReview(tx, today, memo, mark.versionId, "reply", actor)
   })

@@ -59,7 +59,13 @@ import {
 } from "./files"
 import { findPeople } from "./find-people"
 import { parseInput } from "./input"
-import { emailMemoAnswer, emailMemoTurn } from "./memo-emails"
+import {
+  tellMemoAnswer,
+  tellMemoCopied,
+  tellMemoSigned,
+  tellMemoTurn,
+  tellMemoWithdrawn,
+} from "./memo-emails"
 import { findMemo, type Context, type FoundMemo } from "./memos"
 import { Refusal } from "./refusal"
 import { confirmPassword } from "./sign-in"
@@ -291,6 +297,7 @@ async function saveCopies(
       .values(ids.map((employeeId) => ({ memoId, employeeId })))
       .onConflictDoNothing()
   }
+  return before.map((person) => person.id)
 }
 
 const copiedInput = z.strictObject({
@@ -308,7 +315,10 @@ export const changeMemoCopies = (
       throw new Refusal("not_allowed")
     }
     const { copied } = parseInput(copiedInput, input)
-    await saveCopies(tx, context.today, id, copied)
+    const before = await saveCopies(tx, context.today, id, copied)
+    if (memo.status === "approved") {
+      await tellMemoCopied(tx, context.today, memo, before)
+    }
   })
 
 // Files. The Word file and the PDF take the place of the last ones, once they
@@ -533,10 +543,15 @@ export async function publishMemo(
       kind: "published",
       message: draft.note,
     })
-    await emailMemoTurn(
+    await tellMemoTurn(
       tx,
       context.today,
-      { id, initiator: await nameOf(tx, memo.initiatorId) },
+      {
+        id,
+        initiatorId: memo.initiatorId,
+        initiator: await nameOf(tx, memo.initiatorId),
+        subject: draft.subject,
+      },
       first.employeeId
     )
   })
@@ -672,15 +687,17 @@ export async function signMemo(
     )
     if (following) {
       await tx.update(memos).set({ changedAt: now }).where(eq(memos.id, id))
-      await emailMemoTurn(
+      await tellMemoTurn(
         tx,
         context.today,
-        { id, initiator: await nameOf(tx, memo.initiatorId) },
+        { ...memo, initiator: await nameOf(tx, memo.initiatorId) },
         following.employeeId
       )
+      await tellMemoSigned(tx, context.today, memo, context.actor)
     } else {
       await end(tx, id, version, "approved")
-      await emailMemoAnswer(tx, context.today, memo, "approved", context.actor)
+      await tellMemoAnswer(tx, context.today, memo, "approved", context.actor)
+      await tellMemoCopied(tx, context.today, memo)
     }
   })
 }
@@ -729,7 +746,7 @@ export const returnMemo = (
       message: reason,
     })
     await startNextVersion(tx, found.memo, found.latest!)
-    await emailMemoAnswer(
+    await tellMemoAnswer(
       tx,
       context.today,
       found.memo,
@@ -769,6 +786,14 @@ export const takeBackMemo = (context: Context, id: string): Promise<void> =>
       versionId: latest.id,
       kind: "taken_back",
     })
+    await tellMemoWithdrawn(
+      tx,
+      context.today,
+      memo,
+      "taken_back",
+      context.actor,
+      next.employeeId
+    )
     await startNextVersion(tx, found.memo, found.latest!)
   })
 
@@ -828,20 +853,32 @@ export const cancelMemo = (
   id: string,
   input: unknown
 ): Promise<void> =>
-  change(context, id, async (tx, { memo, latest, draft, isInitiator }) => {
-    if (!isInitiator) throw new Refusal("not_allowed")
-    const isOpen = memo.status === "waiting" || isInPreparation(memo.status)
-    if (!isOpen || !latest) throw new Refusal("already_decided")
-    const { reason } = parseInput(cancelInput, input)
-    if (draft) await dropVersion(tx, draft.id)
-    await end(tx, id, latest.id, "cancelled")
-    await write(tx, context, {
-      memoId: id,
-      versionId: latest.id,
-      kind: "cancelled",
-      message: reason,
-    })
-  })
+  change(
+    context,
+    id,
+    async (tx, { memo, latest, draft, next, isInitiator }) => {
+      if (!isInitiator) throw new Refusal("not_allowed")
+      const isOpen = memo.status === "waiting" || isInPreparation(memo.status)
+      if (!isOpen || !latest) throw new Refusal("already_decided")
+      const { reason } = parseInput(cancelInput, input)
+      if (draft) await dropVersion(tx, draft.id)
+      await end(tx, id, latest.id, "cancelled")
+      await write(tx, context, {
+        memoId: id,
+        versionId: latest.id,
+        kind: "cancelled",
+        message: reason,
+      })
+      await tellMemoWithdrawn(
+        tx,
+        context.today,
+        memo,
+        "cancelled",
+        context.actor,
+        next?.employeeId
+      )
+    }
+  )
 
 const replaceInput = z.strictObject({
   step: z.uuid(),
@@ -882,10 +919,10 @@ export const replaceApprover = (
       toId,
     })
     if (step.id === next?.id) {
-      await emailMemoTurn(
+      await tellMemoTurn(
         tx,
         context.today,
-        { id, initiator: await nameOf(tx, memo.initiatorId) },
+        { ...memo, initiator: await nameOf(tx, memo.initiatorId) },
         toId
       )
     }

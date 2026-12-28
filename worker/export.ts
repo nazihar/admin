@@ -18,7 +18,9 @@ import { exportExtras, type ExportedPerson } from "../shared/export"
 import { requireHr, type Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
+import { hasRole } from "./has-role"
 import { parseInput } from "./input"
+import { tell } from "./news"
 
 const exportInput = z.strictObject({
   include: z.array(z.enum(exportExtras)).max(exportExtras.length),
@@ -147,6 +149,13 @@ export async function exportEmployees(
     actorId: actor.userId,
     action: "employees.exported",
     details: { sections: ["work", ...include], count: people.length },
+  })
+  await tell(db, today, hasRole(db, "admin"), {
+    kind: "employees_exported",
+    by: actor.userId,
+    text: `exported ${people.length} ${people.length === 1 ? "employee" : "employees"} to Excel`,
+    path: "/activity",
+    isApart: true,
   })
   return people
 }

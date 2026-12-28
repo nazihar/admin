@@ -16,8 +16,9 @@ import { suggestedChanges, type SuggestSection } from "../shared/suggestions"
 import type { Actor } from "./actor"
 import { getBackground, replaceBackground } from "./background"
 import type { Database } from "./database"
-import { emailAnswer, emailNewRequest } from "./emails"
+import { tellAnswer, tellNewRequest } from "./emails"
 import { parseInput } from "./input"
+import { settle } from "./news"
 import { Refusal } from "./refusal"
 import { isSameValue } from "./same-value"
 
@@ -128,7 +129,7 @@ export async function suggestChange(
       employeeId,
       details: { requestId: request.id, section, fields: changed },
     })
-    await emailNewRequest(tx, today, request.id)
+    await tellNewRequest(tx, today, request.id)
     return request.id
   })
 }
@@ -162,6 +163,7 @@ async function withdraw(
     .update(requests)
     .set({ status: "withdrawn" })
     .where(eq(requests.id, requestId))
+  await settle(db, `/approvals/${requestId}`)
   await db.insert(activityLog).values({
     actorId: actor.userId,
     action: "request.withdrawn",
@@ -256,7 +258,7 @@ export async function decideProfileChange(
       employeeId,
       details: { requestId, section, fields: Object.keys(request.after) },
     })
-    await emailAnswer(tx, today, actor, requestId)
+    await tellAnswer(tx, today, actor, requestId)
   })
 }
 

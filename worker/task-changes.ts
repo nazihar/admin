@@ -32,6 +32,7 @@ import { Refusal } from "./refusal"
 import { requireProject } from "./projects"
 import { repeatTask } from "./repeat-task"
 import { emailUrgentTask } from "./task-emails"
+import { tellAboutTask } from "./task-news"
 import {
   canComment,
   canHandBack,
@@ -107,13 +108,15 @@ async function findWho(
 
 type Event = Omit<typeof taskEvents.$inferInsert, "taskId" | "userId">
 
+/** Call it after the change, because the bell tells about it as it is now. */
 async function addEvent(
   tx: Database,
-  actor: Actor,
+  { actor, today }: Pick<Context, "actor" | "today">,
   taskId: string,
   event: Event
 ): Promise<void> {
   await tx.insert(taskEvents).values({ ...event, taskId, userId: actor.userId })
+  await tellAboutTask(tx, today, actor, taskId, event)
 }
 
 /** Up to the last event that was on the screen, so nothing newer gets lost. */
@@ -212,7 +215,7 @@ export async function addTask(
       id,
       await findPeople(tx, followers, today, "followers")
     )
-    await addEvent(tx, actor, id, { kind: "created" })
+    await addEvent(tx, context, id, { kind: "created" })
     if (values.priority === "urgent") {
       await emailUrgentTask(tx, today, actor, id)
     }
@@ -300,7 +303,7 @@ export async function changeTask(
         ...(isMoved && { repeatsFrom: repeats && dueOn }),
       })
       .where(eq(tasks.id, id))
-    await addEvent(tx, actor, id, { kind: "changed", changed })
+    await addEvent(tx, context, id, { kind: "changed", changed })
     if (wanted.priority === "urgent" && changed.includes("priority")) {
       await emailUrgentTask(tx, today, actor, id)
     }
@@ -353,7 +356,7 @@ export async function assignTask(
     if (row.assigneeId && row.assigneeId !== row.giverId) {
       await addFollowers(tx, id, [row.assigneeId])
     }
-    await addEvent(tx, actor, id, { kind: "assigned", ...forWhom })
+    await addEvent(tx, context, id, { kind: "assigned", ...forWhom })
     if (row.priority === "urgent") {
       await emailUrgentTask(tx, today, actor, id)
     }
@@ -398,7 +401,7 @@ export async function takeTask(context: Context, id: string): Promise<void> {
       .update(tasks)
       .set(takenBy(context.actor, roles, row))
       .where(eq(tasks.id, id))
-    await addEvent(tx, context.actor, id, { kind: "taken" })
+    await addEvent(tx, context, id, { kind: "taken" })
   })
 }
 
@@ -424,7 +427,7 @@ export async function handBackTask(
       .where(eq(tasks.id, id))
     // They still know how it ends.
     if (row.team === null) await addFollowers(tx, id, [actor.employeeId!])
-    await addEvent(tx, actor, id, { kind: "handed_back", message })
+    await addEvent(tx, context, id, { kind: "handed_back", message })
     if (row.priority === "urgent") {
       await emailUrgentTask(tx, context.today, actor, id, "handed back")
     }
@@ -468,7 +471,7 @@ export async function moveTask(
           takenBy(context.actor, roles, row)),
       })
       .where(eq(tasks.id, id))
-    await addEvent(tx, context.actor, id, {
+    await addEvent(tx, context, id, {
       kind: eventOf(row.status, status, isSentBack),
       message,
     })
@@ -485,7 +488,7 @@ export async function commentOnTask(
   input: unknown
 ): Promise<void> {
   const { message, mentions: named } = parseInput(commentInput, input)
-  const { actor, today } = context
+  const { today } = context
   await change(context, id, async (tx, row, roles) => {
     if (!canComment(roles)) throw new Refusal("not_allowed")
     const mentions = await findPeople(tx, named, today, "message")
@@ -494,7 +497,7 @@ export async function commentOnTask(
       id,
       mentions.filter((one) => one !== row.assigneeId && one !== row.giverId)
     )
-    await addEvent(tx, actor, id, { kind: "comment", message, mentions })
+    await addEvent(tx, context, id, { kind: "comment", message, mentions })
   })
 }
 
