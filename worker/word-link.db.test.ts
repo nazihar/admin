@@ -150,6 +150,17 @@ it("refuses the PDF of a Word file that was saved again", async () => {
   expect((await versionOf(id)).pdf).not.toBeNull()
 })
 
+it("never saves over a file that was added on the page", async () => {
+  const { id } = await prepare()
+  const path = await open(id)
+  const token = await lock(path)
+  const word = await add(writer, id, "word")
+  expect(await put(path, newContent(), token)).toBe(404)
+  expect((await versionOf(id)).word!.id).toBe(word)
+  expect((await stateOf(id)).isOpen).toBe(false)
+  expect(await open(id)).not.toBe(path)
+})
+
 it("refuses other locks, and what isn't a Word file", async () => {
   const { id } = await prepare()
   const path = await open(id)
@@ -208,9 +219,12 @@ it("ends when the writer closes it, loses the login or a day passes", async () =
   expect(await open(id)).toBe(path)
   expect(await status()).toBe(200)
 
-  expect((await send(writer, "DELETE", `/memos/${id}/in-word`)).status).toBe(
-    204
-  )
+  await put(path, newContent())
+  const { saved } = await stateOf(id)
+  const ended = await send<WordState>(writer, "DELETE", `/memos/${id}/in-word`)
+  expect(ended.status).toBe(200)
+  // The page may not have heard of this one yet.
+  expect(ended.body).toMatchObject({ isOpen: false, saved: { id: saved!.id } })
   expect(await status()).toBe(404)
   expect(await open(id)).not.toBe(path)
 })

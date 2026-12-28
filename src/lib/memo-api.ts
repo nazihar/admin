@@ -122,7 +122,7 @@ export const useOpenInWord = () =>
 export const useCloseWord = () =>
   useMutation({
     mutationFn: (id: string) =>
-      request<void>(`${pathOf(id)}/in-word`, "DELETE"),
+      request<WordState>(`${pathOf(id)}/in-word`, "DELETE"),
   })
 
 /** A new memo, filled in from a template or an earlier memo. */
@@ -212,6 +212,7 @@ export function useSaveMemo() {
       isTemplate,
       onAdded,
       onSent,
+      isFollowingWord,
     }: {
       id: string | null
       isTemplate: boolean
@@ -221,6 +222,8 @@ export function useSaveMemo() {
       onAdded: (id: string) => void
       /** After each file, with its ID, so the next save leaves it out. */
       onSent: (file: ReadyFile | string, id: string) => void
+      /** Whether the page gets what Word saved, and makes the pages itself. */
+      isFollowingWord: () => Promise<boolean>
     }): Promise<void> => {
       let id = known
       if (id) await request<void>(pathOf(id), "PUT", draft)
@@ -252,9 +255,9 @@ export function useSaveMemo() {
         } catch (error) {
           const isOld =
             error instanceof Refused && error.code === "record_changed"
-          if (!isOld) throw error
-          // Word saved again meanwhile, so these pages are of no use. The page
-          // makes new ones as soon as it hears about it.
+          if (!isOld || !(await isFollowingWord())) throw error
+          // Word saved again meanwhile, so these pages are of no use, and new
+          // ones are on their way.
           onSent(pdf, "")
         }
       }

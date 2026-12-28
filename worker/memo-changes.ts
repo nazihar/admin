@@ -26,6 +26,7 @@ import {
   memoVersions,
   memoViews,
   users,
+  wordLinks,
 } from "../db/schema"
 import {
   mostAttached,
@@ -397,6 +398,10 @@ export const startMemoFile = (
     const file = parseInput(newFile, about)
     if (typeFor[kind] && file.type !== typeFor[kind]) {
       throw new Refusal("invalid", [kind])
+    }
+    // Word still has the text from before, and would save it over this one.
+    if (kind === "word") {
+      await tx.delete(wordLinks).where(eq(wordLinks.versionId, versionId))
     }
     const others = (await filesOf(tx, versionId)).filter(
       (one) =>

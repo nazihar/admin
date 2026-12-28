@@ -140,15 +140,19 @@ export async function getWordState(
 ): Promise<WordState> {
   const { draft } = await findMemo(context, id)
   if (!draft) throw new Refusal("not_found")
-  const [link] = await context.db
+  return stateOf(context.db, draft.id)
+}
+
+async function stateOf(db: Database, versionId: string): Promise<WordState> {
+  const [link] = await db
     .select({
       isOpen: sql<boolean>`coalesce(${wordLinks.lockedUntil} > now(), false)`,
       savedAt: wordLinks.savedAt,
       fileId: wordLinks.fileId,
     })
     .from(wordLinks)
-    .where(eq(wordLinks.versionId, draft.id))
-  const word = link?.fileId ? await wordOf(context.db, draft.id) : undefined
+    .where(eq(wordLinks.versionId, versionId))
+  const word = link?.fileId ? await wordOf(db, versionId) : undefined
   return {
     isOpen: link?.isOpen ?? false,
     savedAt: link?.savedAt?.toISOString() ?? null,
@@ -159,11 +163,16 @@ export async function getWordState(
   }
 }
 
-/** From here on, Word can't save anymore, also if it still has it open. */
-export const closeWord = (context: Context, id: string): Promise<void> =>
+/**
+ * From here on, Word can't save anymore, also if it still has it open. Tells
+ * what it saved until then, because nothing knows that afterwards.
+ */
+export const closeWord = (context: Context, id: string): Promise<WordState> =>
   change(context, id, async (tx, found) => {
     const { id: versionId } = requireDraft(found)
+    const last = await stateOf(tx, versionId)
     await tx.delete(wordLinks).where(eq(wordLinks.versionId, versionId))
+    return { ...last, isOpen: false }
   })
 
 type WordServices = { db: Database; files: Files; today: string }

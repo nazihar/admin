@@ -333,11 +333,18 @@ function PrepareForm({
       editing.current = null
     }
   }, [editing, stop, goOn])
+  /** What Word saved, if it couldn't be brought here. */
+  const [notLoaded, setNotLoaded] = useState<{
+    file: MemoFile
+    error: Error
+  } | null>(null)
   const files = useMemoFiles(({ word, pdf }) => {
     // Someone can read an attachment until the PDF is there.
     if (pdf) setChosenView("new")
     else setView("new")
     setWantsPdf(false)
+    setNotLoaded(null)
+    if (word && !sent.current.has(word)) inWord.forget()
     // Its PDF comes later, and by then the subject can be a different one.
     if (word && !pdf && !last && (!subject.trim() || subject === fromFile)) {
       const next = subjectFrom(word.about.name)
@@ -350,20 +357,25 @@ function PrepareForm({
   const { word, pdf: ownPdf } = files.files
   /** What Word saved that is on the page, or on its way there. */
   const taken = useRef(new Set([version?.word?.id]))
-  async function takeFromServer(file: MemoFile) {
+  function takeFromServer(file: MemoFile) {
     if (!id.current || taken.current.has(file.id)) return
     // Something newer was just chosen here.
-    if (word && !sent.current.has(word)) return
+    if (files.isReading() || (word && !sent.current.has(word))) return
+    const query = memoFileQuery(id.current, file.id)
     taken.current.add(file.id)
-    try {
-      const query = memoFileQuery(id.current, file.id)
-      const { content } = await queryClient.fetchQuery(query)
-      const read = new File([content], file.name, { type: file.type })
-      files.chooseWord(read, (ready) => sent.current.set(ready, file.id))
-    } catch {
-      // The next answer about Word brings it again.
-      taken.current.delete(file.id)
-    }
+    setNotLoaded(null)
+    files.chooseWord({
+      load: async () => {
+        const { content } = await queryClient.fetchQuery(query)
+        return new File([content], file.name, { type: file.type })
+      },
+      onRead: (ready) => sent.current.set(ready, file.id),
+      onMissed: (error) => {
+        // The next answer about Word brings it again, if there is one.
+        taken.current.delete(file.id)
+        if (error) setNotLoaded({ file, error })
+      },
+    })
   }
   const inWord = useWordEditing({
     memoId: savedId,
@@ -372,7 +384,7 @@ function PrepareForm({
       await autosave.saveNow()
       return id.current!
     },
-    onSaved: (file) => void takeFromServer(file),
+    onSaved: takeFromServer,
   })
   // Such as when Word saved it while this page was closed.
   const [isWithoutPages] = useState(
@@ -380,7 +392,7 @@ function PrepareForm({
   )
   const takeAtStart = useEffectEvent(() => {
     taken.current.delete(version!.word!.id)
-    void takeFromServer(version!.word!)
+    takeFromServer(version!.word!)
   })
   useEffect(() => {
     if (isWithoutPages) takeAtStart()
@@ -513,6 +525,8 @@ function PrepareForm({
         if (typeof file === "string") gone.current.add(file)
         else sent.current.set(file, fileId)
       },
+      isFollowingWord: async () =>
+        inWord.isOn && !!(await inWord.check())?.saved,
     })
   }
 
@@ -612,17 +626,26 @@ function PrepareForm({
       goToPart(part)
       return
     }
-    if (files.isBusy) return goToPart("pages")
+    if (files.isBusy || notLoaded) return goToPart("pages")
     if (inWord.isOpen && !sure.word) return setAsks("word")
     setIsGoing(true)
     try {
-      if (inWord.isOpen) await inWord.stop()
-      // Word can have saved it a moment ago.
-      const state = inWord.isOn && savedId ? await inWord.check() : null
+      // Word can have saved it a moment ago, or opened it again.
+      const state =
+        !inWord.isOn || !savedId
+          ? null
+          : sure.word
+            ? await inWord.stop()
+            : await inWord.check()
       if (state?.saved && !taken.current.has(state.saved.id)) {
+        takeFromServer(state.saved)
         setAsks(null)
         setIsGoing(false)
         return goToPart("pages")
+      }
+      if (state?.isOpen) {
+        setIsGoing(false)
+        return setAsks("word")
       }
     } catch {
       setIsGoing(false)
@@ -645,7 +668,8 @@ function PrepareForm({
     setIsGoing(false)
   }
 
-  const isComplete = missing.length === 0 && !files.isBusy && pages !== null
+  const isComplete =
+    missing.length === 0 && !files.isBusy && !notLoaded && pages !== null
   const isReady = isComplete && !sameText && !inWord.isOpen
   const barWords = isNothing
     ? "There is nothing to save yet"
@@ -659,11 +683,13 @@ function PrepareForm({
           ? `The text is still ${sameText}'s`
           : wordName === null && isEmpty
             ? "Start with your Word file"
-            : files.isBusy && missing.every(({ part }) => part === "files")
-              ? "Your file isn't ready yet"
-              : missing.length > 0
-                ? `Still missing: ${listWords(missing.map(({ words }) => words))}`
-                : "Opening the pages…"
+            : notLoaded
+              ? "The file from Word didn't load"
+              : files.isBusy && missing.every(({ part }) => part === "files")
+                ? "Your file isn't ready yet"
+                : missing.length > 0
+                  ? `Still missing: ${listWords(missing.map(({ words }) => words))}`
+                  : "Opening the pages…"
 
   const placeWords = isTouch ? "Tap the page" : "Click the page"
   const isWaiting = files.isBusy || (hasPdf && !pdf)
@@ -732,7 +758,12 @@ function PrepareForm({
       {!hasFilesCard && hasPdf && files.pdfProblem && (
         <FieldError>{files.pdfProblem}</FieldError>
       )}
-      {pdf ? (
+      {notLoaded ? (
+        <LoadProblem
+          error={notLoaded.error}
+          retry={() => takeFromServer(notLoaded.file)}
+        />
+      ) : pdf ? (
         <SignatureBoxes
           pdf={pdf}
           signers={signers}

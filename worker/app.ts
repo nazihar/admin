@@ -1307,10 +1307,9 @@ export function createApp({
     c.json(await openInWord(withFiles(c), idOf(c)), 201)
   )
 
-  app.delete("/memos/:id/in-word", async (c) => {
-    await closeWord(c.var, idOf(c))
-    return c.body(null, 204)
-  })
+  app.delete("/memos/:id/in-word", async (c) =>
+    c.json(await closeWord(c.var, idOf(c)))
+  )
 
   app.delete("/memos/:id/attachment/:file", async (c) => {
     await removeMemoAttachment(c.var, idOf(c), otherIdOf(c, "file"))

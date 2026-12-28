@@ -30,6 +30,14 @@ const wordProblemWords = {
 
 type ChosenFiles = { word: ReadyFile | null; pdf: ReadyPdf | null }
 
+/** A Word file that the server has already. */
+type FileFromServer = {
+  load: () => Promise<File>
+  onRead: (word: ReadyFile) => void
+  /** It didn't get here. Without an error, something newer came first. */
+  onMissed: (error: Error | null) => void
+}
+
 /**
  * The Word file that someone chose, and its PDF, which is made here in the
  * browser. Where that doesn't work or doesn't look right, people add a PDF
@@ -45,6 +53,8 @@ export function useMemoFiles(onChange: (files: ChosenFiles) => void) {
   const [isConvertible] = useState(canConvert)
   // Turning a file into a PDF takes longer than choosing the next one.
   const latest = useRef(0)
+  /** While a file that someone chose here is on its way to the page. */
+  const isReading = useRef(false)
   // Meanwhile people fill in the rest, which this has to know about.
   const report = useRef(onChange)
   useLayoutEffect(() => {
@@ -56,21 +66,29 @@ export function useMemoFiles(onChange: (files: ChosenFiles) => void) {
     report.current(next)
   }
 
-  async function chooseWord(
-    chosen: File,
-    /** For one that the server has already. */
-    onRead?: (word: ReadyFile) => void
-  ) {
+  async function chooseWord(source: File | FileFromServer) {
+    const isFile = source instanceof File
+    isReading.current = isFile
     const turn = ++latest.current
     const isLatest = () => turn === latest.current
     setWordProblem(null)
     setPdfProblem(null)
     setStep(null)
     setIsBusy(true)
+    let chosen: File
+    try {
+      chosen = isFile ? source : await source.load()
+      if (!isLatest()) return isFile ? undefined : source.onMissed(null)
+    } catch (error) {
+      if (isLatest()) setIsBusy(false)
+      if (!isFile) source.onMissed(isLatest() ? (error as Error) : null)
+      return
+    }
     try {
       const word = await prepareWord(chosen)
-      if (!isLatest()) return
-      onRead?.(word)
+      if (!isLatest()) return isFile ? undefined : source.onMissed(null)
+      isReading.current = false
+      if (!isFile) source.onRead(word)
       change({ word, pdf: null })
       if (!isConvertible) return
       const made = await convertToPdf(word.content, (next) => {
@@ -86,6 +104,7 @@ export function useMemoFiles(onChange: (files: ChosenFiles) => void) {
       setWordProblem(isRead ? "not_converted" : problem)
     } finally {
       if (isLatest()) {
+        isReading.current = false
         setStep(null)
         setIsBusy(false)
       }
@@ -111,8 +130,8 @@ export function useMemoFiles(onChange: (files: ChosenFiles) => void) {
 
   return {
     files,
-    chooseWord: (file: File, onRead?: (word: ReadyFile) => void) =>
-      void chooseWord(file, onRead),
+    chooseWord: (file: File | FileFromServer) => void chooseWord(file),
+    isReading: () => isReading.current,
     choosePdf: (file: File) => void choosePdf(file),
     /** While a file that was just chosen isn't ready yet. */
     isBusy,

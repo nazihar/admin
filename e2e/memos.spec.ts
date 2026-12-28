@@ -857,7 +857,7 @@ test("a template fills in new memos, and so does an earlier memo", async ({
 
 test("the page follows what Word saves", async ({ page }, { project }) => {
   test.skip(project.name === "phone", "Edit in Word is only on computers")
-  test.setTimeout(90_000)
+  test.setTimeout(150_000)
   await page.goto("/memos/new")
   await page.getByLabel("Word file").setInputFiles(madeUpMemo)
   const paper = page.getByRole("group", { name: "Page 1 of 1" })
@@ -914,4 +914,66 @@ test("the page follows what Word saves", async ({ page }, { project }) => {
     .click()
   await expect(paper).toBeVisible({ timeout: 60_000 })
   await expect(page.getByLabel("Subject")).toHaveValue("Changed in Word")
+
+  // With an approver and both places, only Word is in the way of publishing.
+  const id = /\/memos\/([^/]+)\//.exec(page.url())![1]
+  const people = (await (
+    await page.request.get("/api/memos/people")
+  ).json()) as { code: string }[]
+  const box = { page: 1, x: 0.1, y: 0.8, width: 0.2, height: 0.08 }
+  const filled = await page.request.put(`/api/memos/${id}`, {
+    headers: { Origin: new URL(page.url()).origin },
+    data: {
+      subject: "Changed in Word",
+      note: null,
+      role: "Prepared by",
+      box,
+      approvers: [
+        {
+          person: people[0].code,
+          role: "Approved by",
+          box: { ...box, x: 0.6 },
+        },
+      ],
+      copied: [],
+    },
+  })
+  expect(filled.status()).toBe(204)
+
+  // Saved while this page is closed, and then it can't be loaded at first.
+  await page.goto("/memos?list=mine")
+  expect((await word("PUT", {}, changed)).status()).toBe(204)
+  const noFiles = "**/api/memos/*/files/**"
+  await page.route(noFiles, (route) => route.abort())
+  await page.goto(`/memos/${id}/prepare`)
+  await expect(page.getByText("This didn't load")).toBeVisible()
+  await page.unroute(noFiles)
+  // The browser reports what this test itself stopped.
+  problems = problems.filter((one) => !one.includes("net::ERR_FAILED"))
+  await page.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByText("Ready to sign and publish")).toBeVisible({
+    timeout: 60_000,
+  })
+
+  // The page asks before it goes on without Word. What Word saved a moment
+  // before that still gets here, although Word can't save anymore.
+  const again = await word("LOCK", {}, "<lockinfo/>")
+  const next = again.headers()["lock-token"]
+  const publish = page.getByRole("button", { name: "Sign and publish" })
+  await publish.click()
+  const question = page.getByRole("dialog", { name: /close it in Word/ })
+  await expect(question).toBeVisible()
+  expect((await word("PUT", { If: `(${next})` }, before)).status()).toBe(204)
+  const remade = page.waitForResponse(
+    (answer) => /\/pdf\/[^/]+\/finish$/.test(answer.url()),
+    { timeout: 60_000 }
+  )
+  await question.getByRole("button", { name: "Go on without it" }).click()
+  expect((await remade).status()).toBe(204)
+  expect((await word("GET")).status()).toBe(404)
+  await expect(page.getByText("Ready to sign and publish")).toBeVisible()
+  await publish.click()
+  await expect(
+    page.getByRole("dialog", { name: "Sign and publish" })
+  ).toBeVisible()
 })

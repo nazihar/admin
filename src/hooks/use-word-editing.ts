@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { Refused } from "@/lib/api"
 import { useCloseWord, useOpenInWord, wordStateQuery } from "@/lib/memo-api"
@@ -38,15 +38,14 @@ export function useWordEditing({
   const { mutateAsync: open } = useOpenInWord()
   const { mutateAsync: close } = useCloseWord()
 
+  const queryClient = useQueryClient()
+  const query = wordStateQuery(memoId ?? "")
   const { data, dataUpdatedAt, refetch } = useQuery({
-    ...wordStateQuery(memoId ?? ""),
+    ...query,
     enabled: isOn && memoId !== null,
     refetchOnWindowFocus: "always",
     refetchInterval: ({ state }) =>
-      state.data?.isOpen ||
-      (startedAt !== null && Date.now() - startedAt < waitFor)
-        ? askEvery
-        : false,
+      state.data?.isOpen || startedAt !== null ? askEvery : false,
   })
   const isLocked = data?.isOpen ?? false
   if (isLocked !== hasOpened) {
@@ -54,6 +53,13 @@ export function useWordEditing({
     // It was open, and now it is closed.
     if (!isLocked) setStartedAt(null)
   }
+
+  // Such as on a computer without Word.
+  useEffect(() => {
+    if (startedAt === null || isLocked) return
+    const giveUp = window.setTimeout(() => setStartedAt(null), waitFor)
+    return () => window.clearTimeout(giveUp)
+  }, [startedAt, isLocked])
 
   const saved = data?.saved ?? null
   const report = useRef(onSaved)
@@ -98,12 +104,17 @@ export function useWordEditing({
         : null,
     /** Asks the server once more, before something that can't wait for it. */
     check: async () => (await refetch()).data ?? null,
-    /** Word can't save anymore after this. */
+    /** Word can't save anymore after this. Gives what it saved until then. */
     async stop() {
-      if (memoId) await close(memoId)
+      if (!memoId) return null
+      const last = await close(memoId)
       setStartedAt(null)
-      await refetch()
+      await queryClient.cancelQueries(query)
+      queryClient.setQueryData(query.queryKey, last)
+      return last
     },
+    /** Someone chose another file here, so the server lets go of Word too. */
+    forget: () => setStartedAt(null),
   }
 }
 
