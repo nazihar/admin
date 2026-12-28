@@ -134,31 +134,22 @@ async function sign(page: Page, title: string, button: string) {
   await expect(dialog).toBeHidden()
 }
 
-/**
- * An approver marks the memo, and its writer answers. On a phone the panel
- * is in a drawer.
- */
+/** An approver marks the memo, and its writer answers. */
 async function review(approver: Page, writer: Page, isPhone: boolean) {
   const tools = approver.getByRole("group", { name: "Mark the page" })
-  const form = approver.getByRole("form", { name: "New mark" })
-  const closePanel = async (page: Page) => {
-    if (!isPhone) return
-    const drawer = page.getByRole("dialog", { name: "Review" })
-    await drawer.getByRole("button", { name: "Close" }).click()
-    await expect(drawer).toBeHidden()
-  }
+  const form = approver.getByRole("form", { name: "New comment" })
 
   await tools.getByRole("button", { name: "Comment" }).click()
   await approver
     .getByRole("button", { name: "Comment on page 1" })
     .click({ position: { x: 120, y: 140 } })
-  await form.getByRole("button", { name: "Add comment" }).click()
+  await form.getByRole("button", { name: "Comment" }).click()
   await expect(form.getByText("Fill this in.")).toBeVisible()
-  await form.getByLabel("Comment").fill("Which room are they for?")
-  await form.getByRole("button", { name: "Add comment" }).click()
+  await form.getByLabel("Your comment").fill("Which room is it for?")
+  await form.getByRole("button", { name: "Comment" }).click()
   await expect(form).toBeHidden()
 
-  await tools.getByRole("button", { name: "Pen" }).click()
+  await tools.getByRole("button", { name: "Draw" }).click()
   const paper = approver.getByLabel("Draw on page 1")
   await paper.scrollIntoViewIfNeeded()
   const { x, y } = (await paper.boundingBox())!
@@ -166,19 +157,23 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   await approver.mouse.down()
   await approver.mouse.move(x + 160, y + 220, { steps: 5 })
   await approver.mouse.up()
-  if (isPhone) await approver.getByRole("button", { name: "Continue" }).click()
   await form.getByRole("checkbox", { name: "Only for me" }).click()
-  await form.getByRole("button", { name: "Add pen" }).click()
+  await form.getByRole("button", { name: "Save drawing" }).click()
   await expect(form).toBeHidden()
   await expect(
-    approver.getByRole("button", { name: "Your own pen" })
+    approver.getByRole("button", { name: "Your own drawing", exact: true })
   ).toBeVisible()
 
-  if (!isPhone) {
-    await tools.getByRole("button", { name: "Highlight" }).click()
-    const words = approver.getByText("We need two printers.")
-    // Not under the tools, which stay at the top.
-    await words.evaluate((line) => line.scrollIntoView({ block: "center" }))
+  // Words are enough, without a tool.
+  const words = approver.getByText("We need two printers.")
+  await words.evaluate((line) => line.scrollIntoView({ block: "center" }))
+  const actions = approver.getByRole("group", { name: "The selected words" })
+  if (isPhone) {
+    // As when someone holds a finger on them.
+    await words.evaluate((line) =>
+      window.getSelection()!.selectAllChildren(line)
+    )
+  } else {
     const line = (await words.boundingBox())!
     await approver.mouse.move(line.x + 2, line.y + line.height / 2)
     await approver.mouse.down()
@@ -188,30 +183,58 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
       { steps: 5 }
     )
     await approver.mouse.up()
-    await form.getByRole("button", { name: "Add highlight" }).click()
-    await expect(
-      approver.getByRole("button", { name: /^Highlight 2 by/ })
-    ).toBeVisible()
   }
+  await actions.getByRole("button", { name: "Highlight" }).click()
+  const highlight = approver.getByRole("button", { name: /^Highlight 2 by/ })
+  await expect(highlight).toBeVisible()
+  await expect(actions).toBeHidden()
+
+  // Until someone answers, they can still change their mind.
+  await approver.getByRole("button", { name: /^Comment 1 by/ }).click()
+  const own = approver.getByRole("group", { name: "Comment 1", exact: true })
+  await own.getByRole("button", { name: "Change 1" }).click()
+  await approver.getByRole("menuitem", { name: "Edit" }).click()
+  await own.getByLabel("Your comment").fill("Which room are they for?")
+  await own.getByRole("button", { name: "Save" }).click()
+  await expect(own.getByText("Which room are they for?")).toBeVisible()
+  await highlight.click()
+  const second = approver.getByRole("group", { name: "Comment 2", exact: true })
+  await second.getByRole("button", { name: "Change 2" }).click()
+  await approver.getByRole("menuitem", { name: "Delete" }).click()
+  await approver
+    .getByRole("dialog", { name: "Delete this?" })
+    .getByRole("button", { name: "Delete" })
+    .click()
+  await expect(highlight).toBeHidden()
 
   await writer.reload()
   await writer.getByRole("button", { name: /^Comment 1 by/ }).click()
-  const panel = writer.getByRole("list", { name: "Review" })
-  await expect(panel).toContainText("Which room are they for?")
-  // What the approver keeps to themselves stays with them.
-  await expect(panel.getByText("Only me")).toHaveCount(0)
-  await expect(panel.getByRole("button", { name: /^Pen/ })).toHaveCount(0)
-  await panel.getByRole("button", { name: "Reply to mark 1" }).click()
-  await panel.getByLabel("Reply", { exact: true }).fill("For the front desk")
-  await panel.getByRole("button", { name: "Send" }).click()
-  await expect(panel.getByLabel("Replies to mark 1")).toContainText(
+  const comment = writer.getByRole("group", { name: "Comment 1", exact: true })
+  await expect(comment).toContainText("Which room are they for?")
+  await comment.getByLabel("Reply to 1").fill("For the front desk")
+  await comment.getByRole("button", { name: "Reply" }).click()
+  await expect(comment.getByLabel("Replies to 1")).toContainText(
     "For the front desk"
   )
-  await panel.getByRole("button", { name: "Resolve mark 1" }).click()
+  await comment.getByRole("button", { name: "Mark 1 as done" }).click()
+  await expect(comment).toBeHidden()
+
+  // It is in the other list then, which a phone shows in a drawer.
+  if (isPhone) {
+    await writer.getByRole("link", { name: "Comments, 0 open" }).click()
+  }
+  await writer.getByRole("button", { name: "Done 1" }).click()
   await expect(
-    panel.getByRole("button", { name: "Reopen mark 1" })
+    comment.getByRole("button", { name: "Open 1 again" })
   ).toBeVisible()
-  await closePanel(writer)
+  // What the approver keeps to themselves stays with them.
+  await expect(writer.getByText("Only me")).toHaveCount(0)
+  await expect(writer.getByRole("button", { name: /drawing/ })).toHaveCount(0)
+  if (isPhone) {
+    const drawer = writer.getByRole("dialog", { name: "Comments" })
+    await drawer.getByRole("button", { name: "Close" }).click()
+    await expect(drawer).toBeHidden()
+  }
 }
 
 test("a memo goes from its writer to everyone who signs it", async ({

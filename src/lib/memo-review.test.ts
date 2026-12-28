@@ -2,9 +2,11 @@ import { expect, it } from "vitest"
 
 import type { MemoMark } from "../../shared/memos"
 import {
+  boundsOf,
   countOpen,
   extendLine,
   filterMarks,
+  markBeside,
   noMarkFilters,
   startOf,
 } from "./memo-review"
@@ -41,11 +43,33 @@ it("shows the newest version first", () => {
   expect(found({})).toEqual(["3", "4", "1", "2"])
 })
 
-it("filters by version, state and person", () => {
+it("filters by version and person", () => {
   expect(found({ versions: ["1"] })).toEqual(["1", "2"])
-  expect(found({ states: ["open"] })).toEqual(["3", "1"])
-  expect(found({ states: ["private", "resolved"] })).toEqual(["4", "2"])
   expect(found({ people: ["admin@example.com"] })).toEqual(["3"])
+})
+
+it("goes from one mark to the next, and around", () => {
+  expect(markBeside(marks, null, 1)?.id).toBe("1")
+  expect(markBeside(marks, null, -1)?.id).toBe("4")
+  expect(markBeside(marks, "4", 1)?.id).toBe("1")
+  expect(markBeside(marks, "1", -1)?.id).toBe("4")
+  expect(markBeside([], "1", 1)).toBeUndefined()
+})
+
+it("finds the box around a mark", () => {
+  const lines = [
+    [
+      { x: 0.5, y: 0.25 },
+      { x: 0.25, y: 0.5 },
+    ],
+    [{ x: 0.75, y: 0.5 }],
+  ]
+  expect(boundsOf({ kind: "pen", lines })).toEqual({
+    x: 0.25,
+    y: 0.25,
+    width: 0.5,
+    height: 0.25,
+  })
 })
 
 it("counts only open marks that others see", () => {

@@ -7,6 +7,9 @@ import {
 } from "react"
 import { LockIcon } from "lucide-react"
 
+import { numberTone } from "@/components/review-entry"
+import { WritingBeside } from "@/components/review-writing"
+import { useMediaQuery } from "@/hooks/use-media-query"
 import type { MemoReview } from "@/hooks/use-memo-review"
 import {
   canDrawMore,
@@ -24,7 +27,9 @@ export function ReviewMarks({
   review,
   page,
   onOpen,
+  onSaved,
   canMove,
+  isWide,
 }: {
   review: MemoReview
   page: number
@@ -32,14 +37,16 @@ export function ReviewMarks({
   onOpen: (mark: MemoMark) => void
   /** Whether nothing lies over the page, so it can move to a mark. */
   canMove: boolean
+  /** Whether there is room to write beside the page's words. */
+  isWide: boolean
+  onSaved: (id: string) => void
 }) {
   const { version, marks, filters, chosen, target, draft, tool } = review
   // The panel can show every version, but a page only its own.
   const shown = filterMarks(marks ?? [], filters).filter(
     (mark) => mark.version === version.version && mark.page === page
   )
-  const own =
-    draft?.version === version.id && draft.page === page ? draft : null
+  const own = draft?.page === page ? draft : null
 
   return (
     <>
@@ -55,6 +62,9 @@ export function ReviewMarks({
       {own && <Shape shape={own.shape} isPrivate={own.isPrivate} isChosen />}
       {tool === "comment" && <PlaceLayer review={review} page={page} />}
       {tool === "pen" && <PenLayer review={review} page={page} />}
+      {isWide && (
+        <WritingBeside review={review} page={page} onSaved={onSaved} />
+      )}
       {/* They keep the tools from being used on them, except the pen. */}
       <div className={cn(tool === "pen" && "[&>*]:pointer-events-none")}>
         {shown.map((mark) => (
@@ -100,12 +110,17 @@ function Pin({
 }) {
   const button = useRef<HTMLButtonElement>(null)
   const name = markNames[mark.shape.kind]
+  // On a phone, what someone wrote covers the lower half of the page.
+  const isPhone = useMediaQuery("(max-width: 1023px)")
 
   useEffect(() => {
     if (!isTarget) return
-    button.current?.scrollIntoView({ block: "center", inline: "center" })
+    button.current?.scrollIntoView({
+      block: isPhone ? "start" : "center",
+      inline: "center",
+    })
     arrive()
-  }, [isTarget, arrive])
+  }, [isTarget, isPhone, arrive])
 
   return (
     <button
@@ -118,9 +133,8 @@ function Pin({
       }
       aria-pressed={isChosen}
       className={cn(
-        "absolute z-20 flex h-5 min-w-5 -translate-1/2 items-center justify-center rounded-full border border-white px-1 text-[0.625rem] leading-none font-medium text-white tabular-nums shadow after:absolute after:-inset-2",
-        mark.isShared ? "bg-amber-700" : "bg-sky-700",
-        mark.resolved && "bg-neutral-500",
+        "absolute z-20 flex h-5 min-w-5 -translate-1/2 scroll-mt-28 items-center justify-center rounded-full border border-white px-1 text-[0.625rem] leading-none font-medium text-white tabular-nums shadow after:absolute after:-inset-2",
+        numberTone(mark),
         isChosen && "z-30 ring-3 ring-blue-500"
       )}
       // Beside highlighted words, not over the first one.
@@ -217,13 +231,9 @@ const PlaceLayer = ({ review, page }: { review: MemoReview; page: number }) => (
 /** Draws lines until the mark is added. */
 function PenLayer({ review, page }: { review: MemoReview; page: number }) {
   const [line, setLine] = useState<Spot[] | null>(null)
-  const { draft, version, place } = review
+  const { draft, place } = review
   const lines =
-    draft?.version === version.id &&
-    draft.page === page &&
-    draft.shape.kind === "pen"
-      ? draft.shape.lines
-      : []
+    draft?.page === page && draft.shape.kind === "pen" ? draft.shape.lines : []
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary) {

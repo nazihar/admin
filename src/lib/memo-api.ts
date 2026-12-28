@@ -151,7 +151,7 @@ export function useSaveMemo() {
 export type MemoStepChange =
   | { type: "publish"; password: string }
   | { type: "sign"; version: string; password: string }
-  | { type: "return"; version: string; reason: string }
+  | { type: "return"; version: string; reason: string | null }
   | { type: "take-back" }
   | { type: "cancel"; reason: string | null }
   | { type: "replace"; step: string; person: string; reason: string }
@@ -212,7 +212,8 @@ export function useAddMark(id: string) {
 }
 
 export type MarkChange =
-  | { type: "share" | "delete" }
+  | { type: "share" | "unshare" | "delete" }
+  | { type: "text"; text: string | null }
   | { type: "resolve"; isResolved: boolean }
   | { type: "replies"; text: string }
 
@@ -221,13 +222,13 @@ export function useChangeMark(id: string, markId: string) {
   return useMutation({
     mutationFn: ({ type, ...details }: MarkChange) => {
       const path = `${pathOf(id)}/marks/${markId}`
-      return type === "delete"
-        ? request<void>(path, "DELETE")
-        : request<void>(
-            `${path}/${type}`,
-            "POST",
-            type === "share" ? undefined : details
-          )
+      if (type === "delete") return request<void>(path, "DELETE")
+      if (type === "text") return request<void>(path, "PUT", details)
+      return request<void>(
+        `${path}/${type}`,
+        "POST",
+        type === "resolve" || type === "replies" ? details : undefined
+      )
     },
     onSettled: () => queryClient.invalidateQueries(memoMarksQuery(id)),
   })

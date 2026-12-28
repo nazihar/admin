@@ -1,6 +1,7 @@
 import type { UserName } from "../../shared/users"
 import {
   mostPoints,
+  type Area,
   type MemoMark,
   type MemoMarkKind,
   type MemoMarkShape,
@@ -10,29 +11,16 @@ import {
 export const markNames: Record<MemoMarkKind, string> = {
   highlight: "Highlight",
   comment: "Comment",
-  pen: "Pen",
+  pen: "Drawing",
 }
 
-export const markStates = {
-  open: "Open",
-  resolved: "Resolved",
-  private: "Only me",
-}
-type MarkState = keyof typeof markStates
+/** What nobody has marked as done yet, and the rest. */
+export type MarkList = "open" | "done"
+export const listOf = ({ resolved }: MemoMark): MarkList =>
+  resolved ? "done" : "open"
 
-export const stateOf = ({ isShared, resolved }: MemoMark): MarkState =>
-  !isShared ? "private" : resolved ? "resolved" : "open"
-
-export type MarkFilters = {
-  versions: string[]
-  states: string[]
-  people: string[]
-}
-export const noMarkFilters: MarkFilters = {
-  versions: [],
-  states: [],
-  people: [],
-}
+export type MarkFilters = { versions: string[]; people: string[] }
+export const noMarkFilters: MarkFilters = { versions: [], people: [] }
 
 /** Two people can have the same name, and an admin may have no employee ID. */
 export const keyOf = ({ code, name }: UserName) => code ?? name
@@ -43,20 +31,47 @@ const fits = (chosen: string[], value: string) =>
 /** The newest version first, and in it the order in which they were made. */
 export const filterMarks = (
   marks: MemoMark[],
-  { versions, states, people }: MarkFilters
+  { versions, people }: MarkFilters
 ): MemoMark[] =>
   marks
     .filter(
       (mark) =>
-        fits(versions, String(mark.version)) &&
-        fits(states, stateOf(mark)) &&
-        fits(people, keyOf(mark.by))
+        fits(versions, String(mark.version)) && fits(people, keyOf(mark.by))
     )
     .sort((one, other) => other.version - one.version)
 
-/** What others see and nobody has resolved. */
+/** What others see too, and nobody has marked as done. */
 export const countOpen = (marks: MemoMark[] | undefined) =>
-  (marks ?? []).filter((mark) => stateOf(mark) === "open").length
+  (marks ?? []).filter((mark) => mark.isShared && !mark.resolved).length
+
+/** The one before or after the chosen mark. After the last comes the first. */
+export function markBeside(
+  marks: MemoMark[],
+  chosen: string | null,
+  step: 1 | -1
+): MemoMark | undefined {
+  const place = marks.findIndex(({ id }) => id === chosen)
+  if (place < 0) return marks.at(step === 1 ? 0 : -1)
+  return marks[(place + step + marks.length) % marks.length]
+}
+
+/** The box around a mark, for what belongs beside it. */
+export function boundsOf(shape: MemoMarkShape): Area {
+  const spots =
+    shape.kind === "comment"
+      ? [shape.spot]
+      : shape.kind === "pen"
+        ? shape.lines.flat()
+        : shape.areas.flatMap(({ x, y, width, height }) => [
+            { x, y },
+            { x: x + width, y: y + height },
+          ])
+  const across = spots.map(({ x }) => x)
+  const down = spots.map(({ y }) => y)
+  const x = Math.min(...across)
+  const y = Math.min(...down)
+  return { x, y, width: Math.max(...across) - x, height: Math.max(...down) - y }
+}
 
 /** Where the number of a mark stands. */
 export function startOf(shape: MemoMarkShape): Spot {
