@@ -1617,7 +1617,7 @@ export const memoSteps = pgTable(
     ),
     check(
       "memo_steps_returned",
-      sql`${table.returnedAt} is null or (${table.signedAt} is null and length(trim(coalesce(${table.reason}, ''))) > 0)`
+      sql`${table.returnedAt} is null or ${table.signedAt} is null`
     ),
   ]
 )
@@ -1679,7 +1679,7 @@ export const memoEvents = pgTable(
     index("memo_events_memo_idx").on(table.memoId, table.id),
     check(
       "memo_events_message",
-      sql`${table.kind} not in ('returned', 'replaced') or length(trim(coalesce(${table.message}, ''))) > 0`
+      sql`${table.kind} <> 'replaced' or length(trim(coalesce(${table.message}, ''))) > 0`
     ),
   ]
 )

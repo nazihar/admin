@@ -27,7 +27,8 @@ import { userName } from "./user-name"
 
 // The review of a memo: what people mark on its pages and write about it. A
 // mark that isn't shared never leaves the server for anyone but its writer.
-// Shared ones stay for good, and nothing changes once a memo is approved.
+// A shared one stays for good once someone answered it, and nothing changes
+// once a memo is approved.
 
 const spotInput = z.strictObject({ x: share, y: share })
 const shapeInput = z.discriminatedUnion("kind", [
@@ -71,14 +72,15 @@ export async function listMarks(
   memoId: string
 ): Promise<MemoMark[]> {
   const { db, actor } = context
-  const { canReview } = await findMemo(context, memoId)
-  if (!canReview) throw new Refusal("not_allowed")
+  const found = await findMemo(context, memoId)
+  if (!found.canReview) throw new Refusal("not_allowed")
   const resolver = alias(employees, "resolver")
   const resolverUser = alias(users, "resolver_user")
   const rows = await db
     .select({
       id: memoMarks.id,
       number: memoMarks.number,
+      versionId: memoMarks.versionId,
       version: memoVersions.version,
       page: memoMarks.page,
       shape: memoMarks.shape,
@@ -121,25 +123,63 @@ export async function listMarks(
     // Only shared marks have any.
     .where(eq(memoMarks.memoId, memoId))
     .orderBy(asc(memoReplies.id))
-  return rows.map(
-    ({ userId, at, sharedAt, resolvedAt, resolvedBy, ...mark }) => ({
+  return rows.map(({ versionId, userId, at, resolvedBy, ...row }) => {
+    const { sharedAt, resolvedAt, ...mark } = row
+    const answers = replies.filter(({ markId }) => markId === mark.id)
+    return {
       ...mark,
       at: at.toISOString(),
       isMine: userId === actor.userId,
       isShared: sharedAt !== null,
+      canChange:
+        userId === actor.userId &&
+        (sharedAt === null ||
+          (isInOpenReview(found) &&
+            !isSettled(found, context, {
+              versionId,
+              sharedAt,
+              resolvedAt,
+              replies: answers.length,
+            }))),
       resolved: resolvedAt && {
         by: resolvedBy,
         at: resolvedAt.toISOString(),
       },
-      replies: replies
-        .filter(({ markId }) => markId === mark.id)
-        .map(({ markId: _markId, at, ...reply }) => ({
-          ...reply,
-          at: at.toISOString(),
-        })),
-    })
-  )
+      replies: answers.map(({ markId: _markId, at, ...reply }) => ({
+        ...reply,
+        at: at.toISOString(),
+      })),
+    }
+  })
 }
+
+const isInOpenReview = ({ isInitiator, isApprover, memo }: FoundMemo) =>
+  (isInitiator || isApprover) &&
+  ["waiting", "returned", "taken_back"].includes(memo.status)
+
+/**
+ * A shared mark that someone answered can't change anymore. Nor can one that
+ * went back with the memo, because it can be the only reason for that.
+ */
+const isSettled = (
+  { steps }: FoundMemo,
+  { actor }: Context,
+  mark: {
+    versionId: string
+    sharedAt: Date
+    resolvedAt: Date | null
+    replies: number
+  }
+) =>
+  mark.replies > 0 ||
+  mark.resolvedAt !== null ||
+  steps.some(
+    ({ versionId, employeeId, returnedAt }) =>
+      versionId === mark.versionId &&
+      employeeId === actor.employeeId &&
+      returnedAt !== null &&
+      returnedAt >= mark.sharedAt
+  )
 
 /** One change at a time, only for those in the review while it is open. */
 const review = <T>(
@@ -151,13 +191,7 @@ const review = <T>(
     const found = await findMemo({ ...context, db: tx }, memoId, {
       isLocked: true,
     })
-    const { isInitiator, isApprover, memo } = found
-    if (
-      !(isInitiator || isApprover) ||
-      !["waiting", "returned", "taken_back"].includes(memo.status)
-    ) {
-      throw new Refusal("not_allowed")
-    }
+    if (!isInOpenReview(found)) throw new Refusal("not_allowed")
     return work(tx, found)
   })
 
@@ -238,26 +272,71 @@ export const shareMark = (
     await emailMemoComment(tx, context.today, memo, context.actor)
   })
 
-/** Only what nobody else has seen. Also after the review has ended. */
+/** Refuses unless this person made it, and nobody has answered it. */
+async function findOwnMark(
+  tx: Database,
+  context: Context,
+  found: FoundMemo,
+  markId: string
+) {
+  const mark = await findMark(tx, context, found.memo.id, markId)
+  if (mark.userId !== context.actor.userId) throw new Refusal("not_allowed")
+  const { sharedAt } = mark
+  if (sharedAt) {
+    const replies = await tx.$count(memoReplies, eq(memoReplies.markId, markId))
+    if (isSettled(found, context, { ...mark, sharedAt, replies })) {
+      throw new Refusal("already_decided")
+    }
+  }
+  return mark
+}
+
+export const changeMarkText = (
+  context: Context,
+  memoId: string,
+  markId: string,
+  input: unknown
+): Promise<void> =>
+  review(context, memoId, async (tx, found) => {
+    const { text } = parseInput(
+      z.strictObject({ text: textInput.nullable() }),
+      input
+    )
+    const { shape } = await findOwnMark(tx, context, found, markId)
+    if (shape.kind === "comment" && text === null) {
+      throw new Refusal("invalid", ["text"])
+    }
+    await tx.update(memoMarks).set({ text }).where(eq(memoMarks.id, markId))
+  })
+
+/** Others may have read it already. */
+export const unshareMark = (
+  context: Context,
+  memoId: string,
+  markId: string
+): Promise<void> =>
+  review(context, memoId, async (tx, found) => {
+    await findOwnMark(tx, context, found, markId)
+    await tx
+      .update(memoMarks)
+      .set({ sharedAt: null, number: null })
+      .where(eq(memoMarks.id, markId))
+  })
+
+/** What nobody else sees can also be deleted after the review has ended. */
 export async function deleteMark(
   context: Context,
   memoId: string,
   markId: string
 ): Promise<void> {
-  const { db } = context
-  await findMemo(context, memoId)
-  await findMark(db, context, memoId, markId)
-  const deleted = await db
-    .delete(memoMarks)
-    .where(
-      and(
-        eq(memoMarks.id, markId),
-        eq(memoMarks.userId, context.actor.userId),
-        sql`${memoMarks.sharedAt} is null`
-      )
-    )
-    .returning({ id: memoMarks.id })
-  if (deleted.length === 0) throw new Refusal("not_allowed")
+  await context.db.transaction(async (tx) => {
+    const found = await findMemo({ ...context, db: tx }, memoId, {
+      isLocked: true,
+    })
+    const { sharedAt } = await findOwnMark(tx, context, found, markId)
+    if (sharedAt && !isInOpenReview(found)) throw new Refusal("not_allowed")
+    await tx.delete(memoMarks).where(eq(memoMarks.id, markId))
+  })
 }
 
 export const resolveMark = (

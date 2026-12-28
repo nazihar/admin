@@ -1,4 +1,14 @@
-import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notInArray,
+  sql,
+} from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -7,6 +17,7 @@ import {
   memoCopies,
   memoEvents,
   memoFiles,
+  memoMarks,
   memoNumbers,
   memos,
   memoSteps,
@@ -84,7 +95,8 @@ const noteInput = z
 const codeInput = z.string().min(1).max(20)
 
 const draftInput = z.strictObject({
-  subject: z.string().trim().min(1).max(longestSubject),
+  // Only publishing needs one.
+  subject: z.string().trim().max(longestSubject),
   note: noteInput,
   role: roleInput,
   box: boxInput.nullable(),
@@ -534,6 +546,7 @@ export async function publishMemo(
 async function checkDraft(tx: Database, { today }: Context, found: FoundMemo) {
   const draft = requireDraft(found)
   const missing: string[] = []
+  if (!draft.subject) missing.push("subject")
   const steps = found.steps.filter(({ versionId }) => versionId === draft.id)
   const [own, ...approvers] = steps
   const there = await tx
@@ -690,7 +703,7 @@ async function end(
 
 const returnInput = z.strictObject({
   version: z.uuid(),
-  reason: z.string().trim().min(1).max(longestNote),
+  reason: noteInput,
 })
 
 export const returnMemo = (
@@ -701,6 +714,9 @@ export const returnMemo = (
   change(context, id, async (tx, found) => {
     const { version, reason } = parseInput(returnInput, input)
     const step = requireTurn(found, context, version)
+    if (!reason && !(await hasOpenComment(tx, context, version))) {
+      throw new Refusal("invalid", ["reason"])
+    }
     await tx
       .update(memoSteps)
       .set({ returnedAt: new Date(), reason })
@@ -721,6 +737,23 @@ export const returnMemo = (
       context.actor
     )
   })
+
+/** Whether this person's own comments can say why a version goes back. */
+const hasOpenComment = async (
+  tx: Database,
+  { actor }: Context,
+  version: string
+) =>
+  (await tx.$count(
+    memoMarks,
+    and(
+      eq(memoMarks.versionId, version),
+      eq(memoMarks.userId, actor.userId),
+      isNotNull(memoMarks.sharedAt),
+      isNotNull(memoMarks.text),
+      isNull(memoMarks.resolvedAt)
+    )
+  )) > 0
 
 /** Until the first approver has answered. */
 export const takeBackMemo = (context: Context, id: string): Promise<void> =>

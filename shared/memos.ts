@@ -80,7 +80,7 @@ export type MemoStep = {
   box: MemoBox | null
   status: MemoStepStatus
   answeredAt: string | null
-  /** Why they returned it. */
+  /** Why they returned it. Empty if their comments say it. */
   reason: string | null
   /** For the one who comes next: on leave until this day. */
   awayUntil: string | null
@@ -156,8 +156,16 @@ export type MemoDetails = MemoSummary & {
 /** Someone who can be asked to sign. */
 export type MemoPerson = PersonLink & { awayUntil: string | null }
 
+/** Who signed the last memo that someone published, to ask them again. */
+export type LastSigners = {
+  /** The initiator's own. */
+  role: string
+  approvers: { person: string; role: string }[]
+}
+
 /** What the initiator fills in, besides the files. */
 export type MemoDraft = {
+  /** Can wait until it is published. */
   subject: string
   note: string | null
   /** The initiator's own. */
@@ -197,6 +205,11 @@ export type MemoMark = {
   at: string
   isMine: boolean
   isShared: boolean
+  /**
+   * Whoever made it can still change or delete it. What others see stays once
+   * someone replied, marked it as done, or got the memo back with it.
+   */
+  canChange: boolean
   resolved: { by: UserName; at: string } | null
   replies: MemoReply[]
 }

@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import {
@@ -18,6 +29,7 @@ import {
 import type { PersonLink } from "../shared/employees"
 import {
   isInPreparation,
+  type LastSigners,
   type MemoDetails,
   type MemoFile,
   type MemoPerson,
@@ -206,6 +218,36 @@ export async function listMemoPeople({
       )
     )
     .orderBy(asc(employees.number))
+}
+
+/** For "same people as last time", without those who can't sign anymore. */
+export async function getLastSigners(
+  context: Context
+): Promise<LastSigners | null> {
+  const { db, actor } = context
+  if (!actor.employeeId) throw new Refusal("not_allowed")
+  const [last] = await db
+    .select({ id: memoVersions.id })
+    .from(memoVersions)
+    .innerJoin(memos, eq(memos.id, memoVersions.memoId))
+    .where(
+      and(
+        eq(memos.initiatorId, actor.employeeId),
+        isNotNull(memoVersions.publishedAt)
+      )
+    )
+    .orderBy(desc(memoVersions.publishedAt))
+    .limit(1)
+  if (!last) return null
+  const [own, ...others] = await db
+    .select({ person: employees.code, role: memoSteps.role })
+    .from(memoSteps)
+    .innerJoin(employees, eq(employees.id, memoSteps.employeeId))
+    .where(eq(memoSteps.versionId, last.id))
+    .orderBy(asc(memoSteps.position))
+  const able = new Set((await listMemoPeople(context)).map(({ code }) => code))
+  const approvers = others.filter(({ person }) => able.has(person))
+  return approvers.length > 0 ? { role: own.role, approvers } : null
 }
 
 /**
