@@ -53,6 +53,10 @@ export async function getEmployeeLeave(
         context.actor.employeeId !== person.id &&
         (await canDecideAsHr(tx, context.actor, person.id)),
       balances: settings.types
+        // One that isn't used any more shows while it has days in this year.
+        .filter(
+          (type) => type.active || entriesOf(entries, type, year).length > 0
+        )
         .map(({ id, name, grant, countsDaysOff, instructions, active }) => {
           const type = {
             id,
@@ -62,24 +66,23 @@ export async function getEmployeeLeave(
             instructions,
             active,
           }
-          const own = entriesOf(entries, type, year)
           return {
             type,
-            left: grant === "none" ? null : balanceOf(own, type, year),
+            left: grant === "none" ? null : balanceOf(entries, type, year),
             waiting: waitingDays(open, type, year),
-            entries: own.toReversed().map((entry) => ({
-              id: entry.id,
-              kind: entry.kind,
-              days: entry.days,
-              note: entry.note,
-              leave:
-                leaves.find(({ requestId }) => requestId === entry.requestId) ??
-                null,
-              date: officeToday(entry.createdAt),
-            })),
           }
-        })
-        .filter(({ type, entries }) => type.active || entries.length > 0),
+        }),
+      history: entries.toReversed().map((entry) => ({
+        id: entry.id,
+        typeName:
+          settings.types.find(({ id }) => id === entry.typeId)?.name ?? "",
+        kind: entry.kind,
+        days: entry.days,
+        note: entry.note,
+        leave:
+          leaves.find(({ requestId }) => requestId === entry.requestId) ?? null,
+        date: officeToday(entry.createdAt),
+      })),
       weekend: settings.weekend,
       holidays: settings.holidays.map(({ date }) => date),
     }

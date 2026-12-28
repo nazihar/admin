@@ -35,7 +35,6 @@ import { EquipmentListPage } from "@/pages/equipment-list"
 import { ExportEmployeesPage } from "@/pages/export-employees"
 import { HomePage } from "@/pages/home"
 import { HomeListPage } from "@/pages/home-list"
-import { HolidaysPage } from "@/pages/holidays"
 import { ImportEmployeesPage } from "@/pages/import-employees"
 import {
   HolidayPage,
@@ -197,7 +196,11 @@ export function App() {
             >
               <Route path="new" element={<RequestLeavePage />} />
             </Route>
-            <Route path="/leave/holidays" element={<HolidaysPage />} />
+            {/* It was a page of its own before. */}
+            <Route
+              path="/leave/holidays"
+              element={<Navigate to="/leave?tab=holidays" replace />}
+            />
             <Route path="/leave/team" element={<TeamLeavePage />} />
             <Route
               path="/leave/team/calendar"
