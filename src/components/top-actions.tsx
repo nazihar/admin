@@ -1,5 +1,4 @@
-import { Fragment, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { Fragment } from "react"
 import {
   BellIcon,
   LogOutIcon,
@@ -12,19 +11,9 @@ import {
 } from "lucide-react"
 import { Link, useNavigate } from "react-router"
 
-import { NotificationTray as Notifications } from "@/components/notification-tray"
-import { EmptyState } from "@/components/empty-state"
-import { NoticeItem } from "@/components/notice-item"
-import { OfficeRequestItem } from "@/components/office-request-item"
+import { NotificationTray } from "@/components/notification-tray"
 import { PersonAvatar } from "@/components/person"
-import { PersonItem } from "@/components/person-item"
-import { OwnRequestItem, RequestItem } from "@/components/request-item"
-import { StatusBadge } from "@/components/status-badge"
-import { WaitingMemoItem } from "@/components/waiting-memo-item"
-import { WaitingTaskItem } from "@/components/waiting-task-item"
-import { WarrantyItem } from "@/components/warranty-item"
 import { useTheme } from "@/components/theme-provider"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -37,21 +26,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ItemGroup } from "@/components/ui/item"
-import {
-  Popover,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import { useNewRequest } from "@/hooks/use-new-request"
 import { usePageDrawer } from "@/hooks/use-page-drawer"
-import { homeQuery, requestsQuery, useSignOut } from "@/lib/api"
-import { formatDay } from "@/lib/format"
-import { documentKindLabels, ownPartLabels } from "@/lib/labels"
-import { waitingMemosQuery } from "@/lib/memo-api"
-import { waitingTasksQuery } from "@/lib/task-api"
+import { useSignOut } from "@/lib/api"
 import { requestTypesFor } from "@/lib/request-types"
 import type { Me } from "../../shared/employees"
 
@@ -131,6 +108,7 @@ function UserMenu({ me }: { me: Me }) {
   const navigate = useNavigate()
   const { mutate: signOut } = useSignOut()
   const { path: pathToSignature } = usePageDrawer("signature")
+  const { path: pathToNotifications } = usePageDrawer("notifications")
 
   return (
     <DropdownMenu>
@@ -174,6 +152,10 @@ function UserMenu({ me }: { me: Me }) {
               My signature
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem render={<Link to={pathToNotifications} />}>
+            <BellIcon />
+            Notifications
+          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() =>
               signOut(undefined, { onSuccess: () => navigate("/sign-in") })
@@ -193,7 +175,7 @@ export function TopActions({ me }: { me: Me }) {
     <div className="ml-auto flex items-center gap-1">
       {me.employee && <QuickRequest me={me} />}
       <ThemeSwitcher />
-      <Notifications />
+      <NotificationTray />
       <UserMenu me={me} />
     </div>
   )

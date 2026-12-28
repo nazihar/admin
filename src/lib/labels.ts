@@ -1,3 +1,4 @@
+import type { NewsArea } from "../../shared/notifications"
 import type { RequestSummary } from "../../shared/requests"
 import type { DocumentKind } from "../../shared/documents"
 import type { OfficeKind } from "../../shared/office-requests"
@@ -110,4 +111,15 @@ export const officeKindLabels: Record<OfficeKind, string> = {
   it_help: "IT help",
   stationery: "Stationery",
   other: "Something else",
+}
+
+export const newsAreaLabels: Record<NewsArea, string> = {
+  logins: "Logins and security",
+  requests: "Leave and attendance",
+  records: "Employee records",
+  notices: "Notices",
+  office: "Office and equipment",
+  tasks: "Tasks and projects",
+  memos: "Memos",
+  system: "Reminders and warnings",
 }
