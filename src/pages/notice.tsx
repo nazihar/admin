@@ -9,6 +9,7 @@ import { noticeStatus } from "@/components/notice-item"
 import { PersonName } from "@/components/person"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { StatusBadge } from "@/components/status-badge"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -148,15 +149,15 @@ function RemoveNotice({ id, close }: { id: string; close: () => void }) {
         <Button variant="outline" onClick={close}>
           Keep it
         </Button>
-        <Button
+        <WaitingButton
           variant="destructive"
-          disabled={isPending}
+          isWaiting={isPending}
           onClick={() =>
             mutate(undefined, { onSuccess: () => leave("/notices") })
           }
         >
           Remove notice
-        </Button>
+        </WaitingButton>
       </DialogFooter>
     </>
   )

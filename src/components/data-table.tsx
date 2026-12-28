@@ -3,7 +3,7 @@ import { Link } from "react-router"
 
 import { EmptyState, type EmptyWords } from "@/components/empty-state"
 import { Loading } from "@/components/skeletons"
-import { Button } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
 import { ItemGroup } from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -110,17 +110,18 @@ export function DataTable<T>({
         </Table>
       </div>
       {(hasMore || older?.hasMore) && (
-        <Button
+        <WaitingButton
+          waiting="Loading…"
           variant="outline"
           className="self-center"
-          disabled={older?.isLoading}
+          isWaiting={older?.isLoading ?? false}
           onClick={() => {
             if (!hasMore) older?.show()
             setMost(most + rowsAtOnce)
           }}
         >
           {older ? "Show older" : "Show more"}
-        </Button>
+        </WaitingButton>
       )}
     </>
   )

@@ -15,6 +15,7 @@ import { PersonName } from "@/components/person"
 import { RefuseDialog } from "@/components/refuse-dialog"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { StatusBadge } from "@/components/status-badge"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -289,15 +290,16 @@ function MessageForm({ id }: { id: string }) {
           required
         />
       </FormField>
-      <Button
+      <WaitingButton
+        waiting="Sending…"
         type="submit"
         variant="outline"
         className="self-end"
-        disabled={isPending}
+        isWaiting={isPending}
       >
         <SendIcon />
         Send
-      </Button>
+      </WaitingButton>
     </Form>
   )
 }

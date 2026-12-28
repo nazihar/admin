@@ -12,6 +12,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { Modal, useLeave } from "@/components/modal"
 import { SearchSelect } from "@/components/search-select"
 import { FormSkeleton, Loading } from "@/components/skeletons"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -498,9 +499,9 @@ function TaskForm({
           problem={saveError && "Not saved. Check the fields, then try again."}
           cancelTo={backTo}
         >
-          <Button type="submit" disabled={isPending}>
+          <WaitingButton type="submit" isWaiting={isPending}>
             Save changes
-          </Button>
+          </WaitingButton>
           <Button
             type="button"
             variant="destructive"

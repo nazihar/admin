@@ -1,7 +1,6 @@
 import { useMutation } from "@tanstack/react-query"
 import { DownloadIcon } from "lucide-react"
-
-import { Button } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
 
 /** Saves a list as an Excel file. It looks the same on every page. */
 export function ExportButton({
@@ -16,14 +15,16 @@ export function ExportButton({
 
   return (
     <>
-      <Button
+      <WaitingButton
+        waiting="Exporting…"
         variant="outline"
-        disabled={disabled || isPending}
+        isWaiting={isPending}
+        disabled={disabled}
         onClick={() => mutate()}
       >
         <DownloadIcon />
         Export
-      </Button>
+      </WaitingButton>
       {error && (
         <p
           role="alert"

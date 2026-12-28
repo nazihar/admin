@@ -13,6 +13,7 @@ import { FormField } from "@/components/form-field"
 import { LoadProblem } from "@/components/load-problem"
 import { StatusBadge } from "@/components/status-badge"
 import { TableBar } from "@/components/table-bar"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -388,9 +389,9 @@ function NameForm({
         <Button type="button" variant="outline" onClick={close}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isPending}>
+        <WaitingButton type="submit" isWaiting={isPending}>
           {entry ? "Save name" : `Add ${one}`}
-        </Button>
+        </WaitingButton>
       </DialogFooter>
     </Form>
   )

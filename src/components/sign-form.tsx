@@ -7,6 +7,7 @@ import { FormButtons } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
 import { SignatureEditor } from "@/components/signature-editor"
 import { FormSkeleton, Loading } from "@/components/skeletons"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Refused } from "@/lib/api"
@@ -139,13 +140,13 @@ export function SignForm({
         cancelTo={cancelTo}
         cancelLabel="Back to the memo"
       >
-        <Button
+        <WaitingButton
           type="submit"
           className={buttonTones.green}
-          disabled={isPending || save.isPending}
+          isWaiting={isPending || save.isPending}
         >
           {label}
-        </Button>
+        </WaitingButton>
       </FormButtons>
     </Form>
   )

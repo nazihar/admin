@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { Link } from "react-router"
 
 import { useModal } from "@/components/modal"
+import { WaitingButton } from "@/components/waiting-button"
 import { DialogFooter } from "@/components/ui/dialog"
 import { DrawerFooter } from "@/components/ui/drawer"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -95,9 +96,9 @@ export function FormFooter({
 }) {
   return (
     <FormButtons problem={error && refusalWords(error)} cancelTo={cancelTo}>
-      <Button type="submit" className={className} disabled={isPending}>
+      <WaitingButton type="submit" className={className} isWaiting={isPending}>
         {label}
-      </Button>
+      </WaitingButton>
     </FormButtons>
   )
 }

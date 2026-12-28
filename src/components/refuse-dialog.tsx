@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -73,13 +74,13 @@ function RefuseForm({
         <Button type="button" variant="outline" onClick={close}>
           Cancel
         </Button>
-        <Button
+        <WaitingButton
           type="submit"
           className={buttonTones[statuses.refused.tone]}
-          disabled={isPending}
+          isWaiting={isPending}
         >
           Refuse
-        </Button>
+        </WaitingButton>
       </DialogFooter>
     </Form>
   )

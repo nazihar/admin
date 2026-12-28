@@ -6,7 +6,7 @@ import { DownloadIcon } from "lucide-react"
 import { Modal } from "@/components/modal"
 import { FormButtons } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
-import { Button } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
@@ -121,10 +121,10 @@ function ExportForm() {
         }
         cancelTo="/employees"
       >
-        <Button type="submit" disabled={isPending}>
+        <WaitingButton waiting="Exporting…" type="submit" isWaiting={isPending}>
           <DownloadIcon />
           Export
-        </Button>
+        </WaitingButton>
       </FormButtons>
     </Form>
   )

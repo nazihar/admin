@@ -10,6 +10,7 @@ import { Form } from "@/components/form"
 import { LoadProblem } from "@/components/load-problem"
 import { OpenedFile } from "@/components/opened-file"
 import { PersonName } from "@/components/person"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -140,9 +141,9 @@ function AddFile({ place, id, close }: Place & { close: () => void }) {
         <Button type="button" variant="outline" onClick={close}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isPending}>
-          {isPending ? "Sending…" : "Add file"}
-        </Button>
+        <WaitingButton waiting="Sending…" type="submit" isWaiting={isPending}>
+          Add file
+        </WaitingButton>
       </DialogFooter>
     </Form>
   )

@@ -5,7 +5,8 @@ import { Link, useNavigate } from "react-router"
 import { ImportProblems, ImportSteps } from "@/components/import-steps"
 import { LoadProblem } from "@/components/load-problem"
 import { SettingsHeader } from "@/components/settings-header"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -188,9 +189,9 @@ function CheckResult({
           >
             Cancel
           </Link>
-          <Button disabled={isBusy} onClick={onSave}>
+          <WaitingButton isWaiting={isBusy} onClick={onSave}>
             Save {count(changes, "balance", "balances")}
-          </Button>
+          </WaitingButton>
         </CardFooter>
       )}
     </Card>

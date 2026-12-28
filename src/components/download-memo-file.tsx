@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { DownloadIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
 import { download } from "@/lib/excel"
 import { memoFileQuery } from "@/lib/memo-api"
 import type { MemoFile } from "../../shared/memos"
@@ -44,15 +44,16 @@ export function DownloadMemoFile({
 
   return (
     <>
-      <Button
+      <WaitingButton
+        waiting="Loading…"
         type="button"
         variant={variant}
-        disabled={isBusy}
+        isWaiting={isBusy}
         onClick={() => void save()}
       >
         <DownloadIcon />
         {children}
-      </Button>
+      </WaitingButton>
       {hasFailed && (
         <p role="alert" className="order-last w-full text-destructive">
           Not downloaded. Check your connection, then try again.

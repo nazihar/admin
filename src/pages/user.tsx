@@ -8,6 +8,7 @@ import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
+import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -289,9 +290,13 @@ function RolesCard({ user }: { user: UserEntry }) {
         </CardContent>
         {!user.isMe && (
           <Footer error={error}>
-            <Button type="submit" disabled={isPending || !isChanged}>
+            <WaitingButton
+              type="submit"
+              isWaiting={isPending}
+              disabled={!isChanged}
+            >
               Save roles
-            </Button>
+            </WaitingButton>
           </Footer>
         )}
       </Card>

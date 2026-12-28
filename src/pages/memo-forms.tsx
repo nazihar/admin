@@ -13,8 +13,8 @@ import { PeopleSelect } from "@/components/people-select"
 import { SearchSelect } from "@/components/search-select"
 import { SignForm } from "@/components/sign-form"
 import { FormSkeleton, Loading } from "@/components/skeletons"
+import { WaitingButton } from "@/components/waiting-button"
 import { Alert, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { employeesQuery, fieldProblem, Refused } from "@/lib/api"
 import {
@@ -354,13 +354,13 @@ function ReturnForm({
         cancelTo={backTo}
         cancelLabel="Back to the memo"
       >
-        <Button
+        <WaitingButton
           type="submit"
           className={buttonTones.orange}
-          disabled={isPending}
+          isWaiting={isPending}
         >
           Return memo
-        </Button>
+        </WaitingButton>
       </FormButtons>
     </Form>
   )
@@ -473,9 +473,9 @@ function ReplaceForm({
         />
       </FormField>
       <FormButtons problem={memoProblem(error)} cancelTo={backTo}>
-        <Button type="submit" disabled={isPending}>
+        <WaitingButton type="submit" isWaiting={isPending}>
           Change who signs
-        </Button>
+        </WaitingButton>
       </FormButtons>
     </Form>
   )
@@ -558,9 +558,9 @@ function CopiesForm({
         />
       </FormField>
       <FormButtons problem={memoProblem(error)} cancelTo={backTo}>
-        <Button type="submit" disabled={isPending}>
+        <WaitingButton type="submit" isWaiting={isPending}>
           Save changes
-        </Button>
+        </WaitingButton>
       </FormButtons>
     </Form>
   )
