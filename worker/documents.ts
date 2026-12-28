@@ -213,7 +213,7 @@ export async function acceptDocument(
       fileId: id,
     })
     const path = documentPath(context.code, id)
-    await settle(tx, path)
+    await settle(tx, [path])
     await tell(tx, context.today, eq(users.employeeId, document.employeeId), {
       kind: "document_changed",
       by: context.actor.userId,
@@ -240,7 +240,7 @@ export async function removeDocument(
       field: document.kind,
       fileId: id,
     })
-    await settle(tx, documentPath(context.code, id))
+    await settle(tx, [documentPath(context.code, id)])
     await tell(tx, context.today, eq(users.employeeId, document.employeeId), {
       kind: "document_changed",
       by: context.actor.userId,

@@ -578,6 +578,25 @@ describe("tasks and projects", () => {
     ])
   })
 
+  it("leave out whoever only follows and doesn't want to hear", async () => {
+    const them = eq(users.id, (await actor(dipu)).userId)
+    await db.update(users).set({ wantsFollowed: false }).where(them)
+    const id = await give(manager, champa, { followers: [codeOf(dipu)] })
+    await forget()
+    await moveTask(await as(champa), id, { status: "done", message: null })
+    await commentOnTask(await as(manager), id, {
+      message: "Thanks",
+      mentions: [codeOf(dipu)],
+    })
+    await db.update(users).set({ wantsFollowed: true }).where(them)
+    // A name in a comment still reaches them.
+    expect(await told()).toEqual([
+      "3 task_news commented on a task",
+      "4 task_named named you in a comment",
+      "5 task_news finished a task",
+    ])
+  })
+
   it("never tell about a private one, or whoever did it themselves", async () => {
     await give(champa, champa, { isPrivate: true, priority: "urgent" })
     await give(champa, champa)
@@ -632,7 +651,7 @@ it("settles only what asked for something", async () => {
   const about = { by: null, text: "Made-up", path: "/memos/1" }
   await tell(db, today, who, { ...about, kind: "memo_turn", status: "pending" })
   await tell(db, today, who, { ...about, kind: "memo_reply" })
-  await settle(db, "/memos/1")
+  await settle(db, ["/memos/1"])
   const rows = await db.select().from(news).where(like(news.path, "/memos/%"))
   expect(
     rows.map(({ kind, status, readAt }) => [kind, status, !!readAt])

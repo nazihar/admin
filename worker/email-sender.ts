@@ -1,20 +1,11 @@
-import {
-  and,
-  count,
-  eq,
-  gte,
-  inArray,
-  isNull,
-  lt,
-  ne,
-  or,
-  sql,
-} from "drizzle-orm"
+import { and, count, desc, eq, gte, isNull, lt, ne, or } from "drizzle-orm"
 
 import { emails, users } from "../db/schema"
-import { freeLimits } from "../shared/limits"
-import { startOfOfficeDay } from "../shared/today"
+import { officeToday, startOfOfficeDay } from "../shared/today"
 import type { Database } from "./database"
+import { hasRole } from "./has-role"
+import { tell } from "./news"
+import { nameOfUser } from "./user-name"
 
 export type EmailSettings = {
   key: string
@@ -22,6 +13,8 @@ export type EmailSettings = {
   from: string
   /** Where the buttons lead, such as "https://hr.company.com". */
   site: string
+  /** The free plan is shared with the test site, so each has its part. */
+  most: number
 }
 
 const day = 24 * 60 * 60 * 1000
@@ -35,9 +28,8 @@ const daysToKeep = 30
  * same day. So this takes up to 80 emails, and the rest is for requests.
  */
 const mostInvitations = 40
-/** Codes can't wait until tomorrow, so the last ones are kept for them. */
-const keptForCodes = 10
-const mostADay = freeLimits.emails.most - keptForCodes
+/** After this share of a day, only what someone has to act on is sent. */
+const shareForAll = 7 / 9
 
 const escape = (text: string) =>
   text
@@ -62,13 +54,22 @@ export function contentOf(
     text: `${text}\n\n${button}: ${link}\n`,
     html: `<!doctype html>
 <html lang="en"><body style="margin:0;padding:24px;font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#171717">
-<p style="max-width:480px;margin:0 0 20px">${escape(text)}</p>
-<p style="margin:0"><a href="${escape(link)}" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#171717;color:#ffffff;text-decoration:none">${escape(button)}</a></p>
+${text
+  .split("\n")
+  .map(
+    (line) => `<p style="max-width:480px;margin:0 0 12px">${escape(line)}</p>`
+  )
+  .join("\n")}
+<p style="margin:8px 0 0"><a href="${escape(link)}" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#171717;color:#ffffff;text-decoration:none">${escape(button)}</a></p>
 </body></html>`,
   }
 }
 
-async function countToday(db: Database, now: Date, onlyInvitations: boolean) {
+export async function countToday(
+  db: Database,
+  now: Date,
+  onlyInvitations = false
+) {
   // The email service counts days in UTC.
   const midnight = new Date(Math.floor(now.getTime() / day) * day)
   const [{ sent }] = await db
@@ -84,16 +85,18 @@ async function countToday(db: Database, now: Date, onlyInvitations: boolean) {
 }
 
 /**
- * Sends what is waiting, oldest first, inside the free limits. Emails about
- * tasks come last, so they never hold up a login or an answer to leave. Two runs at the
- * same time never take the same email. What can't be sent now stays.
+ * Sends what is waiting inside the free limits, first what someone has to act
+ * on and then the oldest. Two runs at the same time never take the same email.
+ * What can't be sent now stays: until there is room, or for the next morning.
  */
 export async function sendWaitingEmails(
   db: Database,
-  { key, from, site }: EmailSettings,
+  { key, from, site, most }: EmailSettings,
   now = new Date()
 ): Promise<void> {
-  let left = Math.min(mostAtOnce, mostADay - (await countToday(db, now, false)))
+  const sent = await countToday(db, now)
+  let left = Math.min(mostAtOnce, most - sent)
+  let othersLeft = Math.floor(most * shareForAll) - sent
   let invitationsLeft = mostInvitations - (await countToday(db, now, true))
 
   while (left > 0) {
@@ -106,6 +109,8 @@ export async function sendWaitingEmails(
           text: emails.text,
           button: emails.button,
           path: emails.path,
+          mustAct: emails.mustAct,
+          userId: users.id,
           to: users.email,
         })
         .from(emails)
@@ -117,19 +122,15 @@ export async function sendWaitingEmails(
             isNull(users.disabledAt),
             gte(emails.createdAt, new Date(now.getTime() - daysToTry * day)),
             or(
-              ne(emails.kind, "task"),
+              ne(emails.kind, "morning"),
               // What it says about today is wrong tomorrow.
               gte(emails.createdAt, startOfOfficeDay(now))
             ),
-            invitationsLeft > 0
-              ? undefined
-              : inArray(
-                  emails.kind,
-                  emails.kind.enumValues.filter((kind) => kind !== "invitation")
-                )
+            othersLeft > 0 ? undefined : eq(emails.mustAct, true),
+            invitationsLeft > 0 ? undefined : ne(emails.kind, "invitation")
           )
         )
-        .orderBy(sql`${emails.kind} = 'task'`, emails.createdAt)
+        .orderBy(desc(emails.mustAct), emails.createdAt)
         .limit(1)
         .for("update", { of: emails, skipLocked: true })
       if (!email) return false
@@ -156,12 +157,29 @@ export async function sendWaitingEmails(
         .update(emails)
         .set(isRejected ? { failedAt: now } : { sentAt: now })
         .where(eq(emails.id, email.id))
+      if (isRejected) await tellRefused(tx, email.userId, now)
       if (email.kind === "invitation") invitationsLeft--
       return true
     })
     if (!goesOn) return
     left--
+    othersLeft--
   }
+}
+
+/** Admins can correct the address. */
+async function tellRefused(db: Database, userId: string, now: Date) {
+  const { name } = await nameOfUser(db, userId)
+  const [{ employeeId }] = await db
+    .select({ employeeId: users.employeeId })
+    .from(users)
+    .where(eq(users.id, userId))
+  await tell(db, officeToday(now), hasRole(db, "admin"), {
+    kind: "address_refused",
+    by: null,
+    text: `Emails to ${name} don't arrive`,
+    path: `/users/${employeeId ?? userId}`,
+  })
 }
 
 export async function forgetOldEmails(db: Database, now = new Date()) {

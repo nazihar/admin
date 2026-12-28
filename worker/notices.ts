@@ -14,7 +14,7 @@ import { requireHr, type Actor } from "./actor"
 import { removeFilesOf } from "./attached-files"
 import type { Database } from "./database"
 import { parseInput } from "./input"
-import { readNews, tell } from "./news"
+import { readPaths, tell } from "./news"
 import { Refusal } from "./refusal"
 import { userName } from "./user-name"
 
@@ -24,6 +24,7 @@ const newNotice = z.strictObject({
   title: z.string().trim().min(1).max(120),
   body: z.string().trim().min(1).max(5000),
   shownUntil: z.iso.date(),
+  isImportant: z.boolean().optional(),
 })
 const noticeChange = newNotice
   .partial()
@@ -77,6 +78,7 @@ export async function getNotice(
     .select({
       ...summary(context),
       body: notices.body,
+      isImportant: notices.isImportant,
       changedAt: notices.changedAt,
       writtenBy: userName(employees),
     })
@@ -93,7 +95,7 @@ export async function readNotice(
   { db, actor }: Context,
   id: string
 ): Promise<void> {
-  await readNews({ db, actor }, { path: noticePath(id) })
+  await readPaths({ db, actor }, [noticePath(id)])
   // Nothing happens if someone removed it in the meantime.
   await db
     .insert(noticeReads)
@@ -123,7 +125,7 @@ export async function addNotice(
       .returning({ id: notices.id })
     // Whoever wrote it knows what it says.
     await tx.insert(noticeReads).values({ noticeId: id, userId: actor.userId })
-    await tellNotice({ db: tx, actor, today }, { id, title: values.title })
+    await tellNotice({ db: tx, actor, today }, { ...values, id })
     await tx.insert(activityLog).values({
       actorId: actor.userId,
       action: "notice.added",
@@ -137,16 +139,20 @@ const noticePath = (id: string) => `/notices/${id}`
 
 const tellNotice = (
   { db, actor, today }: Context,
-  { id, title }: { id: string; title: string }
+  notice: { id: string; title: string; isImportant?: boolean }
 ) =>
   tell(db, today, ne(users.id, actor.userId), {
-    kind: "notice_new",
+    ...noticeWords(notice.isImportant),
     // It speaks for HR, whoever wrote it.
     by: null,
-    text: "New notice from HR",
-    detail: title,
-    path: noticePath(id),
+    detail: notice.title,
+    path: noticePath(notice.id),
   })
+
+const noticeWords = (isImportant = false) =>
+  isImportant
+    ? ({ kind: "notice_important", text: "Important notice from HR" } as const)
+    : ({ kind: "notice_new", text: "New notice from HR" } as const)
 
 export async function changeNotice(
   { db, actor, today }: Context,
@@ -162,7 +168,9 @@ export async function changeNotice(
       .where(eq(notices.id, id))
       .for("update")
     if (!notice) throw new Refusal("not_found")
-    const changed = (["title", "body", "shownUntil"] as const).filter(
+    const changed = (
+      ["title", "body", "shownUntil", "isImportant"] as const
+    ).filter(
       (field) =>
         changes[field] !== undefined && changes[field] !== notice[field]
     )
@@ -183,14 +191,22 @@ export async function changeNotice(
         .where(eq(notices.id, id))
     }
     const title = changes.title ?? notice.title
-    if (changed.includes("title")) {
+    const isImportant = changes.isImportant ?? notice.isImportant
+    if (changed.includes("title") || changed.includes("isImportant")) {
       await tx
         .update(news)
-        .set({ detail: title })
+        .set({
+          detail: title,
+          ...noticeWords(isImportant),
+          // The next morning email has it for whoever didn't open it.
+          ...(changed.includes("isImportant") && { summedAt: null }),
+        })
         .where(eq(news.path, noticePath(id)))
     }
     if (tellAgain) {
-      await tellNotice({ db: tx, actor, today }, { id, title })
+      await tx.delete(news).where(eq(news.path, noticePath(id)))
+      const again = { id, title, isImportant }
+      await tellNotice({ db: tx, actor, today }, again)
       await tx
         .delete(noticeReads)
         .where(

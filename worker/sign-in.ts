@@ -15,7 +15,7 @@ import type { Actor } from "./actor"
 import type { AuthService, Identity } from "./auth-service"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
-import { countCodeEmail } from "./emails"
+import { countCodeEmail, emailLoginPaused, emailPasswordSet } from "./emails"
 import { hasRole } from "./has-role"
 import { parseInput } from "./input"
 import { tell } from "./news"
@@ -101,11 +101,14 @@ async function countTry(
       .from(users)
       .leftJoin(employees, eq(employees.id, users.employeeId))
       .where(eq(users.id, userId))
+    const pause = minutes >= 60 ? `${minutes / 60} hours` : `${minutes} minutes`
+    await emailLoginPaused(db, today, userId, pause)
     await tell(db, today, and(hasRole(db, "admin"), ne(users.id, userId)), {
       kind: "login_paused",
       by: null,
       text: `Too many wrong ${kind === "code" ? "codes" : "passwords"} for ${login.name}`,
-      detail: `Trying again is paused for ${minutes >= 60 ? `${minutes / 60} hours` : `${minutes} minutes`}`,
+      detail: `Trying again is paused for ${pause}`,
+      email: null,
       path: `/users/${login.employeeId ?? userId}`,
     })
   }
@@ -239,6 +242,7 @@ export async function setPassword(
       action: "user.password_set",
       details: { userId: login.id },
     })
+    await emailPasswordSet(tx, context.today, login.id)
   })
   return signedIn.token
 }

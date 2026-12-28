@@ -38,7 +38,6 @@ import {
   getNewEmployeeOptions,
   listEmployees,
 } from "./employees"
-import { emailWarnings } from "./emails"
 import { forgetOldEmails, sendWaitingEmails } from "./email-sender"
 import {
   addEquipment,
@@ -110,7 +109,16 @@ import {
   removeLetter,
 } from "./letters"
 import { addListEntry, changeListEntry, getLists } from "./lists"
+import { freeLimits } from "../shared/limits"
+import { emailMornings } from "./morning-email"
 import { forgetOldNews, listNews, readNews } from "./news"
+import {
+  changeNotificationSettings,
+  changeOwnNotifications,
+  changeTaskEmails,
+  getNotificationSettings,
+  getOwnNotifications,
+} from "./notification-settings"
 import {
   addNotice,
   changeNotice,
@@ -144,7 +152,6 @@ import {
   startAttachedFile,
 } from "./attached-files"
 import { neonFiles, type FileStore } from "./file-store"
-import { emailEndingWarranties } from "./office-emails"
 import {
   decideOfficeRequest,
   tellLateOfficeRequests,
@@ -161,7 +168,6 @@ import {
 } from "./office-requests"
 import { tellStartedJobs } from "./record-news"
 import { Refusal } from "./refusal"
-import { remindApprovers } from "./reminders"
 import { tellLateRequests, getRequest, listRequests } from "./request-lists"
 import {
   decideProfileChange,
@@ -260,11 +266,6 @@ import {
   removeTemplate,
   removeTemplateTask,
 } from "./templates"
-import {
-  changeTaskEmails,
-  emailTaskSummaries,
-  getTaskEmails,
-} from "./task-emails"
 import { moveWaiting } from "./waiting-punches"
 import { filePlaces } from "../shared/files"
 import { officeToday } from "../shared/today"
@@ -283,6 +284,8 @@ export type Bindings = {
   RESEND_API_KEY?: string
   EMAIL_FROM?: string
   SITE_ADDRESS?: string
+  /** How many emails this site may send in a day. */
+  EMAILS_A_DAY?: string
   /** Secrets for the storage of files. See worker/file-store.ts. */
   FILES_ADDRESS?: string
   FILES_KEY_ID?: string
@@ -323,7 +326,13 @@ const emailSettings = ({
   RESEND_API_KEY: key,
   EMAIL_FROM: from,
   SITE_ADDRESS: site,
-}: Bindings) => (key && from && site ? { key, from, site } : null)
+  ...env
+}: Bindings) =>
+  key && from && site ? { key, from, site, most: mostEmails(env) } : null
+
+/** The test site and the live one share the free emails of a day. */
+const mostEmails = ({ EMAILS_A_DAY: most }: Pick<Bindings, "EMAILS_A_DAY">) =>
+  most ? Number(most) : freeLimits.emails.most
 
 /** Work that nobody waits for. Emails that fail stay for the next time. */
 async function inBackground(
@@ -355,15 +364,16 @@ export const runDaily = (
     await forgetOldEmails(db)
     await forgetOldNews(db)
     await tellStartedJobs(db, officeToday(), officeToday())
-    await emailWarnings(db, officeToday())
     await tellLateRequests(db, officeToday())
     await tellLateOfficeRequests(db, officeToday())
-    await emailEndingWarranties(db, officeToday())
-    await remindApprovers(db, officeToday())
     await handOverWork(db, officeToday())
     await handOverMemos(db, officeToday())
-    await emailTaskSummaries(db, officeToday())
     const settings = emailSettings(env)
+    const calls = (await connectionOf(env))?.devices.map(({ seenAt }) => seenAt)
+    await emailMornings(db, officeToday(), {
+      most: mostEmails(env),
+      deviceSeenAt: calls?.sort().at(-1),
+    })
     if (settings) await sendWaitingEmails(db, settings)
   })
 
@@ -911,6 +921,24 @@ export function createApp({
     return c.body(null, 204)
   })
 
+  app.get("/own-notifications", async (c) =>
+    c.json(await getOwnNotifications(c.var))
+  )
+
+  app.put("/own-notifications", async (c) => {
+    await changeOwnNotifications(c.var, await input(c))
+    return c.body(null, 204)
+  })
+
+  app.get("/notification-settings", async (c) =>
+    c.json(await getNotificationSettings(c.var, mostEmails(c.env)))
+  )
+
+  app.patch("/notification-settings", async (c) => {
+    await changeNotificationSettings(c.var, await input(c))
+    return c.body(null, 204)
+  })
+
   app.get("/equipment", async (c) => c.json(await listEquipment(c.var)))
 
   app.post("/equipment", async (c) =>
@@ -1253,7 +1281,10 @@ export function createApp({
     return c.body(null, 204)
   })
 
-  app.get("/tasks/emails", async (c) => c.json(await getTaskEmails(c.var)))
+  app.get("/tasks/emails", async (c) => {
+    const { morning } = await getOwnNotifications(c.var)
+    return c.json({ morning })
+  })
 
   app.put("/tasks/emails", async (c) => {
     await changeTaskEmails(c.var, await input(c))

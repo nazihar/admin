@@ -409,7 +409,10 @@ export async function closeProject(
       .set({ status: "cancelled", closedAt: new Date() })
       .where(and(eq(tasks.projectId, id), isOpenTask))
       .returning({ taskId: tasks.id })
-    await settle(tx, ...cancelled.map(({ taskId }) => taskPath(taskId)))
+    await settle(
+      tx,
+      cancelled.map(({ taskId }) => taskPath(taskId))
+    )
     if (cancelled.length > 0) {
       await tx.insert(taskEvents).values(
         cancelled.map(({ taskId }) => ({

@@ -20,7 +20,7 @@ import {
 import type { Database } from "./database"
 import { parseInput } from "./input"
 import { share } from "./memo-changes"
-import { emailMemoComment, tellMemoReview } from "./memo-emails"
+import { tellMemoReview } from "./memo-emails"
 import { findMemo, type Context, type FoundMemo } from "./memos"
 import { Refusal } from "./refusal"
 import { userName } from "./user-name"
@@ -203,16 +203,6 @@ const nextMark = async (tx: Database, memoId: string) => {
   return last + 1
 }
 
-async function tellComment(
-  tx: Database,
-  { today, actor }: Context,
-  memo: FoundMemo["memo"],
-  versionId: string
-) {
-  await tellMemoReview(tx, today, memo, versionId, "comment", actor)
-  await emailMemoComment(tx, today, memo, actor)
-}
-
 export const addMark = (
   context: Context,
   memoId: string,
@@ -245,7 +235,14 @@ export const addMark = (
       })
       .returning({ id: memoMarks.id })
     if (isShared) {
-      await tellComment(tx, context, memo, version)
+      await tellMemoReview(
+        tx,
+        context.today,
+        memo,
+        version,
+        "comment",
+        context.actor
+      )
     }
     return id
   })
@@ -279,7 +276,14 @@ export const shareMark = (
       .update(memoMarks)
       .set({ sharedAt: new Date(), number: await nextMark(tx, memoId) })
       .where(eq(memoMarks.id, markId))
-    await tellComment(tx, context, memo, mark.versionId)
+    await tellMemoReview(
+      tx,
+      context.today,
+      memo,
+      mark.versionId,
+      "comment",
+      context.actor
+    )
   })
 
 /** Refuses unless this person made it, and nobody has answered it. */

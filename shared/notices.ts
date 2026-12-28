@@ -14,6 +14,8 @@ export type NoticeSummary = {
 
 export type NoticeDetails = NoticeSummary & {
   body: string
+  /** Also in the morning email of whoever hasn't opened it. */
+  isImportant: boolean
   writtenBy: UserName
   changedAt: string | null
 }
@@ -22,6 +24,7 @@ export type NoticeValues = Pick<
   NoticeDetails,
   "title" | "body" | "shownUntil"
 > & {
+  isImportant?: boolean
   /** After a change: new again for everyone, also for those who read it. */
   tellAgain?: boolean
 }

@@ -304,6 +304,30 @@ it("stops guessing, and tells the admins once", async () => {
   expect(await db.$count(signInTries)).toBe(0)
 })
 
+it("emails the person about a new password, and about a pause", async () => {
+  const { id, authUserId } = await userOf(employee)
+  const them = eq(users.id, id)
+  const old = { email: emailOf(employee), authUserId }
+  const email = "someone@office.test"
+  await db.update(users).set({ email, authUserId: null }).where(them)
+  await db.delete(emails)
+  await send("/sign-in/code", { email })
+  await setPassword(employee, { email })
+  for (let tries = 0; tries < 6; tries++) {
+    await signIn(employee, { email, password: "wrong" })
+  }
+  await db.update(users).set(old).where(them)
+  const saved = await db
+    .select({ kind: emails.newsKind, mustAct: emails.mustAct })
+    .from(emails)
+    .where(and(eq(emails.userId, id), eq(emails.kind, "news")))
+  expect(saved.map(({ kind }) => kind).sort()).toEqual([
+    "login_paused",
+    "password_set",
+  ])
+  expect(saved.every(({ mustAct }) => mustAct)).toBe(true)
+})
+
 it("sends only a few codes an hour", async () => {
   for (let sent = 0; sent < 5; sent++) {
     await send("/sign-in/code", { email: emailOf(employee) })
