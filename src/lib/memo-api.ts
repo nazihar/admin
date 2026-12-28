@@ -8,6 +8,7 @@ import { request, sendPicture } from "@/lib/api"
 import { readFile, sendFile, type ReadyFile } from "@/lib/files"
 import type { ReadyPdf } from "@/lib/memo-files"
 import type {
+  LastSigners,
   MemoDetails,
   MemoDraft,
   MemoMark,
@@ -52,6 +53,12 @@ export const memoQuery = (id: string) =>
     staleTime: 0,
   })
 
+/** For "Same people as last time". Empty before the first memo. */
+export const lastSignersQuery = queryOptions({
+  queryKey: ["memos", "last-signers"],
+  queryFn: () => request<LastSigners | null>("/memos/last-signers"),
+})
+
 /** Everyone who can be asked to sign. */
 export const memoPeopleQuery = queryOptions({
   queryKey: ["memo-people"],
@@ -87,19 +94,10 @@ export type MemoFileChanges = {
   removed: string[]
 }
 
-/** Something was saved, but not everything. */
-export class PartlySaved extends Error {
-  readonly id: string
-  override readonly cause: Error
-  constructor(id: string, cause: Error) {
-    super("The memo was saved, but not all its files")
-    this.name = "PartlySaved"
-    this.id = id
-    this.cause = cause
-  }
-}
-
-/** Saves what the initiator prepares. Without an ID, it is a new memo. */
+/**
+ * Saves what the initiator prepares. Without an ID, it is a new memo. This
+ * happens every few seconds, so lists only load again when someone opens them.
+ */
 export function useSaveMemo() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -107,44 +105,42 @@ export function useSaveMemo() {
       id: known,
       draft,
       files: { word, pdf, added, removed },
+      onAdded,
       onSent,
     }: {
       id: string | null
       draft: MemoDraft
       files: MemoFileChanges
-      /** After each file that is there, so a second try leaves it out. */
-      onSent: (file: ReadyFile | string) => void
-    }): Promise<{ id: string }> => {
-      const id =
-        known ?? (await request<{ id: string }>("/memos", "POST", draft)).id
-      const path = pathOf(id)
-      try {
-        if (known) await request<void>(path, "PUT", draft)
-        for (const file of removed) {
-          await request<void>(`${path}/attachment/${file}`, "DELETE")
-          onSent(file)
-        }
-        if (word) {
-          await sendFile(`${path}/word`, word, word.about)
-          onSent(word)
-        }
-        if (pdf) {
-          await sendFile(`${path}/pdf`, pdf, {
-            ...pdf.about,
-            pages: pdf.pages,
-          })
-          onSent(pdf)
-        }
-        for (const file of added) {
-          await sendFile(`${path}/attachment`, file, file.about)
-          onSent(file)
-        }
-      } catch (error) {
-        throw new PartlySaved(id, error as Error)
+      /** Once a new memo is there, also if its files fail after that. */
+      onAdded: (id: string) => void
+      /** After each file, with its ID, so the next save leaves it out. */
+      onSent: (file: ReadyFile | string, id: string) => void
+    }): Promise<void> => {
+      let id = known
+      if (id) await request<void>(pathOf(id), "PUT", draft)
+      else {
+        id = (await request<{ id: string }>("/memos", "POST", draft)).id
+        onAdded(id)
       }
-      return { id }
+      const path = pathOf(id)
+      for (const file of removed) {
+        await request<void>(`${path}/attachment/${file}`, "DELETE")
+        onSent(file, file)
+      }
+      if (word) onSent(word, await sendFile(`${path}/word`, word, word.about))
+      if (pdf) {
+        const about = { ...pdf.about, pages: pdf.pages }
+        onSent(pdf, await sendFile(`${path}/pdf`, pdf, about))
+      }
+      for (const file of added) {
+        onSent(file, await sendFile(`${path}/attachment`, file, file.about))
+      }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["memos"] }),
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: ["memos"],
+        refetchType: "none",
+      }),
   })
 }
 

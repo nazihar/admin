@@ -78,10 +78,25 @@ test("turns a Word file into a PDF in the browser", async ({ page }, {
   await page.unroute(pieces)
   await page.route(pieces, (route) => route.abort())
   await page.reload()
-  await page.getByLabel("Word file").setInputFiles(madeUpMemo)
+  const dropped = await page.evaluateHandle(
+    (bytes) => {
+      const content = Uint8Array.from(atob(bytes), (one) => one.charCodeAt(0))
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([content], "made-up-memo.docx"))
+      return transfer
+    },
+    await readFile(madeUpMemo, "base64")
+  )
+  await page
+    .getByText("Drop your Word file here")
+    .dispatchEvent("drop", { dataTransfer: dropped })
+  // The name stays right, also if someone changes it in the meantime.
+  await expect(page.getByLabel("Subject")).toHaveValue("made-up-memo")
+  await page.getByLabel("Subject").fill("Another name")
   await expect(page.getByRole("group", { name: "Page 1 of 1" })).toBeVisible({
     timeout: 80_000,
   })
+  await expect(page.getByLabel("Subject")).toHaveValue("Another name")
 })
 
 test("gets the converter soon after sign-in for people who write memos", async ({
@@ -224,9 +239,8 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
     await writer.getByRole("link", { name: "Comments, 0 open" }).click()
   }
   await writer.getByRole("button", { name: "Done 1" }).click()
-  await expect(
-    comment.getByRole("button", { name: "Open 1 again" })
-  ).toBeVisible()
+  await comment.getByRole("button", { name: "Open 1 again" }).click()
+  await expect(writer.getByRole("button", { name: "Done 0" })).toBeVisible()
   // What the approver keeps to themselves stays with them.
   await expect(writer.getByText("Only me")).toHaveCount(0)
   await expect(writer.getByRole("button", { name: /drawing/ })).toHaveCount(0)
@@ -250,47 +264,79 @@ test("a memo goes from its writer to everyone who signs it", async ({
   const name = names[approver as 2 | 8]
 
   const page = await openAs(browser, baseURL!, writer)
+  // So people add the PDF themselves, also where the converter could do it.
+  await page.route("**/converter/**", (route) => route.abort())
   await page.goto("/memos")
   await page.getByRole("link", { name: "New memo" }).first().click()
+  await expect(page.getByText("Start with your Word file")).toBeVisible()
   await page.getByRole("button", { name: "Sign and publish" }).click()
-  await expect(page.getByText("Fill this in.")).toBeVisible()
-  await page.getByLabel("Subject").fill(subject)
+  await expect(
+    page.getByText("Still missing: the Word file.", { exact: true })
+  ).toBeVisible()
   await page.getByLabel("Word file").setInputFiles(madeUpMemo)
+  await expect(page.getByLabel("Subject")).toHaveValue("made-up-memo")
+  await page.getByLabel("Subject").fill(subject)
   await page
     .getByLabel("PDF from Word")
     .setInputFiles(await makePdf(browser, "We need two printers."))
   await expect(page.getByRole("group", { name: "Page 1 of 2" })).toBeVisible()
-  await page.getByLabel("Attachments (optional)").setInputFiles({
+  await page.getByLabel("Attachments").setInputFiles({
     name: "Offer.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 made up"),
   })
-  await page.getByRole("button", { name: "Add approver" }).click()
-  await page.getByLabel("Approver 1").first().fill(name.slice(0, 5))
-  await page.getByRole("option", { name }).click()
-  await page.getByRole("button", { name: "Sign and publish" }).click()
-  await expect(
-    page.getByText("Everyone who signs needs a place on the page.")
-  ).toBeVisible()
   const secondPage = page.getByRole("button", { name: "Sign on page 2" })
-  await secondPage.scrollIntoViewIfNeeded()
-  const { width, height } = (await secondPage.boundingBox())!
-  await secondPage.click({ position: { x: width * 0.2, y: height * 0.3 } })
-  await secondPage.click({ position: { x: width * 0.7, y: height * 0.3 } })
+  const clickAt = async (across: number) => {
+    await secondPage.scrollIntoViewIfNeeded()
+    const { width, height } = (await secondPage.boundingBox())!
+    await secondPage.click({
+      position: { x: width * across, y: height * 0.3 },
+    })
+  }
+  await clickAt(0.2)
+  await expect(secondPage).toBeHidden()
+  await page.getByRole("button", { name: "Add approver" }).click()
+  await page.getByLabel("Approver", { exact: true }).fill(name.slice(0, 5))
+  await page.getByRole("option", { name }).click()
+  await page.getByRole("button", { name: "Add", exact: true }).click()
+  await expect(
+    page.getByText(new RegExp(`(Click|Tap) the place where ${name} signs`))
+  ).toBeVisible()
+  await expect(page.getByText(/^Still missing: a place for/)).toBeVisible()
+  await clickAt(0.7)
   await expect(page.getByLabel(`Where ${name} signs`)).toBeVisible()
+  await expect(page.getByText("Ready to sign and publish")).toBeVisible()
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true)
 
-  // A draft waits until its writer goes on with it.
+  // It saves by itself, and waits until its writer goes on with it.
+  await expect(page.getByText(/^Saved \d/)).toBeVisible()
+  await expect(page).toHaveURL(/\/memos\/[^/]+\/prepare$/)
   await page.getByRole("button", { name: "Save draft" }).click()
   await page
     .getByRole("link", { name: subject })
     .filter({ visible: true })
     .click()
   await expect(page.getByLabel(`Where ${name} signs`)).toBeVisible()
-  await expect(page.getByText("Offer.pdf")).toBeVisible()
+  await expect(page.getByText("Offer.pdf")).toHaveCount(1)
+  const renamed = `Renamed on the ${project.name}`
+  await page.getByLabel("Subject").fill(renamed)
+  await page.getByRole("button", { name: "Save draft" }).click()
+  await page
+    .getByRole("link", { name: renamed })
+    .filter({ visible: true })
+    .click()
+  await expect(page.getByLabel("Subject")).toHaveValue(renamed)
+  await page.getByLabel("Subject").fill(subject)
   await page.getByRole("button", { name: "Sign and publish" }).click()
   await sign(page, "Sign and publish", "Sign and publish")
-  await expect(page.getByText(/NZ\/MEMO\/\d{4}\/\d{4}$/).first()).toBeVisible()
-  const address = page.url()
+  await expect(
+    page.getByText(`Published. ${name} got an email and signs next.`)
+  ).toBeVisible()
+  const address = page.url().split("?")[0]
 
   const other = await openAs(browser, baseURL!, approver)
   await other.goto("/")
@@ -313,16 +359,29 @@ test("a memo goes from its writer to everyone who signs it", async ({
     .getByRole("link", { name: "Return" })
     .filter({ visible: true })
     .click()
-  await other.getByLabel("Reason").fill("One is enough")
-  await other.getByRole("button", { name: "Return memo" }).click()
-  await expect(other.getByText("One is enough").first()).toBeVisible()
+  // The comment already says why.
+  const returning = other.getByRole("dialog", { name: "Return this memo" })
+  await expect(returning.getByLabel("Your comments")).toContainText(
+    "Which room are they for?"
+  )
+  await expect(returning.getByLabel(/^Anything to add/)).toBeVisible()
+  await returning.getByRole("button", { name: "Return memo" }).click()
+  await expect(
+    other.getByText(/^Returned\. .* prepares version 2/)
+  ).toBeVisible()
 
   await page.reload()
   await page.getByRole("link", { name: "Prepare version 2" }).click()
+  await expect(page.getByRole("group", { name: /returned it$/ })).toContainText(
+    "Which room are they for?"
+  )
+  await expect(page.getByText("We need two printers.")).toBeVisible()
+  await page.getByLabel("Word file").setInputFiles(madeUpMemo)
   await page
     .getByLabel("PDF from Word")
     .setInputFiles(await makePdf(browser, "We need one printer."))
-  await page.getByLabel("What changed").fill("Only one printer")
+  await expect(page.getByText(/^Check that the signature boxes/)).toBeVisible()
+  await page.getByLabel("2. Say what changed").fill("Only one printer")
   await expect(page.getByLabel(`Where ${name} signs`)).toBeVisible()
   await page.getByRole("button", { name: "Sign and publish" }).click()
   await sign(page, "Sign and publish", "Sign and publish")
@@ -336,7 +395,23 @@ test("a memo goes from its writer to everyone who signs it", async ({
     .getByRole("link", { name: "Sign", exact: true })
     .filter({ visible: true })
     .click()
+  const signing = other.getByRole("dialog", { name: "Sign this memo" })
+  await signing.getByRole("button", { name: "Show it" }).click()
+  await expect(signing).toBeHidden()
+  await expect(
+    other.getByRole("group", { name: "Comment 1", exact: true })
+  ).toBeVisible()
+  if (isPhone) {
+    const all = other.getByRole("dialog", { name: "Comments" })
+    await all.getByRole("button", { name: "Close" }).click()
+    await expect(all).toBeHidden()
+  }
+  await other
+    .getByRole("link", { name: "Sign", exact: true })
+    .filter({ visible: true })
+    .click()
   await sign(other, "Sign this memo", "Sign")
+  await expect(other.getByText(/^Signed\. The memo is approved/)).toBeVisible()
   await expect(other.getByText("Approved", { exact: true })).toBeVisible()
   await expect(other.getByAltText(`Signature of ${name}`)).toBeVisible()
 

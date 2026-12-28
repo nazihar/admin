@@ -16,10 +16,12 @@ import { cn } from "@/lib/utils"
 export function FormButtons({
   problem,
   cancelTo,
+  cancelLabel = "Cancel",
   children,
 }: {
   problem?: string | null
   cancelTo?: string
+  cancelLabel?: string
   children: ReactNode
 }) {
   const modal = useModal()
@@ -36,14 +38,14 @@ export function FormButtons({
         variant="outline"
         onClick={() => modal.leave(cancelTo)}
       >
-        Cancel
+        {cancelLabel}
       </Button>
     ) : (
       <Link
         to={cancelTo}
         className={cn(buttonVariants({ variant: "outline" }))}
       >
-        Cancel
+        {cancelLabel}
       </Link>
     ))
 

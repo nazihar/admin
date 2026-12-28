@@ -22,10 +22,10 @@ export function MemoDocument({
 }: {
   memo: MemoDetails
   version: MemoVersion
-  zoom: number
-  onZoom: (zoom: number) => void
+  zoom?: number
+  onZoom?: (zoom: number) => void
   /** Whether the place where this person signs is on the screen. */
-  onPlace: (isSeen: boolean) => void
+  onPlace?: (isSeen: boolean) => void
   /** What else lies on a page, such as the review. */
   children?: (page: number) => ReactNode
 }) {
@@ -98,14 +98,14 @@ function OwnPlace({
   onPlace,
 }: {
   box: Area
-  onPlace: (isSeen: boolean) => void
+  onPlace?: (isSeen: boolean) => void
 }) {
   const place = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!place.current) return
     const watcher = new IntersectionObserver(([entry]) =>
-      onPlace(entry.isIntersecting)
+      onPlace?.(entry.isIntersecting)
     )
     watcher.observe(place.current)
     return () => watcher.disconnect()

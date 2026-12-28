@@ -1126,7 +1126,9 @@ export function useChangeFiles(place: FilePlace, id: string) {
   const path = placePath(place, id)
 
   return useMutation({
-    mutationFn: (change: { add: ReadyFile } | { remove: string }) =>
+    mutationFn: (
+      change: { add: ReadyFile } | { remove: string }
+    ): Promise<unknown> =>
       "add" in change
         ? sendFile(path, change.add, change.add.about)
         : request<void>(`${path}/${change.remove}`, "DELETE"),

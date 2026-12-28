@@ -38,6 +38,19 @@ import {
 export const numberTone = ({ isShared, resolved }: MemoMark) =>
   resolved ? "bg-neutral-500" : isShared ? "bg-amber-700" : "bg-sky-700"
 
+/** As it stands on the page. */
+export const MarkNumber = ({ mark }: { mark: MemoMark }) => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      "mt-0.5 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[0.625rem] leading-none font-medium text-white tabular-nums",
+      numberTone(mark)
+    )}
+  >
+    {mark.number ?? <LockIcon className="size-2.5" />}
+  </span>
+)
+
 /** One mark, what people wrote about it, and how to answer. */
 export function ReviewEntry({
   mark,
@@ -86,15 +99,7 @@ export function ReviewEntry({
       )}
     >
       <div className="flex items-start gap-2">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "mt-0.5 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[0.625rem] leading-none font-medium text-white tabular-nums",
-            numberTone(mark)
-          )}
-        >
-          {number ?? <LockIcon className="size-2.5" />}
-        </span>
+        <MarkNumber mark={mark} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <PersonName {...by} />
           <button

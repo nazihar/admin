@@ -1,11 +1,33 @@
-import { PartlySaved } from "@/lib/memo-api"
 import { Refused } from "@/lib/api"
 import { formatDate, formatDay } from "@/lib/format"
 import { refusalWords } from "@/lib/refusal-words"
-import type { MemoEvent, MemoSummary } from "../../shared/memos"
+import type { MemoDetails, MemoEvent, MemoSummary } from "../../shared/memos"
 
 export const pathToMemo = (id: string, ...parts: string[]) =>
   ["/memos", id, ...parts].join("/")
+
+/** What this person just did, which the memo then says above its pages. */
+export type MemoDone = "published" | "signed" | "returned"
+export const pathAfter = (id: string, done: MemoDone) =>
+  `${pathToMemo(id)}?done=${done}`
+
+/**
+ * Says how it goes on after that. Empty once something else has happened, such
+ * as when someone opens the same address later.
+ */
+export function doneWords(memo: MemoDetails, done: string | null) {
+  if (!done || memo.events.at(-1)?.kind !== done) return null
+  const latest = memo.versions.find(({ publishedAt }) => publishedAt)
+  const next = latest?.steps.find(({ status }) => status === "waiting")
+  const writer = memo.initiator.fullName
+  if (done === "returned") {
+    return `Returned. ${writer} got an email and prepares version ${(latest?.version ?? 0) + 1}.`
+  }
+  const start = done === "published" ? "Published" : "Signed"
+  return next
+    ? `${start}. ${next.person.fullName} got an email and signs next.`
+    : `${start}. The memo is approved, and ${writer} got an email.`
+}
 
 /** A draft opens where its initiator goes on with it. */
 export const pathToOpen = ({ id, status }: MemoSummary) =>
@@ -74,9 +96,6 @@ export const memoDay = ({ at }: MemoSummary) => formatDay(at)
 /** Why a memo wasn't saved, signed or changed. */
 export function memoProblem(error: Error | null): string | null {
   if (!error) return null
-  if (error instanceof PartlySaved) {
-    return `The memo is saved, but not all its files. ${memoProblem(error.cause)}`
-  }
   if (error instanceof Refused) {
     if (error.code === "already_decided") {
       return "Not saved. This memo changed meanwhile. Reload the page."

@@ -24,6 +24,16 @@ export function formatMoment(moment: string): string {
   return momentFormat.format(new Date(moment))
 }
 
+const timeFormat = new Intl.DateTimeFormat("en-GB", {
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: officeTimeZone,
+})
+
+/** Such as "1:12 pm", as it is at the office. */
+export const formatTime = (moment: Date) => timeFormat.format(moment)
+
 /** Such as "2 hours ago". From the next day on, it is the moment itself. */
 export function formatAgo(moment: string, now = new Date()): string {
   const minutes = Math.floor((now.getTime() - Date.parse(moment)) / 60_000)
