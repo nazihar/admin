@@ -77,6 +77,8 @@ const fileStore: FileStore = {
   uploadAddress: (id) => Promise.resolve(`https://files.example/${id}`),
   openAddress: (id) => Promise.resolve(`https://files.example/${id}`),
   sizeOf: (id) => Promise.resolve(stored.get(id) ?? null),
+  read: () => Promise.reject(new Error("Not part of this test")),
+  write: () => Promise.reject(new Error("Not part of this test")),
   remove: (id) => Promise.resolve(void stored.delete(id)),
 }
 const app = createApp({

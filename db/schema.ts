@@ -1701,6 +1701,32 @@ export const memoFiles = pgTable(
   ]
 )
 
+/**
+ * The private address at which Word opens and saves the file of a version that
+ * is being prepared. Word can't sign in, so the address itself has a key. See
+ * worker/word-link.ts.
+ */
+export const wordLinks = pgTable("word_links", {
+  versionId: uuid("version_id")
+    .primaryKey()
+    .references(() => memoVersions.id, { onDelete: "cascade" }),
+  /** Everything happens in their name, and only as long as they may do it. */
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** SHA-256 of the key, to find it. */
+  keyHash: text("key_hash").notNull().unique(),
+  /** Encrypted, so that the same person gets the same address again. */
+  keyEncrypted: bytea("key_encrypted").notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Word has the file open. It says so again every few minutes. */
+  lockToken: text("lock_token"),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  /** The last save, and the file that came with it. */
+  savedAt: timestamp("saved_at", { withTimezone: true }),
+  fileId: uuid("file_id").references(() => files.id, { onDelete: "set null" }),
+})
+
 /** Who signs a version, in this order. The first is its initiator. */
 export const memoSteps = pgTable(
   "memo_steps",

@@ -21,7 +21,7 @@ import {
   addTasks,
   fillTestSite,
 } from "./fill-test-site"
-import { addMemos } from "./sample-memos"
+import { addMemos, addMemoTemplate } from "./sample-memos"
 import { addSampleData, addSamplePunches, sampleSignIn } from "./sample-data"
 import { emails, employees, notices, punches, requests, users } from "./schema"
 import { freshDatabase } from "./test-database"
@@ -195,6 +195,8 @@ it("gives the owner memos to sign, to change and to read", async () => {
         Promise.resolve(`https://files.test/${id}`),
       openAddress: (id: string) => Promise.resolve(`https://files.test/${id}`),
       sizeOf: (id: string) => Promise.resolve(sent.get(id)?.length ?? null),
+      read: () => Promise.reject(new Error("Not part of this test")),
+      write: () => Promise.reject(new Error("Not part of this test")),
       remove: () => Promise.resolve(),
     },
   }
@@ -206,11 +208,13 @@ it("gives the owner memos to sign, to change and to read", async () => {
     expect(await addMemos(db, today, null)).toBe(false)
     expect(await addMemos(db, today, storage)).toBe(true)
     expect(await addMemos(db, today, storage)).toBe(false)
+    expect(await addMemoTemplate(db, storage)).toBe(true)
+    expect(await addMemoTemplate(db, storage)).toBe(false)
   } finally {
     vi.unstubAllGlobals()
   }
-  // Three documents, and the owner's Word file.
-  expect(sent.size).toBe(4)
+  // Three documents, the owner's Word file, and the two of the template.
+  expect(sent.size).toBe(6)
 
   const context = { db, actor: await owner(), today }
   const all = await listMemos(context)

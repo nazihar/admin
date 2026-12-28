@@ -295,6 +295,8 @@ describe("leave", () => {
         uploadAddress: () => Promise.resolve(""),
         openAddress: () => Promise.resolve(""),
         sizeOf: () => Promise.resolve(encryptedSize(1000)),
+        read: () => Promise.reject(new Error("Not part of this test")),
+        write: () => Promise.reject(new Error("Not part of this test")),
         remove: () => Promise.resolve(),
       }
       await finishAttachedFile(

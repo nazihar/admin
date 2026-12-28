@@ -1,10 +1,8 @@
-import { useState, type ReactNode } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import type { ReactNode } from "react"
 import { DownloadIcon } from "lucide-react"
 
 import { WaitingButton } from "@/components/waiting-button"
-import { download } from "@/lib/excel"
-import { memoFileQuery } from "@/lib/memo-api"
+import { useDownloadMemoFile } from "@/hooks/use-download-memo-file"
 import type { MemoFile } from "../../shared/memos"
 
 /** Fetches a file only when someone wants it. */
@@ -22,25 +20,7 @@ export function DownloadMemoFile({
   variant?: "default" | "outline"
   children?: ReactNode
 }) {
-  const queryClient = useQueryClient()
-  const [isBusy, setIsBusy] = useState(false)
-  const [hasFailed, setHasFailed] = useState(false)
-
-  async function save() {
-    setIsBusy(true)
-    setHasFailed(false)
-    try {
-      const kept =
-        content ??
-        (await queryClient.fetchQuery(memoFileQuery(memoId ?? "", file.id)))
-          .content
-      download(kept, file.name)
-    } catch {
-      setHasFailed(true)
-    } finally {
-      setIsBusy(false)
-    }
-  }
+  const { save, isBusy, problem } = useDownloadMemoFile(memoId, file, content)
 
   return (
     <>
@@ -49,14 +29,14 @@ export function DownloadMemoFile({
         type="button"
         variant={variant}
         isWaiting={isBusy}
-        onClick={() => void save()}
+        onClick={save}
       >
         <DownloadIcon />
         {children}
       </WaitingButton>
-      {hasFailed && (
+      {problem && (
         <p role="alert" className="order-last w-full text-destructive">
-          Not downloaded. Check your connection, then try again.
+          {problem}
         </p>
       )}
     </>

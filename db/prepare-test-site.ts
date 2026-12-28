@@ -14,7 +14,7 @@ import {
   fillTestSite,
 } from "./fill-test-site"
 import { hasEmail, prepare } from "./prepare"
-import { addMemos } from "./sample-memos"
+import { addMemos, addMemoTemplate } from "./sample-memos"
 import { addSampleData, addSamplePunches } from "./sample-data"
 import { employees, userRoles, users } from "./schema"
 
@@ -46,6 +46,9 @@ await prepare(process.env.TEST_DATABASE_URL ?? "", async (db) => {
   if (await addProjects(db, officeToday())) console.log("Added projects.")
   if (await addMemos(db, officeToday(), filesFor(idKey))) {
     console.log("Added memos.")
+  }
+  if (await addMemoTemplate(db, filesFor(idKey))) {
+    console.log("Added a memo template.")
   }
   await addPunchesUntil(db, endOfDay(officeToday()))
 })

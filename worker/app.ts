@@ -203,6 +203,7 @@ import {
   startMemoFile,
   takeBackMemo,
 } from "./memo-changes"
+import { answerWord, closeWord, getWordState, openInWord } from "./word-link"
 import { handOverMemos } from "./memo-handover"
 import {
   addTemplateDraft,
@@ -405,6 +406,25 @@ export function createApp({
     await next()
     if (!c.res.headers.has("Cache-Control")) {
       c.header("Cache-Control", "no-store")
+    }
+  })
+
+  // Word can't sign in, and sends no header that says where it comes from. The
+  // key in the address stands for both. See worker/word-link.ts.
+  app.all("/word/*", async (c) => {
+    const [, key = ""] = c.req.path.split("/word/")
+    const { db, close } = await openDatabase(c.env)
+    try {
+      return await answerWord(c.req.raw, key, {
+        db,
+        files: {
+          store: fileStore ?? neonStore(c.env),
+          secret: c.env.ID_ENCRYPTION_KEY,
+        },
+        today: officeToday(),
+      })
+    } finally {
+      await close()
     }
   })
 
@@ -1273,10 +1293,24 @@ export function createApp({
 
     app.post(`/memos/:id/${kind}/:file/finish`, async (c) => {
       const fileId = otherIdOf(c, "file")
-      await finishMemoFile(withFiles(c), idOf(c), kind, fileId)
+      const about = await input(c)
+      await finishMemoFile(withFiles(c), idOf(c), kind, fileId, about)
       return c.body(null, 204)
     })
   }
+
+  app.get("/memos/:id/in-word", async (c) =>
+    c.json(await getWordState(c.var, idOf(c)))
+  )
+
+  app.post("/memos/:id/in-word", async (c) =>
+    c.json(await openInWord(withFiles(c), idOf(c)), 201)
+  )
+
+  app.delete("/memos/:id/in-word", async (c) => {
+    await closeWord(c.var, idOf(c))
+    return c.body(null, 204)
+  })
 
   app.delete("/memos/:id/attachment/:file", async (c) => {
     await removeMemoAttachment(c.var, idOf(c), otherIdOf(c, "file"))

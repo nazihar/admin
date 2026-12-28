@@ -17,6 +17,7 @@ import { placeOfFile, type Files } from "../worker/files"
 import { startNextVersion } from "../worker/memo-changes"
 import { placeOfSignature } from "../worker/signatures"
 import {
+  activityLog,
   employees,
   files,
   memoCopies,
@@ -27,6 +28,9 @@ import {
   memoReplies,
   memos,
   memoSteps,
+  memoTemplateFiles,
+  memoTemplates,
+  memoTemplateSteps,
   memoVersions,
   signatures,
   userRoles,
@@ -164,6 +168,64 @@ export async function addMemos(
     for (const memo of sampleMemos) {
       await addMemo(tx, storage, people, today, memo)
     }
+  })
+  return true
+}
+
+/**
+ * One template to start memos from. Runs once: after that, the log says that
+ * there was one, also if someone deleted it.
+ */
+export async function addMemoTemplate(
+  db: Database,
+  storage: Files | null
+): Promise<boolean> {
+  const action = "memo_template.added"
+  const earlier = await db.$count(activityLog, eq(activityLog.action, action))
+  if (!storage || earlier > 0) return false
+  const people = await findPeople(db)
+  if (!people) return false
+
+  await db.transaction(async (tx) => {
+    const subject = "Approval to buy equipment"
+    const [own, ...others] = boxes([0.12, 0.405, 0.69], {
+      y: 0.8,
+      width: 0.2,
+      height: 0.09,
+    })
+    const { userId } = people(0)
+    const [{ templateId }] = await tx
+      .insert(memoTemplates)
+      .values({ ...own, subject, role: "Prepared by", changedBy: userId })
+      .returning({ templateId: memoTemplates.id })
+    await tx.insert(memoTemplateSteps).values(
+      [
+        { who: 8, role: "Checked by" },
+        { who: 5, role: "Approved by" },
+      ].map(({ who, role }, index) => ({
+        ...others[index],
+        templateId,
+        position: index + 1,
+        employeeId: people(who).id,
+        role,
+      }))
+    )
+    for (const [kind, sample] of [
+      ["word", "../../e2e/made-up-memo.docx"],
+      ["pdf", "memo-printers.pdf"],
+    ] as const) {
+      const name = `${subject}.${kind === "pdf" ? "pdf" : "docx"}`
+      const { id } = await store(tx, storage, userId, sample, name)
+      const pages = kind === "pdf" ? 1 : null
+      await tx
+        .insert(memoTemplateFiles)
+        .values({ templateId, fileId: id, kind, pages })
+    }
+    await tx.insert(activityLog).values({
+      actorId: userId,
+      action,
+      details: { id: templateId, field: subject },
+    })
   })
   return true
 }

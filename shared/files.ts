@@ -2,6 +2,12 @@ import type { UserName } from "./users"
 
 export const largestFile = 10 * 1024 * 1024
 
+/**
+ * What Word itself can open and save through our server, which has to encrypt
+ * the file then. More than this takes longer than Cloudflare's free plan allows.
+ */
+export const largestInWord = 4 * 1024 * 1024
+
 /** Encrypting a file adds a version byte, a nonce and a check at the end. */
 export const encryptionVersion = 1
 export const nonceLength = 12

@@ -9,8 +9,8 @@ const secondsToOpen = 60
 
 /**
  * Where files are kept. Only this part knows that it is Neon, so that files can
- * move to another service later. It never sees names or readable content:
- * browsers encrypt a file before they send it.
+ * move to another service later. It never sees names or readable content: files
+ * are encrypted before they are sent.
  */
 export type FileStore = {
   /** A private address that takes one file of exactly this size, in bytes. */
@@ -19,6 +19,9 @@ export type FileStore = {
   openAddress: (id: string) => Promise<string>
   /** In bytes, or null if the file isn't there. */
   sizeOf: (id: string) => Promise<number | null>
+  /** What is there, still encrypted. Only for files that Word opens. */
+  read: (id: string) => Promise<ArrayBuffer>
+  write: (id: string, encrypted: Uint8Array<ArrayBuffer>) => Promise<void>
   /** Also fine if the file isn't there. */
   remove: (id: string) => Promise<void>
 }
@@ -79,6 +82,20 @@ export function neonFiles(settings: NeonFilesKey): FileStore {
       const size = response.headers.get("Content-Length")
       if (!response.ok || size === null) throw unexpected("HEAD", response)
       return Number(size)
+    },
+
+    async read(id) {
+      const response = await client.fetch(addressOf(id))
+      if (!response.ok) throw unexpected("GET", response)
+      return response.arrayBuffer()
+    },
+
+    async write(id, encrypted) {
+      const response = await client.fetch(addressOf(id), {
+        method: "PUT",
+        body: encrypted,
+      })
+      if (!response.ok) throw unexpected("PUT", response)
     },
 
     async remove(id) {

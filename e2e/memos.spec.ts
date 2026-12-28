@@ -854,3 +854,64 @@ test("a template fills in new memos, and so does an earlier memo", async ({
     .click()
   await expect(admin.getByText("No memo templates yet")).toBeVisible()
 })
+
+test("the page follows what Word saves", async ({ page }, { project }) => {
+  test.skip(project.name === "phone", "Edit in Word is only on computers")
+  test.setTimeout(90_000)
+  await page.goto("/memos/new")
+  await page.getByLabel("Word file").setInputFiles(madeUpMemo)
+  const paper = page.getByRole("group", { name: "Page 1 of 1" })
+  await expect(paper).toBeVisible({ timeout: 60_000 })
+  await page.getByLabel("Subject").fill("Changed in Word")
+
+  // The test does what Word would do with the address.
+  const opening = page.waitForResponse(
+    (answer) =>
+      answer.url().endsWith("/in-word") && answer.request().method() === "POST"
+  )
+  await page.getByRole("button", { name: "Edit in Word" }).click()
+  const { path } = (await (await opening).json()) as { path: string }
+  const word = (method: string, headers = {}, data?: Buffer | string) =>
+    page.request.fetch(path, { method, headers, data })
+  const locked = await word("LOCK", {}, "<lockinfo/>")
+  expect(locked.status()).toBe(200)
+  const token = locked.headers()["lock-token"]
+  await expect(page.getByText(/^Open in Word\. Press Save there/)).toBeVisible()
+  await expect(page.getByRole("button", { name: "Open again" })).toBeVisible()
+  await page.getByRole("button", { name: "Not working?" }).click()
+  await expect(
+    page.getByRole("button", { name: "Add changed file" })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Not working?" }).click()
+
+  // The same memo with a note at the end of the file, so it isn't the same.
+  const note = Buffer.from("changed")
+  const before = await readFile(madeUpMemo)
+  const changed = Buffer.concat([before, note])
+  changed.writeUInt16LE(note.length, before.length - 2)
+  const made = page.waitForResponse(
+    (answer) => /\/pdf\/[^/]+\/finish$/.test(answer.url()),
+    { timeout: 60_000 }
+  )
+  const saved = await word("PUT", { If: `(${token})` }, changed)
+  expect(saved.status()).toBe(204)
+  expect((await made).status()).toBe(204)
+  await expect(page.getByText(/Last saved at/)).toBeVisible()
+  await expect(paper).toBeVisible()
+
+  await word("UNLOCK", { "Lock-Token": token })
+  await expect(page.getByText(/^Saved from Word at/)).toBeVisible({
+    timeout: 10_000,
+  })
+  await expect(page.getByRole("button", { name: "Edit in Word" })).toBeVisible()
+
+  // What Word saves while the page is closed gets its pages at the next visit.
+  await page.goto("/memos?list=mine")
+  expect((await word("PUT", {}, before)).status()).toBe(204)
+  await page
+    .getByRole("link", { name: "Changed in Word" })
+    .filter({ visible: true })
+    .click()
+  await expect(paper).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByLabel("Subject")).toHaveValue("Changed in Word")
+})

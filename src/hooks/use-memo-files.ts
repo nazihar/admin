@@ -56,7 +56,11 @@ export function useMemoFiles(onChange: (files: ChosenFiles) => void) {
     report.current(next)
   }
 
-  async function chooseWord(chosen: File) {
+  async function chooseWord(
+    chosen: File,
+    /** For one that the server has already. */
+    onRead?: (word: ReadyFile) => void
+  ) {
     const turn = ++latest.current
     const isLatest = () => turn === latest.current
     setWordProblem(null)
@@ -66,6 +70,7 @@ export function useMemoFiles(onChange: (files: ChosenFiles) => void) {
     try {
       const word = await prepareWord(chosen)
       if (!isLatest()) return
+      onRead?.(word)
       change({ word, pdf: null })
       if (!isConvertible) return
       const made = await convertToPdf(word.content, (next) => {
@@ -106,7 +111,8 @@ export function useMemoFiles(onChange: (files: ChosenFiles) => void) {
 
   return {
     files,
-    chooseWord: (file: File) => void chooseWord(file),
+    chooseWord: (file: File, onRead?: (word: ReadyFile) => void) =>
+      void chooseWord(file, onRead),
     choosePdf: (file: File) => void choosePdf(file),
     /** While a file that was just chosen isn't ready yet. */
     isBusy,

@@ -1,156 +1,47 @@
 import { and, eq, isNull, sql } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
 
-import { addSampleData, sampleSignIn, testIdentify } from "../db/sample-data"
 import {
   activityLog,
   employees,
   files,
   memos,
   statusHistory,
-  users,
 } from "../db/schema"
-import { freshDatabase } from "../db/test-database"
-import { encryptedSize, type Upload } from "../shared/files"
 import { addDays } from "../shared/leave-days"
 import type {
   MemoDetails,
-  MemoDraft,
   MemoPerson,
   MemoStart,
   MemoSummary,
   MemoTemplates,
 } from "../shared/memos"
 import { officeToday } from "../shared/today"
-import { createApp } from "./app"
-import type { AuthService } from "./auth-service"
-import type { FileStore } from "./file-store"
+import {
+  add,
+  admin,
+  box,
+  close,
+  code,
+  db,
+  draftFor,
+  first,
+  other,
+  password,
+  prepareMemoTests,
+  second,
+  send,
+  writer,
+} from "./memo-test-app"
 
-const { db, close } = await freshDatabase()
 afterAll(close)
-
-const writer = 3
-const first = 4
-const second = 2
-const admin = 6
-const other = 8
-const code = (person: number) => `NZ-000${person}`
-
-const password = "made-up password"
-const refuse = () => Promise.reject(new Error("Not part of this test"))
-const auth: AuthService = {
-  createAccount: refuse,
-  sendCode: refuse,
-  setPassword: refuse,
-  find: refuse,
-  signOutElsewhere: refuse,
-  signIn: (email) => {
-    const id = email.replace(/^person(\d+)@.*$/, "sample-$1")
-    const person = { id, email, emailVerified: true, signedInAt: new Date() }
-    return Promise.resolve({ token: id, person })
-  },
-  signOut: () => Promise.resolve(),
-}
-const stored = new Map<string, number>()
-const fileStore: FileStore = {
-  uploadAddress: (id) => Promise.resolve(`https://files.example/${id}`),
-  openAddress: (id) => Promise.resolve(`https://files.example/${id}`),
-  sizeOf: (id) => Promise.resolve(stored.get(id) ?? null),
-  remove: (id) => Promise.resolve(void stored.delete(id)),
-}
-const app = createApp({
-  connectAuth: () => auth,
-  identify: testIdentify,
-  openDatabase: () => Promise.resolve({ db, close: () => Promise.resolve() }),
-  fileStore,
-})
-
-async function send<T = { id: string }>(
-  person: number,
-  method: string,
-  path: string,
-  body?: unknown
-) {
-  const isPicture = body instanceof Uint8Array
-  const response = await app.request(
-    `/api${path}`,
-    {
-      method,
-      headers: {
-        "Content-Type": isPicture ? "image/png" : "application/json",
-        "Test-Sign-In": sampleSignIn(person),
-      },
-      body: isPicture
-        ? (body as Uint8Array<ArrayBuffer>)
-        : body && JSON.stringify(body),
-    } as RequestInit,
-    {
-      APP_ENV: "test",
-      ID_ENCRYPTION_KEY: "made-up key for tests, long enough to be accepted",
-    }
-  )
-  const text = await response.text()
-  return {
-    status: response.status,
-    body: (text ? JSON.parse(text) : null) as T,
-  }
-}
-
-beforeAll(async () => {
-  await addSampleData(db)
-  await db.update(users).set({
-    email: sql`replace(${users.email}, '@example.com', '@office.example')`,
-  })
-  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
-  for (const person of [writer, first, second, admin]) {
-    const picture = new Uint8Array([...png, person])
-    expect((await send(person, "PUT", "/signature", picture)).status).toBe(204)
-  }
-})
+beforeAll(prepareMemoTests)
 beforeEach(async () => {
   for (const { id } of (await templatesFor(admin)).all) {
     await send(admin, "DELETE", `/memo-templates/${id}`)
   }
 })
 
-const box = { page: 1, x: 0.1, y: 0.8, width: 0.2, height: 0.07 }
-const draftFor = (
-  approvers: number[],
-  changes: Partial<MemoDraft> = {}
-): MemoDraft => ({
-  subject: "Office rent for (month)",
-  note: null,
-  role: "Prepared by",
-  box,
-  approvers: approvers.map((person) => ({
-    person: code(person),
-    role: "Approved by",
-    box,
-  })),
-  copied: [],
-  ...changes,
-})
-
-let count = 0
-const word =
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-const about = {
-  word: { name: "Memo.docx", type: word },
-  pdf: { name: "Memo.pdf", type: "application/pdf", pages: 2 },
-  attachment: { name: "Offer.pdf", type: "application/pdf" },
-}
-async function add(person: number, id: string, kind: keyof typeof about) {
-  const path = `/memos/${id}/${kind}`
-  const { status, body } = await send<Upload>(person, "POST", path, {
-    ...about[kind],
-    size: 1000,
-    fingerprint: String(++count).padStart(64, "0"),
-  })
-  expect(status).toBe(201)
-  stored.set(body.id, encryptedSize(1000))
-  await send(person, "POST", `${path}/${body.id}/finish`)
-  return body.id
-}
 const kinds = ["word", "pdf", "attachment"] as const
 
 async function prepareTemplate(approvers = [first, second], changes = {}) {
