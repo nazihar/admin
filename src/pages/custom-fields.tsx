@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query"
+import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
-import type { Column } from "@/components/data-table"
+import { DataTable, type Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
 import { StatusBadge } from "@/components/status-badge"
-import { TableSection } from "@/components/table-section"
 import { buttonVariants } from "@/components/ui/button"
 import { customFieldsQuery } from "@/lib/api"
 import { customFieldKindLabels } from "@/lib/labels"
@@ -34,9 +34,11 @@ export function CustomFieldsPage() {
     <div className="flex flex-col gap-4">
       <SettingsHeader
         page="Custom fields"
+        about="Extra details on every record. Don't use them for ID numbers, salary, bank or health details."
         actions={
           !error && (
             <Link to="/settings/fields/new" className={cn(buttonVariants())}>
+              <PlusIcon />
               Add custom field
             </Link>
           )
@@ -45,18 +47,21 @@ export function CustomFieldsPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : (
-        <TableSection
-          title="Fields"
-          description="Extra details to keep on every employee's record. Don't use them for ID numbers, salary, bank or health details."
-          empty="No custom fields yet"
-          emptyAction={
-            <Link
-              to="/settings/fields/new"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Add custom field
-            </Link>
-          }
+        <DataTable
+          label="Fields"
+          empty={{
+            title: "No custom fields yet",
+            action: (
+              <Link
+                to="/settings/fields/new"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" })
+                )}
+              >
+                Add custom field
+              </Link>
+            ),
+          }}
           columns={columns}
           rows={fields}
           keyOf={({ id }) => id}

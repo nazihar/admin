@@ -61,7 +61,9 @@ function QuickRequest({ me }: { me: Me }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" aria-label="New request" />}
+        render={
+          <Button variant="outline" size="icon" aria-label="New request" />
+        }
       >
         <PlusIcon />
       </DropdownMenuTrigger>
@@ -98,7 +100,7 @@ function ThemeSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" aria-label="Theme" />}
+        render={<Button variant="outline" size="icon" aria-label="Theme" />}
       >
         <SunIcon className="dark:hidden" />
         <MoonIcon className="hidden dark:block" />
@@ -184,7 +186,7 @@ function Notifications() {
       <PopoverTrigger
         render={
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon"
             className="relative"
             aria-label={
@@ -299,7 +301,7 @@ function UserMenu({ me }: { me: Me }) {
       <DropdownMenuTrigger
         render={
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon"
             className="rounded-full"
             aria-label="Your account"

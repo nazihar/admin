@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { PlusIcon, SearchIcon, XIcon } from "lucide-react"
+import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
@@ -16,16 +16,13 @@ import {
   ProjectStatusBadges,
 } from "@/components/project-parts"
 import { RowCard } from "@/components/row-card"
-import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
+import { TableBar } from "@/components/table-bar"
+import { buttonVariants } from "@/components/ui/button"
 import { formatDate } from "@/lib/format"
 import { projectsQuery } from "@/lib/project-api"
 import { badgeTones, statuses } from "@/lib/status"
 import { mainDayOf } from "@/lib/template-words"
+import { cn } from "@/lib/utils"
 import type { ProjectSummary } from "../../shared/projects"
 
 const columns: Column<ProjectSummary>[] = [
@@ -58,6 +55,10 @@ export function ProjectsPage() {
   const { data, error, refetch } = useQuery(projectsQuery)
   const [search, setSearch] = useState("")
   const [chosen, setChosen] = useState<string[]>(["active"])
+  const reset = () => {
+    setSearch("")
+    setChosen([])
+  }
   const words = search.trim().toLowerCase().split(/\s+/)
   const found = (data ?? []).filter(({ name, owner }) =>
     words.every((word) =>
@@ -71,7 +72,7 @@ export function ProjectsPage() {
   const newProject = (
     <Link
       to="/projects/new"
-      className={buttonVariants({ variant: "outline", size: "sm" })}
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
     >
       New project
     </Link>
@@ -91,7 +92,7 @@ export function ProjectsPage() {
           )
         }
         actions={
-          <Link to="/projects/new" className={buttonVariants()}>
+          <Link to="/projects/new" className={cn(buttonVariants())}>
             <PlusIcon />
             New project
           </Link>
@@ -101,19 +102,16 @@ export function ProjectsPage() {
         <LoadProblem error={error} retry={refetch} />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
-              <InputGroupAddon>
-                <SearchIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                type="search"
-                aria-label="Search projects"
-                placeholder="Project or owner"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </InputGroup>
+          <TableBar
+            search={{
+              label: "Search projects",
+              placeholder: "Project or owner",
+              value: search,
+              onChange: setSearch,
+            }}
+            isFiltered={chosen.length > 0}
+            onReset={reset}
+          >
             <FacetedFilter
               title="Status"
               options={(["active", "closed"] as const).map((status) => ({
@@ -125,13 +123,7 @@ export function ProjectsPage() {
               selected={chosen}
               onChange={setChosen}
             />
-            {chosen.length > 0 && (
-              <Button variant="ghost" onClick={() => setChosen([])}>
-                Reset
-                <XIcon />
-              </Button>
-            )}
-          </div>
+          </TableBar>
           <DataTable
             label="Projects"
             columns={columns}
@@ -163,14 +155,7 @@ export function ProjectsPage() {
                   }
                 : {
                     title: "Nothing matches",
-                    action: (
-                      <ResetFilters
-                        onReset={() => {
-                          setSearch("")
-                          setChosen([])
-                        }}
-                      />
-                    ),
+                    action: <ResetFilters onReset={reset} />,
                   }
             }
           />

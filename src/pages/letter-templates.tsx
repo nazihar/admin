@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
+import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
+import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
 import { SettingsHeader } from "@/components/settings-header"
@@ -26,10 +28,20 @@ export function LetterTemplatesPage() {
     <div className="flex flex-col gap-4">
       <SettingsHeader
         page="Letters"
+        about={
+          !error && (
+            <ListCount
+              count={templates?.length}
+              one="template"
+              many="templates"
+            />
+          )
+        }
         actions={
           !error && (
             <Link to="/settings/letters/new" className={cn(buttonVariants())}>
-              Add template
+              <PlusIcon />
+              New template
             </Link>
           )
         }
@@ -59,7 +71,7 @@ export function LetterTemplatesPage() {
                   buttonVariants({ variant: "outline", size: "sm" })
                 )}
               >
-                Add template
+                New template
               </Link>
             ),
           }}

@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
-import { XIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { ResetFilters } from "@/components/empty-state"
@@ -9,6 +8,7 @@ import { DataTable, type Column } from "@/components/data-table"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
+import { TableBar } from "@/components/table-bar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { activityKindLabels, describeActivity } from "@/lib/activity-words"
@@ -69,16 +69,7 @@ export function ActivityPage() {
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader page="Activity" />
-      <div className="flex flex-wrap items-center gap-2">
-        <FacetedFilter
-          title="Kind"
-          options={activityKinds.map((kind) => ({
-            value: kind,
-            label: activityKindLabels[kind],
-          }))}
-          selected={filters.kinds}
-          onChange={(kinds) => change({ kinds })}
-        />
+      <TableBar isFiltered={isFiltered} onReset={() => setFilters(noFilters)}>
         <FacetedFilter
           title="Person"
           options={people.map(({ code, fullName }) => ({
@@ -87,6 +78,15 @@ export function ActivityPage() {
           }))}
           selected={filters.people}
           onChange={(people) => change({ people })}
+        />
+        <FacetedFilter
+          title="Kind"
+          options={activityKinds.map((kind) => ({
+            value: kind,
+            label: activityKindLabels[kind],
+          }))}
+          selected={filters.kinds}
+          onChange={(kinds) => change({ kinds })}
         />
         {(["from", "to"] as const).map((end) => (
           <label key={end} className="flex items-center gap-2 text-sm">
@@ -102,13 +102,7 @@ export function ActivityPage() {
             />
           </label>
         ))}
-        {isFiltered && (
-          <Button variant="ghost" onClick={() => setFilters(noFilters)}>
-            Reset
-            <XIcon />
-          </Button>
-        )}
-      </div>
+      </TableBar>
 
       {error ? (
         <LoadProblem error={error} retry={refetch} />

@@ -9,7 +9,7 @@ import { PersonItem } from "@/components/person-item"
 import { TaskBoard } from "@/components/task-board"
 import { TaskFilterBar, tasksInView, TaskTable } from "@/components/task-list"
 import { TaskCalendar } from "@/components/task-calendar"
-import { TaskViews, type TaskView } from "@/components/task-views"
+import { ExportTasks, TaskViews, type TaskView } from "@/components/task-views"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useKept } from "@/hooks/use-kept"
@@ -17,6 +17,7 @@ import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { teamTasksQuery } from "@/lib/task-api"
 import { readFilters, writeFilters } from "@/lib/task-filters"
 import { isOverdue } from "@/lib/task-words"
+import { cn } from "@/lib/utils"
 import { isClosed } from "../../shared/tasks"
 import { officeToday } from "../../shared/today"
 
@@ -69,21 +70,23 @@ export function TeamTasksPage() {
           />
         }
         actions={
-          <Link to={newTask()} className={buttonVariants()}>
-            <PlusIcon />
-            New task
-          </Link>
+          <>
+            <ExportTasks tasksIn={tasksIn} />
+            <Link to={newTask()} className={cn(buttonVariants())}>
+              <PlusIcon />
+              New task
+            </Link>
+          </>
         }
       />
       <TaskViews
-        choices={["list", "board", "calendar"]}
-        tasksIn={tasksIn}
-        bar={(view) => (
+        bar={(view, choice) => (
           <TaskFilterBar
             tasks={everything}
             filters={filters}
             onChange={setFilters}
             view={view}
+            views={choice}
             people={people}
           />
         )}

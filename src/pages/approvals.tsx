@@ -110,12 +110,8 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
     },
     {
       title: "Actions",
-      cell: (request) => (
-        // Above the link that covers the row. Under each other in a narrow table.
-        <div className="relative z-10 flex w-fit flex-col gap-2 @4xl:flex-row">
-          {actionsFor(request)}
-        </div>
-      ),
+      isActions: true,
+      cell: actionsFor,
     },
   ]
 

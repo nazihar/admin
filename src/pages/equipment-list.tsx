@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { PlusIcon, SearchIcon, XIcon } from "lucide-react"
+import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { ResetFilters } from "@/components/empty-state"
@@ -11,12 +11,8 @@ import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
-import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
+import { TableBar } from "@/components/table-bar"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Item,
   ItemActions,
@@ -98,55 +94,40 @@ function EquipmentList({
           )
         }
       />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              aria-label="Search equipment"
-              placeholder="Name, number, person or place"
-              value={filters.search}
-              onChange={(event) => change({ search: event.target.value })}
-            />
-          </InputGroup>
-          <FacetedFilter
-            title="Type"
-            options={[...new Set(everything.map(({ type }) => type))].map(
-              (type) => ({
-                value: type,
-                label: type,
-                count: ofAnyType.filter((one) => one.type === type).length,
-              })
-            )}
-            selected={filters.types}
-            onChange={(types) => change({ types })}
-          />
-          <FacetedFilter
-            title="Status"
-            options={equipmentStatuses.map((status) => ({
-              value: status,
-              label: statuses[status].label,
-              badgeClassName: badgeTones[statuses[status].tone],
-              count: withAnyStatus.filter((one) => one.status === status)
-                .length,
-            }))}
-            selected={filters.statuses}
-            onChange={(statuses) => change({ statuses })}
-          />
-          {filters.types.length + filters.statuses.length > 0 && (
-            <Button
-              variant="ghost"
-              onClick={() => change({ types: [], statuses: [] })}
-            >
-              Reset
-              <XIcon />
-            </Button>
+      <TableBar
+        search={{
+          label: "Search equipment",
+          placeholder: "Name, number, person or place",
+          value: filters.search,
+          onChange: (search) => change({ search }),
+        }}
+        isFiltered={filters.types.length + filters.statuses.length > 0}
+        onReset={() => setFilters(noFilters)}
+      >
+        <FacetedFilter
+          title="Type"
+          options={[...new Set(everything.map(({ type }) => type))].map(
+            (type) => ({
+              value: type,
+              label: type,
+              count: ofAnyType.filter((one) => one.type === type).length,
+            })
           )}
-        </div>
-      </div>
+          selected={filters.types}
+          onChange={(types) => change({ types })}
+        />
+        <FacetedFilter
+          title="Status"
+          options={equipmentStatuses.map((status) => ({
+            value: status,
+            label: statuses[status].label,
+            badgeClassName: badgeTones[statuses[status].tone],
+            count: withAnyStatus.filter((one) => one.status === status).length,
+          }))}
+          selected={filters.statuses}
+          onChange={(statuses) => change({ statuses })}
+        />
+      </TableBar>
 
       <DataTable
         label="Equipment"

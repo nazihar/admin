@@ -52,6 +52,7 @@ export function DayPicker({
           <Calendar
             mode="single"
             required
+            buttonVariant="outline"
             captionLayout="dropdown"
             className="[--cell-size:--spacing(9)]"
             today={toDay(today)}

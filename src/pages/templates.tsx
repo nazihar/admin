@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Refused } from "@/lib/api"
 import { formatCount } from "@/lib/format"
 import { templatesQuery } from "@/lib/template-api"
+import { cn } from "@/lib/utils"
 import type { TemplateSummary } from "../../shared/templates"
 
 const columns: Column<TemplateSummary>[] = [
@@ -50,7 +51,7 @@ export function TemplatesPage() {
         }
         actions={
           !error && (
-            <Link to="/settings/templates/new" className={buttonVariants()}>
+            <Link to="/settings/templates/new" className={cn(buttonVariants())}>
               <PlusIcon />
               New template
             </Link>
@@ -89,7 +90,9 @@ export function TemplatesPage() {
             action: (
               <Link
                 to="/settings/templates/new"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" })
+                )}
               >
                 New template
               </Link>

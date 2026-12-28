@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { XIcon } from "lucide-react"
 
 import { DataTable, type Column } from "@/components/data-table"
 import { ResetFilters } from "@/components/empty-state"
@@ -12,7 +11,7 @@ import { PageHeader } from "@/components/page-header"
 import { PersonName } from "@/components/person"
 import { RequestRowCard } from "@/components/request-row-card"
 import { StatusBadge } from "@/components/status-badge"
-import { Button } from "@/components/ui/button"
+import { TableBar } from "@/components/table-bar"
 import { officeRequestsQuery } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { officeKindLabels } from "@/lib/labels"
@@ -52,13 +51,9 @@ const columns: Column<OfficeSummary>[] = [
   },
   {
     title: "Actions",
+    isActions: true,
     cell: (request) =>
-      canHandle(request) && (
-        // Above the link that covers the row. Under each other in a narrow table.
-        <div className="relative z-10 flex w-fit flex-col gap-2 @4xl:flex-row">
-          <OfficeSteps request={request} size="sm" />
-        </div>
-      ),
+      canHandle(request) && <OfficeSteps request={request} size="sm" />,
   },
 ]
 
@@ -104,7 +99,20 @@ export function OfficeRequestsPage() {
           />
         }
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <TableBar
+        isFiltered={kinds.length + chosenStatuses.length > 0}
+        onReset={reset}
+      >
+        <FacetedFilter
+          title="Kind"
+          options={officeKinds.map((kind) => ({
+            value: kind,
+            label: officeKindLabels[kind],
+            count: ofAnyKind.filter((one) => one.officeKind === kind).length,
+          }))}
+          selected={kinds}
+          onChange={setKinds}
+        />
         <FacetedFilter
           title="Status"
           options={officeStatuses.map((status) => {
@@ -120,23 +128,7 @@ export function OfficeRequestsPage() {
           selected={chosenStatuses}
           onChange={setChosenStatuses}
         />
-        <FacetedFilter
-          title="Kind"
-          options={officeKinds.map((kind) => ({
-            value: kind,
-            label: officeKindLabels[kind],
-            count: ofAnyKind.filter((one) => one.officeKind === kind).length,
-          }))}
-          selected={kinds}
-          onChange={setKinds}
-        />
-        {kinds.length + chosenStatuses.length > 0 && (
-          <Button variant="ghost" onClick={reset}>
-            Reset
-            <XIcon />
-          </Button>
-        )}
-      </div>
+      </TableBar>
       <DataTable
         label="Office requests"
         columns={columns}

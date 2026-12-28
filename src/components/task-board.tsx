@@ -6,7 +6,7 @@ import {
   useDraggable,
   useDroppable,
 } from "@dnd-kit/react"
-import { EllipsisVerticalIcon } from "lucide-react"
+import { EllipsisIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { EmptyState } from "@/components/empty-state"
@@ -314,13 +314,13 @@ function BoardCard({
             <DropdownMenuTrigger
               render={
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="icon-sm"
                   aria-label={`Move: ${task.title}`}
                 />
               }
             >
-              <EllipsisVerticalIcon />
+              <EllipsisIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
               {task.moves.map((status) => {

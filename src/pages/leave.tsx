@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { CalendarDaysIcon, PencilIcon, PlusIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
 import { EmptyState } from "@/components/empty-state"
@@ -23,10 +24,12 @@ export function LeavePage() {
               to="/leave/holidays"
               className={cn(buttonVariants({ variant: "outline" }))}
             >
+              <CalendarDaysIcon />
               Holidays
             </Link>
             {me?.employee && (
               <Link to="/leave/new" className={cn(buttonVariants())}>
+                <PlusIcon />
                 Request leave
               </Link>
             )}
@@ -64,12 +67,14 @@ export function EmployeeLeavePage() {
                 to={`/employees/${code}/leave/correct`}
                 className={cn(buttonVariants({ variant: "outline" }))}
               >
+                <PencilIcon />
                 Correct a balance
               </Link>
               <Link
                 to={`/employees/${code}/leave/new`}
                 className={cn(buttonVariants())}
               >
+                <PlusIcon />
                 Enter leave
               </Link>
             </>

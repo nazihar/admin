@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { PencilIcon, Trash2Icon } from "lucide-react"
+import { PlusIcon, PencilIcon, Trash2Icon } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
@@ -16,6 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { formatCount } from "@/lib/format"
 import { templateQuery, useRemoveTemplate } from "@/lib/template-api"
 import { describeDays, doerLabels } from "@/lib/template-words"
+import { cn } from "@/lib/utils"
 import type { ProjectKind } from "../../shared/projects"
 import {
   mostTemplateTasks,
@@ -64,7 +65,7 @@ function Buttons({ template }: { template: TemplateDetails }) {
       )}
       <Link
         to={`/settings/templates/${id}/edit`}
-        className={buttonVariants({ variant: "outline" })}
+        className={cn(buttonVariants({ variant: "outline" }))}
       >
         <PencilIcon />
         Edit
@@ -152,8 +153,9 @@ function Tasks({ template }: { template: TemplateDetails | undefined }) {
         tasks.length < mostTemplateTasks && (
           <Link
             to={`/settings/templates/${id}/tasks/new`}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
+            <PlusIcon />
             Add task
           </Link>
         )

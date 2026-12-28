@@ -1,14 +1,15 @@
 import { useState } from "react"
-import { useMutation, useQuery } from "@tanstack/react-query"
-import { DownloadIcon } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
 
 import { DataTable, type Column } from "@/components/data-table"
 import { PersonName } from "@/components/person"
 import { PageHeader } from "@/components/page-header"
+import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { MonthPicker } from "@/components/date-pickers"
-import { Button } from "@/components/ui/button"
+import { ExportButton } from "@/components/export-button"
+import { TableBar } from "@/components/table-bar"
 import { attendanceReportQuery } from "@/lib/api"
 import { reportSheets, workedMinutes } from "@/lib/attendance-file"
 import { formatMinutes } from "@/lib/attendance-words"
@@ -58,37 +59,32 @@ const columns: Column<Person>[] = [
 export function AttendanceReportPage() {
   const [month, setMonth] = useState(officeToday().slice(0, 7))
   const { data, error, refetch } = useQuery(attendanceReportQuery(month))
-  const file = useMutation({
-    mutationFn: async (people: Person[]) =>
-      download(
-        await makeExcel(reportSheets(people)),
-        `attendance-${month}.xlsx`
-      ),
-  })
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         parents={[{ to: "/attendance/team", label: "Attendance" }]}
         page="Monthly attendance report"
+        about={
+          !error && (
+            <ListCount count={data?.length} one="person" many="people" />
+          )
+        }
         actions={
           !error && (
-            <Button
-              disabled={!data || data.length === 0 || file.isPending}
-              onClick={() => data && file.mutate(data)}
-            >
-              <DownloadIcon />
-              Export to Excel
-            </Button>
+            <ExportButton
+              disabled={!data || data.length === 0}
+              save={async () =>
+                download(
+                  await makeExcel(reportSheets(data ?? [])),
+                  `attendance-${month}.xlsx`
+                )
+              }
+            />
           )
         }
       />
-      <MonthPicker month={month} onChange={setMonth} />
-      {file.error && (
-        <p role="alert" className="text-sm text-destructive">
-          The file wasn't made. Reload the page, then try again.
-        </p>
-      )}
+      <TableBar view={<MonthPicker month={month} onChange={setMonth} />} />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : (

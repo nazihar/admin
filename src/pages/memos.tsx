@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { PlusIcon, SearchIcon, XIcon } from "lucide-react"
+import { PlusIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
@@ -12,13 +12,9 @@ import { PageHeader } from "@/components/page-header"
 import { PersonName } from "@/components/person"
 import { RowCard } from "@/components/row-card"
 import { StatusBadge } from "@/components/status-badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { TableBar } from "@/components/table-bar"
+import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { memosQuery } from "@/lib/memo-api"
 import { filterMemos, noMemoFilters, peopleIn } from "@/lib/memo-filters"
@@ -29,6 +25,7 @@ import {
   pathToOpen,
 } from "@/lib/memo-words"
 import { badgeTones, memoStatus, statuses } from "@/lib/status"
+import { cn } from "@/lib/utils"
 import { memoStatuses, type MemoSummary } from "../../shared/memos"
 
 const lists = {
@@ -54,13 +51,16 @@ const lists = {
 type ListName = keyof typeof lists
 const names = Object.keys(lists) as ListName[]
 
+/** A draft can be saved before it has one. */
+const subjectOf = ({ subject }: MemoSummary) => subject || "No subject yet"
+
 const columns: Column<MemoSummary>[] = [
   {
     title: "Memo",
     isLink: true,
     cell: (memo) => (
       <>
-        <div>{memo.subject}</div>
+        <div>{subjectOf(memo)}</div>
         <div className="font-normal text-muted-foreground">
           {numberWithVersion(memo)}
         </div>
@@ -89,7 +89,7 @@ const columns: Column<MemoSummary>[] = [
 ]
 
 const newMemo = (size?: "sm") => (
-  <Link to="/memos/new" className={buttonVariants({ size })}>
+  <Link to="/memos/new" className={cn(buttonVariants({ size }))}>
     <PlusIcon />
     New memo
   </Link>
@@ -151,19 +151,25 @@ export function MemosPage() {
             ))}
           </TabsList>
           <TabsContent value={list} className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <InputGroup className="w-full sm:w-64">
-                <InputGroupAddon>
-                  <SearchIcon />
-                </InputGroupAddon>
-                <InputGroupInput
-                  type="search"
-                  aria-label="Search memos"
-                  placeholder="Number or subject"
-                  value={filters.search}
-                  onChange={(event) => change({ search: event.target.value })}
-                />
-              </InputGroup>
+            <TableBar
+              search={{
+                label: "Search memos",
+                placeholder: "Number or subject",
+                value: filters.search,
+                onChange: (search) => change({ search }),
+              }}
+              isFiltered={isFiltered}
+              onReset={reset}
+            >
+              <FacetedFilter
+                title="Person"
+                options={peopleIn(memos ?? []).map(({ code, fullName }) => ({
+                  value: code,
+                  label: `${fullName}, ${code}`,
+                }))}
+                selected={filters.people}
+                onChange={(people) => change({ people })}
+              />
               <FacetedFilter
                 title="Status"
                 options={memoStatuses.map((status) => {
@@ -178,15 +184,6 @@ export function MemosPage() {
                 selected={filters.statuses}
                 onChange={(statuses) => change({ statuses })}
               />
-              <FacetedFilter
-                title="Person"
-                options={peopleIn(memos ?? []).map(({ code, fullName }) => ({
-                  value: code,
-                  label: `${fullName}, ${code}`,
-                }))}
-                selected={filters.people}
-                onChange={(people) => change({ people })}
-              />
               {(["from", "to"] as const).map((end) => (
                 <label key={end} className="flex items-center gap-2 text-sm">
                   <span className="w-9 sm:w-auto">
@@ -200,13 +197,7 @@ export function MemosPage() {
                   />
                 </label>
               ))}
-              {isFiltered && (
-                <Button variant="ghost" onClick={reset}>
-                  Reset
-                  <XIcon />
-                </Button>
-              )}
-            </div>
+            </TableBar>
             <DataTable
               label={lists[list].label}
               columns={columns}
@@ -215,7 +206,7 @@ export function MemosPage() {
               linkTo={pathToOpen}
               card={(memo) => (
                 <RowCard
-                  title={memo.subject}
+                  title={subjectOf(memo)}
                   description={
                     <>
                       {numberWithVersion(memo)}

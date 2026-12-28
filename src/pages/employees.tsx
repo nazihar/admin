@@ -1,12 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import {
-  DownloadIcon,
-  SearchIcon,
-  UploadIcon,
-  UserPlusIcon,
-  XIcon,
-} from "lucide-react"
+import { DownloadIcon, UploadIcon, UserPlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { ResetFilters } from "@/components/empty-state"
@@ -18,12 +12,8 @@ import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
-import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
+import { TableBar } from "@/components/table-bar"
+import { buttonVariants } from "@/components/ui/button"
 import { employeesQuery, useIsHr } from "@/lib/api"
 import { findEmployees, type Filters } from "@/lib/find-employees"
 import { cn } from "@/lib/utils"
@@ -114,7 +104,7 @@ function EmployeeList({
                 <DownloadIcon />
                 Export
               </Link>
-              <Link to="/employees/new" className={buttonVariants()}>
+              <Link to="/employees/new" className={cn(buttonVariants())}>
                 <UserPlusIcon />
                 Add employee
               </Link>
@@ -122,58 +112,43 @@ function EmployeeList({
           )
         }
       />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <InputGroup className="basis-full sm:max-w-xs sm:basis-auto">
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              aria-label="Search employees"
-              placeholder="Name, ID or designation"
-              value={filters.search}
-              onChange={(event) => change({ search: event.target.value })}
-            />
-          </InputGroup>
+      <TableBar
+        search={{
+          label: "Search employees",
+          placeholder: "Name, ID or designation",
+          value: filters.search,
+          onChange: (search) => change({ search }),
+        }}
+        isFiltered={filters.departments.length + filters.statuses.length > 0}
+        onReset={() => setFilters(noFilters)}
+      >
+        <FacetedFilter
+          title="Department"
+          options={departments.map((name) => ({
+            value: name,
+            label: name,
+            count: inAnyDepartment.filter(
+              (person) => person.department === name
+            ).length,
+          }))}
+          selected={filters.departments}
+          onChange={(departments) => change({ departments })}
+        />
+        {isHr && (
           <FacetedFilter
-            title="Department"
-            options={departments.map((name) => ({
-              value: name,
-              label: name,
-              count: inAnyDepartment.filter(
-                (person) => person.department === name
-              ).length,
+            title="Status"
+            options={employmentStatuses.map((status) => ({
+              value: status,
+              label: statuses[status].label,
+              badgeClassName: badgeTones[statuses[status].tone],
+              count: withAnyStatus.filter((person) => person.status === status)
+                .length,
             }))}
-            selected={filters.departments}
-            onChange={(departments) => change({ departments })}
+            selected={filters.statuses}
+            onChange={(statuses) => change({ statuses })}
           />
-          {isHr && (
-            <FacetedFilter
-              title="Status"
-              options={employmentStatuses.map((status) => ({
-                value: status,
-                label: statuses[status].label,
-                badgeClassName: badgeTones[statuses[status].tone],
-                count: withAnyStatus.filter(
-                  (person) => person.status === status
-                ).length,
-              }))}
-              selected={filters.statuses}
-              onChange={(statuses) => change({ statuses })}
-            />
-          )}
-          {filters.departments.length + filters.statuses.length > 0 && (
-            <Button
-              variant="ghost"
-              onClick={() => change({ departments: [], statuses: [] })}
-            >
-              Reset
-              <XIcon />
-            </Button>
-          )}
-        </div>
-      </div>
+        )}
+      </TableBar>
 
       <DataTable
         label="Employees"

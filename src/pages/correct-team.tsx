@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { XIcon } from "lucide-react"
 import { useNavigate, useSearchParams } from "react-router"
 
 import { FormSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
@@ -12,7 +11,7 @@ import { FormFooter } from "@/components/form-footer"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
-import { Button } from "@/components/ui/button"
+import { TableBar } from "@/components/table-bar"
 import {
   Card,
   CardContent,
@@ -166,7 +165,13 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <TableBar
+            isFiltered={departments.length > 0 || dayStatuses.length > 0}
+            onReset={() => {
+              setDepartments([])
+              setDayStatuses([])
+            }}
+          >
             <FacetedFilter
               title="Department"
               options={count(({ department }) => department)
@@ -192,20 +197,7 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
               selected={dayStatuses}
               onChange={setDayStatuses}
             />
-            {(departments.length > 0 || dayStatuses.length > 0) && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setDepartments([])
-                  setDayStatuses([])
-                }}
-              >
-                Reset
-                <XIcon />
-              </Button>
-            )}
-          </div>
+          </TableBar>
           {date === "" ? (
             <p className="text-sm text-muted-foreground">Choose a day first.</p>
           ) : loadError ? (

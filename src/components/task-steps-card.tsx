@@ -102,7 +102,7 @@ function StepRow({
         </Label>
         {canChange && (
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon-sm"
             aria-label={`Remove step: ${step.title}`}
             disabled={isPending}

@@ -123,7 +123,7 @@ function ExportForm() {
       >
         <Button type="submit" disabled={isPending}>
           <DownloadIcon />
-          Export to Excel
+          Export
         </Button>
       </FormButtons>
     </Form>

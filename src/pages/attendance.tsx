@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { PencilIcon, PlusIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
 import { EmptyState } from "@/components/empty-state"
@@ -10,6 +11,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { RecordHeader } from "@/components/record-header"
 import { StatusBadge } from "@/components/status-badge"
 import { MonthPicker } from "@/components/date-pickers"
+import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -88,6 +90,7 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
           page="My attendance"
           actions={
             <Link to="/attendance/change" className={cn(buttonVariants())}>
+              <PlusIcon />
               Ask for a change
             </Link>
           }
@@ -102,13 +105,14 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
                 to={changePath}
                 className={cn(buttonVariants({ variant: "outline" }))}
               >
+                <PencilIcon />
                 Correct a day
               </Link>
             )
           }
         />
       )}
-      <MonthPicker month={month} onChange={setMonth} />
+      <TableBar view={<MonthPicker month={month} onChange={setMonth} />} />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (

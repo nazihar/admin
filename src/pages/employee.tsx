@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { CalendarDaysIcon, ClockIcon } from "lucide-react"
+import { CameraIcon, CalendarDaysIcon, ClockIcon } from "lucide-react"
 import {
   Link,
   useMatch,
@@ -540,6 +540,7 @@ function Record({ record }: { record: EmployeeRecord }) {
                   to={`/employees/${identity.code}/edit/photo`}
                   className={cn(buttonVariants({ variant: "outline" }))}
                 >
+                  <CameraIcon />
                   Edit photo
                 </Link>
               )}

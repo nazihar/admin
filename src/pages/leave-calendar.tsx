@@ -52,6 +52,7 @@ export function LeaveCalendarPage({
             <Calendar
               mode="single"
               required
+              buttonVariant="outline"
               className="p-0 [--cell-size:--spacing(9)]"
               today={toDay(today)}
               selected={toDay(date)}
