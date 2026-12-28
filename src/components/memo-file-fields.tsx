@@ -4,7 +4,9 @@ import { LoaderCircleIcon } from "lucide-react"
 import { FormField } from "@/components/form-field"
 import { Input } from "@/components/ui/input"
 import { Progress, ProgressLabel } from "@/components/ui/progress"
-import { canConvert, convertToPdf, type ConvertStep } from "@/lib/convert"
+import { canConvert } from "@/lib/can-convert"
+import { convertToPdf, type ConvertStep } from "@/lib/convert"
+import { useDownloadShare } from "@/lib/converter-files"
 import type { ReadyFile } from "@/lib/files"
 import {
   memoFileProblem,
@@ -25,12 +27,11 @@ const problemWords: Record<MemoFileProblem, string> = {
     "This file could not be turned into a PDF. Save it as a PDF in Word, and add that below.",
 }
 
-const stepWords = (now: ConvertStep) =>
-  now.step === "download"
-    ? "Getting the converter. This takes longer only the first time."
-    : now.step === "start"
-      ? "Starting the converter…"
-      : "Turning your file into a PDF…"
+const stepWords: Record<ConvertStep, string> = {
+  download: "Getting the converter. This takes longer only the first time.",
+  start: "Starting the converter…",
+  convert: "Turning your file into a PDF…",
+}
 
 export type ChosenFiles = { word: ReadyFile | null; pdf: ReadyPdf | null }
 
@@ -54,6 +55,9 @@ export function MemoFileFields({
   problem?: string | null
 }) {
   const [now, setNow] = useState<ConvertStep | null>(null)
+  const share = useDownloadShare()
+  // It also downloads before anyone chooses a file.
+  const step = now ?? (share === null ? null : "download")
   const [wordProblem, setWordProblem] = useState<MemoFileProblem | null>(null)
   const [pdfProblem, setPdfProblem] = useState<MemoFileProblem | null>(null)
   const [isConvertible] = useState(canConvert)
@@ -146,12 +150,14 @@ export function MemoFileFields({
           onChange={(event) => void chooseWord(event.target.files?.[0])}
         />
       </FormField>
-      {now && (
+      {step && (
         <div role="status">
-          <Progress value={now.step === "download" ? now.share * 100 : null}>
+          <Progress
+            value={step === "download" && share !== null ? share * 100 : null}
+          >
             <ProgressLabel className="flex items-center gap-2 font-normal text-muted-foreground">
               <LoaderCircleIcon className="size-4 animate-spin" />
-              {stepWords(now)}
+              {stepWords[step]}
             </ProgressLabel>
           </Progress>
         </div>

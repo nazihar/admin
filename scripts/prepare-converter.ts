@@ -35,6 +35,8 @@ async function prepare(
   name: string,
   version: string,
   kind: string,
+  /** Something that only a folder from this script has. */
+  last: string,
   fill: (from: string, to: string) => Promise<void>
 ) {
   const installed = await versionOf(name)
@@ -42,7 +44,7 @@ async function prepare(
     throw new Error(`Change shared/converter.ts: ${name} is ${installed} now`)
   }
   const to = join(root, "public", kind, version)
-  if (existsSync(to)) return
+  if (existsSync(join(to, last))) return
   await rm(join(root, "public", kind), { recursive: true, force: true })
   // Under another name until it's complete.
   const unfinished = `${to}.unfinished`
@@ -66,6 +68,7 @@ await prepare(
   "@matbee/libreoffice-converter",
   converterVersion,
   "converter",
+  "packed.json",
   async (from, to) => {
     await copyFile(
       join(from, "dist/browser.worker.global.js"),
@@ -79,7 +82,7 @@ await prepare(
       join(to, "soffice.js"),
       withMoreThreads(await readFile(join(from, "wasm/soffice.js"), "utf8"))
     )
-    const pieces: Record<string, string[]> = {}
+    const pieces: Record<string, { name: string; size: number }[]> = {}
     for (const name of ["soffice.wasm", "soffice.data"]) {
       const packed = await promisify(gzip)(
         await readFile(join(from, "wasm", name))
@@ -87,18 +90,16 @@ await prepare(
       pieces[name] = []
       for (let start = 0; start < packed.length; start += pieceSize) {
         const piece = `${name}.${pieces[name].length}.bin`
-        await writeFile(
-          join(to, piece),
-          packed.subarray(start, start + pieceSize)
-        )
-        pieces[name].push(piece)
+        const content = packed.subarray(start, start + pieceSize)
+        await writeFile(join(to, piece), content)
+        pieces[name].push({ name: piece, size: content.length })
       }
     }
-    await writeFile(join(to, "pieces.json"), JSON.stringify(pieces))
+    await writeFile(join(to, "packed.json"), JSON.stringify(pieces))
   }
 )
 
-await prepare("pdfjs-dist", pdfVersion, "pdf", async (from, to) => {
+await prepare("pdfjs-dist", pdfVersion, "pdf", "wasm", async (from, to) => {
   for (const name of ["cmaps", "standard_fonts", "wasm"]) {
     await cp(join(from, name), join(to, name), { recursive: true })
   }

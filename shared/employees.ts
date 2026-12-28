@@ -47,6 +47,8 @@ export type Me = {
   isManager: boolean
   /** IT, or HR while nobody is in IT. */
   handlesOffice: boolean
+  /** Whether they have started a memo before. */
+  writesMemos: boolean
 }
 
 export type EmployeeSummary = {

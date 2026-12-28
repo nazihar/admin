@@ -10,6 +10,7 @@ import {
   employmentTerms,
   jobHistory,
   locations,
+  memos,
   personalContacts,
   personalDetails,
   statusHistory,
@@ -60,6 +61,9 @@ export async function getMe(
       email: users.email,
       code: employees.code,
       fullName: employees.fullName,
+      writesMemos: sql<boolean>`exists (
+        select from ${memos} where ${memos.initiatorId} = ${employees.id}
+      )`,
     })
     .from(users)
     .leftJoin(employees, eq(employees.id, users.employeeId))
@@ -69,6 +73,7 @@ export async function getMe(
     roles: actor.roles,
     isManager: await managesSomeone(db, actor.employeeId, today),
     handlesOffice: await worksForIt(db, actor, today),
+    writesMemos: row.writesMemos,
     employee:
       row.code !== null && row.fullName !== null
         ? { code: row.code, fullName: row.fullName }

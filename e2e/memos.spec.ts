@@ -59,11 +59,58 @@ test("turns a Word file into a PDF in the browser", async ({ page }, {
 }) => {
   test.skip(project.name === "phone", "It needs the memory of a computer")
   test.setTimeout(90_000)
+  const pieces = "**/converter/**/*.bin"
+  let start = () => {}
+  const isSeen = new Promise<void>((resolve) => (start = resolve))
+  await page.route(pieces, async (route) => {
+    await isSeen
+    await route.continue()
+  })
   await page.goto("/memos/new")
+  // It comes in advance, while people fill in the rest.
+  await expect(page.getByText("Getting the converter.")).toBeVisible()
+  start()
+  await page.getByLabel("Subject").fill("Made-up memo")
+  await expect(page.getByText("Getting the converter.")).toBeHidden({
+    timeout: 40_000,
+  })
+  // From here on it has to be on this computer, also after another visit.
+  await page.unroute(pieces)
+  await page.route(pieces, (route) => route.abort())
+  await page.reload()
   await page.getByLabel("Word file").setInputFiles(madeUpMemo)
   await expect(page.getByRole("group", { name: "Page 1 of 1" })).toBeVisible({
     timeout: 80_000,
   })
+})
+
+test("gets the converter soon after sign-in for people who write memos", async ({
+  page,
+}, { project }) => {
+  let asked = 0
+  await page.route("**/converter/**/*.bin", (route) => {
+    asked++
+    return route.abort()
+  })
+  let writesMemos = false
+  await page.route("**/api/me", async (route) => {
+    const response = await route.fetch()
+    const me = (await response.json()) as object
+    await route.fulfill({ response, json: { ...me, writesMemos } })
+  })
+  await page.clock.install()
+  const waitOnHome = async () => {
+    await page.goto("/")
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+    await page.clock.runFor(11_000)
+  }
+
+  await waitOnHome()
+  writesMemos = true
+  await waitOnHome()
+  // Not on phones, and not for people who never wrote one.
+  const pieces = project.name === "phone" ? 0 : 5
+  await expect.poll(() => asked).toBe(pieces)
 })
 
 async function addSignature(page: Page, dialog: Locator) {

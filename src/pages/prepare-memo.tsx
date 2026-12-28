@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { usePdf } from "@/hooks/use-pdf"
 import { employeesQuery, meQuery, Refused } from "@/lib/api"
+import { useConverterInAdvance } from "@/lib/converter-files"
 import { download as downloadFile } from "@/lib/excel"
 import { readFile, type ReadyFile } from "@/lib/files"
 import {
@@ -89,6 +90,7 @@ function PrepareMemo({ memo }: { memo: MemoDetails | null }) {
   const me = useQuery(meQuery)
   const people = useQuery(memoPeopleQuery)
   const everyone = useQuery(employeesQuery)
+  useConverterInAdvance(!!me.data?.employee)
   const error =
     me.error ??
     people.error ??
