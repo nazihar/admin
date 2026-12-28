@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useState, type FormEvent, type ReactNode } from "react"
 import { PlusIcon, XIcon } from "lucide-react"
 
 import { Form } from "@/components/form"
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { useChangeTask } from "@/lib/task-api"
+import { isSaved, type StepChange } from "@/lib/task-at-once"
 import { taskProblem } from "@/lib/task-words"
 import { cn } from "@/lib/utils"
 import {
@@ -27,8 +28,26 @@ import {
 /** The smaller things a task is made of, which people tick one by one. */
 export function TaskStepsCard({ task }: { task: TaskDetails }) {
   const { id, steps, canChangeSteps } = task
+  const { mutateAsync } = useChangeTask(id)
+  const [failed, setFailed] = useState<FailedStep | null>(null)
   const done = steps.filter(({ isDone }) => isDone).length
   if (steps.length === 0 && !canChangeSteps) return null
+
+  // It shows at once, and goes back if it could not be saved.
+  const change: ChangeStep = async (change) => {
+    setFailed(null)
+    try {
+      await mutateAsync(change)
+      return true
+    } catch (error) {
+      setFailed({ change, error: error as Error })
+      return false
+    }
+  }
+  const problemOf = (step: TaskStep) =>
+    failed && failed.change.type !== "addStep" && failed.change.step === step.id
+      ? taskProblem(failed.error)
+      : null
 
   return (
     <Card role="group" aria-label="Steps">
@@ -51,33 +70,54 @@ export function TaskStepsCard({ task }: { task: TaskDetails }) {
               {steps.map((step) => (
                 <StepRow
                   key={step.id}
-                  taskId={id}
                   step={step}
-                  canChange={canChangeSteps}
+                  canChange={canChangeSteps && isSaved(step)}
+                  canRemove={canChangeSteps}
+                  problem={problemOf(step)}
+                  change={change}
                 />
               ))}
             </ul>
           </>
         )}
-        {canChangeSteps && steps.length < mostSteps && <NewStep taskId={id} />}
+        {canChangeSteps && steps.length < mostSteps && (
+          <NewStep
+            failed={
+              failed?.change.type === "addStep" ? failed.change.title : ""
+            }
+            problem={
+              failed?.change.type === "addStep"
+                ? taskProblem(failed.error)
+                : null
+            }
+            change={change}
+          />
+        )}
       </CardContent>
     </Card>
   )
 }
 
+type FailedStep = { change: StepChange; error: Error }
+/** Answers whether it was saved. */
+type ChangeStep = (change: StepChange) => Promise<boolean>
+
 function StepRow({
-  taskId,
   step,
   canChange,
+  canRemove,
+  problem,
+  change,
 }: {
-  taskId: string
   step: TaskStep
+  /** Not while it is still being added. */
   canChange: boolean
+  /** Whether this person has the button at all. */
+  canRemove: boolean
+  problem: ReactNode
+  change: ChangeStep
 }) {
-  const { mutate, error, isPending, variables } = useChangeTask(taskId)
-  // Shows the tick at once, and takes it back if it could not be saved.
-  const isDone =
-    isPending && variables.type === "tickStep" ? variables.isDone : step.isDone
+  const { isDone } = step
   const inputId = `step-${step.id}`
 
   return (
@@ -88,7 +128,7 @@ function StepRow({
           checked={isDone}
           disabled={!canChange}
           onCheckedChange={(checked) =>
-            mutate({ type: "tickStep", step: step.id, isDone: checked })
+            void change({ type: "tickStep", step: step.id, isDone: checked })
           }
         />
         <Label
@@ -100,39 +140,52 @@ function StepRow({
         >
           {step.title}
         </Label>
-        {canChange && (
+        {canRemove && (
           <Button
             variant="outline"
             size="icon-sm"
             aria-label={`Remove step: ${step.title}`}
-            disabled={isPending}
-            onClick={() => mutate({ type: "removeStep", step: step.id })}
+            disabled={!canChange}
+            onClick={() => void change({ type: "removeStep", step: step.id })}
           >
             <XIcon />
           </Button>
         )}
       </div>
-      {error && (
+      {problem && (
         <p role="alert" className="text-sm text-destructive">
-          {taskProblem(error)}
+          {problem}
         </p>
       )}
     </li>
   )
 }
 
-function NewStep({ taskId }: { taskId: string }) {
-  const { mutate, error, isPending } = useChangeTask(taskId)
-  const [title, setTitle] = useState("")
+function NewStep({
+  failed,
+  problem,
+  change,
+}: {
+  /** What could not be added, also if this form was gone meanwhile. */
+  failed: string
+  problem: ReactNode
+  change: ChangeStep
+}) {
+  const [title, setTitle] = useState(failed)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!title.trim()) return
-    mutate({ type: "addStep", title }, { onSuccess: () => setTitle("") })
+    const saved = change({ type: "addStep", title })
+    setTitle("")
+    if (!(await saved)) setTitle((next) => next || title)
   }
 
   return (
-    <Form className="flex flex-col gap-1" onSubmit={handleSubmit}>
+    <Form
+      className="flex flex-col gap-1"
+      onSubmit={(event) => void handleSubmit(event)}
+    >
       <div className="flex gap-2">
         <Input
           aria-label="New step"
@@ -142,14 +195,14 @@ function NewStep({ taskId }: { taskId: string }) {
           maxLength={longestTitle}
           autoComplete="off"
         />
-        <Button type="submit" variant="outline" disabled={isPending}>
+        <Button type="submit" variant="outline">
           <PlusIcon />
           Add step
         </Button>
       </div>
-      {error && (
+      {problem && (
         <p role="alert" className="text-sm text-destructive">
-          {taskProblem(error)}
+          {problem}
         </p>
       )}
     </Form>

@@ -1293,8 +1293,8 @@ export function createApp({
   })
 
   app.post("/tasks/:id/steps", async (c) => {
-    await addTaskStep(c.var, idOf(c), await input(c))
-    return c.body(null, 204)
+    const id = await addTaskStep(c.var, idOf(c), await input(c))
+    return c.json({ id }, 201)
   })
 
   const stepOf = (c: AppContext) =>

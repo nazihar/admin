@@ -9,6 +9,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test"
+import { holdSaving } from "./lost-connection"
 
 const madeUpMemo = join(import.meta.dirname, "made-up-memo.docx")
 
@@ -236,8 +237,19 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
     )
     await approver.mouse.up()
   }
-  await actions.getByRole("button", { name: "Highlight" }).click()
   const highlight = approver.getByRole("button", { name: /^Highlight 2 by/ })
+  const highlighting = await holdSaving(approver, "**/marks")
+  await actions.getByRole("button", { name: "Highlight" }).click()
+  // It is there before the server has answered, and the words are let go.
+  await expect(highlight).toBeVisible()
+  await expect(actions).toBeHidden()
+  // If that was wrong, the same words are selected again.
+  highlighting.lose()
+  await expect(highlight).toBeHidden()
+  await expect(actions).toBeVisible()
+  await expect(approver.getByRole("alert")).toContainText("Not saved")
+  await highlighting.reconnect()
+  await actions.getByRole("button", { name: "Highlight" }).click()
   await expect(highlight).toBeVisible()
   await expect(actions).toBeHidden()
 
@@ -281,6 +293,16 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   await own.getByRole("button", { name: "Change 1" }).click()
   await approver.getByRole("menuitem", { name: "Edit" }).click()
   await own.getByLabel("Your comment").fill("Which room are they for?")
+  const editing = await holdSaving(approver, "**/marks/*", "PUT")
+  await own.getByRole("button", { name: "Save" }).click()
+  await expect(own.getByLabel("Your comment")).toBeHidden()
+  await expect(own.getByText("Which room are they for?")).toBeVisible()
+  editing.lose()
+  await expect(own.getByRole("alert")).toBeVisible()
+  await expect(own.getByLabel("Your comment")).toHaveValue(
+    "Which room are they for?"
+  )
+  await editing.reconnect()
   await own.getByRole("button", { name: "Save" }).click()
   await expect(own.getByText("Which room are they for?")).toBeVisible()
   await highlight.click()
@@ -321,6 +343,12 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
     await reply.press("Enter")
   }
   await expect(replies).toContainText("For the front desk")
+  const resolving = await holdSaving(writer, "**/resolve")
+  await comment.getByRole("button", { name: "Mark 1 as done" }).click()
+  await expect(comment).toBeHidden()
+  resolving.lose()
+  await expect(comment.getByRole("alert")).toBeVisible()
+  await resolving.reconnect()
   await comment.getByRole("button", { name: "Mark 1 as done" }).click()
   await expect(comment).toBeHidden()
 

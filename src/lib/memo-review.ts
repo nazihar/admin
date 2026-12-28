@@ -37,6 +37,51 @@ export const filterMarks = (
     .filter((mark) => fits(people, keyOf(mark.by)))
     .sort((one, other) => other.version - one.version)
 
+export type MarkChange =
+  | { type: "share" | "unshare" }
+  | { type: "delete" }
+  | { type: "text"; text: string | null }
+  | { type: "resolve"; isResolved: boolean }
+  | { type: "replies"; text: string }
+
+/** The number that the next shared mark gets. */
+export const nextNumber = (marks: MemoMark[]) =>
+  Math.max(0, ...marks.map(({ number }) => number ?? 0)) + 1
+
+/** How the marks look after a change, before the server has answered. */
+export function withChange(
+  marks: MemoMark[],
+  id: string,
+  change: MarkChange,
+  by: UserName,
+  now = new Date()
+): MemoMark[] {
+  if (change.type === "delete") return marks.filter((mark) => mark.id !== id)
+  const at = now.toISOString()
+  const changesOf = (mark: MemoMark): Partial<MemoMark> => {
+    switch (change.type) {
+      case "text":
+        return { text: change.text }
+      case "share":
+        return { isShared: true, number: nextNumber(marks) }
+      case "unshare":
+        return { isShared: false, number: null }
+      // What someone answered can't change anymore.
+      case "resolve":
+        return change.isResolved
+          ? { resolved: { by, at }, canChange: false }
+          : { resolved: null }
+      case "replies": {
+        const reply = { id: -now.getTime(), by, at, text: change.text }
+        return { replies: [...mark.replies, reply], canChange: false }
+      }
+    }
+  }
+  return marks.map((mark) =>
+    mark.id === id ? { ...mark, ...changesOf(mark) } : mark
+  )
+}
+
 /** What others see too, and nobody has marked as done. */
 export const countOpen = (marks: MemoMark[] | undefined) =>
   (marks ?? []).filter((mark) => mark.isShared && !mark.resolved).length

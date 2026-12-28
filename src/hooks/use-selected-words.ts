@@ -46,9 +46,19 @@ export function useSelectedWords(isOn: boolean) {
 
   return {
     words: isOn ? words : null,
+    /** Answers how to select the same words again. */
     clear: () => {
-      window.getSelection()?.removeAllRanges()
+      const selection = window.getSelection()
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+      selection?.removeAllRanges()
       setWords(null)
+      return () => {
+        // Not while they already select or write something else.
+        if (window.getSelection()?.isCollapsed === false) return
+        setWords((next) => next ?? words)
+        const isWriting = document.activeElement?.matches("input, textarea")
+        if (range && !isWriting) selection?.addRange(range)
+      }
     },
   }
 }

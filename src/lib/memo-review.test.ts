@@ -10,6 +10,8 @@ import {
   markBeside,
   noMarkFilters,
   startOf,
+  withChange,
+  type MarkChange,
 } from "./memo-review"
 
 const ayesha = { name: "Ayesha Sample", code: "NZ-0001" }
@@ -129,4 +131,37 @@ it("leaves out points that are too close, and stays on the page", () => {
     { x: 0.5, y: 0.5 },
     { x: 1, y: 0 },
   ])
+})
+
+it("shows a change to one mark before the server has answered", () => {
+  const now = new Date("2026-12-28T06:00:00.000Z")
+  const at = now.toISOString()
+  const own = [
+    mark({ id: "1", canChange: true }),
+    mark({ id: "2", canChange: true, isShared: false, number: null }),
+  ]
+  const changed = (id: string, change: MarkChange) =>
+    withChange(own, id, change, ayesha, now).find((one) => one.id === id)
+
+  expect(changed("1", { type: "delete" })).toBeUndefined()
+  expect(changed("1", { type: "text", text: null })?.text).toBeNull()
+  expect(changed("1", { type: "unshare" })).toMatchObject({
+    isShared: false,
+    number: null,
+  })
+  expect(changed("2", { type: "share" })).toMatchObject({
+    isShared: true,
+    number: 2,
+  })
+  // Once someone answered it, it can't change anymore.
+  expect(changed("1", { type: "resolve", isResolved: true })).toMatchObject({
+    resolved: { by: ayesha, at },
+    canChange: false,
+  })
+  expect(changed("1", { type: "replies", text: "The blue one" })).toMatchObject(
+    { replies: [{ by: ayesha, at, text: "The blue one" }], canChange: false }
+  )
+  expect(
+    withChange(own, "1", { type: "delete" }, ayesha).map(({ id }) => id)
+  ).toEqual(["2"])
 })

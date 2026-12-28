@@ -250,6 +250,12 @@ describe("giving a task", () => {
     expect((await read(babul, id)).steps[0].isDone).toBe(true)
     expect((await send(babul, "DELETE", path)).status).toBe(204)
     expect((await send(babul, "DELETE", path)).status).toBe(404)
+    // The answer names the new step, so it can be ticked right away.
+    const added = await send(champa, "POST", `/${id}/steps`, { title: "Pay" })
+    expect(added.status).toBe(201)
+    expect(added.body).toEqual({
+      id: (await read(champa, id)).steps.at(-1)?.id,
+    })
     // A step of one task can't be changed through another.
     const other = await give(champa, champa)
     const [left] = (await read(champa, id)).steps

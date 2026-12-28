@@ -95,7 +95,7 @@ export function MarkForm({
 
 /** What to do with the words that someone selected. */
 export function WordActions({ review }: { review: MemoReview }) {
-  const { commentOnWords, highlightWords, isSaving, saveError } = review
+  const { commentOnWords, highlightWords, saveError } = review
   return (
     <>
       <div
@@ -110,7 +110,7 @@ export function WordActions({ review }: { review: MemoReview }) {
           <MessageCirclePlusIcon />
           Comment
         </Button>
-        <Button variant="outline" disabled={isSaving} onClick={highlightWords}>
+        <Button variant="outline" onClick={highlightWords}>
           <HighlighterIcon />
           Highlight
         </Button>

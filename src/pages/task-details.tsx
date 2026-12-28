@@ -31,6 +31,7 @@ import {
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { formatDay, formatMoment } from "@/lib/format"
 import { taskQuery, useChangeTask } from "@/lib/task-api"
+import { isSaved } from "@/lib/task-at-once"
 import {
   describeTaskEvent,
   taskProblem,
@@ -51,7 +52,7 @@ function TaskPage({ id }: { id: string }) {
   const { mutate } = useChangeTask(id)
   const isNews = !!task?.news
   // Not a comment that is still being sent.
-  const lastEvent = task?.events.findLast(({ id }) => id > 0)?.id
+  const lastEvent = task?.events.findLast(isSaved)?.id
 
   // Whoever opens it has seen it, so the bell stops counting it.
   useEffect(() => {

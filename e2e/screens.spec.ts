@@ -7,6 +7,7 @@ import { makeExcel } from "../src/lib/excel"
 import { formatDate } from "../shared/format-date"
 import { addDays } from "../shared/leave-days"
 import { officeToday } from "../shared/today"
+import { holdSaving } from "./lost-connection"
 
 let problems: string[]
 
@@ -14,6 +15,8 @@ test.beforeEach(({ page }) => {
   problems = []
   page.on("console", (message) => {
     if (message.type() !== "error") return
+    // Where a test takes the connection away.
+    if (message.text().endsWith("net::ERR_FAILED")) return
     // Another test can take a photo away while a page still shows it.
     const isPhoto = message.location().url.includes("/api/photos/")
     if (isPhoto && message.text().includes("404")) return
@@ -2744,21 +2747,42 @@ test("a task goes to someone, back and forth, until it is checked", async ({
     main.getByRole("link", { name: "https://example.com/chairs" })
   ).toBeVisible()
   await expectNoSidewaysScroll(page)
-  await main.getByRole("checkbox", { name: "Ask for a price" }).click()
-  await expect(main.getByText("1 of 2 done")).toBeVisible()
-  await main.getByLabel("New step").fill("Put them in the room")
-  await main.getByRole("button", { name: "Add step" }).click()
-  await expect(main.getByText("1 of 3 done")).toBeVisible()
+  // Steps change before the server has answered, and go back if that fails.
+  const price = main.getByRole("checkbox", { name: "Ask for a price" })
+  const newStep = main.getByLabel("New step")
+  const adding = main.getByRole("button", { name: "Add step" })
+  const steps = main.getByRole("group", { name: "Steps" })
+  const removing = await holdSaving(page, "**/steps/*", "DELETE")
+  await main.getByRole("button", { name: "Remove step: Order them" }).click()
+  await expect(main.getByText("0 of 1 done")).toBeVisible()
+  removing.lose()
+  await expect(main.getByText("0 of 2 done")).toBeVisible()
+  await expect(steps.getByRole("alert")).toBeVisible()
+  await removing.reconnect()
+  await newStep.fill("Put them in the room")
+  const saving = await holdSaving(page, "**/steps")
+  await adding.click()
+  await expect(main.getByText("0 of 3 done")).toBeVisible()
+  await expect(newStep).toHaveValue("")
+  saving.lose()
+  await expect(newStep).toHaveValue("Put them in the room")
+  await expect(main.getByText("0 of 2 done")).toBeVisible()
+  await saving.reconnect()
+  await adding.click()
+  await main.getByRole("checkbox", { name: "Put them in the room" }).click()
+  await price.click()
+  await expect(main.getByText("2 of 3 done")).toBeVisible()
+  await expect(steps.getByRole("alert")).toHaveCount(0)
   const files = main.getByRole("group", { name: "Files" })
   await files.getByRole("button", { name: "Add file" }).click()
-  const adding = page.getByRole("dialog", { name: "Add a file" })
-  await adding.getByLabel("File").setInputFiles({
+  const addingFile = page.getByRole("dialog", { name: "Add a file" })
+  await addingFile.getByLabel("File").setInputFiles({
     name: "price.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from(`Made-up price on the ${testInfo.project.name}`),
   })
-  await adding.getByRole("button", { name: "Add file" }).click()
-  await expect(adding).toHaveCount(0)
+  await addingFile.getByRole("button", { name: "Add file" }).click()
+  await expect(addingFile).toHaveCount(0)
   await files.getByRole("button", { name: /price\.pdf/ }).click()
   const opened = page.getByRole("dialog", { name: "price.pdf" })
   await expect(opened.getByRole("link", { name: "Download" })).toBeVisible()
@@ -2886,8 +2910,15 @@ test("an own task needs no questions", async ({ page }, testInfo) => {
   await expectNoSidewaysScroll(page)
   await page.getByRole("tab", { name: "List" }).click()
 
-  await listRow(page, title).getByRole("button", { name: "Done" }).click()
-  await expect(listRow(page, title)).toHaveCount(0)
+  const row = listRow(page, title)
+  const finishing = await holdSaving(page, "**/status")
+  await row.getByRole("button", { name: "Done" }).click()
+  await expect(row).toHaveCount(0)
+  finishing.lose()
+  await expect(row.getByRole("alert")).toBeVisible()
+  await finishing.reconnect()
+  await row.getByRole("button", { name: "Done" }).click()
+  await expect(row).toHaveCount(0)
   await page.getByRole("button", { name: "Reset", exact: true }).click()
   await expect(listRow(page, title)).toContainText("Done")
 })
