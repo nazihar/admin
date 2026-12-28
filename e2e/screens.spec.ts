@@ -169,6 +169,40 @@ for (const path of [
   })
 }
 
+/** Scrolls down the page and looks for anything that lies over the top bar. */
+async function expectToScrollUnderTopBar(page: Page) {
+  await expect(page.getByLabel("Loading")).toHaveCount(0)
+  const found = await page.evaluate(() => {
+    const bar = document.querySelector("header.sticky")
+    const page = bar?.parentElement
+    if (!page) throw new Error("There is no top bar")
+    // So that the end of a short page gets there too.
+    const space = document.createElement("div")
+    space.style.flex = "0 0 100vh"
+    page.append(space)
+    const { left, right, top, height } = bar.getBoundingClientRect()
+    const end = document.documentElement.scrollHeight - window.innerHeight
+    const found = new Set<string>()
+    for (let y = 0; y <= end; y += 12) {
+      window.scrollTo({ top: y, behavior: "instant" })
+      for (let x = left + 4; x < right; x += 12) {
+        const seen = document.elementFromPoint(x, top + height / 2)
+        if (!bar.contains(seen)) found.add(seen?.textContent ?? "nothing")
+      }
+    }
+    window.scrollTo({ top: 0, behavior: "instant" })
+    space.remove()
+    return [...found]
+  })
+  expect(found).toEqual([])
+}
+
+test("the days of a calendar scroll under the top bar", async ({ page }) => {
+  await page.goto("/tasks?view=calendar")
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expectToScrollUnderTopBar(page)
+})
+
 test("finding an employee", async ({ page }) => {
   await page.goto("/employees")
   await page.getByLabel("Search employees").fill("champa")
@@ -881,6 +915,12 @@ test("requesting leave, and the manager deciding", async ({
     page.getByRole("link", { name: /^Requests to approve \d+$/ })
   ).toHaveAttribute("href", "/approvals")
   await expectNoSidewaysScroll(page)
+  // The buttons in its rows lie above the link of the row.
+  await page.goto("/approvals")
+  await expect(
+    page.getByRole("button", { name: /^Approve/ }).first()
+  ).toBeVisible()
+  await expectToScrollUnderTopBar(page)
   // The link from the person's own list opens it among the approvals.
   await page.goto(address)
   await expect(drawer.getByText("Sample note")).toBeVisible()
