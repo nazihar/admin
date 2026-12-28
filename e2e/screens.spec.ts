@@ -1689,7 +1689,16 @@ test("asking to correct a day, and the manager deciding", async ({
   const today = officeToday()
   const date = addDays(today, testInfo.project.name === "phone" ? -3 : -5)
 
+  // Today isn't over, so the end can stay empty.
   await signInAs(6)
+  await page.goto(`/attendance/change?date=${today}`)
+  const finished = page.getByLabel(/^Finished at/)
+  await expect(page.getByText("Finished at (optional)")).toBeVisible()
+  await expect(finished).not.toHaveAttribute("required")
+  await page.getByLabel("Day", { exact: true }).fill(date)
+  await expect(finished).toHaveAttribute("required")
+  await expectNoSidewaysScroll(page)
+
   await page.goto("/attendance")
   await page.getByRole("link", { name: "Ask for a change" }).click()
   await page.getByLabel("Day", { exact: true }).fill(date)

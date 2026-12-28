@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react"
+import { useState, type ComponentProps } from "react"
 
 import { FormField } from "@/components/form-field"
 import { FormSection } from "@/components/form-section"
@@ -13,6 +13,7 @@ import {
 import { fieldProblem } from "@/lib/api"
 import { correctionLabels } from "@/lib/labels"
 import type { CorrectionKind } from "../../shared/requests"
+import { officeToday } from "../../shared/today"
 
 /** What to write as the reason, for each kind. */
 const reasonHints: Record<CorrectionKind, string> = {
@@ -58,6 +59,8 @@ export function CorrectionFields({
   isOneDay?: boolean
 }) {
   const canLast = kind !== "times" && !isOneDay
+  const [day, setDay] = useState(dayInput.value ?? dayInput.defaultValue)
+  const isToday = day === officeToday()
 
   return (
     <FormSection title="Change">
@@ -101,6 +104,10 @@ export function CorrectionFields({
           min={firstDay}
           max={lastDay}
           {...dayInput}
+          onChange={(event) => {
+            setDay(event.target.value)
+            dayInput.onChange?.(event)
+          }}
           required
         />
       </FormField>
@@ -131,14 +138,24 @@ export function CorrectionFields({
           </FormField>
           <FormField
             id="endedAt"
-            label="Finished at"
+            label={isToday ? "Finished at (optional)" : "Finished at"}
+            help={
+              isToday
+                ? "Leave it empty while the day isn't over. The last punch counts."
+                : undefined
+            }
             problem={fieldProblem(
               error,
               "endedAt",
               "Choose a time after the start."
             )}
           >
-            <Input id="endedAt" name="endedAt" type="time" required />
+            <Input
+              id="endedAt"
+              name="endedAt"
+              type="time"
+              required={!isToday}
+            />
           </FormField>
         </>
       )}
