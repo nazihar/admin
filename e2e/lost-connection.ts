@@ -14,3 +14,20 @@ export async function holdSaving(page: Page, url: string, method = "POST") {
   })
   return { lose, reconnect: () => page.unroute(url) }
 }
+
+/**
+ * Does something that shows before it is saved, and waits until it is. Without
+ * this, losing the connection next could lose it too.
+ */
+export async function untilSaved(
+  page: Page,
+  url: string,
+  act: () => Promise<void>
+) {
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() !== "GET" && response.url().endsWith(url)
+  )
+  await act()
+  await saved
+}

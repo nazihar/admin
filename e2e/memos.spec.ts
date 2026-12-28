@@ -9,7 +9,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test"
-import { holdSaving } from "./lost-connection"
+import { holdSaving, untilSaved } from "./lost-connection"
 
 const madeUpMemo = join(import.meta.dirname, "made-up-memo.docx")
 
@@ -233,8 +233,12 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
     // Its Enter key starts a new line, so the button sends.
     await form.getByLabel("Your comment").press("Enter")
     await expect(form.getByLabel("Your comment")).toHaveValue(/\n$/)
-    await form.getByRole("button", { name: "Comment" }).click()
-  } else await form.getByLabel("Your comment").press("Enter")
+  }
+  await untilSaved(approver, "/marks", () =>
+    isPhone
+      ? form.getByRole("button", { name: "Comment" }).click()
+      : form.getByLabel("Your comment").press("Enter")
+  )
   await expect(form).toBeHidden()
 
   await tools.getByRole("button", { name: "Draw" }).click()
@@ -246,7 +250,9 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   await approver.mouse.move(x + 160, y + 220, { steps: 5 })
   await approver.mouse.up()
   await form.getByRole("checkbox", { name: "Only for me" }).click()
-  await form.getByRole("button", { name: "Save drawing" }).click()
+  await untilSaved(approver, "/marks", () =>
+    form.getByRole("button", { name: "Save drawing" }).click()
+  )
   await expect(form).toBeHidden()
   await expect(
     approver.getByRole("button", { name: "Your own drawing", exact: true })
