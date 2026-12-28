@@ -11,7 +11,7 @@ import {
 import { leaveDaysByYear, workingDates, yearOf } from "../shared/leave-days"
 import type { Actor } from "./actor"
 import type { Database } from "./database"
-import { emailLeaveDaysChanged } from "./emails"
+import { tellLeaveDaysChanged } from "./emails"
 
 /**
  * Holidays can be announced or moved after people asked for leave. Leave that
@@ -133,7 +133,7 @@ export async function recountLeave(
       .where(eq(leaveRequests.requestId, leave.requestId))
     if (leave.status === "approved") {
       await db.insert(leaveEntries).values(entries)
-      await emailLeaveDaysChanged(db, today, leave.employeeId, leave.requestId)
+      await tellLeaveDaysChanged(db, today, leave.employeeId, leave.requestId)
     }
   }
 }

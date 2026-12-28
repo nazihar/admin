@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm"
+import { and, eq, gte, sql } from "drizzle-orm"
 import { z } from "zod"
 
-import { officialIds } from "../db/schema"
+import { activityLog, news, officialIds } from "../db/schema"
 import { canView } from "../shared/access"
 import {
   officialIdFields,
@@ -11,8 +11,11 @@ import {
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
 import { decrypt, encrypt } from "./encryption"
+import { hasRole } from "./has-role"
 import { parseInput } from "./input"
+import { tell } from "./news"
 import { Refusal } from "./refusal"
+import { busiestHour, manyReveals } from "./reveals"
 
 type WithKey = Context & { idKey: string | undefined }
 
@@ -85,7 +88,44 @@ export async function revealOfficialId(
       stored
     )
     await log(tx, context.actor, employee.id, "official_id.revealed", { field })
+    await tellManyReveals(tx, context)
     return { value }
+  })
+}
+
+/** Someone may be collecting them. The other admins hear once in an hour. */
+export async function tellManyReveals(tx: Database, { actor, today }: WithKey) {
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000)
+  const reveals = await tx
+    .select({
+      at: activityLog.at,
+      number: sql<string>`${activityLog.employeeId} || ':' || (${activityLog.details}->>'field')`,
+    })
+    .from(activityLog)
+    .where(
+      and(
+        eq(activityLog.actorId, actor.userId),
+        eq(activityLog.action, "official_id.revealed"),
+        gte(activityLog.at, hourAgo)
+      )
+    )
+  const { count } = busiestHour(reveals)
+  if (count < manyReveals) return
+  const told = await tx.$count(
+    news,
+    and(
+      eq(news.kind, "ids_shown"),
+      eq(news.byUserId, actor.userId),
+      gte(news.at, hourAgo)
+    )
+  )
+  if (told > 0) return
+  await tell(tx, today, hasRole(tx, "admin"), {
+    kind: "ids_shown",
+    by: actor.userId,
+    text: `showed ${count} ID numbers within an hour`,
+    path: "/activity",
+    isApart: true,
   })
 }
 

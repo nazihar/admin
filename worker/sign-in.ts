@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm"
+import { and, eq, isNull, ne, sql } from "drizzle-orm"
 import type { Context as HonoContext } from "hono"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
 import { z } from "zod"
@@ -16,8 +16,11 @@ import type { AuthService, Identity } from "./auth-service"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { countCodeEmail } from "./emails"
+import { hasRole } from "./has-role"
 import { parseInput } from "./input"
+import { tell } from "./news"
 import { Refusal } from "./refusal"
+import { userName } from "./user-name"
 
 type Context = { db: Database; auth: AuthService; today: string }
 
@@ -67,7 +70,11 @@ const limits = {
 type TryKind = keyof typeof limits
 
 /** Counts the try before it is made, so that many at once can't slip past. */
-async function countTry(db: Database, userId: string, kind: TryKind) {
+async function countTry(
+  { db, today }: Pick<Context, "db" | "today">,
+  userId: string,
+  kind: TryKind
+) {
   const { most, minutes } = limits[kind]
   const isOver = sql`${signInTries.startedAt} < now() - ${`${minutes} minutes`}::interval`
   const [{ count }] = await db
@@ -88,6 +95,18 @@ async function countTry(db: Database, userId: string, kind: TryKind) {
       action: "user.sign_in_blocked",
       employeeId: sql`(select ${users.employeeId} from ${users} where ${users.id} = ${userId})`,
       details: { userId },
+    })
+    const [login] = await db
+      .select({ ...userName(employees), employeeId: users.employeeId })
+      .from(users)
+      .leftJoin(employees, eq(employees.id, users.employeeId))
+      .where(eq(users.id, userId))
+    await tell(db, today, and(hasRole(db, "admin"), ne(users.id, userId)), {
+      kind: "login_paused",
+      by: null,
+      text: `Too many wrong ${kind === "code" ? "codes" : "passwords"} for ${login.name}`,
+      detail: `Trying again is paused for ${minutes >= 60 ? `${minutes / 60} hours` : `${minutes} minutes`}`,
+      path: `/users/${login.employeeId ?? userId}`,
     })
   }
   throw new Refusal("too_many_tries")
@@ -139,7 +158,7 @@ export async function signIn(
   // The same answer for a stranger as for a wrong password.
   if (!login?.authUserId) throw new Refusal("wrong_password")
 
-  await countTry(context.db, login.id, "password")
+  await countTry(context, login.id, "password")
   const signedIn = await context.auth.signIn(login.email, password)
   if (signedIn?.person.id !== login.authUserId) {
     throw new Refusal("wrong_password")
@@ -157,7 +176,7 @@ export async function sendCode(
   const login = await findLogin(context, email)
   if (!login) return
 
-  await countTry(context.db, login.id, "code_sent")
+  await countTry(context, login.id, "code_sent")
   if (!login.authUserId) {
     await context.auth.createAccount(login.email, login.name ?? login.email)
   }
@@ -181,7 +200,7 @@ export async function setPassword(
   const login = await findLogin(context, email)
   if (!login) throw new Refusal("wrong_code")
 
-  await countTry(db, login.id, "code")
+  await countTry(context, login.id, "code")
   const isAdmin = await db.$count(
     userRoles,
     and(eq(userRoles.userId, login.id), eq(userRoles.role, "admin"))
@@ -229,7 +248,7 @@ export async function setPassword(
  * they sign a memo. Wrong ones count together with those at the sign-in.
  */
 export async function confirmPassword(
-  { db, auth }: Context,
+  { db, auth, today }: Context,
   { userId }: Actor,
   password: string
 ): Promise<void> {
@@ -237,7 +256,7 @@ export async function confirmPassword(
     .select({ email: users.email, authUserId: users.authUserId })
     .from(users)
     .where(eq(users.id, userId))
-  await countTry(db, userId, "password")
+  await countTry({ db, today }, userId, "password")
   const signedIn = await auth.signIn(
     login.email,
     parseInput(passwordInput, password)

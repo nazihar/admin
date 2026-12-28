@@ -10,6 +10,7 @@ import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
 import { parseInput } from "./input"
+import { tellRecordChanged } from "./record-news"
 import { Refusal } from "./refusal"
 
 // A list of people asks for many photos at once, and asking Neon who is signed
@@ -113,5 +114,6 @@ export async function savePhoto(
     await log(tx, context.actor, employee.id, "employee.edited", {
       part: "photo",
     })
+    await tellRecordChanged(tx, context, employee.id, "photo")
   })
 }

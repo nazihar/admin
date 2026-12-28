@@ -4,6 +4,7 @@ import { z } from "zod"
 import {
   activityLog,
   employees,
+  news,
   noticeReads,
   notices,
   users,
@@ -13,6 +14,7 @@ import { requireHr, type Actor } from "./actor"
 import { removeFilesOf } from "./attached-files"
 import type { Database } from "./database"
 import { parseInput } from "./input"
+import { readNews, tell } from "./news"
 import { Refusal } from "./refusal"
 import { userName } from "./user-name"
 
@@ -91,6 +93,7 @@ export async function readNotice(
   { db, actor }: Context,
   id: string
 ): Promise<void> {
+  await readNews({ db, actor }, { path: noticePath(id) })
   // Nothing happens if someone removed it in the meantime.
   await db
     .insert(noticeReads)
@@ -120,6 +123,7 @@ export async function addNotice(
       .returning({ id: notices.id })
     // Whoever wrote it knows what it says.
     await tx.insert(noticeReads).values({ noticeId: id, userId: actor.userId })
+    await tellNotice({ db: tx, actor, today }, { id, title: values.title })
     await tx.insert(activityLog).values({
       actorId: actor.userId,
       action: "notice.added",
@@ -128,6 +132,21 @@ export async function addNotice(
     return id
   })
 }
+
+const noticePath = (id: string) => `/notices/${id}`
+
+const tellNotice = (
+  { db, actor, today }: Context,
+  { id, title }: { id: string; title: string }
+) =>
+  tell(db, today, ne(users.id, actor.userId), {
+    kind: "notice_new",
+    // It speaks for HR, whoever wrote it.
+    by: null,
+    text: "New notice from HR",
+    detail: title,
+    path: noticePath(id),
+  })
 
 export async function changeNotice(
   { db, actor, today }: Context,
@@ -163,7 +182,15 @@ export async function changeNotice(
         .set({ ...changes, ...(wordsChanged && { changedAt: new Date() }) })
         .where(eq(notices.id, id))
     }
+    const title = changes.title ?? notice.title
+    if (changed.includes("title")) {
+      await tx
+        .update(news)
+        .set({ detail: title })
+        .where(eq(news.path, noticePath(id)))
+    }
     if (tellAgain) {
+      await tellNotice({ db: tx, actor, today }, { id, title })
       await tx
         .delete(noticeReads)
         .where(
@@ -176,7 +203,7 @@ export async function changeNotice(
     await tx.insert(activityLog).values({
       actorId: actor.userId,
       action: "notice.changed",
-      details: { id, field: changes.title ?? notice.title, changed },
+      details: { id, field: title, changed },
     })
   })
 }
@@ -193,6 +220,7 @@ export async function removeNotice(
       .where(eq(notices.id, id))
       .returning({ title: notices.title })
     if (!notice) throw new Refusal("not_found")
+    await tx.delete(news).where(eq(news.path, noticePath(id)))
     await tx.insert(activityLog).values({
       actorId: actor.userId,
       action: "notice.removed",

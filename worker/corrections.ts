@@ -6,19 +6,23 @@ import {
   attendanceCorrections,
   employees,
   requests,
+  users,
 } from "../db/schema"
 import { daysToCorrect, daysToEnter } from "../shared/attendance"
+import { formatDate } from "../shared/format-date"
 import { addDays } from "../shared/leave-days"
 import type { CorrectionSummary } from "../shared/requests"
 import { officeToday } from "../shared/today"
+import { correctionLabels } from "../shared/words"
 import { requireHr, type Actor } from "./actor"
 import { approversOf, canDecideForTeam } from "./approvers"
 import { findDays } from "./attendance"
 import { getAttendanceSettings } from "./attendance-settings"
 import type { Database } from "./database"
 import { log, openRecord, type Context } from "./editing"
-import { emailEntered, emailNewRequest } from "./emails"
+import { tellEntered, tellNewRequest } from "./emails"
 import { parseInput } from "./input"
+import { tell } from "./news"
 import { Refusal } from "./refusal"
 import {
   answerTeamRequest,
@@ -173,7 +177,7 @@ export async function requestCorrection(
       requestId,
       part: "attendance",
     })
-    await emailNewRequest(tx, today, requestId)
+    await tellNewRequest(tx, today, requestId)
     return requestId
   })
 }
@@ -198,7 +202,7 @@ export async function enterCorrection(
       requestId,
       part: "attendance",
     })
-    await emailEntered(tx, today, actor, requestId)
+    await tellEntered(tx, today, actor, requestId)
     return requestId
   })
 }
@@ -210,7 +214,7 @@ const teamCorrection = z.strictObject({
 
 /**
  * The same correction for many people, such as when the device was off. It sends
- * no emails, because they would use up the free ones. People see it in the app.
+ * no emails, because they would use up the free ones. The bell tells people.
  */
 export async function enterTeamCorrection(
   db: Database,
@@ -272,6 +276,13 @@ export async function enterTeamCorrection(
         endsOn: date,
       }))
     )
+    await tell(tx, today, inArray(users.employeeId, ids), {
+      kind: "day_corrected",
+      by: actor.userId,
+      text: "corrected a day in your attendance",
+      detail: `${correctionLabels[correction.kind]}, ${formatDate(date)}`,
+      path: "/attendance",
+    })
     await tx.insert(activityLog).values(
       saved.map(({ requestId, employeeId }) => ({
         actorId: actor.userId,

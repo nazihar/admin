@@ -21,7 +21,9 @@ import {
 } from "../shared/files"
 import { isClosed } from "../shared/tasks"
 import type { Actor } from "./actor"
+import { currentJobs } from "./current"
 import type { Database } from "./database"
+import { hrFor } from "./emails"
 import {
   addFile,
   finishFile,
@@ -33,6 +35,7 @@ import {
   type Files,
 } from "./files"
 import { parseInput } from "./input"
+import { tell } from "./news"
 import { getOfficeRequest } from "./office-requests"
 import { Refusal } from "./refusal"
 import { canDecideAsHr } from "./requests"
@@ -224,7 +227,53 @@ export async function finishAttachedFile(
     requireIn(others, fileId)
     await finishFile(tx, context.files, context.actor, fileId, others)
     await write(tx, context, where, access, "file.added")
+    if (where.place === "leave") {
+      await tellLeaveFile(tx, context, where.id, access.employeeId!)
+    }
   })
+}
+
+/**
+ * HR only. A manager isn't told that there is a sick note, also when nobody else
+ * is in HR.
+ */
+async function tellLeaveFile(
+  tx: Database,
+  { actor, today }: Context,
+  requestId: string,
+  employeeId: string
+) {
+  if (actor.employeeId !== employeeId) return
+  const [asked] = await tx
+    .select({ id: requests.id })
+    .from(requests)
+    // Files that come along with new leave are no news of their own.
+    .where(
+      and(
+        eq(requests.id, requestId),
+        sql`${requests.createdAt} < now() - interval '10 minutes'`
+      )
+    )
+  if (!asked) return
+  const jobs = currentJobs(tx, today)
+  const [job] = await tx
+    .select({ managerId: jobs.managerId })
+    .from(jobs)
+    .where(eq(jobs.employeeId, employeeId))
+  const isNotManager = job?.managerId
+    ? sql`${users.employeeId} is distinct from ${job.managerId}::uuid`
+    : undefined
+  await tell(
+    tx,
+    today,
+    await hrFor(tx, today, employeeId, isNotManager, false),
+    {
+      kind: "leave_file_added",
+      by: actor.userId,
+      text: "added a file to their leave",
+      path: `/approvals/${requestId}`,
+    }
+  )
 }
 
 export async function openAttachedFile(

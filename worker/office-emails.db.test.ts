@@ -27,7 +27,7 @@ import { findActor } from "./actor"
 import { createApp } from "./app"
 import { requestLeave } from "./leave-requests"
 import { emailEndingWarranties } from "./office-emails"
-import { emailLateOfficeRequests } from "./office-requests"
+import { tellLateOfficeRequests } from "./office-requests"
 import { remindApprovers } from "./reminders"
 
 const { db, close } = await freshDatabase()
@@ -238,19 +238,19 @@ describe("a request that moves", () => {
   it("is emailed once to whoever has to answer it now", async () => {
     const id = await ask("equipment")
     await news()
-    await emailLateOfficeRequests(db, today)
+    await tellLateOfficeRequests(db, today)
     expect(await news()).toEqual([])
 
     await switchLogin(manager, false)
-    await emailLateOfficeRequests(db, today)
-    await emailLateOfficeRequests(db, today)
+    await tellLateOfficeRequests(db, today)
+    await tellLateOfficeRequests(db, today)
     await switchLogin(manager, true)
     const moved = await news()
     expect(moved).toMatchObject([
       { to: address(it4), path: `/office-requests/${id}` },
     ])
     expect(moved[0].text).toContain("their manager can't answer now")
-    await emailLateOfficeRequests(db, today)
+    await tellLateOfficeRequests(db, today)
     expect(await news()).toEqual([])
   })
 })

@@ -15,7 +15,7 @@ import type { Actor } from "./actor"
 import { hasOtherHr, isHrAway, standsInForHr } from "./approvers"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
-import { emailHrInstead, emailStandIns } from "./emails"
+import { tellHrInstead, tellStandIns } from "./emails"
 import { isHrPerson } from "./has-role"
 import { parseInput } from "./input"
 import { findCorrections, getCorrectionDetails } from "./corrections"
@@ -321,7 +321,7 @@ export async function getRequest(
  * Tells HR about requests the manager didn't answer in time, and admins about
  * those that wait while HR is away. Once for each.
  */
-export async function emailLateRequests(
+export async function tellLateRequests(
   db: Database,
   today: string
 ): Promise<void> {
@@ -332,9 +332,9 @@ export async function emailLateRequests(
     ...(await findCorrections(db, today, isPending)),
   ]) {
     if (summary.waitingFor === "hr" && isAway) {
-      await emailStandIns(db, today, summary.id)
+      await tellStandIns(db, today, summary.id)
     } else if (summary.waitingFor === "hr" && !managerApprovedBy) {
-      await emailHrInstead(db, today, summary.id, managerId)
+      await tellHrInstead(db, today, summary.id, managerId)
     }
   }
 }

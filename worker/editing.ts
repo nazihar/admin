@@ -34,6 +34,7 @@ import { emailInvitations } from "./emails"
 import { isInHr } from "./has-role"
 import { explainRefusals, parseInput } from "./input"
 import { adjustForJoiningDate } from "./leave-entries"
+import { tellRecordChanged, tellStartedJobs } from "./record-news"
 import { Refusal } from "./refusal"
 
 type Values = Record<string, unknown>
@@ -129,6 +130,7 @@ export async function editPart(
         part,
         fields,
       })
+      await tellRecordChanged(tx, context, employee.id, part)
 
       const [saved] = await tx
         .select({ code: employees.code })
@@ -296,6 +298,7 @@ export async function saveEmergencyContacts(
       part: "emergencyContacts",
       count: contacts.length,
     })
+    await tellRecordChanged(tx, context, employee.id, "emergencyContacts")
   })
 }
 
@@ -320,6 +323,23 @@ export async function changeJob(
       await log(tx, context.actor, employee.id, "job.changed", {
         effectiveFrom: change.effectiveFrom,
       })
+      const jobs = currentJobs(tx, context.today)
+      const [job] = await tx
+        .select({ effectiveFrom: jobs.effectiveFrom })
+        .from(jobs)
+        .where(eq(jobs.employeeId, employee.id))
+      // One that starts later is told on its day, and an old one never.
+      if (
+        change.effectiveFrom <= context.today &&
+        change.effectiveFrom === job.effectiveFrom
+      ) {
+        await tellStartedJobs(
+          tx,
+          context.today,
+          change.effectiveFrom,
+          eq(jobHistory.employeeId, employee.id)
+        )
+      }
     })
   )
 }

@@ -30,6 +30,7 @@ import {
   memoStatuses,
   type MemoMarkShape,
 } from "../shared/memos"
+import type { NewsKind, NewsStatus } from "../shared/notifications"
 
 // One table per section of the employee record, so a query for a public section
 // can never return a private one by accident.
@@ -703,6 +704,40 @@ export const emails = pgTable(
       .on(table.createdAt)
       .where(sql`${table.sentAt} is null and ${table.failedAt} is null`),
     index("emails_sent_idx").on(table.sentAt),
+  ]
+)
+
+/**
+ * The news under the bell. Each person has their own copy, because only they
+ * read it. See worker/news.ts.
+ */
+export const news = pgTable(
+  "news",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text().$type<NewsKind>().notNull(),
+    /** Who did it, if it was a person. */
+    byUserId: uuid("by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    /** Follows the name, such as "asked for leave", or stands alone. */
+    text: text().notNull(),
+    /** What it is about, for the screen only. */
+    detail: text(),
+    /** What it leads to, such as /requests/1. */
+    path: text().notNull(),
+    status: text().$type<NewsStatus>(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    /** When someone did what it asks for. */
+    doneAt: timestamp("done_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("news_user_idx").on(table.userId, table.id),
+    index("news_path_idx").on(table.path),
   ]
 )
 

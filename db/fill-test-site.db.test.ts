@@ -12,7 +12,7 @@ import { getLeaveSettings } from "../worker/leave-settings"
 import { getMemo, listMemos, listWaitingMemos } from "../worker/memos"
 import { getProject, listProjects } from "../worker/projects"
 import { listTasks, listTeamTasks } from "../worker/tasks"
-import { emailLateRequests, listRequests } from "../worker/request-lists"
+import { tellLateRequests, listRequests } from "../worker/request-lists"
 import {
   addNotices,
   addOfficeWork,
@@ -145,8 +145,8 @@ it("keeps every balance above zero", async () => {
 })
 
 it("never emails the owner, also when nobody answers", async () => {
-  await emailLateRequests(db, today)
-  await emailLateRequests(db, addDays(today, 60))
+  await tellLateRequests(db, today)
+  await tellLateRequests(db, addDays(today, 60))
   expect(await db.$count(emails)).toBe(0)
 })
 

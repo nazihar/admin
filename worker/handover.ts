@@ -21,6 +21,8 @@ import {
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
 import { stillWorking } from "./find-people"
+import { tell } from "./news"
+import { tellHandedOver } from "./task-news"
 
 /**
  * Every morning: whoever left the company hands their open tasks and projects
@@ -43,6 +45,7 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
     const open = await tx
       .select({
         id: tasks.id,
+        title: tasks.title,
         assigneeId: tasks.assigneeId,
         team: tasks.team,
         givenBy: tasks.givenBy,
@@ -68,8 +71,14 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
       )
       .for("update", { of: tasks })
     const owned = await tx
-      .select({ id: projects.id, ownerId: projects.ownerId })
+      .select({
+        id: projects.id,
+        name: projects.name,
+        ownerId: projects.ownerId,
+        ownerName: employees.fullName,
+      })
       .from(projects)
+      .innerJoin(employees, eq(employees.id, projects.ownerId))
       .where(
         and(
           inArray(projects.ownerId, left),
@@ -78,7 +87,7 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
           isNull(projects.kind)
         )
       )
-      .for("update")
+      .for("update", { of: projects })
     const repeating = await tx
       .select({ id: tasks.id, assigneeId: tasks.assigneeId })
       .from(tasks)
@@ -105,6 +114,7 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
       ).map(({ id, employeeId }) => [employeeId, id])
     )
 
+    const handed: Parameters<typeof tellHandedOver>[2] = []
     const nowWith = new Map<string, string | null>()
     for (const task of open) {
       const from = task.assigneeId!
@@ -131,7 +141,9 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
         userId: logins.get(from) ?? task.givenBy,
         kind: "handed_over",
       })
+      handed.push({ ...to, id: task.id, title: task.title, fromId: from })
     }
+    await tellHandedOver(tx, today, handed)
     for (const { id, assigneeId } of repeating) {
       const doer = nowWith.has(id) ? nowWith.get(id) : assigneeId
       const givenBy = doer && logins.get(doer)
@@ -141,7 +153,7 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
         .set({ givenBy, needsCheck: false })
         .where(eq(tasks.id, id))
     }
-    for (const { id, ownerId } of owned) {
+    for (const { id, name, ownerId, ownerName } of owned) {
       const heir = heirs(ownerId) ?? (await findMember(tx, id, today))
       if (!heir) continue
       await tx
@@ -157,6 +169,13 @@ export async function handOverWork(db: Database, today: string): Promise<void> {
             eq(projectMembers.employeeId, heir)
           )
         )
+      await tell(tx, today, eq(users.employeeId, heir), {
+        kind: "project_joined",
+        by: null,
+        text: `A project of ${ownerName}, who left, is yours now`,
+        detail: name,
+        path: `/projects/${id}`,
+      })
     }
   })
 }

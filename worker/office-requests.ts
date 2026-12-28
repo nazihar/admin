@@ -37,9 +37,11 @@ import { giveTo } from "./equipment"
 import { worksForIt } from "./has-role"
 import { parseInput } from "./input"
 import {
-  emailMovedOfficeRequests,
-  emailOfficeAnswer,
-  emailWhoAnswersOffice,
+  tellMovedOfficeRequests,
+  settleOffice,
+  tellOfficeAnswer,
+  tellOfficeStarted,
+  tellWhoAnswersOffice,
 } from "./office-emails"
 import { Refusal } from "./refusal"
 import { userName } from "./user-name"
@@ -353,7 +355,7 @@ export async function sendOfficeRequest(
       .returning({ id: officeRequests.id })
     await log(tx, actor, employeeId, "request.sent", logged(id))
     const row = await findOne(tx, today, id)
-    await emailWhoAnswersOffice(tx, today, row, "sent", actor)
+    await tellWhoAnswersOffice(tx, today, row, "sent", actor)
     return id
   })
 }
@@ -401,12 +403,11 @@ async function change(
       .values({ requestId: id, userId: actor.userId, ...event })
     if (action) await log(tx, actor, row.employeeId, action, logged(id))
     const changed = { ...row, status: values.status ?? row.status }
-    await emailChange(tx, today, actor, changed, event.kind)
+    await tellChange(tx, today, actor, changed, event.kind)
   })
 }
 
-/** Not about work that only started, or a request that was taken back. */
-async function emailChange(
+async function tellChange(
   db: Database,
   today: string,
   actor: Actor,
@@ -414,24 +415,27 @@ async function emailChange(
   kind: OfficeEvent["kind"]
 ): Promise<void> {
   const isMine = row.employeeId === actor.employeeId
+  if (kind !== "message") await settleOffice(db, row.id)
   if (kind === "approved" || kind === "reopened") {
-    await emailWhoAnswersOffice(db, today, row, kind, actor)
+    await tellWhoAnswersOffice(db, today, row, kind, actor)
   } else if (kind === "message" && isMine) {
-    await emailWhoAnswersOffice(db, today, row, kind, actor)
+    await tellWhoAnswersOffice(db, today, row, kind, actor)
   } else if (kind === "message" || kind === "done" || kind === "refused") {
-    await emailOfficeAnswer(db, today, row, kind, actor)
+    await tellOfficeAnswer(db, today, row, kind, actor)
+  } else if (kind === "started") {
+    await tellOfficeStarted(db, today, row, actor)
   }
 }
 
 /** Once a day, for new equipment that the manager didn't answer yet. */
-export async function emailLateOfficeRequests(
+export async function tellLateOfficeRequests(
   db: Database,
   today: string
 ): Promise<void> {
   const rows = await requestsOf(db, today).query.where(
     eq(officeRequests.status, "pending")
   )
-  await emailMovedOfficeRequests(db, today, rows)
+  await tellMovedOfficeRequests(db, today, rows)
 }
 
 /** The manager approves or refuses new equipment, and IT refuses anything. */

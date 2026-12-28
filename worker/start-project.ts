@@ -24,9 +24,10 @@ import { log } from "./editing"
 import { findPeople, stillWorking } from "./find-people"
 import { hasRole } from "./has-role"
 import { parseInput, plannedDate } from "./input"
-import { refuseSecond } from "./projects"
+import { refuseSecond, tellNewMembers } from "./projects"
 import { Refusal } from "./refusal"
 import { emailUrgentTask } from "./task-emails"
+import { tellAboutNewTasks } from "./task-news"
 import type { Context } from "./tasks"
 import { findTemplate, mayStart } from "./templates"
 
@@ -107,6 +108,7 @@ export async function startFromTemplate(
     // One email for each, however many of their tasks are urgent. The others
     // are in the next morning's email.
     const told = new Set<string>()
+    const created: Parameters<typeof tellAboutNewTasks>[4] = []
     for (const [index, sample] of samples.entries()) {
       const { title, details, priority, days, steps } = sample
       const [{ id: taskId }] = await tx
@@ -130,12 +132,21 @@ export async function startFromTemplate(
       await tx
         .insert(taskEvents)
         .values({ taskId, userId: actor.userId, kind: "created" })
+      created.push({
+        ...doers[index],
+        id: taskId,
+        title,
+        isUrgent: priority === "urgent",
+      })
       const doer = doers[index].assigneeId ?? doers[index].team!
       if (priority === "urgent" && !told.has(doer)) {
         told.add(doer)
         await emailUrgentTask(tx, today, actor, taskId)
       }
     }
+    const project = { name, aboutId: about?.id ?? null }
+    await tellAboutNewTasks(tx, today, actor, project, created)
+    if (!about) await tellNewMembers(tx, today, actor, { id: projectId, name })
     if (about) {
       await log(tx, actor, about.id, "project.started", {
         projectId,

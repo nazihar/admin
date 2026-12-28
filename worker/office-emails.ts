@@ -13,8 +13,10 @@ import type {
   OfficeStatus,
   OfficeSummary,
 } from "../shared/office-requests"
+import { officeKindLabels } from "../shared/words"
 import type { Actor } from "./actor"
 import type { Database } from "./database"
+import { settle, tell, userOf, wasNotAsked, type NewsToTell } from "./news"
 import { nameOfActor, saveFor, type Email } from "./emails"
 import { findEndingWarranties } from "./equipment"
 import { doesItWork } from "./has-role"
@@ -25,6 +27,7 @@ import { doesItWork } from "./has-role"
 export type OfficeRequestToEmail = {
   id: string
   officeKind: OfficeKind
+  subject: string
   /** As it is today, so "pending" only while the manager can answer. */
   status: OfficeStatus
   employeeId: string
@@ -64,8 +67,90 @@ const whoAnswers = (
 
 type News = "sent" | "approved" | "message" | "reopened"
 
+const askingKinds = {
+  sent: "office_sent",
+  approved: "office_approved",
+  message: "office_message",
+  reopened: "office_message",
+} as const
+
+const detailOf = ({ officeKind, subject }: OfficeRequestToEmail) =>
+  `${officeKindLabels[officeKind]}: ${subject}`
+
+/** What the bell says to whoever has to do something. */
+async function askingNews(
+  db: Database,
+  request: OfficeRequestToEmail,
+  news: News,
+  extra = ""
+): Promise<NewsToTell> {
+  const thing = things[request.officeKind]
+  const text = {
+    sent: `asked for ${thing}${extra}`,
+    approved: `asked for ${thing}, and their manager approved it`,
+    message: `wrote about their request for ${thing}`,
+    reopened: `says their request for ${thing} isn't solved`,
+  }[news]
+  return {
+    kind: askingKinds[news],
+    by: await userOf(db, request.employeeId),
+    text,
+    detail: detailOf(request),
+    path: pathToAnswer(request),
+    ...(news !== "message" && { status: "pending" }),
+  }
+}
+
+/** Nobody has to answer it anymore, or someone else has to. */
+export const settleOffice = (db: Database, id: string) =>
+  settle(
+    db,
+    pathToAnswer({ id, status: "pending" }),
+    pathToAnswer({ id, status: "new" })
+  )
+
+/** Work started on it. This only shows under the bell. */
+export async function tellOfficeStarted(
+  db: Database,
+  today: string,
+  request: OfficeRequestToEmail,
+  actor: Actor
+): Promise<void> {
+  await tell(db, today, eq(users.employeeId, request.employeeId), {
+    kind: "office_progress",
+    by: actor.userId,
+    text: `started on your request for ${things[request.officeKind]}`,
+    detail: detailOf(request),
+    path: ownOfficePath(request.id),
+  })
+}
+
+const ownOfficePath = (id: string) => `/requests/office/${id}`
+
 /** Asks whoever has to do something now, besides the user who caused it. */
-export async function emailWhoAnswersOffice(
+export async function tellWhoAnswersOffice(
+  db: Database,
+  today: string,
+  request: OfficeRequestToEmail,
+  news: News,
+  actor: Actor
+): Promise<void> {
+  const who = await whoAnswers(db, today, request)
+  const extra = isWithoutManager(request) ? withoutManager : ""
+  await tell(
+    db,
+    today,
+    and(who, ne(users.id, actor.userId)),
+    await askingNews(db, request, news, extra)
+  )
+  await emailWhoAnswers(db, today, request, news, actor)
+}
+
+const withoutManager = ", and their manager can't answer now"
+const isWithoutManager = ({ officeKind, status }: OfficeRequestToEmail) =>
+  officeKind === "equipment" && status !== "pending"
+
+async function emailWhoAnswers(
   db: Database,
   today: string,
   request: OfficeRequestToEmail,
@@ -75,15 +160,13 @@ export async function emailWhoAnswersOffice(
   const name = request.employee.fullName
   const thing = things[request.officeKind]
   const asked = `${name} asked for ${thing}`
-  const isWithoutManager =
-    request.officeKind === "equipment" && request.status !== "pending"
   const path = pathToAnswer(request)
   const isSomeoneElse = sql`${users.employeeId} is distinct from ${request.employeeId}`
 
   const words: Record<News, Pick<Email, "subject" | "text">> = {
     sent: {
       subject: `${name} is waiting for your answer`,
-      text: `${asked}${isWithoutManager ? ", and their manager can't answer now" : ""}.`,
+      text: `${asked}${isWithoutManager(request) ? withoutManager : ""}.`,
     },
     approved: {
       subject: `${name} is waiting for your answer`,
@@ -122,7 +205,7 @@ export async function emailWhoAnswersOffice(
 }
 
 /** Tells the person who asked. */
-export async function emailOfficeAnswer(
+export async function tellOfficeAnswer(
   db: Database,
   today: string,
   request: OfficeRequestToEmail,
@@ -130,8 +213,21 @@ export async function emailOfficeAnswer(
   actor: Actor
 ): Promise<void> {
   const about = `your request for ${things[request.officeKind]}`
-  const path = `/requests/office/${request.id}`
+  const path = ownOfficePath(request.id)
   const isThem = eq(users.employeeId, request.employeeId)
+  const thing = things[request.officeKind]
+  await tell(db, today, isThem, {
+    kind: news === "message" ? "office_message" : "office_answered",
+    by: actor.userId,
+    text: {
+      done: `finished your request for ${thing}`,
+      refused: `refused your request for ${thing}`,
+      message: `wrote about your request for ${thing}`,
+    }[news],
+    detail: detailOf(request),
+    path,
+    ...(news !== "message" && { status: news }),
+  })
   if (
     news === "message" &&
     (await wasJustEmailed(db, request.id, path, isThem))
@@ -203,12 +299,24 @@ async function wasJustEmailed(
  * The manager can start or stop being able to answer while a request waits.
  * Then whoever has to answer it now hears about it once.
  */
-export async function emailMovedOfficeRequests(
+export async function tellMovedOfficeRequests(
   db: Database,
   today: string,
   unapproved: OfficeRequestToEmail[]
 ): Promise<void> {
   for (const request of unapproved) {
+    const news = await askingNews(
+      db,
+      request,
+      "sent",
+      isWithoutManager(request) ? withoutManager : ""
+    )
+    await tell(
+      db,
+      today,
+      and(await whoAnswers(db, today, request), wasNotAsked(news.path)),
+      { ...news, kind: "office_moved" }
+    )
     const earlier = await db
       .select({ id: emails.id })
       .from(emails)
@@ -222,7 +330,7 @@ export async function emailMovedOfficeRequests(
       )
       .limit(1)
     if (earlier.length === 0) {
-      await emailWhoAnswersOffice(db, today, request, "sent")
+      await emailWhoAnswers(db, today, request, "sent")
     }
   }
 }
