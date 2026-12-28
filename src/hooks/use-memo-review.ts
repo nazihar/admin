@@ -51,6 +51,11 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
   const [draft, setDraft] = useState<MarkDraft | null>(null)
   const [filters, setFilters] = useState<MarkFilters>(noMarkFilters)
   const [list, setList] = useState<MarkList>("open")
+  /** The ID that each new mark got for its first one. Null if it isn't saved. */
+  const [savedIds, setSavedIds] = useState<Record<string, string | null>>({})
+  // Someone may click a new mark at any moment, even just after it got its ID.
+  const idNow = (id: string | null) =>
+    id !== null && id in savedIds ? savedIds[id] : id
   /** The mark that stands out on the page and in the panel. */
   const [chosen, setChosen] = useState<string | null>(null)
   /** Goes up each time, so the same one can come into view again. */
@@ -66,9 +71,8 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
     const sending = newSendingId()
     setSaveError(null)
     setList("open")
-    // Someone may click it before it has its ID, or before it is gone again.
     const rename = (id: string | null) =>
-      setChosen((one) => (one === sending ? id : one))
+      setSavedIds((others) => ({ ...others, [sending]: id }))
     try {
       const { id } = await addMark({
         mark: { ...mark, version: version.id },
@@ -194,11 +198,11 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
     listed: filterMarks(data ?? [], filters).filter(
       (mark) => listOf(mark) === list
     ),
-    chosen,
+    chosen: idNow(chosen),
     turn,
     setChosen,
     choose,
-    target,
+    target: idNow(target),
     goTo: (mark: MemoMark) => {
       choose(mark)
       setTarget(mark.id)

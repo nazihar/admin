@@ -8,7 +8,7 @@ import { formatDate } from "../shared/format-date"
 import { addDays } from "../shared/leave-days"
 import type { HomeAttendance } from "../shared/home"
 import { officeToday } from "../shared/today"
-import { holdSaving } from "./lost-connection"
+import { holdSaving, untilSaved } from "./lost-connection"
 
 let problems: string[]
 
@@ -3024,7 +3024,9 @@ test("an own task needs no questions", async ({ page }, testInfo) => {
   // On the board, it moves without a question too.
   await page.getByRole("tab", { name: "Board" }).click()
   await page.getByRole("button", { name: `Move: ${title}` }).click()
-  await page.getByRole("menuitem", { name: "In progress" }).click()
+  await untilSaved(page, "/status", () =>
+    page.getByRole("menuitem", { name: "In progress" }).click()
+  )
   if (testInfo.project.name === "phone") {
     await page.getByRole("tab", { name: "In progress" }).click()
     await expect(page.getByRole("link", { name: title })).toBeVisible()

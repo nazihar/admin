@@ -9,7 +9,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test"
-import { holdSaving } from "./lost-connection"
+import { holdSaving, untilSaved } from "./lost-connection"
 
 const madeUpMemo = join(import.meta.dirname, "made-up-memo.docx")
 
@@ -159,7 +159,6 @@ async function sign(page: Page, title: string, button: string) {
   await expect(dialog).toBeHidden()
 }
 
-/** An approver marks the memo, and its writer answers. */
 /** Attachments open in the place of the memo, and only for reading. */
 async function readAttachments(page: Page, isPhone: boolean) {
   const memo = page.getByRole("tab", { name: "Memo", exact: true })
@@ -183,6 +182,42 @@ async function readAttachments(page: Page, isPhone: boolean) {
   expect(await page.evaluate(() => window.scrollY)).toBe(left)
 }
 
+/**
+ * Clicks these words right after the next mark is saved, before the page shows
+ * the ID that it got.
+ */
+const clickOnceSaved = (words: Locator) =>
+  words.evaluate((line) => {
+    const { fetch } = window
+    window.fetch = async (input, init) => {
+      const answer = await fetch(input, init)
+      if (init?.method !== "POST" || !String(input).endsWith("/marks")) {
+        return answer
+      }
+      window.fetch = fetch
+      const { left, top, width } = line.getBoundingClientRect()
+      const read = answer.json.bind(answer)
+      answer.json = async () => {
+        const content = await read()
+        void (async () => {
+          // What waits for the answer goes first, but nothing is drawn yet.
+          for (let step = 0; step < 100; step++) await null
+          line.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              clientX: left + width * 0.6,
+              clientY: top + 3,
+            })
+          )
+        })()
+        return content
+      }
+      return answer
+    }
+  })
+
+/** An approver marks the memo, and its writer answers. */
 async function review(approver: Page, writer: Page, isPhone: boolean) {
   const tools = approver.getByRole("group", { name: "Mark the page" })
   const form = approver.getByRole("form", { name: "New comment" })
@@ -198,8 +233,12 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
     // Its Enter key starts a new line, so the button sends.
     await form.getByLabel("Your comment").press("Enter")
     await expect(form.getByLabel("Your comment")).toHaveValue(/\n$/)
-    await form.getByRole("button", { name: "Comment" }).click()
-  } else await form.getByLabel("Your comment").press("Enter")
+  }
+  await untilSaved(approver, "/marks", () =>
+    isPhone
+      ? form.getByRole("button", { name: "Comment" }).click()
+      : form.getByLabel("Your comment").press("Enter")
+  )
   await expect(form).toBeHidden()
 
   await tools.getByRole("button", { name: "Draw" }).click()
@@ -211,7 +250,9 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   await approver.mouse.move(x + 160, y + 220, { steps: 5 })
   await approver.mouse.up()
   await form.getByRole("checkbox", { name: "Only for me" }).click()
-  await form.getByRole("button", { name: "Save drawing" }).click()
+  await untilSaved(approver, "/marks", () =>
+    form.getByRole("button", { name: "Save drawing" }).click()
+  )
   await expect(form).toBeHidden()
   await expect(
     approver.getByRole("button", { name: "Your own drawing", exact: true })
@@ -249,12 +290,18 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   await expect(actions).toBeVisible()
   await expect(approver.getByRole("alert")).toContainText("Not saved")
   await highlighting.reconnect()
+  await clickOnceSaved(words)
   await actions.getByRole("button", { name: "Highlight" }).click()
-  await expect(highlight).toBeVisible()
+  await expect(highlight).toHaveAttribute("aria-pressed", "true")
   await expect(actions).toBeHidden()
 
   // The words themselves open it, not only its number.
   const second = approver.getByRole("group", { name: "Comment 2", exact: true })
+  await expect(second).toBeVisible()
+  if (isPhone) {
+    await approver.getByRole("button", { name: "Close", exact: true }).click()
+  } else await approver.keyboard.press("Escape")
+  await expect(highlight).toHaveAttribute("aria-pressed", "false")
   const { width } = (await words.boundingBox())!
   await words.click({ position: { x: width * 0.6, y: 3 } })
   await expect(highlight).toHaveAttribute("aria-pressed", "true")
