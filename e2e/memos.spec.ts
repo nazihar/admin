@@ -479,8 +479,13 @@ test("a memo goes from its writer to everyone who signs it", async ({
     other.getByRole("button", { name: /^Notifications, \d+ waiting/ })
   ).toBeVisible()
   await other
-    .getByRole("group", { name: "Memos" })
+    .getByRole("group", { name: "Waiting for you" })
+    .getByRole("link", { name: /^Memos to sign or change/ })
+    .click()
+  await other
     .getByRole("link", { name: new RegExp(subject) })
+    .filter({ visible: true })
+    .first()
     .click()
   await expect(other.getByRole("heading", { name: subject })).toBeVisible()
   await expect(other.getByText("You sign here")).toBeVisible()
