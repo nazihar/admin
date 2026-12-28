@@ -466,7 +466,8 @@ test("a memo goes from its writer to everyone who signs it", async ({
     "Printers for 40,000 taka."
   )
   await page.getByRole("tab", { name: "Prices.xlsx" }).click()
-  await expect(page.getByRole("button", { name: /^Download/ })).toHaveCount(1)
+  const pages = page.getByRole("group", { name: "Pages" })
+  await expect(pages.getByRole("button", { name: /^Download/ })).toHaveCount(1)
   await page.getByRole("tab", { name: "Memo", exact: true }).click()
   const secondPage = page.getByRole("button", { name: "Sign on page 2" })
   const clickAt = async (across: number) => {
