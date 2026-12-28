@@ -377,7 +377,10 @@ function NewTaskForm({
   const [needsCheck, setNeedsCheck] = useState(false)
   const [isShared, setIsShared] = useState(false)
   const { mutate, error, isPending, reset } = useAddTask()
-  const { data: reports } = useQuery({ ...teamTasksQuery, enabled: isTeam })
+  const { data: reports } = useQuery({
+    ...teamTasksQuery(false),
+    enabled: isTeam,
+  })
   const isOwn = doer !== null && doer === own
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -637,7 +640,7 @@ export function AssignTaskPage() {
   const change = useChangeTask(id)
   const isSaving = change.isPending || change.isSuccess
   const range = task.data?.canAssign
-  const team = useQuery({ ...teamTasksQuery, enabled: range === "team" })
+  const team = useQuery({ ...teamTasksQuery(false), enabled: range === "team" })
   const error =
     data.error ??
     task.error ??

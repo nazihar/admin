@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { ResetFilters } from "@/components/empty-state"
@@ -11,6 +10,8 @@ import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
 import { StatusBadge } from "@/components/status-badge"
 import { TableBar } from "@/components/table-bar"
+import { useFilters } from "@/hooks/use-filters"
+import { allows, choices, hasWords, text } from "@/lib/address-filters"
 import { usersQuery } from "@/lib/api"
 import { roleLabels } from "@/lib/labels"
 import { badgeTones, statuses } from "@/lib/status"
@@ -45,30 +46,26 @@ const columns: Column<UserEntry>[] = [
   { title: "Login", cell: ({ login }) => <StatusBadge status={login} /> },
 ]
 
+const rules = {
+  search: text("search"),
+  roles: choices("role", { known: roles }),
+  logins: choices("login", { known: loginStates }),
+}
+
 function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
   const users = loaded ?? []
-  const [search, setSearch] = useState("")
-  const [logins, setLogins] = useState<string[]>([])
-  const [chosenRoles, setChosenRoles] = useState<string[]>([])
-
-  const reset = () => {
-    setSearch("")
-    setLogins([])
-    setChosenRoles([])
-  }
-
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
-  const shown = users.filter(
-    (user) =>
-      words.every((word) =>
-        `${user.name} ${user.email} ${user.code ?? ""}`
-          .toLowerCase()
-          .includes(word)
-      ) &&
-      (logins.length === 0 || logins.includes(user.login)) &&
-      (chosenRoles.length === 0 ||
-        user.roles.some((role) => chosenRoles.includes(role)))
-  )
+  const { filters, change, reset, isFiltered } = useFilters(rules)
+  const found = ({ search, roles, logins }: typeof filters) =>
+    users.filter(
+      (user) =>
+        hasWords(search, user.name, user.email, user.code) &&
+        allows(logins, user.login) &&
+        (roles.length === 0 || user.roles.some((role) => roles.includes(role)))
+    )
+  const shown = found(filters)
+  // Each count ignores its own filter, so it shows what choosing it would add.
+  const withAnyRole = found({ ...filters, roles: [] })
+  const withAnyLogin = found({ ...filters, logins: [] })
 
   return (
     <div className="flex flex-col gap-4">
@@ -86,10 +83,10 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
         search={{
           label: "Search users",
           placeholder: "Name, ID or email",
-          value: search,
-          onChange: setSearch,
+          value: filters.search,
+          onChange: (search) => change({ search }),
         }}
-        isFiltered={logins.length + chosenRoles.length > 0}
+        isFiltered={isFiltered}
         onReset={reset}
       >
         <FacetedFilter
@@ -97,10 +94,11 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
           options={roles.map((role) => ({
             value: role,
             label: roleLabels[role],
-            count: users.filter((user) => user.roles.includes(role)).length,
+            count: withAnyRole.filter((user) => user.roles.includes(role))
+              .length,
           }))}
-          selected={chosenRoles}
-          onChange={setChosenRoles}
+          selected={filters.roles}
+          onChange={(roles) => change({ roles })}
         />
         <FacetedFilter
           title="Login"
@@ -108,10 +106,10 @@ function UserList({ users: loaded }: { users: UserEntry[] | undefined }) {
             value: state,
             label: statuses[state].label,
             badgeClassName: badgeTones[statuses[state].tone],
-            count: users.filter(({ login }) => login === state).length,
+            count: withAnyLogin.filter(({ login }) => login === state).length,
           }))}
-          selected={logins}
-          onChange={setLogins}
+          selected={filters.logins}
+          onChange={(logins) => change({ logins })}
         />
       </TableBar>
       <DataTable

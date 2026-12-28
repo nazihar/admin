@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { PencilIcon } from "lucide-react"
 import { Link } from "react-router"
@@ -11,6 +10,7 @@ import { PageHeader } from "@/components/page-header"
 import { RowCard } from "@/components/row-card"
 import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
+import { useKept } from "@/hooks/use-kept"
 import { holidaysQuery, useIsHr } from "@/lib/api"
 import { formatDays, formatLeave, weekdays } from "@/lib/format"
 import { joinHolidays, yearToShow, type HolidayPeriod } from "@/lib/holidays"
@@ -43,7 +43,11 @@ const columns: Column<HolidayPeriod>[] = [
 export function HolidaysPage() {
   const isHr = useIsHr()
   const { data, error, refetch } = useQuery(holidaysQuery)
-  const [chosen, setChosen] = useState<number>()
+  // Without one it is the year that yearToShow finds.
+  const [chosen, setChosen] = useKept<number | null>(
+    (address) => Number(/^20\d\d$/.exec(address.get("year") ?? "")) || null,
+    (year) => ({ year: year === null ? null : String(year) })
+  )
 
   const today = officeToday()
   const year = chosen ?? yearToShow(data ?? [], today)

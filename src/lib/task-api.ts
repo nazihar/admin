@@ -6,14 +6,14 @@ import {
   type QueryClient,
 } from "@tanstack/react-query"
 
-import { request } from "@/lib/api"
+import { request, withOlder } from "@/lib/api"
 import type {
   NewTask,
   TaskChanges,
   TaskDay,
   TaskDetails,
   TaskEmails,
-  TaskLists,
+  OwnTasks,
   TaskStatus,
   TaskSummary,
   TaskTeam,
@@ -23,10 +23,11 @@ import type {
 // Everything about tasks is kept under one name, so a change reloads all of it.
 export const tasksKey = "tasks"
 
-export const myTasksQuery = queryOptions({
-  queryKey: [tasksKey, "lists"],
-  queryFn: () => request<TaskLists>("/tasks"),
-})
+export const myTasksQuery = (isAll: boolean) =>
+  queryOptions({
+    queryKey: [tasksKey, "lists", isAll],
+    queryFn: () => request<OwnTasks>(withOlder("/tasks", isAll)),
+  })
 
 /** For the bell and the home page: news, what is due, and what to check. */
 export const waitingTasksQuery = queryOptions({
@@ -34,10 +35,11 @@ export const waitingTasksQuery = queryOptions({
   queryFn: () => request<TaskSummary[]>("/tasks/waiting"),
 })
 
-export const teamTasksQuery = queryOptions({
-  queryKey: [tasksKey, "team"],
-  queryFn: () => request<TeamTasks>("/tasks/team"),
-})
+export const teamTasksQuery = (isAll: boolean) =>
+  queryOptions({
+    queryKey: [tasksKey, "team", isAll],
+    queryFn: () => request<TeamTasks>(withOlder("/tasks/team", isAll)),
+  })
 
 export const taskQuery = (id: string) =>
   queryOptions({

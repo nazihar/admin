@@ -76,6 +76,8 @@ export type AttendanceReportPart = {
   /** People who had no counted day in the month are left out. */
   people: {
     employee: PersonLink
+    /** Where they work today. */
+    department: string | null
     days: AttendanceDay[]
     totals: AttendanceTotals
   }[]

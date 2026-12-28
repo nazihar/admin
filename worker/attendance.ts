@@ -395,6 +395,7 @@ export async function getAttendanceReport(
   const { month, after } = parseInput(reportQuery, input)
   const [from, to] = monthEnds(month)
 
+  const jobs = currentJobs(db, today)
   const people = await db
     .select({
       id: employees.id,
@@ -402,8 +403,11 @@ export async function getAttendanceReport(
       code: employees.code,
       fullName: employees.fullName,
       joiningDate: employees.joiningDate,
+      department: departments.name,
     })
     .from(employees)
+    .leftJoin(jobs, eq(jobs.employeeId, employees.id))
+    .leftJoin(departments, eq(departments.id, jobs.departmentId))
     .where(after === null ? undefined : gt(employees.number, after))
     .orderBy(asc(employees.number))
     .limit(peopleInPart)
@@ -417,10 +421,17 @@ export async function getAttendanceReport(
     })
   }
   return {
-    people: people.flatMap(({ id, code, fullName }) => {
+    people: people.flatMap(({ id, code, fullName, department }) => {
       const days = found.get(id)!
       return days.length > 0
-        ? [{ employee: { code, fullName }, days, totals: addUp(days) }]
+        ? [
+            {
+              employee: { code, fullName },
+              department,
+              days,
+              totals: addUp(days),
+            },
+          ]
         : []
     }),
     next: people.length === peopleInPart ? people.at(-1)!.number : null,

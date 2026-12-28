@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query"
 import { MailIcon, PlusIcon } from "lucide-react"
 import { Link, useLocation, useSearchParams } from "react-router"
 
@@ -11,10 +10,11 @@ import { TaskCalendar } from "@/components/task-calendar"
 import { ExportTasks, TaskViews } from "@/components/task-views"
 import { buttonVariants } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useKept } from "@/hooks/use-kept"
+import { useOlder } from "@/hooks/use-older"
+import { useFilters } from "@/hooks/use-filters"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { myTasksQuery } from "@/lib/task-api"
-import { readFilters, writeFilters } from "@/lib/task-filters"
+import { looksBack, showsFinished, taskRules } from "@/lib/task-filters"
 import { cn } from "@/lib/utils"
 import { isClosed, type TaskLists } from "../../shared/tasks"
 
@@ -45,12 +45,24 @@ const names = Object.keys(lists) as (keyof TaskLists)[]
 export function MyTasksPage() {
   const [address, setAddress] = useSearchParams()
   const list = names.find((name) => name === address.get("list")) ?? "mine"
-  const { data, error, refetch } = useQuery(myTasksQuery)
-  const [filters, setFilters] = useKept(readFilters, writeFilters)
+  const { filters: kept, change } = useFilters(taskRules)
+  // In the first tab every task is for the same person.
+  const hasPeople = list !== "mine"
+  const filters = hasPeople ? kept : { ...kept, people: [] }
+  const { data, error, refetch, older } = useOlder(
+    myTasksQuery,
+    looksBack(filters),
+    ({ hasOlder }) => hasOlder
+  )
   // The open tab and view stay the same behind a task and after it.
   const { newTask, pathOf } = useTasksPlace()
   const { search } = useLocation()
   const tasks = data?.[list] ?? []
+  const people = new Map(
+    tasks.flatMap(({ assignee }) =>
+      assignee ? [[assignee.code, assignee]] : []
+    )
+  )
   const linkTo = ({ id }: { id: string }) => pathOf(id)
   const openCount = (name: keyof TaskLists) =>
     data?.[name].filter(({ status }) => !isClosed(status)).length
@@ -116,9 +128,10 @@ export function MyTasksPage() {
                 <TaskFilterBar
                   tasks={tasks}
                   filters={filters}
-                  onChange={setFilters}
+                  onChange={change}
                   view={view}
                   views={choice}
+                  people={hasPeople ? [...people.values()] : undefined}
                 />
               )}
             >
@@ -162,8 +175,9 @@ export function MyTasksPage() {
                         </Link>
                       ),
                     }}
+                    older={showsFinished(filters) ? older : undefined}
                     isFiltered={tasks.length > 0}
-                    onReset={setFilters}
+                    onReset={change}
                   />
                 )
               }}

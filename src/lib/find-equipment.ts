@@ -1,3 +1,4 @@
+import { allows, hasWords } from "@/lib/address-filters"
 import type { EquipmentSummary } from "../../shared/equipment"
 
 export type EquipmentFilters = {
@@ -11,28 +12,19 @@ export function findEquipment(
   everything: EquipmentSummary[],
   { search, types, statuses }: EquipmentFilters
 ) {
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
-  const allows = (chosen: string[], value: string) =>
-    chosen.length === 0 || chosen.includes(value)
-
   return everything.filter(
-    ({ name, type, tag, serialNumber, status, holder, location }) => {
-      const text = [
+    ({ name, type, tag, serialNumber, status, holder, location }) =>
+      allows(types, type) &&
+      allows(statuses, status) &&
+      hasWords(
+        search,
         name,
         type,
         tag,
         serialNumber,
         holder?.fullName,
         holder?.code,
-        location,
-      ]
-        .join(" ")
-        .toLowerCase()
-      return (
-        allows(types, type) &&
-        allows(statuses, status) &&
-        words.every((word) => text.includes(word))
+        location
       )
-    }
   )
 }

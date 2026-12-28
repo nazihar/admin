@@ -1,34 +1,13 @@
 import { expect, it } from "vitest"
 
-import { allTasks, openTasks, readFilters, writeFilters } from "./task-filters"
-import type { TaskFilters } from "./task-words"
+import { readFilters, writeFilters } from "./address-filters"
+import { allTasks, openTasks, taskRules } from "./task-filters"
 
-const written = (filters: TaskFilters) =>
-  new URLSearchParams(
-    Object.entries(writeFilters(filters)).flatMap(([name, value]) =>
-      value === null ? [] : [[name, value]]
-    )
-  )
-
-it("keeps the filters of tasks in the address", () => {
-  expect(written(openTasks).size).toBe(0)
-  for (const filters of [
-    openTasks,
-    allTasks,
-    {
-      search: "chairs, & more",
-      statuses: ["done", "todo"],
-      dues: ["Overdue", "No date"],
-      priorities: ["urgent"],
-      people: ["NZ-0001", "NZ-0002"],
-    },
-  ]) {
-    expect(readFilters(new URLSearchParams(`${written(filters)}`))).toEqual(
-      filters
-    )
-  }
+it("shows open tasks at first, and all of them after Reset", () => {
+  expect(readFilters(taskRules, new URLSearchParams())).toEqual(openTasks)
+  expect(writeFilters(taskRules, allTasks).status).toBe("all")
   // Nothing unknown gets in.
-  expect(readFilters(new URLSearchParams("due=x&priority=x"))).toEqual(
-    openTasks
-  )
+  expect(
+    readFilters(taskRules, new URLSearchParams("due=x&priority=x"))
+  ).toEqual(openTasks)
 })

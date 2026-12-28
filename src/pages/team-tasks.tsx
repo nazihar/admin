@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query"
 import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
@@ -12,10 +11,11 @@ import { TaskCalendar } from "@/components/task-calendar"
 import { ExportTasks, TaskViews, type TaskView } from "@/components/task-views"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { useKept } from "@/hooks/use-kept"
+import { useOlder } from "@/hooks/use-older"
+import { useFilters } from "@/hooks/use-filters"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { teamTasksQuery } from "@/lib/task-api"
-import { readFilters, writeFilters } from "@/lib/task-filters"
+import { looksBack, showsFinished, taskRules } from "@/lib/task-filters"
 import { isOverdue } from "@/lib/task-words"
 import { cn } from "@/lib/utils"
 import { isClosed } from "../../shared/tasks"
@@ -23,8 +23,12 @@ import { officeToday } from "../../shared/today"
 
 /** What the people who report to someone have to do. */
 export function TeamTasksPage() {
-  const { data, error, refetch } = useQuery(teamTasksQuery)
-  const [filters, setFilters] = useKept(readFilters, writeFilters)
+  const { filters, change } = useFilters(taskRules)
+  const { data, error, refetch, older } = useOlder(
+    teamTasksQuery,
+    looksBack(filters),
+    ({ hasOlder }) => hasOlder
+  )
   const { newTask, pathOf } = useTasksPlace()
   const linkTo = ({ id }: { id: string }) => pathOf(id)
   const today = officeToday()
@@ -84,7 +88,7 @@ export function TeamTasksPage() {
           <TaskFilterBar
             tasks={everything}
             filters={filters}
-            onChange={setFilters}
+            onChange={change}
             view={view}
             views={choice}
             people={people}
@@ -108,8 +112,9 @@ export function TeamTasksPage() {
                 title: "Nobody in your team has a task",
                 help: "Private tasks of your team don't appear here.",
               }}
+              older={showsFinished(filters) ? older : undefined}
               isFiltered={everything.length > 0}
-              onReset={setFilters}
+              onReset={change}
             />
           )
         }}

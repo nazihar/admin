@@ -204,6 +204,7 @@ it("reports the month of everyone, for HR only", async () => {
   const own = await month(3, "NZ-0003")
   expect(people[2]).toEqual({
     employee: own.employee,
+    department: "IT",
     days: own.days,
     totals: own.totals,
   })

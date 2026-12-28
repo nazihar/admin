@@ -1,7 +1,13 @@
 import { expect, it } from "vitest"
 
 import type { MemoSummary } from "../../shared/memos"
-import { filterMemos, noMemoFilters, peopleIn } from "./memo-filters"
+import { emptyOf } from "./address-filters"
+import {
+  filterMemos,
+  memoRules,
+  peopleIn,
+  type MemoFilters,
+} from "./memo-filters"
 
 const ayesha = { code: "NZ-0001", fullName: "Ayesha Sample" }
 const babul = { code: "NZ-0002", fullName: "Babul Example" }
@@ -26,8 +32,8 @@ const memos = [
   memo({}),
   memo({ id: "2", number: null, subject: "Chairs", waitsFor: null }),
 ]
-const found = (filters: Partial<typeof noMemoFilters>) =>
-  filterMemos(memos, { ...noMemoFilters, ...filters }).map(({ id }) => id)
+const found = (filters: Partial<MemoFilters>) =>
+  filterMemos(memos, { ...emptyOf(memoRules), ...filters }).map(({ id }) => id)
 
 it("finds memos by number and subject", () => {
   expect(found({})).toEqual(["1", "2"])

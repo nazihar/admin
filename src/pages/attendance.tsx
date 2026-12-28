@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { PencilIcon, PlusIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
@@ -27,6 +26,7 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
+import { useKeptMonth } from "@/hooks/use-kept-date"
 import { attendanceMonthQuery, meQuery } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
 import { formatCount, formatDate, formatDays, weekdays } from "@/lib/format"
@@ -75,7 +75,7 @@ export function EmployeeAttendancePage() {
 }
 
 function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
-  const [month, setMonth] = useState(officeToday().slice(0, 7))
+  const [month, setMonth] = useKeptMonth()
   const { data, error, refetch } = useQuery(attendanceMonthQuery(code, month))
   const changePath = isOwn
     ? "/attendance/change"

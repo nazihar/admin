@@ -177,7 +177,8 @@ test("finding an employee", async ({ page }) => {
   await page.getByRole("button", { name: "Department" }).click()
   await page.getByRole("option", { name: "Accounts" }).click()
   await page.getByRole("option", { name: "Sales" }).click()
-  await expect(page.getByRole("status")).toHaveText("4 people")
+  // One more has left the company, which HR sees only after asking for it.
+  await expect(page.getByRole("status")).toHaveText("3 people")
 
   const filter = page.getByRole("button", { name: "Department" })
   await expect(filter).toContainText("AccountsSales")
@@ -2079,7 +2080,12 @@ test("giving equipment to someone and taking it back", async ({
     .getByRole("navigation", { name: "breadcrumb" })
     .getByRole("link", { name: "Equipment" })
     .click()
-  await page.getByLabel("Search equipment").fill(`IT-${width}`)
+  await page.getByLabel("Search equipment").fill(name)
+  // What isn't in use any more is hidden at first.
+  await expect(page.getByText("0 items", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Status" }).click()
+  await page.getByRole("option", { name: "Not in use" }).click()
+  await page.keyboard.press("Escape")
   await expect(page.getByText("1 item", { exact: true })).toBeVisible()
   await expectNoSidewaysScroll(page)
 })
@@ -2650,7 +2656,7 @@ test("the approvals show the answered ones too, behind a filter", async ({
     .getByRole("button", { name: "Close" })
     .first()
     .click()
-  await expect(page).toHaveURL("/approvals")
+  await expect(page).toHaveURL("/approvals?status=approved")
 })
 
 test("every list is a table from the same width on, and fits", async ({
@@ -3051,4 +3057,58 @@ test("a project shows its tasks as a list, a board and a calendar", async ({
   await answer(page, "Close project")
   await expect(page.getByRole("button", { name: "Open again" })).toBeVisible()
   await expect(page.getByRole("link", { name: "New task" })).toHaveCount(0)
+})
+
+test("every list keeps its filters in the address", async ({ page }) => {
+  const params = () => new URL(page.url()).searchParams
+  await page.goto("/")
+  await page.goto("/employees")
+  const search = page.getByLabel("Search employees")
+  await search.fill("sample")
+  await search.fill("hasan")
+  await expect.poll(() => params().getAll("search")).toEqual(["hasan"])
+
+  // A record and back.
+  await listRow(page, "Hasan").getByRole("link").first().click()
+  await expect(search).toHaveCount(0)
+  await page.goBack()
+  await expect(search).toHaveValue("hasan")
+
+  // Each choice takes the place of the earlier ones.
+  await page.getByRole("button", { name: "Reset" }).first().click()
+  await expect(search).toHaveValue("")
+  await expect.poll(() => params().getAll("search")).toEqual([])
+  await expect.poll(() => params().getAll("status")).toEqual(["all"])
+  await page.getByRole("button", { name: "Status" }).click()
+  await page.getByRole("option", { name: /Confirmed/ }).click()
+  await expect.poll(() => params().getAll("status")).toEqual(["confirmed"])
+  await page.keyboard.press("Escape")
+  await page.reload()
+  await expect(page.getByRole("button", { name: /^Status/ })).toContainText(
+    "Confirmed"
+  )
+  await expectNoSidewaysScroll(page)
+
+  // None of it is in the way of going back.
+  await page.goBack()
+  await expect(page).toHaveURL(/:4173\/$/)
+})
+
+test("the day and filters of attendance stay", async ({ page }) => {
+  const yesterday = addDays(officeToday(), -1)
+  const address = new RegExp(`date=${yesterday}.*search=hasan`)
+  await page.goto(`/attendance/team?date=${yesterday}`)
+  await page.getByLabel("Search employees").fill("hasan")
+  await expect(page).toHaveURL(address)
+  await listRow(page, "Hasan").getByRole("link").first().click()
+  await page.goBack()
+  await expect(page).toHaveURL(address)
+  await expect(page.getByLabel("Search employees")).toHaveValue("hasan")
+  await expectNoSidewaysScroll(page)
+
+  await page.goto(`/attendance/team/report?month=${yesterday.slice(0, 7)}`)
+  await page.getByLabel("Search employees").fill("hasan")
+  await expect(listRow(page, "Hasan")).toBeVisible()
+  await expect(page.getByText("1 person")).toBeVisible()
+  await expectNoSidewaysScroll(page)
 })

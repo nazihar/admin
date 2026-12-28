@@ -7,6 +7,7 @@ import {
   inArray,
   isNull,
   ne,
+  not,
   notInArray,
   or,
   sql,
@@ -33,6 +34,7 @@ import {
   movesFor,
   type TaskDay,
   type TaskDetails,
+  type OwnTasks,
   type TaskLists,
   type TaskPart,
   type TaskSummary,
@@ -319,7 +321,10 @@ const waitsForTeam = (actor: Actor, teams: TaskTeam[]) =>
     : undefined
 
 /** Everything open, and what was closed last. */
-export async function listTasks(context: Context): Promise<TaskLists> {
+export async function listTasks(
+  context: Context,
+  isAll = false
+): Promise<OwnTasks> {
   const { actor } = context
   const teams = await teamsOf(context)
   const isTheirs = or(
@@ -331,18 +336,20 @@ export async function listTasks(context: Context): Promise<TaskLists> {
   const open = await rowsOf(context)
     .query.where(and(isOpen, isTheirs))
     .orderBy(...byDate)
-  const closed = await rowsOf(context)
+  const query = rowsOf(context)
     .query.where(and(isFinished, isTheirs))
     .orderBy(desc(tasks.closedAt))
-    .limit(closedShown)
+  // One more than is shown tells whether there are older ones.
+  const closed = await (isAll ? query : query.limit(closedShown + 1))
+  const shown = isAll ? closed : closed.slice(0, closedShown)
 
   const lists: TaskLists = { mine: [], given: [], following: [] }
-  for (const row of [...open, ...closed]) {
+  for (const row of [...open, ...shown]) {
     const roles = rolesIn(actor, teams, row)
     const list = roles.works ? "mine" : roles.isGiver ? "given" : "following"
     lists[list].push(toSummary(row, roles))
   }
-  return lists
+  return { ...lists, hasOlder: shown.length < closed.length }
 }
 
 /** For the bell and the home page: news, what is due, and what to check. */
@@ -419,7 +426,10 @@ export async function listProjectTasks(
 }
 
 /** What the people who report to someone have to do, without private tasks. */
-export async function listTeamTasks(context: Context): Promise<TeamTasks> {
+export async function listTeamTasks(
+  context: Context,
+  isAll = false
+): Promise<TeamTasks> {
   const { db, actor, today } = context
   if (!actor.employeeId) throw new Refusal("not_allowed")
   const jobs = currentJobs(db, today)
@@ -434,6 +444,10 @@ export async function listTeamTasks(context: Context): Promise<TeamTasks> {
     )
     .orderBy(asc(employees.fullName))
 
+  const isRecent = gte(
+    tasks.closedAt,
+    sql`now() - make_interval(days => ${daysOfClosedInTeam})`
+  )
   const teams = await teamsOf(context)
   const { query, managerId } = rowsOf(context)
   const rows = await query
@@ -442,19 +456,31 @@ export async function listTeamTasks(context: Context): Promise<TeamTasks> {
         eq(managerId, actor.employeeId),
         eq(tasks.isPrivate, false),
         isNull(projects.kind),
-        or(
-          isOpen,
-          gte(
-            tasks.closedAt,
-            sql`now() - make_interval(days => ${daysOfClosedInTeam})`
-          )
-        )
+        isAll ? undefined : or(isOpen, isRecent)
       )
     )
     .orderBy(...byDate)
+  const older = isAll
+    ? []
+    : await db
+        .select({ id: tasks.id })
+        .from(tasks)
+        .innerJoin(jobs, eq(jobs.employeeId, tasks.assigneeId))
+        .leftJoin(projects, eq(projects.id, tasks.projectId))
+        .where(
+          and(
+            eq(jobs.managerId, actor.employeeId),
+            eq(tasks.isPrivate, false),
+            isNull(projects.kind),
+            isFinished,
+            not(isRecent)
+          )
+        )
+        .limit(1)
   return {
     people,
     tasks: rows.map((row) => toSummary(row, rolesIn(actor, teams, row))),
+    hasOlder: older.length > 0,
   }
 }
 
