@@ -9,7 +9,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { MemoAttachmentsField } from "@/components/memo-attachments-field"
 import { MemoDocument } from "@/components/memo-document"
 import {
-  ConverterProgress,
+  ComingPages,
   PagesCard,
   PdfPicker,
   WordDrop,
@@ -27,7 +27,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useAutosave } from "@/hooks/use-autosave"
@@ -257,7 +256,11 @@ function PrepareForm({
     ...memoFileQuery(memo?.id ?? "", savedPdf?.id ?? ""),
     enabled: savedPdf !== null && !ownPdf,
   })
-  const { pdf, error: pdfError } = usePdf(
+  const {
+    pdf,
+    error: pdfError,
+    sizesBefore,
+  } = usePdf(
     ownPdf?.content ?? (savedPdf ? savedFile.data?.content : undefined)
   )
   const hasPdf = ownPdf !== null || savedPdf !== null
@@ -445,8 +448,11 @@ function PrepareForm({
             : "Opening the pages…"
 
   const placeWords = isTouch ? "Tap the page" : "Click the page"
+  const isWaiting = files.isBusy || (hasPdf && !pdf)
   const hint = !pdf
-    ? null
+    ? isWaiting
+      ? "You can fill in the rest meanwhile"
+      : null
     : active
       ? `${isTouch ? "Tap" : "Click"} the place where ${active.isOwn ? "you sign" : `${active.name} signs`}`
       : isNewFile
@@ -470,6 +476,8 @@ function PrepareForm({
       type="button"
       variant="outline"
       aria-expanded={wantsPdf}
+      // It keeps its place in the row while there are no pages yet.
+      disabled={!hasPdf}
       onClick={() => setWantsPdf(!wantsPdf)}
     >
       Pages look wrong?
@@ -478,11 +486,9 @@ function PrepareForm({
   const hasFilesCard = !isWide || !!last
   const pageParts = (
     <>
-      {(wantsPdf ||
-        (!hasPdf && !files.isBusy && (last ? files.isConvertible : isWide))) &&
-        pdfHelp}
-      {!hasFilesCard && (files.wordProblem || files.pdfProblem) && (
-        <FieldError>{files.wordProblem ?? files.pdfProblem}</FieldError>
+      {wantsPdf && pdfHelp}
+      {!hasFilesCard && hasPdf && files.pdfProblem && (
+        <FieldError>{files.pdfProblem}</FieldError>
       )}
       {pdf ? (
         <SignatureBoxes
@@ -508,24 +514,20 @@ function PrepareForm({
           error={(savedFile.error ?? pdfError)!}
           retry={savedFile.refetch}
         />
-      ) : hasPdf ? (
-        <Loading>
-          <Skeleton className="aspect-[1/1.414] w-full" />
-        </Loading>
-      ) : files.isBusy ? (
-        <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-center">
-          <ConverterProgress {...files} />
-          <p className="text-muted-foreground">
-            You can fill in the rest meanwhile.
-          </p>
-        </div>
       ) : (
-        hasFilesCard && (
-          <p className="text-muted-foreground">
-            The pages appear here once {wordName ? "the PDF" : "your file"} is
-            there.
-          </p>
-        )
+        <ComingPages files={files} isWaiting={isWaiting} sizes={sizesBefore}>
+          {!hasFilesCard && (files.wordProblem || files.pdfProblem) && (
+            <FieldError>{files.wordProblem ?? files.pdfProblem}</FieldError>
+          )}
+          {!wantsPdf && (last ? files.isConvertible : isWide) ? (
+            pdfHelp
+          ) : (
+            <p className="text-center text-muted-foreground">
+              The pages appear here once {wordName ? "the PDF" : "your file"} is
+              there.
+            </p>
+          )}
+        </ComingPages>
       )}
     </>
   )
@@ -804,15 +806,11 @@ function PrepareForm({
               Version {last.version.version} with comments
             </ToggleGroupItem>
           </ToggleGroup>
-          {view === "new" &&
-            isNewFile &&
-            hasPdf &&
-            files.isConvertible &&
-            wrongPages}
+          {view === "new" && isNewFile && files.isConvertible && wrongPages}
         </div>
       }
       hint={view === "new" ? hint : null}
-      isHintStrong={active !== null || isNewFile}
+      isHintStrong={pdf !== undefined && (active !== null || isNewFile)}
     >
       {view === "new" ? (
         pageParts
@@ -833,7 +831,7 @@ function PrepareForm({
     </PagesCard>
   ) : isWide && !wordName ? (
     <WordDrop files={files} problem={filesProblem} />
-  ) : isWide || hasPdf || files.isBusy ? (
+  ) : isWide || hasPdf || (files.isBusy && files.isConvertible) ? (
     <PagesCard
       header={
         isWide ? (
@@ -850,7 +848,7 @@ function PrepareForm({
               <WordPicker files={files} variant="outline">
                 Replace
               </WordPicker>
-              {hasPdf && wrongPages}
+              {wrongPages}
             </div>
           </div>
         ) : (
@@ -858,7 +856,7 @@ function PrepareForm({
         )
       }
       hint={hint}
-      isHintStrong={active !== null}
+      isHintStrong={pdf !== undefined && active !== null}
       problem={isWide ? problemOf("files") : null}
     >
       {pageParts}
@@ -922,7 +920,7 @@ function PrepareForm({
     </>
   )
   const pagesPlace = (
-    <div id="part-pages" className="min-w-0 scroll-mt-16">
+    <div id="part-pages" data-steady className="min-w-0 scroll-mt-16">
       {pagesPart}
     </div>
   )

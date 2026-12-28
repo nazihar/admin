@@ -39,7 +39,8 @@ export function PageHeader({
   return (
     <>
       <Breadcrumbs parents={parents} page={page} />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 print:hidden">
+      {/* As high as a button, so one that comes later moves nothing. */}
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-3 print:hidden">
         <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
           {person && !isLoading && (
             <PersonAvatar name={person.name} code={person.code} size="lg" />
