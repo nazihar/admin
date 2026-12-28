@@ -51,10 +51,12 @@ import {
 } from "./equipment"
 import { exportEmployees } from "./export"
 import { getHome } from "./home"
+import { getHomeAttendance } from "./home-attendance"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
 import { getBalanceSheet, importBalances } from "./leave-import"
 import {
+  connectionOf,
   deviceInbox,
   getDeviceConnection,
   replaceDeviceAddress,
@@ -287,6 +289,8 @@ export type Bindings = {
   FILES_KEY?: string
   /** Where the attendance device's punches wait. Not there in tests. */
   DEVICE_INBOX?: Inboxes
+  /** "on" where made-up punches stand in for a device: the test site. */
+  SAMPLE_DEVICE?: string
 }
 
 type AppEnv = {
@@ -514,6 +518,13 @@ export function createApp({
   app.get("/home", async (c) =>
     c.json(await getHome(c.var.db, c.var.actor, c.var.today))
   )
+
+  app.get("/home/attendance", async (c) => {
+    await bringPunches(c)
+    const { db, actor, today } = c.var
+    const connection = await connectionOf(c.env)
+    return c.json(await getHomeAttendance(db, actor, today, connection))
+  })
 
   app.get("/photos", async (c) => {
     const photos = await listPhotos(c.var.db, c.var.actor, c.var.today)

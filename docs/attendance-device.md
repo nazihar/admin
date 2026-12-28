@@ -1,5 +1,7 @@
 # The attendance device
 
+What the punches mean for a day is in [attendance-rules.md](attendance-rules.md).
+
 The office has a ZKTeco uFace800 Plus. It can send its punches to the tool by itself, with ZKTeco's push protocol (called ADMS or Cloud Server on the device). Importing its file on `/settings/attendance/punches` still works, and nothing is saved twice.
 
 ## Connecting it
@@ -22,6 +24,8 @@ Only one site can have the device. Use the test site first, then make an address
 - Punches wait in a small store at Cloudflare (`worker/device-inbox.ts`, a Durable Object). They are copied to the database when someone opens a page that shows punches, and otherwise about four hours after the first one arrived. They are forgotten only after they were saved.
 - The device gets its "OK" only after its punches are stored. Without it, it keeps them and sends them again.
 - The tool asks for punches only. If the device sends names, faces or fingerprints anyway, they are never read or saved.
+- A punch with a time later today shows once that time comes.
+- Home shows attendance only while a device calls. The test site has none, so there `SAMPLE_DEVICE` in `wrangler.jsonc` lets the made-up punches count as one, and the workflow "Test site day" adds them each night. The owner's made-up person never punches today, and only once on the last working day, to show both on Home. A real device takes the place of all this as soon as it calls the test site.
 - Punches from before attendance is counted are left out, and so are days that haven't come yet. A time later today is kept, and the tool asks HR to check the device's clock.
 - After the start of attendance moves to an earlier day, the tool asks the device for everything again the next time it starts. If older days stay empty, import the device's file.
 

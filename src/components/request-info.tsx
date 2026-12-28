@@ -13,7 +13,7 @@ import {
   weekdays,
 } from "@/lib/format"
 import { fieldsOf, isRecordChanged } from "@/lib/request-words"
-import { formatClock } from "@/lib/shifts"
+import { formatWorked } from "@/lib/shifts"
 import { statuses } from "@/lib/status"
 import type {
   CorrectionDetails,
@@ -186,12 +186,7 @@ function CorrectionInfo({
     date === endsOn
       ? ["Day", `${weekdays[new Date(date).getUTCDay()]}, ${formatDate(date)}`]
       : ["Days", formatLeave({ startsOn: date, endsOn, halfDay: null })],
-    [
-      "Worked",
-      startedAt &&
-        endedAt &&
-        `${formatClock(startedAt)} to ${formatClock(endedAt)}`,
-    ],
+    ["Worked", startedAt && formatWorked(startedAt, endedAt)],
     [
       "This day now",
       status === "pending" && day && (

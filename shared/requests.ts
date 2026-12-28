@@ -60,6 +60,7 @@ export type CorrectionSummary = TeamRequest & {
   endsOn: string
   /** Such as "09:00". Only for "times". */
   startedAt: string | null
+  /** Also empty if the day wasn't over yet. */
   endedAt: string | null
 }
 export type RequestSummary =

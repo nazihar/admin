@@ -10,6 +10,7 @@ import {
   addPunchesUntil,
   addProjects,
   addTasks,
+  endOfDay,
   fillTestSite,
 } from "./fill-test-site"
 import { hasEmail, prepare } from "./prepare"
@@ -46,7 +47,7 @@ await prepare(process.env.TEST_DATABASE_URL ?? "", async (db) => {
   if (await addMemos(db, officeToday(), filesFor(idKey))) {
     console.log("Added memos.")
   }
-  await addPunchesUntil(db, new Date())
+  await addPunchesUntil(db, endOfDay(officeToday()))
 })
 
 /** Null while the storage isn't connected. */

@@ -6,6 +6,7 @@ import { readSheet } from "read-excel-file/universal-single-thread"
 import { makeExcel } from "../src/lib/excel"
 import { formatDate } from "../shared/format-date"
 import { addDays } from "../shared/leave-days"
+import type { HomeAttendance } from "../shared/home"
 import { officeToday } from "../shared/today"
 import { holdSaving } from "./lost-connection"
 
@@ -1036,6 +1037,70 @@ test("every kind of request from the top bar, over any page", async ({
   await expect(drawer).toHaveCount(0)
 })
 
+test("attendance on the home page, once a device sends punches", async ({
+  page,
+  baseURL,
+}) => {
+  const signInAs = (person: number) =>
+    page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+  const today = officeToday()
+  const missing = addDays(today, -1)
+  // What the server says is tested without a browser.
+  let attendance: HomeAttendance = {
+    today: { firstAt: null, isNotIn: true, isAsked: false },
+    missing: { date: missing, at: "09:02" },
+    team: null,
+    silentSince: null,
+  }
+  await page.route("**/api/home/attendance", (route) =>
+    route.fulfill({ json: attendance })
+  )
+
+  await signInAs(3)
+  await page.goto("/")
+  const main = page.getByRole("main")
+  await expect(main.getByRole("link", { name: "No punch today" })).toBeVisible()
+  const urgent = page.getByRole("group", { name: "Urgent" })
+  await expect(urgent).toContainText("Only one punch, at 9:02 am")
+  await expectNoSidewaysScroll(page)
+  await urgent.getByRole("link", { name: "Ask for a change" }).click()
+  await expect(page.getByLabel("Day", { exact: true })).toHaveValue(missing)
+  await page.goto("/")
+  await main
+    .getByRole("link", { name: "Fix today's attendance" })
+    .filter({ visible: true })
+    .click()
+  await expect(page.getByLabel("Day", { exact: true })).toHaveValue(today)
+  await expect(page.getByText("Finished at (optional)")).toBeVisible()
+
+  attendance = {
+    today: { firstAt: "08:57", isNotIn: false, isAsked: false },
+    missing: null,
+    team: { notIn: 3, late: 2, expected: 0 },
+    silentSince: null,
+  }
+  await signInAs(1)
+  await page.goto("/")
+  await expect(main.getByText("Punched in at 8:57 am")).toBeVisible()
+  await expect(
+    main.getByRole("link", { name: "Fix today's attendance" })
+  ).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
+  await page
+    .getByRole("group", { name: "Today" })
+    .getByRole("link", { name: "3 not in yet" })
+    .click()
+  await expect(page).toHaveURL("/attendance/team?status=notIn")
+  await expect(page.getByRole("button", { name: "Status" })).toContainText(
+    "Not in yet"
+  )
+  await expectNoSidewaysScroll(page)
+})
+
 test("the home page leads to a record that needs details", async ({
   page,
 }, testInfo) => {
@@ -1689,7 +1754,16 @@ test("asking to correct a day, and the manager deciding", async ({
   const today = officeToday()
   const date = addDays(today, testInfo.project.name === "phone" ? -3 : -5)
 
+  // Today isn't over, so the end can stay empty.
   await signInAs(6)
+  await page.goto(`/attendance/change?date=${today}`)
+  const finished = page.getByLabel(/^Finished at/)
+  await expect(page.getByText("Finished at (optional)")).toBeVisible()
+  await expect(finished).not.toHaveAttribute("required")
+  await page.getByLabel("Day", { exact: true }).fill(date)
+  await expect(finished).toHaveAttribute("required")
+  await expectNoSidewaysScroll(page)
+
   await page.goto("/attendance")
   await page.getByRole("link", { name: "Ask for a change" }).click()
   await page.getByLabel("Day", { exact: true }).fill(date)

@@ -15,6 +15,12 @@ import {
 import { Link } from "react-router"
 
 import {
+  FixToday,
+  needsFix,
+  OwnDay,
+  TeamToday,
+} from "@/components/home-attendance"
+import {
   CountLine,
   SmallCard,
   SmallLink,
@@ -38,6 +44,7 @@ import {
 import { UrgentCard } from "@/components/urgent-card"
 import {
   employeeLeaveQuery,
+  homeAttendanceQuery,
   homeQuery,
   meQuery,
   requestsQuery,
@@ -51,7 +58,7 @@ import { expectedPeopleQuery } from "@/lib/project-api"
 import { alertTones, badgeTones } from "@/lib/status"
 import { waitingTasksQuery } from "@/lib/task-api"
 import { findUrgent } from "@/lib/urgent"
-import type { Home } from "../../shared/home"
+import type { Home, HomeAttendance } from "../../shared/home"
 import type { NoticeSummary } from "../../shared/notices"
 import { officeToday } from "../../shared/today"
 
@@ -60,7 +67,19 @@ export function HomePage() {
 
   return (
     <>
-      <PageHeader page="Home" actions={me?.employee && <NewRequestLink />} />
+      <PageHeader
+        page="Home"
+        about={<OwnDay />}
+        actions={
+          me?.employee && (
+            <>
+              <FixToday className="hidden sm:inline-flex" />
+              <NewRequestLink />
+            </>
+          )
+        }
+      />
+      <FixToday className="w-full sm:hidden" />
       <HomeCards />
     </>
   )
@@ -75,6 +94,9 @@ function HomeCards() {
   const requests = useQuery(requestsQuery)
   const tasks = useQuery(waitingTasksQuery)
   const memos = useQuery(waitingMemosQuery)
+  // Home is still of use without it, so it never shows a problem.
+  const { data: attendance, isPending: isAsking } =
+    useQuery(homeAttendanceQuery)
   const expected = useQuery({ ...expectedPeopleQuery, enabled: isHr })
 
   const queries = [home, requests, tasks, memos, ...(isHr ? [expected] : [])]
@@ -93,6 +115,7 @@ function HomeCards() {
     !requests.data ||
     !tasks.data ||
     !memos.data ||
+    isAsking ||
     (isHr && !expected.data)
   ) {
     return (
@@ -114,6 +137,7 @@ function HomeCards() {
       ownCode: me.employee?.code,
       isHr,
       home: home.data,
+      attendance,
       requests: toDecide,
       tasks: tasks.data,
       memos: memos.data,
@@ -162,7 +186,9 @@ function HomeCards() {
         empty={
           waiting.length > 0
             ? "Nothing urgent today"
-            : "Nothing is waiting for you today"
+            : needsFix(attendance)
+              ? "Nothing else is waiting for you today"
+              : "Nothing is waiting for you today"
         }
       />
       {waiting.length > 0 && <WaitingForYou counts={waiting} />}
@@ -171,7 +197,11 @@ function HomeCards() {
           notices={notices.filter((notice) => notice !== newest)}
           empty={newest ? "No other notices" : "No notices now"}
         />
-        <AwayToday away={home.data.awayToday} seesTeam={isHr || me.isManager} />
+        <AwayToday
+          team={attendance?.team ?? null}
+          away={home.data.awayToday}
+          seesTeam={isHr || me.isManager}
+        />
         {isHr || me.isManager || me.handlesOffice ? (
           <ComingUp home={home.data} joining={expected.data?.length ?? 0} />
         ) : (
@@ -277,24 +307,32 @@ function Notices({
 
 function AwayToday({
   away,
+  team,
   seesTeam,
 }: {
   away: Home["awayToday"]
+  /** Who came, for whoever may know it. It takes the place of one row. */
+  team: HomeAttendance["team"]
   seesTeam: boolean
 }) {
-  const today = officeToday()
+  const isLast = (endsOn: string) => endsOn === officeToday()
+  const most = team ? shownOnHome - 1 : shownOnHome
 
   return (
     <SmallCard
-      title="Away today"
+      title={team ? "Today" : "Away today"}
       empty="Nobody is on leave today"
       action={
         <SmallLink to={seesTeam ? "/leave/team/calendar" : "/away"}>
-          {away.length > shownOnHome ? `View all ${away.length}` : "Calendar"}
+          {away.length > most ? `View all ${away.length}` : "Calendar"}
         </SmallLink>
       }
     >
-      {away.slice(0, shownOnHome).map(({ requestId, employee, endsOn }) => (
+      {team && <TeamToday team={team} />}
+      {team && away.length === 0 && (
+        <p className="px-4 py-2.5 text-muted-foreground">Nobody is on leave</p>
+      )}
+      {away.slice(0, most).map(({ requestId, employee, endsOn }) => (
         <Item
           key={requestId}
           className="flex-nowrap rounded-none border-0 px-4 py-2"
@@ -308,7 +346,11 @@ function AwayToday({
             <ItemTitle className="font-normal">{employee.fullName}</ItemTitle>
           </ItemContent>
           <span className="whitespace-nowrap text-muted-foreground">
-            {endsOn === today ? "Today" : `Until ${formatShortDate(endsOn)}`}
+            {isLast(endsOn)
+              ? team
+                ? "Leave today"
+                : "Today"
+              : `${team ? "Leave, until" : "Until"} ${formatShortDate(endsOn)}`}
           </span>
         </Item>
       ))}

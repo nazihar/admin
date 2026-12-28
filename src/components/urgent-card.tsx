@@ -1,10 +1,12 @@
 import { useState } from "react"
 import {
   CircleCheckIcon,
+  ClockIcon,
   DatabaseBackupIcon,
   FileSignatureIcon,
   GaugeIcon,
   InboxIcon,
+  ScanFaceIcon,
   SquareCheckBigIcon,
   UserIcon,
   WrenchIcon,
@@ -17,7 +19,7 @@ import {
   AnswerDialogs,
   AnswerProblems,
 } from "@/components/answer-requests"
-import { Lines } from "@/components/home-parts"
+import { Lines, SmallLink } from "@/components/home-parts"
 import { PersonAvatar } from "@/components/person"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -41,6 +43,8 @@ const icons: Record<UrgentRow["kind"], LucideIcon> = {
   memo: FileSignatureIcon,
   office: WrenchIcon,
   record: UserIcon,
+  punch: ClockIcon,
+  device: ScanFaceIcon,
   backup: DatabaseBackupIcon,
   limit: GaugeIcon,
 }
@@ -108,7 +112,7 @@ export function UrgentCard({
 }
 
 function UrgentItem({ row, answers }: { row: UrgentRow; answers: Answers }) {
-  const { kind, title, about, why, tone, to, person, request } = row
+  const { kind, title, about, why, tone, to, person, request, action } = row
   const Icon = icons[kind]
 
   return (
@@ -131,9 +135,10 @@ function UrgentItem({ row, answers }: { row: UrgentRow; answers: Answers }) {
         </ItemTitle>
         <ItemDescription className="line-clamp-none">{about}</ItemDescription>
       </ItemContent>
-      {request && (
+      {(request ?? action) && (
         <ItemActions className="relative z-10 w-full justify-end sm:w-auto">
-          <AnswerButtons answers={answers} request={request} />
+          {request && <AnswerButtons answers={answers} request={request} />}
+          {action && <SmallLink to={action.to}>{action.label}</SmallLink>}
         </ItemActions>
       )}
     </Item>
