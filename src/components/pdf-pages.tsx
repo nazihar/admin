@@ -42,9 +42,11 @@ export function PdfPages({
   useLayoutEffect(() => {
     if (!place.current) return
     setWidth(place.current.clientWidth)
-    const watcher = new ResizeObserver(([entry]) =>
-      setWidth(Math.floor(entry.contentRect.width))
-    )
+    const watcher = new ResizeObserver(([entry]) => {
+      const next = Math.floor(entry.contentRect.width)
+      // While an attachment stands in its place, it keeps the size it had.
+      if (next > 0) setWidth(next)
+    })
     watcher.observe(place.current)
     return () => watcher.disconnect()
   }, [place])

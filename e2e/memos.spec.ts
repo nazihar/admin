@@ -159,6 +159,29 @@ async function sign(page: Page, title: string, button: string) {
 }
 
 /** An approver marks the memo, and its writer answers. */
+/** Attachments open in the place of the memo, and only for reading. */
+async function readAttachments(page: Page, isPhone: boolean) {
+  const memo = page.getByRole("tab", { name: "Memo", exact: true })
+  const first = page.getByRole("group", { name: "Page 1 of 2" })
+  const marking = page.getByRole("button", { name: "Draw", exact: true })
+  await expect(marking).toBeVisible()
+  // On a phone the tabs are only at the top of the page.
+  const left = isPhone ? 0 : 500
+  await page.evaluate((top) => window.scrollTo(0, top), left)
+  await page.getByRole("tab", { name: "Offer.pdf" }).click()
+  await expect(first).toContainText("Printers for 40,000 taka.")
+  await expect(first).toBeInViewport()
+  await expect(marking).toBeHidden()
+  await page.getByRole("tab", { name: "Prices.xlsx" }).click()
+  const waiting = page.waitForEvent("download")
+  await page.getByRole("button", { name: /^Download/ }).click()
+  expect((await waiting).suggestedFilename()).toBe("Prices.xlsx")
+  await memo.click()
+  await expect(first).toContainText("We need two printers.")
+  await expect(marking).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(left)
+}
+
 async function review(approver: Page, writer: Page, isPhone: boolean) {
   const tools = approver.getByRole("group", { name: "Mark the page" })
   const form = approver.getByRole("form", { name: "New comment" })
@@ -347,11 +370,28 @@ test("a memo goes from its writer to everyone who signs it", async ({
     .getByLabel("PDF from Word")
     .setInputFiles(await makePdf(browser, "We need two printers."))
   await expect(page.getByRole("group", { name: "Page 1 of 2" })).toBeVisible()
-  await page.getByLabel("Attachments").setInputFiles({
-    name: "Offer.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4 made up"),
-  })
+  await page
+    .getByLabel("Attachments")
+    .first()
+    .setInputFiles([
+      {
+        ...(await makePdf(browser, "Printers for 40,000 taka.")),
+        name: "Offer.pdf",
+      },
+      {
+        name: "Prices.xlsx",
+        mimeType: "",
+        buffer: Buffer.from("PK made up"),
+      },
+    ])
+  // They open in the place of the memo, also before they are sent.
+  await page.getByRole("tab", { name: "Offer.pdf" }).click()
+  await expect(page.getByRole("group", { name: "Page 1 of 2" })).toContainText(
+    "Printers for 40,000 taka."
+  )
+  await page.getByRole("tab", { name: "Prices.xlsx" }).click()
+  await expect(page.getByRole("button", { name: /^Download/ })).toHaveCount(1)
+  await page.getByRole("tab", { name: "Memo", exact: true }).click()
   const secondPage = page.getByRole("button", { name: "Sign on page 2" })
   const clickAt = async (across: number) => {
     await secondPage.scrollIntoViewIfNeeded()
@@ -388,7 +428,7 @@ test("a memo goes from its writer to everyone who signs it", async ({
     .filter({ visible: true })
     .click()
   await expect(page.getByLabel(`Where ${name} signs`)).toBeVisible()
-  await expect(page.getByText("Offer.pdf")).toHaveCount(1)
+  await expect(page.getByRole("tab", { name: "Offer.pdf" })).toHaveCount(1)
   const renamed = `Renamed on the ${project.name}`
   await page.getByLabel("Subject").fill(renamed)
   await page.getByRole("button", { name: "Save draft" }).click()
@@ -421,6 +461,7 @@ test("a memo goes from its writer to everyone who signs it", async ({
       () => document.documentElement.scrollWidth <= window.innerWidth
     )
   ).toBe(true)
+  await readAttachments(other, isPhone)
   await review(other, page, isPhone)
   await other
     .getByRole("link", { name: "Return" })
