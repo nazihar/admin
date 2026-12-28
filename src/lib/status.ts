@@ -63,6 +63,7 @@ export const statuses = {
   home: { label: "Work from home", tone: "blue" },
   visit: { label: "Field work", tone: "blue" },
   late: { label: "Late", tone: "amber" },
+  notIn: { label: "Not in yet", tone: "orange" },
   half: { label: "Half day", tone: "amber" },
   absent: { label: "Absent", tone: "red" },
   missing: { label: "Punch missing", tone: "red" },

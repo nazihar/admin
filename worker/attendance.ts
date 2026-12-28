@@ -43,7 +43,7 @@ import {
 } from "../shared/attendance-settings"
 import { addDays } from "../shared/leave-days"
 import type { CorrectionKind } from "../shared/requests"
-import { officeTimeZone } from "../shared/today"
+import { officeTime, officeTimeZone } from "../shared/today"
 import { requireHr, type Actor } from "./actor"
 import { getAttendanceSettings } from "./attendance-settings"
 import {
@@ -62,10 +62,10 @@ import { canDecideAsHr } from "./requests"
 
 type Person = Pick<typeof employees.$inferSelect, "id" | "joiningDate">
 
-const officeTime = sql`${punches.punchedAt} at time zone ${sql.raw(`'${officeTimeZone}'`)}`
-const punchDate = sql<string>`(${officeTime})::date::text`
+const punchTime = sql`${punches.punchedAt} at time zone ${sql.raw(`'${officeTimeZone}'`)}`
+const punchDate = sql<string>`(${punchTime})::date::text`
 const clock = (moment: "min" | "max") =>
-  sql<string>`to_char(${sql.raw(moment)}(${officeTime}), 'HH24:MI')`
+  sql<string>`to_char(${sql.raw(moment)}(${punchTime}), 'HH24:MI')`
 const startOf = (date: string) =>
   sql`${date}::timestamp at time zone ${officeTimeZone}`
 
@@ -89,7 +89,8 @@ export async function findDays(
   settings: AttendanceSettings,
   from: string,
   to: string,
-  today: string
+  today: string,
+  now = new Date()
 ): Promise<Map<string, AttendanceDay[]>> {
   const ids = people.map(({ id }) => id)
   const first = from > settings.startsOn ? from : settings.startsOn
@@ -107,8 +108,9 @@ export async function findDays(
       >`(${max(punches.punchedAt)} at time zone ${officeTimeZone})::date::text`,
     })
     .from(punches)
-    .where(lte(punches.punchedAt, sql`now()`))
+    .where(lte(punches.punchedAt, now))
   const openFrom = latest.date ?? first
+  const [dateNow, timeNow] = officeTime(now).split(" ")
 
   const punched = byPerson(
     await db
@@ -239,9 +241,10 @@ export async function findDays(
           const [leave, second] = (leaves.get(id) ?? []).filter(
             ({ startsOn, endsOn }) => startsOn <= date && date <= endsOn
           )
+          const correction = corrected.get(date)
           return judgeDay({
             date,
-            ...hoursOf(own.get(date), corrected.get(date)),
+            ...hoursOf(own.get(date), correction),
             times: timesOn(shifts.get(shiftId)!, date),
             leave: leave
               ? {
@@ -251,10 +254,18 @@ export async function findDays(
               : null,
             holiday: daysOff.get(date) ?? null,
             isWeekend: weekend.includes(new Date(date).getUTCDay()),
-            isOpen: date >= openFrom && !corrected.has(date),
-            workedAt: placeOf(corrected.get(date)?.kind),
+            // Approved times without an end leave the last punch to come.
+            isOpen:
+              date >= openFrom &&
+              (!correction ||
+                (correction.kind === "times" && correction.endedAt === null)),
+            timeNow:
+              date === dateNow && date === latest.date
+                ? timeNow.slice(0, 5)
+                : null,
+            workedAt: placeOf(correction?.kind),
             usesDevice: entryOn(uses.get(id) ?? [], date)?.usesDevice ?? true,
-            correctedBy: corrected.get(date)?.requestId ?? null,
+            correctedBy: correction?.requestId ?? null,
           })
         })
       return [id, days]
@@ -336,7 +347,8 @@ export async function getAttendanceTeam(
   db: Database,
   actor: Actor,
   today: string,
-  input: unknown
+  input: unknown,
+  now = new Date()
 ): Promise<AttendanceTeam> {
   const { date } = parseInput(dayQuery, input)
   const isHr = actor.roles.includes("hr")
@@ -357,7 +369,7 @@ export async function getAttendanceTeam(
     .where(isHr ? undefined : eq(jobs.managerId, actor.employeeId!))
     .orderBy(asc(employees.number))
   const settings = await getAttendanceSettings(db)
-  const days = await findDays(db, people, settings, date, date, today)
+  const days = await findDays(db, people, settings, date, date, today, now)
   const waiting = await peopleWaiting(
     db,
     people.map(({ id }) => id),

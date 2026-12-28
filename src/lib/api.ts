@@ -365,7 +365,7 @@ export type NewCorrection = {
   date: string
   note: string
 } & (
-  | { kind: "times"; startedAt: string; endedAt: string }
+  | { kind: "times"; startedAt: string; endedAt: string | null }
   | { kind: WorkPlace; endsOn?: string }
 )
 

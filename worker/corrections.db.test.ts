@@ -1,7 +1,13 @@
+import { gte } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
-import { attendanceCorrections, officeSettings, requests } from "../db/schema"
+import {
+  attendanceCorrections,
+  officeSettings,
+  punches,
+  requests,
+} from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { addDays } from "../shared/leave-days"
 import { findActor } from "./actor"
@@ -95,6 +101,43 @@ it("changes the day only once it is approved", async () => {
   // A later correction counts instead of the first one.
   await approveFully(await send({ ...times, endedAt: "12:00" }))
   expect(await dayNow()).toMatchObject({ result: "half", lastAt: "12:00" })
+})
+
+it("can leave out the end of today, where the last punch counts", async () => {
+  await expect(send({ ...times, endedAt: null })).rejects.toMatchObject({
+    code: "invalid",
+    fields: ["endedAt"],
+  })
+  await expect(
+    enterTeamCorrection(db, await actor(hr), today, {
+      codes: ["NZ-0003"],
+      correction: { ...times, endedAt: null },
+    })
+  ).rejects.toMatchObject({ code: "invalid", fields: ["endedAt"] })
+
+  const id = await send({ ...times, date: today, endedAt: null })
+  await approveFully(id)
+  const open = { firstAt: "09:00", lastAt: null, lateMinutes: null }
+  expect(await dayNow(today)).toMatchObject({ result: "open", ...open })
+
+  // The next day, after a punch in the evening.
+  const tomorrow = addDays(today, 1)
+  await addPunches(db, await actor(hr), {
+    punches: [
+      ["3", `${today} 18:05:00`],
+      ["3", `${tomorrow} 09:00:00`],
+    ],
+  })
+  const { days } = await getAttendanceMonth(
+    { db, actor: await actor(asker), code: "NZ-0003", today: tomorrow },
+    { month: "2026-03" }
+  )
+  expect(days.find(({ date }) => date === today)).toMatchObject({
+    result: "present",
+    firstAt: "09:00",
+    lastAt: "18:05",
+  })
+  await db.delete(punches).where(gte(punches.punchedAt, new Date(today)))
 })
 
 it("changes nothing after a refusal or a withdrawal", async () => {
