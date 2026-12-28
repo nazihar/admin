@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode, type MouseEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   ArrowDownIcon,
@@ -29,9 +29,10 @@ import { PageHeader } from "@/components/page-header"
 import { PersonName } from "@/components/person"
 import { ReviewEntry } from "@/components/review-entry"
 import { ReviewMarks } from "@/components/review-marks"
-import { ReviewPanel } from "@/components/review-panel"
+import { ReviewPanel, showComments } from "@/components/review-panel"
 import { ReviewTools, toolHelp } from "@/components/review-tools"
 import { MarkForm, WordActions } from "@/components/review-writing"
+import { SideScroll } from "@/components/side-scroll"
 import { DetailsSkeleton, ListSkeleton, Loading } from "@/components/skeletons"
 import { StatusBadge } from "@/components/status-badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -55,6 +56,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useKeyboard } from "@/hooks/use-keyboard"
 import { useMediaQuery } from "@/hooks/use-media-query"
+import { useRoomBelow } from "@/hooks/use-room-below"
 import { useMemoReview, type MemoReview } from "@/hooks/use-memo-review"
 import { usePageDrawer } from "@/hooks/use-page-drawer"
 import { largestZoom } from "@/hooks/use-pinch"
@@ -150,6 +152,7 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
   // A link can ask for the comments too. On a computer they are beside it.
   const isAsked = isWide && drawer.value !== null
   const isClosed = isWide && isHidden && !isAsked
+  const side = useRoomBelow()
   const hasPanel = isWide && memo.canReview && !isClosed
   const done = doneWords(memo, address.get("done"))
 
@@ -174,6 +177,28 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
     setTab("comments")
     setIsHidden(false)
   }
+
+  /** On an empty place of the page. A phone has a button for it. */
+  function clearChosen(event: MouseEvent<HTMLElement>) {
+    const { target } = event
+    // The click was on a highlight or a drawing.
+    if (event.isDefaultPrevented()) return
+    const isEmpty = target instanceof Element && !target.closest("button, a")
+    if (isWide && isEmpty) review.setChosen(null)
+  }
+
+  const canClear = isWide && review.chosen !== null && !review.draft
+  const { setChosen } = review
+  useEffect(() => {
+    if (!canClear) return
+    const listen = (event: KeyboardEvent) => {
+      // A menu or a drawer that is open closes first.
+      const isOpen = document.querySelector("[role=menu], [role=dialog]")
+      if (event.key === "Escape" && !isOpen) setChosen(null)
+    }
+    window.addEventListener("keydown", listen)
+    return () => window.removeEventListener("keydown", listen)
+  }, [canClear, setChosen])
 
   function hide(next: boolean) {
     setIsHidden(next)
@@ -235,7 +260,7 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
         </Alert>
       )}
       <div className={isClosed ? "min-w-0" : layout}>
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3" onClick={clearChosen}>
           {version.note && (
             <Alert role="group" aria-label="What changed">
               <AlertTitle>What changed in version {version.version}</AlertTitle>
@@ -248,7 +273,10 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
             memo={memo}
             version={version}
             published={published}
-            choose={choose}
+            choose={(next) => {
+              choose(next)
+              showComments(next)
+            }}
             onPlace={setIsPlaceSeen}
             tools={isWide && memo.canMark && <ReviewTools review={review} />}
             others={
@@ -287,7 +315,8 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
           <Tabs
             value={isAsked ? "comments" : tab}
             onValueChange={show}
-            className="sticky top-14 -m-1 max-h-[calc(100svh-4.5rem)] min-w-0 gap-4 overflow-y-auto p-1"
+            ref={side}
+            className="sticky top-14 flex min-w-0 flex-col gap-3"
           >
             <div className="flex items-center justify-between gap-2">
               <TabsList>
@@ -301,15 +330,19 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
                 Hide
               </Button>
             </div>
-            <TabsContent value="comments" className="flex flex-col gap-3">
+            <TabsContent
+              value="comments"
+              className="flex min-h-0 flex-col gap-3"
+            >
               <ReviewPanel
                 review={review}
                 hint="Select words on the page to comment on them"
+                isBeside
                 onGoTo={goTo}
               />
             </TabsContent>
-            <TabsContent value="details" className="flex flex-col gap-4">
-              {details}
+            <TabsContent value="details" className="flex min-h-0 flex-col">
+              <SideScroll>{details}</SideScroll>
             </TabsContent>
           </Tabs>
         ) : (

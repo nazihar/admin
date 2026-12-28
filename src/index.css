@@ -142,6 +142,12 @@
   }
 }
 
+/* A highlight or a drawing under the mouse opens its comment. */
+[data-on-mark],
+[data-on-mark] .pdf-words :is(span, br) {
+  cursor: pointer;
+}
+
 /* The words of a PDF, unseen above its picture, so people can select them. */
 .pdf-words {
   position: absolute;

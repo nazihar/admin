@@ -19,8 +19,8 @@ export type MarkList = "open" | "done"
 export const listOf = ({ resolved }: MemoMark): MarkList =>
   resolved ? "done" : "open"
 
-export type MarkFilters = { versions: string[]; people: string[] }
-export const noMarkFilters: MarkFilters = { versions: [], people: [] }
+export type MarkFilters = { people: string[] }
+export const noMarkFilters: MarkFilters = { people: [] }
 
 /** Two people can have the same name, and an admin may have no employee ID. */
 export const keyOf = ({ code, name }: UserName) => code ?? name
@@ -31,13 +31,10 @@ const fits = (chosen: string[], value: string) =>
 /** The newest version first, and in it the order in which they were made. */
 export const filterMarks = (
   marks: MemoMark[],
-  { versions, people }: MarkFilters
+  { people }: MarkFilters
 ): MemoMark[] =>
   marks
-    .filter(
-      (mark) =>
-        fits(versions, String(mark.version)) && fits(people, keyOf(mark.by))
-    )
+    .filter((mark) => fits(people, keyOf(mark.by)))
     .sort((one, other) => other.version - one.version)
 
 /** What others see too, and nobody has marked as done. */
@@ -103,3 +100,67 @@ export function extendLine(line: Spot[], next: Spot): Spot[] {
 
 export const canDrawMore = (lines: Spot[][]) =>
   lines.reduce((sum, line) => sum + line.length, 0) < mostPoints
+
+/** How far a point is from a line between two others. */
+function distanceTo(point: Spot, from: Spot, to: Spot): number {
+  const across = to.x - from.x
+  const down = to.y - from.y
+  const length = across ** 2 + down ** 2
+  const share = length
+    ? ((point.x - from.x) * across + (point.y - from.y) * down) / length
+    : 0
+  const along = Math.min(Math.max(share, 0), 1)
+  return Math.hypot(
+    point.x - from.x - along * across,
+    point.y - from.y - along * down
+  )
+}
+
+const sizeOf = ({ shape }: MemoMark) => {
+  const { width, height } = boundsOf(shape)
+  return width * height
+}
+
+/**
+ * The highlight or drawing at a place on the page. A drawing counts only on or
+ * close to its lines, and wins from what is under it. Of two highlights, the
+ * smaller one wins, because the other one can be clicked beside it.
+ */
+export function markAt(
+  marks: MemoMark[],
+  spot: Spot,
+  /** The page's size and how close is close enough, in pixels. */
+  { width, height, reach }: { width: number; height: number; reach: number }
+): MemoMark | undefined {
+  const inPixels = ({ x, y }: Spot) => ({ x: x * width, y: y * height })
+  const point = inPixels(spot)
+  const isHit = ({ shape }: MemoMark) => {
+    if (shape.kind === "comment") return false
+    if (shape.kind === "highlight") {
+      return shape.areas.some(
+        (area) =>
+          spot.x >= area.x &&
+          spot.x <= area.x + area.width &&
+          spot.y >= area.y &&
+          spot.y <= area.y + area.height
+      )
+    }
+    return shape.lines.some((line) =>
+      line.some(
+        (from, index) =>
+          distanceTo(
+            point,
+            inPixels(from),
+            inPixels(line[index + 1] ?? from)
+          ) <= reach
+      )
+    )
+  }
+  const isLine = ({ shape }: MemoMark) => (shape.kind === "pen" ? 0 : 1)
+  return marks
+    .filter(isHit)
+    .sort(
+      (one, other) => isLine(one) - isLine(other) || sizeOf(one) - sizeOf(other)
+    )
+    .at(0)
+}

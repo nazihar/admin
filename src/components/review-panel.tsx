@@ -1,32 +1,36 @@
-import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
-
 import { EmptyState, ResetFilters } from "@/components/empty-state"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { ReviewEntry } from "@/components/review-entry"
+import { SideScroll } from "@/components/side-scroll"
 import { ListSkeleton, Loading } from "@/components/skeletons"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { MemoReview } from "@/hooks/use-memo-review"
+import { showInList } from "@/lib/show-in-list"
+import { badgeTones } from "@/lib/status"
 import {
   filterMarks,
   keyOf,
   listOf,
-  markBeside,
   noMarkFilters,
   type MarkList,
 } from "@/lib/memo-review"
 import type { MemoMark } from "../../shared/memos"
 
-/** Everything that people marked and wrote, from every version. */
+/** Everything that people marked and wrote, in a section for each version. */
 export function ReviewPanel({
   review,
   hint,
+  isBeside = false,
   onGoTo,
 }: {
   review: MemoReview
   /** How to add something. */
   hint: string
+  /** Next to the page, where the comments scroll on their own. */
+  isBeside?: boolean
   /** Shows a mark on its page. */
   onGoTo: (mark: MemoMark) => void
 }) {
@@ -49,98 +53,24 @@ export function ReviewPanel({
     )
   }
 
-  const versions = [...new Set(marks.map(({ version }) => version))].sort(
-    (one, other) => other - one
-  )
+  const versions = [...new Set(review.listed.map(({ version }) => version))]
   const people = new Map(marks.map(({ by }) => [keyOf(by), by.name]))
   const fitting = filterMarks(marks, filters)
   const count = (one: MarkList) =>
     fitting.filter((mark) => listOf(mark) === one).length
   const isFiltered = Object.values(filters).some((chosen) => chosen.length > 0)
 
-  function step(by: 1 | -1) {
-    const next = markBeside(review.listed, review.chosen, by)
-    if (next) onGoTo(next)
-  }
-
-  return (
+  const comments = (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <ToggleGroup
-          aria-label="Which comments"
-          variant="outline"
-          spacing={0}
-          value={[list]}
-          onValueChange={([next]) =>
-            next && review.setList(next === "done" ? "done" : "open")
-          }
-        >
-          <ToggleGroupItem value="open">Open {count("open")}</ToggleGroupItem>
-          <ToggleGroupItem value="done">Done {count("done")}</ToggleGroupItem>
-        </ToggleGroup>
-        {review.listed.length > 0 && (
-          <div className="flex gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Previous comment"
-              onClick={() => step(-1)}
-            >
-              <ArrowUpIcon />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Next comment"
-              onClick={() => step(1)}
-            >
-              <ArrowDownIcon />
-            </Button>
-          </div>
-        )}
-      </div>
-      {(people.size > 1 || versions.length > 1) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {people.size > 1 && (
-            <FacetedFilter
-              title="Person"
-              options={[...people].map(([value, label]) => ({ value, label }))}
-              selected={filters.people}
-              onChange={(people) => setFilters({ ...filters, people })}
-            />
-          )}
-          {versions.length > 1 && (
-            <FacetedFilter
-              title="Version"
-              options={versions.map((version) => ({
-                value: String(version),
-                label: `Version ${version}`,
-              }))}
-              selected={filters.versions}
-              onChange={(versions) => setFilters({ ...filters, versions })}
-            />
-          )}
-          {isFiltered && (
-            <Button variant="outline" onClick={() => setFilters(noMarkFilters)}>
-              Reset
-            </Button>
-          )}
-        </div>
-      )}
       {review.listed.length > 0 ? (
-        <ol aria-label="Comments" className="flex flex-col gap-2">
-          {review.listed.map((mark) => (
-            <li key={mark.id}>
-              <ReviewEntry
-                mark={mark}
-                memo={memo}
-                withVersion={versions.length > 1 || memo.version > 1}
-                isChosen={mark.id === review.chosen}
-                onGoTo={() => onGoTo(mark)}
-              />
-            </li>
-          ))}
-        </ol>
+        versions.map((version) => (
+          <VersionComments
+            key={version}
+            review={review}
+            version={version}
+            onGoTo={onGoTo}
+          />
+        ))
       ) : (
         <EmptyState
           title={
@@ -163,5 +93,87 @@ export function ReviewPanel({
         </p>
       )}
     </>
+  )
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <ToggleGroup
+          aria-label="Which comments"
+          variant="outline"
+          spacing={0}
+          value={[list]}
+          onValueChange={([next]) =>
+            next && review.setList(next === "done" ? "done" : "open")
+          }
+        >
+          <ToggleGroupItem value="open">Open {count("open")}</ToggleGroupItem>
+          <ToggleGroupItem value="done">Done {count("done")}</ToggleGroupItem>
+        </ToggleGroup>
+        {people.size > 1 && (
+          <FacetedFilter
+            title="Person"
+            options={[...people].map(([value, label]) => ({ value, label }))}
+            selected={filters.people}
+            onChange={(people) => setFilters({ people })}
+          />
+        )}
+        {isFiltered && (
+          <Button variant="outline" onClick={() => setFilters(noMarkFilters)}>
+            Reset
+          </Button>
+        )}
+      </div>
+      {isBeside ? <SideScroll>{comments}</SideScroll> : comments}
+    </>
+  )
+}
+
+const sectionId = (version: number) => `comments-${version}`
+
+/** Brings the comments of a version into view, once someone opens it. */
+export function showComments(version: number) {
+  const section = document.getElementById(sectionId(version))
+  if (section) showInList(section)
+}
+
+/** The comments on one version. The newest version comes first. */
+function VersionComments({
+  review: { memo, version: shown, listed, chosen, turn },
+  version,
+  onGoTo,
+}: {
+  review: MemoReview
+  version: number
+  onGoTo: (mark: MemoMark) => void
+}) {
+  const marks = listed.filter((mark) => mark.version === version)
+  const id = sectionId(version)
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h2 id={id} className="flex items-center gap-2 text-sm font-medium">
+        Version {version}
+        {memo.versions.length > 1 && version === shown.version && (
+          <Badge className={badgeTones.blue}>On the page</Badge>
+        )}
+      </h2>
+      <ol
+        aria-label={`Comments on version ${version}`}
+        className="flex flex-col gap-2"
+      >
+        {marks.map((mark) => (
+          <li key={mark.id}>
+            <ReviewEntry
+              mark={mark}
+              memo={memo}
+              withVersion={false}
+              isChosen={mark.id === chosen}
+              turn={turn}
+              onGoTo={() => onGoTo(mark)}
+            />
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }

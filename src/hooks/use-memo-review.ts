@@ -40,6 +40,8 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
   const [list, setList] = useState<MarkList>("open")
   /** The mark that stands out on the page and in the panel. */
   const [chosen, setChosen] = useState<string | null>(null)
+  /** Goes up each time, so the same one can come into view again. */
+  const [turn, setTurn] = useState(0)
   /** The mark that the page still has to move to. */
   const [target, setTarget] = useState<string | null>(null)
   // Another version doesn't show it, but the words are still there after that.
@@ -62,7 +64,10 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
 
   function choose(mark: MemoMark) {
     setChosen(mark.id)
+    setTurn((count) => count + 1)
     setList(listOf(mark))
+    // Otherwise a filter could hide the one that they just chose.
+    if (filterMarks([mark], filters).length === 0) setFilters(noMarkFilters)
   }
 
   return {
@@ -147,6 +152,7 @@ export function useMemoReview(memo: MemoDetails, version: MemoVersion) {
       (mark) => listOf(mark) === list
     ),
     chosen,
+    turn,
     setChosen,
     choose,
     target,

@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from "react"
 import {
   CheckIcon,
   EllipsisIcon,
@@ -27,6 +33,7 @@ import { isSending, useChangeMark } from "@/lib/memo-api"
 import { markNames } from "@/lib/memo-review"
 import { memoProblem } from "@/lib/memo-words"
 import { sendOnEnter } from "@/lib/send-on-enter"
+import { showInList } from "@/lib/show-in-list"
 import { badgeTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import {
@@ -38,6 +45,14 @@ import {
 /** The colors of a mark's number, on the page and in the panel. */
 export const numberTone = ({ isShared, resolved }: MemoMark) =>
   resolved ? "bg-neutral-500" : isShared ? "bg-amber-700" : "bg-sky-700"
+
+/** A chosen card has the color of its mark on the page. */
+const chosenTone = ({ isShared, resolved }: MemoMark) =>
+  resolved
+    ? "border-neutral-500 bg-neutral-500/10 ring-2 ring-neutral-500/30 hover:bg-neutral-500/10"
+    : isShared
+      ? "border-amber-700 bg-amber-400/15 ring-2 ring-amber-700/30 hover:bg-amber-400/15"
+      : "border-sky-700 bg-sky-400/15 ring-2 ring-sky-700/30 hover:bg-sky-400/15"
 
 /** As it stands on the page. */
 export const MarkNumber = ({ mark }: { mark: MemoMark }) => (
@@ -58,6 +73,7 @@ export function ReviewEntry({
   memo,
   withVersion,
   isChosen,
+  turn = 0,
   isPlain = false,
   onGoTo,
   onDone,
@@ -66,6 +82,8 @@ export function ReviewEntry({
   memo: MemoDetails
   withVersion: boolean
   isChosen: boolean
+  /** Goes up each time someone chooses it. */
+  turn?: number
   /** Without a frame of its own, where it stands alone. */
   isPlain?: boolean
   onGoTo: () => void
@@ -82,11 +100,19 @@ export function ReviewEntry({
   const problem = memoProblem(change.error)
   const canAnswer = memo.canMark && mark.isShared && !isSending(mark)
 
+  /** The whole card shows its place, but what is inside keeps its own job. */
+  function handleClick({ target, currentTarget }: MouseEvent<HTMLElement>) {
+    const isInside = target instanceof Element && currentTarget.contains(target)
+    if (!isInside || target.closest("button, a, form")) return
+    // Someone who selects the words wants to copy them.
+    if (window.getSelection()?.isCollapsed === false) return
+    onGoTo()
+  }
+
   // Chosen on the page, it comes into view here.
   useEffect(() => {
-    if (isChosen && !isPlain)
-      entry.current?.scrollIntoView({ block: "nearest" })
-  }, [isChosen, isPlain])
+    if (isChosen && !isPlain && entry.current) showInList(entry.current)
+  }, [isChosen, turn, isPlain])
 
   return (
     <div
@@ -96,9 +122,10 @@ export function ReviewEntry({
       aria-current={isChosen || undefined}
       className={cn(
         "flex min-w-0 scroll-my-2 flex-col gap-2 text-sm",
-        !isPlain && "rounded-lg border p-3",
-        !isPlain && isChosen && "border-blue-600 dark:border-blue-400"
+        !isPlain && "cursor-pointer rounded-lg border p-3 hover:bg-muted/50",
+        !isPlain && isChosen && chosenTone(mark)
       )}
+      onClick={isPlain ? undefined : handleClick}
     >
       <div className="flex items-start gap-2">
         <MarkNumber mark={mark} />
