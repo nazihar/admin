@@ -1,4 +1,3 @@
-import { PartlySaved } from "@/lib/memo-api"
 import { Refused } from "@/lib/api"
 import { formatDate, formatDay } from "@/lib/format"
 import { refusalWords } from "@/lib/refusal-words"
@@ -97,9 +96,6 @@ export const memoDay = ({ at }: MemoSummary) => formatDay(at)
 /** Why a memo wasn't saved, signed or changed. */
 export function memoProblem(error: Error | null): string | null {
   if (!error) return null
-  if (error instanceof PartlySaved) {
-    return `The memo is saved, but not all its files. ${memoProblem(error.cause)}`
-  }
   if (error instanceof Refused) {
     if (error.code === "already_decided") {
       return "Not saved. This memo changed meanwhile. Reload the page."

@@ -1,9 +1,9 @@
 import { useState } from "react"
-import { PaperclipIcon, Trash2Icon } from "lucide-react"
+import { PaperclipIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
-import { FormField } from "@/components/form-field"
+import { FilePicker } from "@/components/file-picker"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { FieldError } from "@/components/ui/field"
 import {
   Item,
   ItemActions,
@@ -77,26 +77,26 @@ export function MemoAttachmentsField({
     })),
   ]
   return (
-    <div className="flex min-w-0 flex-col gap-3 sm:col-span-2">
-      <FormField
-        id="attachments"
-        label="Attachments (optional)"
-        help={`PDF, photo, Word or Excel, up to 10 MB each and ${mostAttached} in all.`}
-        problem={problem}
-      >
-        <Input
-          id="attachments"
-          type="file"
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="font-medium">Attachments</h2>
+          <p className="text-muted-foreground">
+            Optional. PDF, photo, Word or Excel.
+          </p>
+        </div>
+        <FilePicker
+          label="Attachments"
+          variant="outline"
           multiple
           accept={acceptedFiles}
-          onChange={(event) => {
-            const chosen = [...(event.target.files ?? [])]
-            // They are in the list below, and the same can be chosen again.
-            event.target.value = ""
-            void choose(chosen)
-          }}
-        />
-      </FormField>
+          onChoose={(files) => void choose(files)}
+        >
+          <PlusIcon />
+          Add files
+        </FilePicker>
+      </div>
+      {problem && <FieldError>{problem}</FieldError>}
       {rows.length > 0 && (
         <ItemGroup aria-label="Attachments" className="gap-2">
           {rows.map(({ key, about, file }) => (
@@ -114,8 +114,8 @@ export function MemoAttachmentsField({
                 <ItemActions>
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon"
+                    variant="outline"
+                    size="icon-sm"
                     aria-label={`Remove ${about.name}`}
                     onClick={() => onRemove(file)}
                   >

@@ -92,7 +92,7 @@ export async function sendFile(
   path: string,
   { content }: ReadyFile,
   values: unknown
-): Promise<void> {
+): Promise<string> {
   const upload = await request<Upload>(path, "POST", values)
   const response = await fetch(upload.address, {
     method: "PUT",
@@ -100,6 +100,7 @@ export async function sendFile(
   })
   if (!response.ok) throw new Error("The storage refused the file")
   await request<void>(`${path}/${upload.id}/finish`, "POST")
+  return upload.id
 }
 
 export type ReadFile = { name: string; type: FileType; content: Blob }
