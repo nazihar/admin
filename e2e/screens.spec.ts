@@ -168,6 +168,39 @@ for (const path of [
   })
 }
 
+/** Scrolls down the page and looks for anything that lies over the top bar. */
+async function expectToScrollUnderTopBar(page: Page) {
+  const size = page.viewportSize()!
+  // Low enough that there is something to scroll.
+  await page.setViewportSize({ width: size.width, height: 300 })
+  await expect(page.getByLabel("Loading")).toHaveCount(0)
+  const { end, found } = await page.evaluate(() => {
+    const bar = document.querySelector("header.sticky")
+    if (!bar) throw new Error("There is no top bar")
+    const { left, right, top, height } = bar.getBoundingClientRect()
+    const end = document.documentElement.scrollHeight - window.innerHeight
+    const found = new Set<string>()
+    for (let y = 0; y <= end; y += 12) {
+      window.scrollTo({ top: y, behavior: "instant" })
+      for (let x = left + 4; x < right; x += 12) {
+        const seen = document.elementFromPoint(x, top + height / 2)
+        if (!bar.contains(seen)) found.add(seen?.textContent ?? "nothing")
+      }
+    }
+    window.scrollTo({ top: 0, behavior: "instant" })
+    return { end, found: [...found] }
+  })
+  await page.setViewportSize(size)
+  expect(end).toBeGreaterThan(0)
+  expect(found).toEqual([])
+}
+
+test("the days of a calendar scroll under the top bar", async ({ page }) => {
+  await page.goto("/tasks?view=calendar")
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expectToScrollUnderTopBar(page)
+})
+
 test("finding an employee", async ({ page }) => {
   await page.goto("/employees")
   await page.getByLabel("Search employees").fill("champa")
@@ -876,6 +909,8 @@ test("requesting leave, and the manager deciding", async ({
   await signInAs(5)
   await page.goto("/")
   await expect(page.getByText("Waiting for you")).toBeVisible()
+  // Its Approve and Refuse buttons lie above the link of the row.
+  await expectToScrollUnderTopBar(page)
   // The link from the person's own list opens it among the approvals.
   await page.goto(address)
   await expect(drawer.getByText("Sample note")).toBeVisible()
