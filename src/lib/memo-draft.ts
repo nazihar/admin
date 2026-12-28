@@ -29,6 +29,7 @@ export function missingIn({
   subject,
   note,
   signers,
+  isTemplate = false,
 }: {
   hasWord: boolean
   /** How many the PDF has, or null without one. */
@@ -37,6 +38,8 @@ export function missingIn({
   /** Only for a later version. */
   note: string | null
   signers: Signer[]
+  /** Then someone else signs first, whoever writes the memo. */
+  isTemplate?: boolean
 }): Missing[] {
   const missing: Missing[] = []
   if (!hasWord) missing.push({ part: "files", words: "the Word file" })
@@ -55,7 +58,11 @@ export function missingIn({
     for (const { isOwn, name } of open) {
       missing.push({
         part: "pages",
-        words: isOwn ? "your place on the page" : `a place for ${name}`,
+        words: !isOwn
+          ? `a place for ${name}`
+          : isTemplate
+            ? "a place for the writer"
+            : "your place on the page",
       })
     }
   }

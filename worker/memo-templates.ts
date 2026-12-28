@@ -362,7 +362,7 @@ export async function startTemplateFromMemo(
 export async function openTemplateDraft(
   context: Context,
   id: string
-): Promise<string> {
+): Promise<{ id: string; isResumed: boolean }> {
   requireAdmin(context.actor)
   if (!context.actor.employeeId) throw new Refusal("not_allowed")
   return context.db.transaction(async (tx) => {
@@ -371,13 +371,17 @@ export async function openTemplateDraft(
     const template = await lockTemplate(tx, id)
     if (before) {
       const isTouched = before.changedAt > before.createdAt
-      if (isTouched && before.createdAt >= template.changedAt) return before.id
+      if (isTouched && before.createdAt >= template.changedAt) {
+        return { id: before.id, isResumed: true }
+      }
       await deleteDraft(tx, before.id)
     }
-    return startDraft(tx, context, await contentOfTemplate(tx, id), {
-      isTemplate: true,
-      templateId: id,
-    })
+    const content = await contentOfTemplate(tx, id)
+    const about = { isTemplate: true, templateId: id }
+    return {
+      id: await startDraft(tx, context, content, about),
+      isResumed: false,
+    }
   })
 }
 

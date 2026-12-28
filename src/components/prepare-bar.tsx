@@ -17,6 +17,7 @@ export function PrepareBar({
   isGoing,
   onSaveDraft,
   onPublish,
+  isTemplate = false,
 }: {
   /** What is still missing, or what happens now. */
   words: string
@@ -29,13 +30,20 @@ export function PrepareBar({
   isGoing: boolean
   onSaveDraft: () => void
   onPublish: () => void
+  /** Then nothing counts until it is saved for everyone. */
+  isTemplate?: boolean
 }) {
-  const hasNote = problem !== null || isSaving || savedAt !== null
+  const saved = isTemplate
+    ? null
+    : isSaving
+      ? "Saving…"
+      : savedAt && `Saved ${formatTime(savedAt)}`
+  const hasNote = problem !== null || saved !== null
 
   return (
     <div
       role="group"
-      aria-label="Publish"
+      aria-label={isTemplate ? "Save" : "Publish"}
       className="sticky bottom-3 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-3 text-sm shadow-lg"
     >
       <p
@@ -54,10 +62,8 @@ export function PrepareBar({
           {problem}
         </p>
       ) : (
-        (isSaving || savedAt) && (
-          <p className="ml-auto text-muted-foreground tabular-nums">
-            {isSaving ? "Saving…" : savedAt && `Saved ${formatTime(savedAt)}`}
-          </p>
+        saved && (
+          <p className="ml-auto text-muted-foreground tabular-nums">{saved}</p>
         )
       )}
       <div
@@ -69,10 +75,10 @@ export function PrepareBar({
           disabled={isGoing}
           onClick={onSaveDraft}
         >
-          Save draft
+          {isTemplate ? "Cancel" : "Save draft"}
         </Button>
         <Button type="button" disabled={isGoing} onClick={onPublish}>
-          Sign and publish
+          {isTemplate ? "Save template" : "Sign and publish"}
         </Button>
       </div>
     </div>

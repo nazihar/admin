@@ -98,11 +98,14 @@ export function WordDrop({
   files,
   problem,
   isInCard = false,
+  children,
 }: {
   files: MemoFiles
   problem?: string | null
   /** Under the tabs for the attachments. */
   isInCard?: boolean
+  /** Another way to start, beside the button. */
+  children?: ReactNode
 }) {
   const [isOver, setIsOver] = useState(false)
 
@@ -139,7 +142,10 @@ export function WordDrop({
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <WordPicker files={files}>Choose Word file</WordPicker>
+        <div className="flex flex-wrap justify-center gap-2">
+          <WordPicker files={files}>Choose Word file</WordPicker>
+          {children}
+        </div>
         {/* It has its place already, so the rest doesn't move for it. */}
         <div className="flex min-h-10 w-full flex-col items-center">
           {problem ? (

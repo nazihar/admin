@@ -8,11 +8,13 @@ import {
   PencilIcon,
   PlusIcon,
   Trash2Icon,
+  UserRoundIcon,
 } from "lucide-react"
 
 import { FormField } from "@/components/form-field"
 import { PersonAvatar } from "@/components/person"
 import { SearchSelect } from "@/components/search-select"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -50,6 +52,7 @@ export function MemoSignersField({
   onPlace,
   onRepeat,
   problem,
+  isTemplate = false,
 }: {
   signers: Signer[]
   people: MemoPerson[]
@@ -67,6 +70,8 @@ export function MemoSignersField({
   /** Adds the same people as last time. Left out if there are none. */
   onRepeat?: () => void
   problem?: string | null
+  /** Then whoever writes the memo later signs first. */
+  isTemplate?: boolean
 }) {
   /** The one that someone changes, or "new". */
   const [open, setOpen] = useState<string | null>(null)
@@ -107,11 +112,21 @@ export function MemoSignersField({
               <span className="w-3 shrink-0 text-muted-foreground tabular-nums">
                 {index + 1}
               </span>
-              <PersonAvatar name={name} code={person} />
+              {isOwn && isTemplate ? (
+                <Avatar aria-hidden="true">
+                  <AvatarFallback>
+                    <UserRoundIcon className="size-4" />
+                  </AvatarFallback>
+                </Avatar>
+              ) : (
+                <PersonAvatar name={name} code={person} />
+              )}
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="break-words">{name}</span>
+                <span className="break-words">
+                  {isOwn && isTemplate ? "Whoever writes the memo" : name}
+                </span>
                 <span className="text-xs text-muted-foreground">
-                  {isOwn ? `You · ${role}` : role}
+                  {isOwn && !isTemplate ? `You · ${role}` : role}
                 </span>
                 {away && (
                   <span className="text-xs text-muted-foreground">
@@ -160,7 +175,11 @@ export function MemoSignersField({
                 <DropdownMenuContent align="end" className="w-52">
                   <DropdownMenuItem onClick={() => setOpen(key)}>
                     <PencilIcon />
-                    {isOwn ? "Change your role" : "Change person or role"}
+                    {!isOwn
+                      ? "Change person or role"
+                      : isTemplate
+                        ? "Change role"
+                        : "Change your role"}
                   </DropdownMenuItem>
                   {index > 1 && (
                     <DropdownMenuItem onClick={() => onMove(key, -1)}>

@@ -433,6 +433,7 @@ test("a memo goes from its writer to everyone who signs it", async ({
   await page.route("**/converter/**", (route) => route.abort())
   await page.goto("/memos")
   await page.getByRole("link", { name: "New memo" }).first().click()
+  await page.getByRole("button", { name: /^Blank/ }).click()
   await expect(page.getByText("Start with your Word file")).toBeVisible()
   await page.getByRole("button", { name: "Sign and publish" }).click()
   await expect(
@@ -722,4 +723,130 @@ test("saves a drawn signature, then one from a photo", async ({
     .getByRole("button", { name: "Remove" })
     .click()
   await expect(saved).toBeHidden()
+})
+
+test("a template fills in new memos, and so does an earlier memo", async ({
+  browser,
+  baseURL,
+}, { project }) => {
+  test.skip(
+    project.name === "phone",
+    "One admin prepares one new template at a time. The writer has a phone"
+  )
+  test.setTimeout(90_000)
+  const fits = async (page: Page) =>
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      )
+    ).toBeLessThanOrEqual(0)
+  const placeOn = async (page: Page, across: number) => {
+    const paper = page.getByRole("button", { name: /on page 1$/ })
+    await paper.scrollIntoViewIfNeeded()
+    const { width } = (await paper.boundingBox())!
+    await paper.click({ position: { x: width * across, y: 300 } })
+  }
+
+  const admin = await openAs(browser, baseURL!, 6)
+  await admin.route("**/converter/**", (route) => route.abort())
+  await admin.goto("/settings/memos")
+  await admin.getByRole("link", { name: "New template" }).first().click()
+  await expect(
+    admin.getByText("Whoever writes the memo", { exact: true })
+  ).toBeVisible()
+  await admin.getByLabel("Word file").setInputFiles(madeUpMemo)
+  await admin
+    .getByLabel("PDF from Word")
+    .setInputFiles(await makePdf(browser, "Internet bill for (month)."))
+  await admin.getByLabel("Subject").fill("Internet bill")
+  await placeOn(admin, 0.2)
+  // An admin can approve too, but then somebody else has to write it.
+  await admin.getByRole("button", { name: "Add approver" }).click()
+  await admin.getByLabel("Approver", { exact: true }).fill("Babul")
+  await admin.getByRole("option", { name: "Babul Example" }).click()
+  await admin.getByRole("button", { name: "Add", exact: true }).click()
+  await placeOn(admin, 0.7)
+  await expect(admin.getByText("Ready to save")).toBeVisible()
+  await fits(admin)
+  await admin.getByRole("button", { name: "Save template" }).click()
+  await expect(admin).toHaveURL("/settings/memos")
+  const row = admin.getByRole("link", { name: "Internet bill" })
+
+  // What isn't saved changes nothing, and is asked about.
+  await row.click()
+  await admin.getByLabel("Subject").fill("Another name")
+  await admin.getByRole("button", { name: "Cancel" }).click()
+  await admin
+    .getByRole("dialog", { name: "Leave without saving?" })
+    .getByRole("button", { name: "Discard changes" })
+    .click()
+  await expect(row).toBeVisible()
+  await row.click()
+  await expect(admin.getByLabel("Subject")).toHaveValue("Internet bill")
+  // Unfinished work is still there after another page.
+  await admin.getByLabel("Subject").fill("Monthly internet bill")
+  await admin.getByRole("link", { name: "Memo templates" }).first().click()
+  await admin.getByRole("link", { name: "Internet bill" }).click()
+  await expect(
+    admin.getByText("You didn't save this template last time")
+  ).toBeVisible()
+  await expect(admin.getByLabel("Subject")).toHaveValue("Monthly internet bill")
+  await admin.getByRole("button", { name: "Save template" }).click()
+  await expect(
+    admin.getByRole("link", { name: "Monthly internet bill" })
+  ).toBeVisible()
+
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 360, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  await context.addCookies([
+    { name: "sample-person", value: "sample-1", url: baseURL },
+  ])
+  const writer = await context.newPage()
+  await writer.goto("/memos")
+  await writer.getByRole("link", { name: "New memo" }).first().click()
+  await writer.getByRole("button", { name: /^From a template/ }).click()
+  await writer.getByLabel("Search templates").fill("babul")
+  await fits(writer)
+  await writer.getByRole("button", { name: /^Monthly internet bill/ }).click()
+  await expect(
+    writer.getByText("From the template Monthly internet bill")
+  ).toBeVisible()
+  await expect(
+    writer.getByText("The text is still the template's")
+  ).toBeVisible()
+  await fits(writer)
+  await writer.getByLabel("Subject").fill("Internet bill for May")
+  await writer.getByRole("button", { name: "Sign and publish" }).click()
+  await writer
+    .getByRole("dialog", { name: "Publish with the same text?" })
+    .getByRole("button", { name: "Publish anyway" })
+    .click()
+  await sign(writer, "Sign and publish", "Sign and publish")
+  await expect(writer.getByText(/^Published\. Babul/)).toBeVisible()
+
+  await writer.getByRole("button", { name: "Use again" }).click()
+  await expect(writer.getByText(/^From your memo NZ\/MEMO/)).toBeVisible()
+  await expect(writer.getByLabel("Subject")).toHaveValue(
+    "Internet bill for May"
+  )
+  await fits(writer)
+
+  // It is also in the list to start from.
+  await writer.goto("/memos/start")
+  await writer.getByRole("button", { name: /^From a previous memo/ }).click()
+  await expect(
+    writer.getByRole("button", { name: /^Internet bill for May/ })
+  ).toHaveCount(1)
+
+  await admin.getByRole("link", { name: "Monthly internet bill" }).click()
+  await admin.getByRole("button", { name: "Delete template" }).click()
+  await admin
+    .getByRole("dialog", { name: "Delete this template?" })
+    .getByRole("button", { name: "Delete template" })
+    .click()
+  await expect(admin.getByText("No memo templates yet")).toBeVisible()
 })

@@ -15,7 +15,9 @@ import type {
   MemoDraft,
   MemoMark,
   MemoPerson,
+  MemoStart,
   MemoSummary,
+  MemoTemplates,
   NewMemoMark,
   OwnSignature,
 } from "../../shared/memos"
@@ -67,6 +69,76 @@ export const memoPeopleQuery = queryOptions({
   queryFn: () => request<MemoPerson[]>("/memos/people"),
 })
 
+export const memoTemplatesQuery = queryOptions({
+  queryKey: ["memo-templates"],
+  queryFn: () => request<MemoTemplates>("/memo-templates"),
+})
+
+/** Everyone who can be asked to sign, and the admin who makes the template. */
+export const templatePeopleQuery = queryOptions({
+  queryKey: ["memo-people", "templates"],
+  queryFn: () => request<MemoPerson[]>("/memo-templates/people"),
+})
+
+/**
+ * What this admin changes in a template, until they save it. The server gives
+ * the same one again if they left it unfinished.
+ */
+export const templateDraftQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["memo-template-draft", id],
+    queryFn: () =>
+      request<{ id: string; isResumed: boolean }>(
+        `/memo-templates/${encodeURIComponent(id)}/draft`,
+        "POST"
+      ),
+    // Each visit asks once.
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+
+/** A new memo, filled in from a template or an earlier memo. */
+export function useStartMemo() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (start: MemoStart) =>
+      request<{ id: string }>("/memos/start", "POST", start),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ ...memosQuery, exact: true }),
+  })
+}
+
+/** A new template, filled in from an own memo. */
+export function useStartTemplate() {
+  return useMutation({
+    mutationFn: (start: { memo: string; replaces: string | null }) =>
+      request<{ id: string }>(
+        "/memo-templates/drafts/from-memo",
+        "POST",
+        start
+      ),
+  })
+}
+
+/** Everyone starts from it then. */
+export function useSaveTemplate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (draftId: string) =>
+      request<void>(`/memo-templates/drafts/${draftId}/save`, "POST"),
+    onSuccess: () => queryClient.invalidateQueries(memoTemplatesQuery),
+  })
+}
+
+export function useDeleteTemplate(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      request<void>(`/memo-templates/${encodeURIComponent(id)}`, "DELETE"),
+    onSuccess: () => queryClient.invalidateQueries(memoTemplatesQuery),
+  })
+}
+
 /** A file never changes, so it is only fetched once while it is open. */
 export const memoFileQuery = (id: string, fileId: string) =>
   queryOptions({
@@ -107,10 +179,12 @@ export function useSaveMemo() {
       id: known,
       draft,
       files: { word, pdf, added, removed },
+      isTemplate,
       onAdded,
       onSent,
     }: {
       id: string | null
+      isTemplate: boolean
       draft: MemoDraft
       files: MemoFileChanges
       /** Once a new memo is there, also if its files fail after that. */
@@ -121,7 +195,13 @@ export function useSaveMemo() {
       let id = known
       if (id) await request<void>(pathOf(id), "PUT", draft)
       else {
-        id = (await request<{ id: string }>("/memos", "POST", draft)).id
+        id = (
+          await request<{ id: string }>(
+            isTemplate ? "/memo-templates/drafts" : "/memos",
+            "POST",
+            draft
+          )
+        ).id
         onAdded(id)
       }
       const path = pathOf(id)
@@ -321,10 +401,10 @@ export function useChangeMark(id: string) {
 }
 
 /** A draft that was never published. */
-export function useDeleteMemo(id: string) {
+export function useDeleteMemo() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => request<void>(pathOf(id), "DELETE"),
+    mutationFn: (id: string) => request<void>(pathOf(id), "DELETE"),
     // The memo itself isn't asked for again.
     onSuccess: () =>
       Promise.all([
