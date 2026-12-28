@@ -94,6 +94,7 @@ import {
   NewTemplatePage,
   TemplateTaskPage,
 } from "@/pages/template-forms"
+import { MemoTemplatesPage } from "@/pages/memo-templates"
 import { TemplatesPage } from "@/pages/templates"
 import { RequestsPage } from "@/pages/requests"
 import { SettingsLayout, SettingsPage } from "@/components/settings-layout"
@@ -494,6 +495,7 @@ export function App() {
                   <Route path="times" element={<ShiftTimesPage />} />
                 </Route>
               </Route>
+              <Route path="/settings/memos" element={<MemoTemplatesPage />} />
               <Route
                 path="/settings/templates"
                 element={
