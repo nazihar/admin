@@ -36,7 +36,7 @@ export function UpcomingItem({ entry }: { entry: UpcomingDate }) {
   )
 }
 
-export function MissingDetails({ missing }: { missing: RecordDetail[] }) {
+function MissingDetails({ missing }: { missing: RecordDetail[] }) {
   return missing.map((detail) => recordDetailLabels[detail]).join(", ")
 }
 

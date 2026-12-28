@@ -1,5 +1,7 @@
-/** The home page is a summary, so its cards show no more than this. */
-export const shownOnHome = 5
+/** The home page is a summary, so Urgent starts with no more than this. */
+export const shownUrgent = 5
+/** And the cards at the bottom have no more than this. */
+export const shownOnHome = 3
 
 /** Lists without a page of their own. All of one opens in a drawer. */
 export const homeLists = {
