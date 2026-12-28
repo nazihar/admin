@@ -23,6 +23,7 @@ const mark = (changes: Partial<MemoMark>): MemoMark => ({
   at: "2026-12-27T06:00:00.000Z",
   isMine: false,
   isShared: true,
+  canChange: false,
   resolved: null,
   replies: [],
   ...changes,

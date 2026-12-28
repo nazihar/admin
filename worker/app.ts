@@ -197,13 +197,21 @@ import {
 import { handOverMemos } from "./memo-handover"
 import {
   addMark,
+  changeMarkText,
   deleteMark,
   listMarks,
   replyToMark,
   resolveMark,
   shareMark,
+  unshareMark,
 } from "./memo-marks"
-import { getMemo, listMemoPeople, listMemos, listWaitingMemos } from "./memos"
+import {
+  getLastSigners,
+  getMemo,
+  listMemoPeople,
+  listMemos,
+  listWaitingMemos,
+} from "./memos"
 import { getOwnSignature, saveSignature } from "./signatures"
 import { getUsage } from "./usage"
 import { changeLoginEmail, changeUser, giveLogin, listUsers } from "./users"
@@ -1080,6 +1088,10 @@ export function createApp({
 
   app.get("/memos/people", async (c) => c.json(await listMemoPeople(c.var)))
 
+  app.get("/memos/last-signers", async (c) =>
+    c.json(await getLastSigners(c.var))
+  )
+
   app.post("/memos", async (c) =>
     c.json({ id: await addMemo(c.var, await input(c)) }, 201)
   )
@@ -1183,6 +1195,11 @@ export function createApp({
     return c.json({ id }, 201)
   })
 
+  app.put("/memos/:id/marks/:mark", async (c) => {
+    await changeMarkText(c.var, idOf(c), otherIdOf(c, "mark"), await input(c))
+    return c.body(null, 204)
+  })
+
   app.delete("/memos/:id/marks/:mark", async (c) => {
     await deleteMark(c.var, idOf(c), otherIdOf(c, "mark"))
     return c.body(null, 204)
@@ -1191,6 +1208,11 @@ export function createApp({
   app.post("/memos/:id/marks/:mark/share", async (c) => {
     await shareMark(c.var, idOf(c), otherIdOf(c, "mark"))
     sendEmails(c)
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/marks/:mark/unshare", async (c) => {
+    await unshareMark(c.var, idOf(c), otherIdOf(c, "mark"))
     return c.body(null, 204)
   })
 

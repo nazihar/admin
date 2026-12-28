@@ -20,6 +20,7 @@ import type { Me } from "../shared/employees"
 import { encryptedSize, type Upload } from "../shared/files"
 import { addDays } from "../shared/leave-days"
 import type {
+  LastSigners,
   MemoDetails,
   MemoDraft,
   MemoMark,
@@ -489,9 +490,10 @@ it("is only published when it is complete", async () => {
     writer,
     "POST",
     "/memos",
-    draftFor([], { box: null })
+    draftFor([], { box: null, subject: " " })
   )
   expect((await publish(body.id)).body.fields).toEqual([
+    "subject",
     "word",
     "pdf",
     "approvers",
@@ -645,12 +647,93 @@ it("keeps private marks from everyone else", async () => {
     { id: secret, number: 2 },
     { number: 1 },
   ])
-  // What others have seen stays.
-  expect((await send(first, "DELETE", path)).status).toBe(403)
   const own = (await mark(first, id, false)).body.id
   expect(
     (await send(first, "DELETE", `/memos/${id}/marks/${own}`)).status
   ).toBe(204)
+})
+
+it("lets people correct a shared mark until someone answers it", async () => {
+  const id = await publishNew([first, second])
+  const { id: markId } = (await mark(first, id, true)).body
+  const path = `/memos/${id}/marks/${markId}`
+  const change = async (person: number, text: string | null) =>
+    (await send(person, "PUT", path, { text })).status
+
+  expect(await change(first, "Corrected comment")).toBe(204)
+  expect(await marksOf(writer, id)).toMatchObject([
+    { text: "Corrected comment", canChange: false },
+  ])
+  expect(await marksOf(first, id)).toMatchObject([{ canChange: true }])
+  // A comment without words says nothing.
+  expect(await change(first, null)).toBe(422)
+  // Nobody else can, not even the memo's writer.
+  for (const person of [writer, second]) {
+    expect(await change(person, "Not mine")).toBe(403)
+    expect((await send(person, "DELETE", path)).status).toBe(403)
+    expect((await send(person, "POST", `${path}/unshare`)).status).toBe(403)
+  }
+  expect((await send(first, "POST", `${path}/unshare`)).status).toBe(204)
+  expect(await marksOf(writer, id)).toEqual([])
+  expect(await change(second, "Not mine")).toBe(404)
+  await send(first, "POST", `${path}/share`)
+
+  // Marked as done, it stays, unless someone opens it again.
+  await send(writer, "POST", `${path}/resolve`, { isResolved: true })
+  expect(await change(first, "Too late")).toBe(409)
+  await send(writer, "POST", `${path}/resolve`, { isResolved: false })
+  expect(await change(first, "In time")).toBe(204)
+
+  await send(writer, "POST", `${path}/replies`, { text: "Sample answer" })
+  expect(await marksOf(first, id)).toMatchObject([{ canChange: false }])
+  expect(await change(first, "Too late")).toBe(409)
+  expect((await send(first, "POST", `${path}/unshare`)).status).toBe(409)
+  expect((await send(first, "DELETE", path)).status).toBe(409)
+
+  const last = (await mark(first, id, true)).body.id
+  const lastPath = `/memos/${id}/marks/${last}`
+  await signAs(first, id)
+  await signAs(second, id)
+  expect((await send(first, "DELETE", lastPath)).status).toBe(403)
+})
+
+it("goes back without a reason only if a comment says it", async () => {
+  const id = await publishNew([first, second])
+  // Neither a private one nor that of someone else is a reason.
+  await mark(first, id, false)
+  await mark(second, id, true)
+  expect(await returnAs(first, id, "")).toBe(422)
+  const { id: markId } = (await mark(first, id, true)).body
+  expect(await returnAs(first, id, "")).toBe(204)
+  expect((await read(writer, id)).versions[1].steps[1]).toMatchObject({
+    status: "returned",
+    reason: null,
+  })
+  // It is the only reason now, so it stays.
+  const path = `/memos/${id}/marks/${markId}`
+  expect((await send(first, "DELETE", path)).status).toBe(409)
+  expect((await send(first, "PUT", path, { text: "Other" })).status).toBe(409)
+})
+
+it("offers the people who signed the last memo", async () => {
+  const last = async (person: number) =>
+    (await send<LastSigners | null>(person, "GET", "/memos/last-signers")).body
+  expect(await last(other)).toBeNull()
+  await publishNew([second, first])
+  // One that was never published doesn't count.
+  await prepare([manager])
+  expect(await last(writer)).toEqual({
+    role: "Prepared by",
+    approvers: [second, first].map((person) => ({
+      person: code(person),
+      role: "Approved by",
+    })),
+  })
+  const login = like(users.email, `person${second}@%`)
+  await db.update(users).set({ disabledAt: new Date() }).where(login)
+  const { approvers } = (await last(writer))!
+  await db.update(users).set({ disabledAt: null }).where(login)
+  expect(approvers).toMatchObject([{ person: code(first) }])
 })
 
 it("lets everyone in the review answer, until it is approved", async () => {
