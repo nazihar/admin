@@ -21,6 +21,8 @@
   // Neon trusts localhost on the test database. Production gets its own address.
   "vars": {
     "APP_ENV": "test",
+    // Without a real device, the made-up punches count as one.
+    "SAMPLE_DEVICE": "on",
     "AUTH_ORIGIN": "http://localhost:5173",
     "SITE_ADDRESS": "https://admin-test.licence-7e7.workers.dev",
     "EMAIL_FROM": "Nazihar Group test site <no-reply@naziharitsolution.com>",

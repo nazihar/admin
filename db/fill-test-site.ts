@@ -5,9 +5,11 @@ import {
   inArray,
   isNull,
   like,
+  lt,
   lte,
   max,
   ne,
+  or,
   sql,
 } from "drizzle-orm"
 
@@ -1278,8 +1280,8 @@ function chance(deviceNumber: string, date: string, part: number): number {
 }
 
 /**
- * Attendance of the made-up people until now. Every publish adds the days since
- * the last one, or everyone would seem absent from the day this was added.
+ * Attendance of the made-up people until a moment. Every publish and every
+ * night adds the days since the last time, or everyone would seem absent.
  */
 export async function addPunchesUntil(db: Database, now: Date): Promise<void> {
   const today = officeToday(now)
@@ -1381,4 +1383,43 @@ export async function addPunchesUntil(db: Database, now: Date): Promise<void> {
   if (rows.length > 0) {
     await db.insert(punches).values(rows).onConflictDoNothing()
   }
+  await leaveOutOwnPunches(
+    db,
+    today,
+    workingDates(addDays(today, -120), addDays(today, -1), office).at(-1)!
+  )
+}
+
+/** The end of the day, because the made-up punches of today come early. */
+export const endOfDay = (date: string) => at(date, "23:59")
+
+/**
+ * The owner tries the test site as the HR person, who forgets to punch today
+ * and forgot the way out on the last working day. So both show on Home. The
+ * next time, the days before get their punches.
+ */
+async function leaveOutOwnPunches(db: Database, today: string, last: string) {
+  const hr = await findHr(db)
+  if (!hr) return
+  const [own] = await db
+    .select({ number: deviceNumbers.deviceNumber })
+    .from(deviceNumbers)
+    .where(and(eq(deviceNumbers.employeeId, hr.id), isSampleNumber))
+  if (!own) return
+
+  const isOwn = eq(punches.deviceNumber, own.number)
+  await db
+    .delete(punches)
+    .where(
+      and(
+        isOwn,
+        or(
+          gte(punches.punchedAt, at(today, "00:00")),
+          and(
+            gte(punches.punchedAt, at(last, "14:00")),
+            lt(punches.punchedAt, at(addDays(last, 1), "00:00"))
+          )
+        )
+      )
+    )
 }

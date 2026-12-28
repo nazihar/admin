@@ -226,6 +226,38 @@ test("admins see a missing backup and a limit that comes near", () => {
   ).toEqual(["Missing, red", "90% used, red", "72% used, amber"])
 })
 
+test("a day without its punches is urgent, with the way to fix it", () => {
+  const attendance = {
+    today: { firstAt: null, isNotIn: true, isAsked: false },
+    missing: { date: "2026-03-09", at: "09:02" as string | null },
+    team: null,
+    silentSince: null,
+  }
+  // Today isn't in the list, because it has a button at the top.
+  expect(urgent({ attendance })).toMatchObject([
+    {
+      title: "Punch missing",
+      about: "Only one punch, at 9:02 am",
+      why: "Yesterday",
+      action: { to: "/attendance/change?date=2026-03-09" },
+    },
+  ])
+  const missing = { date: "2026-03-05", at: null }
+  expect(urgent({ attendance: { ...attendance, missing } })).toMatchObject([
+    { title: "No punches", why: "5 March 2026" },
+  ])
+})
+
+test("a silent device is urgent", () => {
+  const attendance = {
+    today: null,
+    missing: null,
+    team: null,
+    silentSince: "2026-03-09T04:12:00Z",
+  }
+  expect(reasons({ attendance })).toEqual(["Not connected, red"])
+})
+
 test("red comes first, and then what presses most", () => {
   expect(
     reasons({

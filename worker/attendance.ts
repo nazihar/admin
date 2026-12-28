@@ -124,6 +124,8 @@ export async function findDays(
       .where(
         and(
           inArray(punches.employeeId, ids),
+          // A device's clock can be ahead.
+          lte(punches.punchedAt, now),
           gte(punches.punchedAt, startOf(first)),
           sql`${punches.punchedAt} < ${startOf(addDays(last, 1))}`
         )

@@ -29,7 +29,7 @@ import type { CustomField } from "../../shared/custom-fields"
 import type { DocumentKind } from "../../shared/documents"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { AttachedFiles, FilePlace } from "../../shared/files"
-import type { Home } from "../../shared/home"
+import type { Home, HomeAttendance } from "../../shared/home"
 import type {
   AttendanceMonth,
   AttendanceReportPart,
@@ -263,6 +263,14 @@ export function useManagesEquipment() {
 export const homeQuery = queryOptions({
   queryKey: ["home"],
   queryFn: () => request<Home>("/home"),
+})
+
+/** Only for Home, while the bell asks for the rest on every page. */
+export const homeAttendanceQuery = queryOptions({
+  queryKey: ["home-attendance"],
+  queryFn: () => request<HomeAttendance>("/home/attendance"),
+  // Home waits for it, and can do without.
+  retry: false,
 })
 
 export const employeesQuery = queryOptions({
