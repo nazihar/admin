@@ -14,20 +14,30 @@ import {
 import { FieldError } from "@/components/ui/field"
 import { Progress, ProgressLabel } from "@/components/ui/progress"
 import type { MemoFiles } from "@/hooks/use-memo-files"
+import type { PageSize } from "@/hooks/use-pdf"
 import { alertTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
 
+/** From the drop area to the finished pages, nothing on the screen moves. */
+const documentHeight = "lg:min-h-[calc(100svh-14rem)]"
+
 const stepWords = {
+  read: "Reading your file…",
+  open: "Opening the pages…",
   download: "Getting the converter. This takes longer only the first time.",
   start: "Starting the converter…",
   convert: "Turning your file into a PDF…",
 }
 
-/** What the converter does right now. Empty while it does nothing. */
-export function ConverterProgress({ step, share }: MemoFiles) {
-  if (!step) return null
+function FileProgress({
+  step,
+  share,
+}: {
+  step: keyof typeof stepWords
+  share: number | null
+}) {
   return (
-    <div role="status" className="w-full max-w-sm">
+    <div role="status" className="w-full max-w-md">
       <Progress
         value={step === "download" && share !== null ? share * 100 : null}
       >
@@ -36,6 +46,49 @@ export function ConverterProgress({ step, share }: MemoFiles) {
           {stepWords[step]}
         </ProgressLabel>
       </Progress>
+    </div>
+  )
+}
+
+/** Where the pages come, as large as the ones that were there before. */
+export function ComingPages({
+  files,
+  isWaiting,
+  sizes,
+  children,
+}: {
+  files: MemoFiles
+  /** Otherwise the content says what is missing. */
+  isWaiting: boolean
+  sizes?: PageSize[]
+  children?: ReactNode
+}) {
+  const [first, ...others] = isWaiting && sizes ? sizes : []
+  const shape = ({ width, height }: PageSize) => ({
+    aspectRatio: `${width} / ${height}`,
+  })
+  return (
+    <div className="flex flex-1 flex-col gap-3">
+      <div
+        className={cn(
+          "flex flex-col items-center gap-3 rounded-md border p-4",
+          first ? "pt-40" : "flex-1 justify-center",
+          isWaiting && !first && "max-lg:aspect-[1/1.414]"
+        )}
+        style={first && shape(first)}
+      >
+        {isWaiting ? (
+          <FileProgress
+            step={files.isBusy ? (files.step ?? "read") : "open"}
+            share={files.share}
+          />
+        ) : (
+          children
+        )}
+      </div>
+      {others.map((size, index) => (
+        <div key={index} className="rounded-md border" style={shape(size)} />
+      ))}
     </div>
   )
 }
@@ -60,7 +113,8 @@ export function WordDrop({
   return (
     <Empty
       className={cn(
-        "min-h-[calc(100svh-14rem)] border-2 transition-colors",
+        "border-2 transition-colors",
+        documentHeight,
         isOver && "border-blue-600 bg-blue-600/5 dark:border-blue-400",
         problem && "border-destructive"
       )}
@@ -83,8 +137,14 @@ export function WordDrop({
       </EmptyHeader>
       <EmptyContent>
         <WordPicker files={files}>Choose Word file</WordPicker>
-        {problem && <FieldError>{problem}</FieldError>}
-        <ConverterProgress {...files} />
+        {/* It has its place already, so the rest doesn't move for it. */}
+        <div className="flex min-h-10 w-full flex-col items-center">
+          {problem ? (
+            <FieldError>{problem}</FieldError>
+          ) : (
+            files.step && <FileProgress step={files.step} share={files.share} />
+          )}
+        </div>
       </EmptyContent>
     </Empty>
   )
@@ -132,19 +192,22 @@ export function PagesCard({
 }) {
   return (
     // Otherwise the hint could not stay in sight while the page scrolls.
-    <Card role="group" aria-label="Pages" className="overflow-visible">
-      <CardContent className="flex min-w-0 flex-col gap-3">
+    <Card
+      role="group"
+      aria-label="Pages"
+      className={cn("overflow-visible", documentHeight)}
+    >
+      <CardContent className="flex min-w-0 flex-1 flex-col gap-3">
         {header}
         {(hint || problem) && (
           <div className="sticky top-12 z-10 -mx-4 flex flex-col gap-2 bg-card px-4 py-1">
             {hint && (
               <p
                 role="status"
-                className={
-                  isHintStrong
-                    ? cn("rounded-lg border px-3 py-2", alertTones.amber)
-                    : "text-muted-foreground"
-                }
+                className={cn(
+                  "rounded-lg border px-3 py-2",
+                  isHintStrong ? alertTones.amber : "text-muted-foreground"
+                )}
               >
                 {hint}
               </p>

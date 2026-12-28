@@ -77,7 +77,8 @@ test("turns a Word file into a PDF in the browser", async ({ page }, {
   // From here on it has to be on this computer, also after another visit.
   await page.unroute(pieces)
   await page.route(pieces, (route) => route.abort())
-  await page.reload()
+  // Not a reload, which opens the draft if it was saved by now.
+  await page.goto("/memos/new")
   const dropped = await page.evaluateHandle(
     (bytes) => {
       const content = Uint8Array.from(atob(bytes), (one) => one.charCodeAt(0))
@@ -87,10 +88,18 @@ test("turns a Word file into a PDF in the browser", async ({ page }, {
     },
     await readFile(madeUpMemo, "base64")
   )
+  const dropArea = page.locator("[data-slot=empty]")
+  await expect(dropArea).toBeVisible()
+  const before = await dropArea.boundingBox()
   await page
     .getByText("Drop your Word file here")
     .dispatchEvent("drop", { dataTransfer: dropped })
   // The name stays right, also if someone changes it in the meantime.
+  // While the file loads, everything has the size and place it had.
+  const pages = page.getByRole("group", { name: "Pages" })
+  const { height, ...place } = (await pages.boundingBox())!
+  expect(place).toEqual({ x: before!.x, y: before!.y, width: before!.width })
+  expect(height).toBeGreaterThanOrEqual(before!.height)
   await expect(page.getByLabel("Subject")).toHaveValue("made-up-memo")
   await page.getByLabel("Subject").fill("Another name")
   await expect(page.getByRole("group", { name: "Page 1 of 1" })).toBeVisible({

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -37,8 +38,10 @@ export function PdfPages({
   const place = usePinch(zoom, onZoom)
   const [width, setWidth] = useState(0)
 
-  useEffect(() => {
+  // Before the first paint, or the place would be empty for a moment.
+  useLayoutEffect(() => {
     if (!place.current) return
+    setWidth(place.current.clientWidth)
     const watcher = new ResizeObserver(([entry]) =>
       setWidth(Math.floor(entry.contentRect.width))
     )
@@ -56,7 +59,17 @@ export function PdfPages({
         className
       )}
     >
-      {width > 0 && (
+      {width === 0 ? (
+        // As high as the pages will be, or the screen would scroll up.
+        <div className="flex flex-col gap-3">
+          {pdf.pages.map((page, index) => (
+            <div
+              key={index}
+              style={{ aspectRatio: `${page.width} / ${page.height}` }}
+            />
+          ))}
+        </div>
+      ) : (
         <div className="flex w-max flex-col gap-3">
           {pdf.pages.map((page, index) => (
             <Page
