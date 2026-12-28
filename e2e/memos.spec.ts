@@ -209,6 +209,40 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   await expect(highlight).toBeVisible()
   await expect(actions).toBeHidden()
 
+  // The words themselves open it, not only its number.
+  const second = approver.getByRole("group", { name: "Comment 2", exact: true })
+  const { width } = (await words.boundingBox())!
+  await words.click({ position: { x: width * 0.6, y: 3 } })
+  await expect(highlight).toHaveAttribute("aria-pressed", "true")
+  await expect(second).toBeVisible()
+  if (isPhone) {
+    await approver.getByRole("button", { name: "Close", exact: true }).click()
+  } else await approver.keyboard.press("Escape")
+  await expect(highlight).toHaveAttribute("aria-pressed", "false")
+  // A drawing opens on its line, and not beside it.
+  const drawing = approver.getByRole("button", {
+    name: "Your own drawing",
+    exact: true,
+  })
+  const first = approver.getByRole("group", { name: "Page 1 of 2" })
+  await drawing.scrollIntoViewIfNeeded()
+  const start = (await drawing.boundingBox())!
+  const paperPlace = (await first.boundingBox())!
+  const nextTo = (across: number, down: number) =>
+    first.click({
+      position: {
+        x: start.x + start.width / 2 - paperPlace.x + across,
+        y: start.y + start.height / 2 - paperPlace.y + down,
+      },
+    })
+  await nextTo(50, 40)
+  await expect(drawing).toHaveAttribute("aria-pressed", "false")
+  await nextTo(50, 10)
+  await expect(drawing).toHaveAttribute("aria-pressed", "true")
+  if (isPhone) {
+    await approver.getByRole("button", { name: "Close", exact: true }).click()
+  }
+
   // Until someone answers, they can still change their mind.
   await approver.getByRole("button", { name: /^Comment 1 by/ }).click()
   const own = approver.getByRole("group", { name: "Comment 1", exact: true })
@@ -218,7 +252,6 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   await own.getByRole("button", { name: "Save" }).click()
   await expect(own.getByText("Which room are they for?")).toBeVisible()
   await highlight.click()
-  const second = approver.getByRole("group", { name: "Comment 2", exact: true })
   await second.getByRole("button", { name: "Change 2" }).click()
   await approver.getByRole("menuitem", { name: "Delete" }).click()
   await approver

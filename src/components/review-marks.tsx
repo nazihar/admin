@@ -10,6 +10,7 @@ import { LockIcon } from "lucide-react"
 import { numberTone } from "@/components/review-entry"
 import { WritingBeside } from "@/components/review-writing"
 import { useMediaQuery } from "@/hooks/use-media-query"
+import { useMarkUnderPointer } from "@/hooks/use-mark-under-pointer"
 import type { MemoReview } from "@/hooks/use-memo-review"
 import {
   canDrawMore,
@@ -47,6 +48,8 @@ export function ReviewMarks({
     (mark) => mark.version === version.version && mark.page === page
   )
   const own = draft?.page === page ? draft : null
+  const pins = useRef<HTMLDivElement>(null)
+  const hovered = useMarkUnderPointer(pins, shown, !tool && !own, onOpen)
 
   return (
     <>
@@ -55,8 +58,11 @@ export function ReviewMarks({
           key={mark.id}
           shape={mark.shape}
           isPrivate={!mark.isShared}
-          isFaint={mark.resolved !== null}
+          isFaint={
+            mark.resolved !== null || (chosen !== null && mark.id !== chosen)
+          }
           isChosen={mark.id === chosen}
+          isHovered={mark.id === hovered}
         />
       ))}
       {own && <Shape shape={own.shape} isPrivate={own.isPrivate} isChosen />}
@@ -66,12 +72,16 @@ export function ReviewMarks({
         <WritingBeside review={review} page={page} onSaved={onSaved} />
       )}
       {/* They keep the tools from being used on them, except the pen. */}
-      <div className={cn(tool === "pen" && "[&>*]:pointer-events-none")}>
+      <div
+        ref={pins}
+        className={cn(tool === "pen" && "[&>*]:pointer-events-none")}
+      >
         {shown.map((mark) => (
           <Pin
             key={mark.id}
             mark={mark}
             isChosen={mark.id === chosen}
+            isFaint={chosen !== null && mark.id !== chosen}
             isTarget={canMove && mark.id === target}
             arrive={review.arrive}
             onOpen={() => onOpen(mark)}
@@ -98,12 +108,15 @@ const placeOf = ({ x, y }: Spot, before = "0rem") => ({
 function Pin({
   mark,
   isChosen,
+  isFaint,
   isTarget,
   arrive,
   onOpen,
 }: {
   mark: MemoMark
   isChosen: boolean
+  /** Another one is chosen. */
+  isFaint: boolean
   isTarget: boolean
   arrive: () => void
   onOpen: () => void
@@ -135,7 +148,8 @@ function Pin({
       className={cn(
         "absolute z-20 flex h-5 min-w-5 -translate-1/2 scroll-mt-28 items-center justify-center rounded-full border border-white px-1 text-[0.625rem] leading-none font-medium text-white tabular-nums shadow after:absolute after:-inset-2",
         numberTone(mark),
-        isChosen && "z-30 ring-3 ring-blue-500"
+        isFaint && "opacity-60",
+        isChosen && "z-30 scale-125 ring-3 ring-amber-700/40"
       )}
       // Beside highlighted words, not over the first one.
       style={placeOf(
@@ -154,11 +168,13 @@ function Shape({
   isPrivate,
   isFaint = false,
   isChosen,
+  isHovered = false,
 }: {
   shape: MemoMarkShape
   isPrivate: boolean
   isFaint?: boolean
   isChosen: boolean
+  isHovered?: boolean
 }) {
   if (shape.kind === "comment") return null
   return (
@@ -169,7 +185,7 @@ function Shape({
       className={cn(
         "pointer-events-none absolute inset-0 z-10 size-full mix-blend-multiply",
         isPrivate ? "text-sky-400" : "text-amber-400",
-        isFaint && "opacity-40"
+        isFaint && !isHovered && "opacity-40"
       )}
     >
       {shape.kind === "highlight"
@@ -178,11 +194,11 @@ function Shape({
               key={index}
               {...area}
               fill="currentColor"
-              fillOpacity={isChosen ? 0.75 : 0.45}
+              fillOpacity={isChosen ? 0.75 : isHovered ? 0.6 : 0.45}
             />
           ))
         : shape.lines.map((line, index) => (
-            <Line key={index} line={line} isChosen={isChosen} />
+            <Line key={index} line={line} isChosen={isChosen || isHovered} />
           ))}
     </svg>
   )

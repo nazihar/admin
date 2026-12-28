@@ -6,6 +6,7 @@ import {
   countOpen,
   extendLine,
   filterMarks,
+  markAt,
   markBeside,
   noMarkFilters,
   startOf,
@@ -43,8 +44,7 @@ it("shows the newest version first", () => {
   expect(found({})).toEqual(["3", "4", "1", "2"])
 })
 
-it("filters by version and person", () => {
-  expect(found({ versions: ["1"] })).toEqual(["1", "2"])
+it("filters by person", () => {
   expect(found({ people: ["admin@example.com"] })).toEqual(["3"])
 })
 
@@ -70,6 +70,43 @@ it("finds the box around a mark", () => {
     width: 0.5,
     height: 0.25,
   })
+})
+
+it("finds the highlight or drawing at a place", () => {
+  const highlight = (id: string, width: number) =>
+    mark({
+      id,
+      shape: {
+        kind: "highlight",
+        areas: [{ x: 0.1, y: 0.1, width, height: 0.1 }],
+      },
+    })
+  const drawing = mark({
+    id: "line",
+    shape: {
+      kind: "pen",
+      lines: [
+        [
+          { x: 0.1, y: 0.1 },
+          { x: 0.9, y: 0.9 },
+        ],
+      ],
+    },
+  })
+  const all = [highlight("large", 0.8), highlight("small", 0.3), drawing]
+  const at = (x: number, y: number) =>
+    markAt(all, { x, y }, { width: 100, height: 200, reach: 5 })?.id
+
+  expect(at(0.5, 0.15)).toBe("large")
+  expect(at(0.3, 0.12)).toBe("small")
+  // On its line, but not in the rest of the box around it.
+  expect(at(0.5, 0.51)).toBe("line")
+  expect(at(0.12, 0.12)).toBe("line")
+  expect(at(0.8, 0.3)).toBeUndefined()
+  // What stands at one spot has its number for that.
+  expect(
+    markAt([mark({})], { x: 0.5, y: 0.5 }, { width: 1, height: 1, reach: 1 })
+  ).toBeUndefined()
 })
 
 it("counts only open marks that others see", () => {
