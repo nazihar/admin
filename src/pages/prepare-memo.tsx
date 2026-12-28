@@ -1036,7 +1036,9 @@ function PrepareForm({
           memo && last
             ? `${last.version.subject} · ${memo.number}`
             : sketch && !isTemplate
-              ? "From the template Monthly internet bill"
+              ? sketch === "again"
+                ? "From your memo NZ/MEMO/2026/0021"
+                : "From the template Monthly internet bill"
               : undefined
         }
         actions={

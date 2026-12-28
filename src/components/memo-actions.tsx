@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { PenLineIcon, Undo2Icon } from "lucide-react"
+import { CopyPlusIcon, PenLineIcon, Undo2Icon } from "lucide-react"
 import { Link } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
@@ -42,6 +42,13 @@ export function OwnMemoActions({ memo }: { memo: MemoDetails }) {
 
   return (
     <>
+      {memo.isMine && (
+        // SKETCH ONLY: it would open a new memo, filled in from this one.
+        <Button variant="outline">
+          <CopyPlusIcon />
+          Use again
+        </Button>
+      )}
       {canCancel && <CancelMemo id={id} />}
       {canTakeBack && <TakeBack id={id} />}
       {hasDraft && (

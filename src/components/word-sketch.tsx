@@ -13,10 +13,11 @@ import { cn } from "@/lib/utils"
 
 // SKETCH ONLY: how Edit in Word would look. Nothing here works.
 export type Sketch =
-  "filled" | "open" | "saved" | "help" | "tnew" | "tready" | "tchange"
+  "filled" | "again" | "open" | "saved" | "help" | "tnew" | "tready" | "tchange"
 
 export const barFor: Record<Sketch, string> = {
   filled: "The text is still the template's",
+  again: "The text is still the earlier memo's",
   open: "Save and close it in Word first",
   saved: "Ready to sign and publish",
   help: "Save and close it in Word first",
@@ -30,7 +31,7 @@ export function WordButtons({ state }: { state: Sketch }) {
     <div className="flex flex-wrap gap-2">
       <Button
         type="button"
-        variant={state === "filled" ? "default" : "outline"}
+        variant={["filled", "again"].includes(state) ? "default" : "outline"}
       >
         <FilePenLineIcon />
         {state === "open" || state === "help" ? "Open again" : "Edit in Word"}
@@ -44,10 +45,12 @@ export function WordButtons({ state }: { state: Sketch }) {
 
 export function WordNote({ state }: { state: Sketch }) {
   const box = "flex items-center gap-2 rounded-lg border px-3 py-2"
-  if (state === "filled") {
+  if (state === "filled" || state === "again") {
     return (
       <p className={cn(box, alertTones.amber)}>
-        This is still the text of the template. Click Edit in Word to change it.
+        This is still the text of{" "}
+        {state === "again" ? "the earlier memo" : "the template"}. Click Edit in
+        Word to change it.
       </p>
     )
   }
