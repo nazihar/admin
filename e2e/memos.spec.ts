@@ -466,7 +466,8 @@ test("a memo goes from its writer to everyone who signs it", async ({
     "Printers for 40,000 taka."
   )
   await page.getByRole("tab", { name: "Prices.xlsx" }).click()
-  await expect(page.getByRole("button", { name: /^Download/ })).toHaveCount(1)
+  const pages = page.getByRole("group", { name: "Pages" })
+  await expect(pages.getByRole("button", { name: /^Download/ })).toHaveCount(1)
   await page.getByRole("tab", { name: "Memo", exact: true }).click()
   const secondPage = page.getByRole("button", { name: "Sign on page 2" })
   const clickAt = async (across: number) => {
@@ -853,4 +854,127 @@ test("a template fills in new memos, and so does an earlier memo", async ({
     .getByRole("button", { name: "Delete template" })
     .click()
   await expect(admin.getByText("No memo templates yet")).toBeVisible()
+})
+
+test("the page follows what Word saves", async ({ page }, { project }) => {
+  test.skip(project.name === "phone", "Edit in Word is only on computers")
+  test.setTimeout(150_000)
+  await page.goto("/memos/new")
+  await page.getByLabel("Word file").setInputFiles(madeUpMemo)
+  const paper = page.getByRole("group", { name: "Page 1 of 1" })
+  await expect(paper).toBeVisible({ timeout: 60_000 })
+  await page.getByLabel("Subject").fill("Changed in Word")
+
+  // The test does what Word would do with the address.
+  const opening = page.waitForResponse(
+    (answer) =>
+      answer.url().endsWith("/in-word") && answer.request().method() === "POST"
+  )
+  await page.getByRole("button", { name: "Edit in Word" }).click()
+  const { path } = (await (await opening).json()) as { path: string }
+  const word = (method: string, headers = {}, data?: Buffer | string) =>
+    page.request.fetch(path, { method, headers, data })
+  const locked = await word("LOCK", {}, "<lockinfo/>")
+  expect(locked.status()).toBe(200)
+  const token = locked.headers()["lock-token"]
+  await expect(page.getByText(/^Open in Word\. Press Save there/)).toBeVisible()
+  await expect(page.getByRole("button", { name: "Open again" })).toBeVisible()
+  await page.getByRole("button", { name: "Not working?" }).click()
+  await expect(
+    page.getByRole("button", { name: "Add changed file" })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Not working?" }).click()
+
+  // The same memo with a note at the end of the file, so it isn't the same.
+  const note = Buffer.from("changed")
+  const before = await readFile(madeUpMemo)
+  const changed = Buffer.concat([before, note])
+  changed.writeUInt16LE(note.length, before.length - 2)
+  const made = page.waitForResponse(
+    (answer) => /\/pdf\/[^/]+\/finish$/.test(answer.url()),
+    { timeout: 60_000 }
+  )
+  const saved = await word("PUT", { If: `(${token})` }, changed)
+  expect(saved.status()).toBe(204)
+  expect((await made).status()).toBe(204)
+  await expect(page.getByText(/Last saved at/)).toBeVisible()
+  await expect(paper).toBeVisible()
+
+  await word("UNLOCK", { "Lock-Token": token })
+  await expect(page.getByText(/^Saved from Word at/)).toBeVisible({
+    timeout: 10_000,
+  })
+  await expect(page.getByRole("button", { name: "Edit in Word" })).toBeVisible()
+
+  // What Word saves while the page is closed gets its pages at the next visit.
+  await page.goto("/memos?list=mine")
+  expect((await word("PUT", {}, before)).status()).toBe(204)
+  await page
+    .getByRole("link", { name: "Changed in Word" })
+    .filter({ visible: true })
+    .click()
+  await expect(paper).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByLabel("Subject")).toHaveValue("Changed in Word")
+
+  // With an approver and both places, only Word is in the way of publishing.
+  const id = /\/memos\/([^/]+)\//.exec(page.url())![1]
+  const people = (await (
+    await page.request.get("/api/memos/people")
+  ).json()) as { code: string }[]
+  const box = { page: 1, x: 0.1, y: 0.8, width: 0.2, height: 0.08 }
+  const filled = await page.request.put(`/api/memos/${id}`, {
+    headers: { Origin: new URL(page.url()).origin },
+    data: {
+      subject: "Changed in Word",
+      note: null,
+      role: "Prepared by",
+      box,
+      approvers: [
+        {
+          person: people[0].code,
+          role: "Approved by",
+          box: { ...box, x: 0.6 },
+        },
+      ],
+      copied: [],
+    },
+  })
+  expect(filled.status()).toBe(204)
+
+  // Saved while this page is closed, and then it can't be loaded at first.
+  await page.goto("/memos?list=mine")
+  expect((await word("PUT", {}, changed)).status()).toBe(204)
+  const noFiles = "**/api/memos/*/files/**"
+  await page.route(noFiles, (route) => route.abort())
+  await page.goto(`/memos/${id}/prepare`)
+  await expect(page.getByText("This didn't load")).toBeVisible()
+  await page.unroute(noFiles)
+  // The browser reports what this test itself stopped.
+  problems = problems.filter((one) => !one.includes("net::ERR_FAILED"))
+  await page.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByText("Ready to sign and publish")).toBeVisible({
+    timeout: 60_000,
+  })
+
+  // The page asks before it goes on without Word. What Word saved a moment
+  // before that still gets here, although Word can't save anymore.
+  const again = await word("LOCK", {}, "<lockinfo/>")
+  const next = again.headers()["lock-token"]
+  const publish = page.getByRole("button", { name: "Sign and publish" })
+  await publish.click()
+  const question = page.getByRole("dialog", { name: /close it in Word/ })
+  await expect(question).toBeVisible()
+  expect((await word("PUT", { If: `(${next})` }, before)).status()).toBe(204)
+  const remade = page.waitForResponse(
+    (answer) => /\/pdf\/[^/]+\/finish$/.test(answer.url()),
+    { timeout: 60_000 }
+  )
+  await question.getByRole("button", { name: "Go on without it" }).click()
+  expect((await remade).status()).toBe(204)
+  expect((await word("GET")).status()).toBe(404)
+  await expect(page.getByText("Ready to sign and publish")).toBeVisible()
+  await publish.click()
+  await expect(
+    page.getByRole("dialog", { name: "Sign and publish" })
+  ).toBeVisible()
 })

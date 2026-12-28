@@ -4,7 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 
-import { ownName, reloadAfter, request, sendPicture } from "@/lib/api"
+import { ownName, Refused, reloadAfter, request, sendPicture } from "@/lib/api"
 import { untilLeftIsSaved } from "@/hooks/use-autosave"
 import { putBack, showAtOnce } from "@/lib/at-once"
 import { readFile, sendFile, type ReadyFile } from "@/lib/files"
@@ -21,6 +21,7 @@ import type {
   MemoTemplates,
   NewMemoMark,
   OwnSignature,
+  WordState,
 } from "../../shared/memos"
 
 export const ownSignatureQuery = queryOptions({
@@ -103,6 +104,27 @@ export const templateDraftQuery = (id: string) =>
     gcTime: 0,
   })
 
+/** What desktop Word does with the file of a draft. */
+export const wordStateQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["memo-in-word", id],
+    queryFn: () => request<WordState>(`${pathOf(id)}/in-word`),
+    staleTime: 0,
+  })
+
+/** Gives the address that Word opens. */
+export const useOpenInWord = () =>
+  useMutation({
+    mutationFn: (id: string) =>
+      request<{ path: string }>(`${pathOf(id)}/in-word`, "POST"),
+  })
+
+export const useCloseWord = () =>
+  useMutation({
+    mutationFn: (id: string) =>
+      request<WordState>(`${pathOf(id)}/in-word`, "DELETE"),
+  })
+
 /** A new memo, filled in from a template or an earlier memo. */
 export function useStartMemo() {
   const queryClient = useQueryClient()
@@ -169,6 +191,8 @@ export const memoSignaturesQuery = (
 export type MemoFileChanges = {
   word: ReadyFile | null
   pdf: ReadyPdf | null
+  /** The Word file that the PDF was made from, if the server has it. */
+  pdfOf: string | undefined
   added: ReadyFile[]
   /** The IDs of attachments that this version leaves out. */
   removed: string[]
@@ -184,10 +208,11 @@ export function useSaveMemo() {
     mutationFn: async ({
       id: known,
       draft,
-      files: { word, pdf, added, removed },
+      files: { word, pdf, pdfOf, added, removed },
       isTemplate,
       onAdded,
       onSent,
+      isFollowingWord,
     }: {
       id: string | null
       isTemplate: boolean
@@ -197,6 +222,8 @@ export function useSaveMemo() {
       onAdded: (id: string) => void
       /** After each file, with its ID, so the next save leaves it out. */
       onSent: (file: ReadyFile | string, id: string) => void
+      /** Whether the page gets what Word saved, and makes the pages itself. */
+      isFollowingWord: () => Promise<boolean>
     }): Promise<void> => {
       let id = known
       if (id) await request<void>(pathOf(id), "PUT", draft)
@@ -215,10 +242,24 @@ export function useSaveMemo() {
         await request<void>(`${path}/attachment/${file}`, "DELETE")
         onSent(file, file)
       }
-      if (word) onSent(word, await sendFile(`${path}/word`, word, word.about))
+      let wordId = pdfOf
+      if (word) {
+        wordId = await sendFile(`${path}/word`, word, word.about)
+        onSent(word, wordId)
+      }
       if (pdf) {
         const about = { ...pdf.about, pages: pdf.pages }
-        onSent(pdf, await sendFile(`${path}/pdf`, pdf, about))
+        try {
+          const of = wordId && { word: wordId }
+          onSent(pdf, await sendFile(`${path}/pdf`, pdf, about, of))
+        } catch (error) {
+          const isOld =
+            error instanceof Refused && error.code === "record_changed"
+          if (!isOld || !(await isFollowingWord())) throw error
+          // Word saved again meanwhile, so these pages are of no use, and new
+          // ones are on their way.
+          onSent(pdf, "")
+        }
       }
       for (const file of added) {
         onSent(file, await sendFile(`${path}/attachment`, file, file.about))

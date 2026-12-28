@@ -2,6 +2,8 @@ import { Refused } from "@/lib/api"
 import type { RefusalCode } from "../../shared/refusals"
 
 const wordsFor: Partial<Record<RefusalCode, string>> = {
+  record_changed:
+    "Not saved. This was changed somewhere else meanwhile. Reload the page to see it.",
   already_pending:
     "A request for this section is already waiting. Withdraw it first.",
   not_enough_days:

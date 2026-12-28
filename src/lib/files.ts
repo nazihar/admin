@@ -91,7 +91,9 @@ async function shrinkPicture(file: Blob): Promise<Blob> {
 export async function sendFile(
   path: string,
   { content }: ReadyFile,
-  values: unknown
+  values: unknown,
+  /** What the server checks again once the file is there. */
+  atTheEnd?: unknown
 ): Promise<string> {
   const upload = await request<Upload>(path, "POST", values)
   const response = await fetch(upload.address, {
@@ -99,7 +101,7 @@ export async function sendFile(
     body: await encryptFile(upload.key, await content.arrayBuffer()),
   })
   if (!response.ok) throw new Error("The storage refused the file")
-  await request<void>(`${path}/${upload.id}/finish`, "POST")
+  await request<void>(`${path}/${upload.id}/finish`, "POST", atTheEnd)
   return upload.id
 }
 

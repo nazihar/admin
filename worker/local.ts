@@ -47,6 +47,11 @@ const fileStore: FileStore = {
   uploadAddress: (id) => Promise.resolve(localFilesPath + id),
   openAddress: (id) => Promise.resolve(localFilesPath + id),
   sizeOf: (id) => Promise.resolve(localFiles.get(id)?.byteLength ?? null),
+  read: (id) => {
+    const file = localFiles.get(id)
+    return file ? Promise.resolve(file) : Promise.reject(new Error("No file"))
+  },
+  write: (id, { buffer }) => Promise.resolve(void localFiles.set(id, buffer)),
   remove: (id) => Promise.resolve(void localFiles.delete(id)),
 }
 

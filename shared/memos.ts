@@ -157,6 +157,16 @@ export type MemoDetails = MemoSummary & {
   startedFrom: StartedFrom | null
 }
 
+/** What desktop Word does with the file of a draft. */
+export type WordState = {
+  /** Word has it open. */
+  isOpen: boolean
+  /** When Word last saved it. */
+  savedAt: string | null
+  /** What Word saved, unless someone added another file since. */
+  saved: MemoFile | null
+}
+
 export type StartedFrom = {
   /** The subject of the template, unless it was deleted since. */
   template: string | null

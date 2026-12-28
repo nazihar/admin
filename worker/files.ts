@@ -94,12 +94,13 @@ export async function addFile(
   return { upload: await startFile(tx, context, actor, file), isNew: true }
 }
 
-async function startFile(
+/** Writes down a new file with a key of its own, and gives its ID and key. */
+export async function newFileRow(
   tx: Database,
-  { store, secret }: Files,
+  secret: string | undefined,
   actor: Actor,
   file: NewFile
-): Promise<Upload> {
+): Promise<{ id: string; key: string }> {
   const size = encryptedSize(file.size)
   if (
     (await spaceUsed(tx)) + size >
@@ -118,7 +119,18 @@ async function startFile(
     keyEncrypted: await encrypt(secret, placeOfFile(id), key),
     addedBy: actor.userId,
   })
-  return { id, key, address: await store.uploadAddress(id, size) }
+  return { id, key }
+}
+
+async function startFile(
+  tx: Database,
+  { store, secret }: Files,
+  actor: Actor,
+  file: NewFile
+): Promise<Upload> {
+  const { id, key } = await newFileRow(tx, secret, actor, file)
+  const address = await store.uploadAddress(id, encryptedSize(file.size))
+  return { id, key, address }
 }
 
 /** The same file once more, after sending it failed. */

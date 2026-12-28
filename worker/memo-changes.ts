@@ -26,6 +26,7 @@ import {
   memoVersions,
   memoViews,
   users,
+  wordLinks,
 } from "../db/schema"
 import {
   mostAttached,
@@ -153,7 +154,8 @@ async function findSigners(
   return found
 }
 
-const change = <T>(
+/** With the memo locked, so that changes to it take turns. */
+export const change = <T>(
   context: Context,
   id: string,
   work: (tx: Database, found: FoundMemo) => Promise<T>
@@ -165,7 +167,7 @@ const change = <T>(
   })
 
 /** The version that this person prepares. */
-function requireDraft({ draft, memo }: FoundMemo) {
+export function requireDraft({ draft, memo }: FoundMemo) {
   if (!draft || !isInPreparation(memo.status)) throw new Refusal("not_allowed")
   return draft
 }
@@ -371,7 +373,7 @@ const typeFor: Partial<Record<MemoFileKind, NewFile["type"]>> = {
 }
 
 /** Also those that are still being sent. */
-const filesOf = (tx: Database, versionId: string) =>
+export const filesOf = (tx: Database, versionId: string) =>
   tx
     .select({ ...placeFile, kind: memoFiles.kind })
     .from(memoFiles)
@@ -397,6 +399,10 @@ export const startMemoFile = (
     if (typeFor[kind] && file.type !== typeFor[kind]) {
       throw new Refusal("invalid", [kind])
     }
+    // Word still has the text from before, and would save it over this one.
+    if (kind === "word") {
+      await tx.delete(wordLinks).where(eq(wordLinks.versionId, versionId))
+    }
     const others = (await filesOf(tx, versionId)).filter(
       (one) =>
         one.kind === kind &&
@@ -418,15 +424,28 @@ export const startMemoFile = (
     return upload
   })
 
+/** For a PDF: the Word file that it was made from. */
+const finishInput = z.strictObject({ word: z.uuid().optional() }).nullable()
+
 export const finishMemoFile = (
   context: WithFiles,
   id: string,
   kind: MemoFileKind,
-  fileId: string
+  fileId: string,
+  input: unknown = null
 ): Promise<void> =>
   change(context, id, async (tx, found) => {
     const { id: versionId } = requireDraft(found)
+    const { word } = parseInput(finishInput, input) ?? {}
     const all = await filesOf(tx, versionId)
+    // Someone may have saved it in Word again while this PDF was made.
+    if (
+      kind === "pdf" &&
+      word &&
+      !all.some((one) => one.id === word && one.kind === "word")
+    ) {
+      throw new Refusal("record_changed")
+    }
     if (!all.some((one) => one.id === fileId && one.kind === kind)) {
       throw new Refusal("not_found")
     }
@@ -439,14 +458,24 @@ export const finishMemoFile = (
       kind === "attachment" ? others : []
     )
     if (kind === "attachment") return
-    // The PDF of another Word file would not be of this one.
-    const replaced = all.filter(
-      (one) =>
-        one.id !== fileId &&
-        (one.kind === kind || (kind === "word" && one.kind === "pdf"))
-    )
-    for (const one of replaced) await dropFile(tx, versionId, one.id)
+    await dropReplaced(tx, versionId, kind, fileId)
   })
+
+/** A version has one of each. The PDF of another Word file isn't of this one. */
+export async function dropReplaced(
+  tx: Database,
+  versionId: string,
+  kind: "word" | "pdf",
+  fileId: string
+): Promise<string[]> {
+  const replaced = (await filesOf(tx, versionId)).filter(
+    (one) =>
+      one.id !== fileId &&
+      (one.kind === kind || (kind === "word" && one.kind === "pdf"))
+  )
+  for (const one of replaced) await dropFile(tx, versionId, one.id)
+  return replaced.map(({ id }) => id)
+}
 
 export const removeMemoAttachment = (
   context: Context,

@@ -1,6 +1,7 @@
 import {
   Fragment,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -40,6 +41,12 @@ import { PeopleSelect } from "@/components/people-select"
 import { PrepareBar } from "@/components/prepare-bar"
 import { ReviewMarks } from "@/components/review-marks"
 import { SignatureBoxes } from "@/components/signature-boxes"
+import {
+  EditInWord,
+  PagesNote,
+  WordButtons,
+  WordNote,
+} from "@/components/word-editing"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -52,6 +59,7 @@ import { useAutosave } from "@/hooks/use-autosave"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { useMemoFiles } from "@/hooks/use-memo-files"
 import { useOpenedFile } from "@/hooks/use-opened-file"
+import { useWordEditing } from "@/hooks/use-word-editing"
 import { useMemoReview, type MemoReview } from "@/hooks/use-memo-review"
 import { usePdf } from "@/hooks/use-pdf"
 import { employeesQuery, meQuery, Refused } from "@/lib/api"
@@ -86,6 +94,7 @@ import {
   longestSubject,
   type MemoDetails,
   type MemoDraft,
+  type MemoFile,
   type MemoPerson,
   type MemoVersion,
 } from "../../shared/memos"
@@ -304,7 +313,7 @@ function PrepareForm({
   const [isNothing, setIsNothing] = useState(false)
   const [opened, setOpened] = useState<string[]>([])
   /** What someone is asked before it goes on. */
-  const [asks, setAsks] = useState<"same" | "leave" | null>(null)
+  const [asks, setAsks] = useState<"same" | "leave" | "word" | null>(null)
   const [isTouched, setIsTouched] = useState(false)
   const saveTemplate = useSaveTemplate()
   const isWide = useMediaQuery("(min-width: 1024px)")
@@ -324,11 +333,18 @@ function PrepareForm({
       editing.current = null
     }
   }, [editing, stop, goOn])
+  /** What Word saved, if it couldn't be brought here. */
+  const [notLoaded, setNotLoaded] = useState<{
+    file: MemoFile
+    error: Error
+  } | null>(null)
   const files = useMemoFiles(({ word, pdf }) => {
     // Someone can read an attachment until the PDF is there.
     if (pdf) setChosenView("new")
     else setView("new")
     setWantsPdf(false)
+    setNotLoaded(null)
+    if (word && !sent.current.has(word)) inWord.forget()
     // Its PDF comes later, and by then the subject can be a different one.
     if (word && !pdf && !last && (!subject.trim() || subject === fromFile)) {
       const next = subjectFrom(word.about.name)
@@ -339,6 +355,48 @@ function PrepareForm({
     autosave.markChanged()
   })
   const { word, pdf: ownPdf } = files.files
+  /** What Word saved that is on the page, or on its way there. */
+  const taken = useRef(new Set([version?.word?.id]))
+  function takeFromServer(file: MemoFile) {
+    if (!id.current || taken.current.has(file.id)) return
+    // Something newer was just chosen here.
+    if (files.isReading() || (word && !sent.current.has(word))) return
+    const query = memoFileQuery(id.current, file.id)
+    taken.current.add(file.id)
+    setNotLoaded(null)
+    files.chooseWord({
+      load: async () => {
+        const { content } = await queryClient.fetchQuery(query)
+        return new File([content], file.name, { type: file.type })
+      },
+      onRead: (ready) => sent.current.set(ready, file.id),
+      onMissed: (error) => {
+        // The next answer about Word brings it again, if there is one.
+        taken.current.delete(file.id)
+        if (error) setNotLoaded({ file, error })
+      },
+    })
+  }
+  const inWord = useWordEditing({
+    memoId: savedId,
+    isOn: files.isConvertible,
+    prepare: async () => {
+      await autosave.saveNow()
+      return id.current!
+    },
+    onSaved: takeFromServer,
+  })
+  // Such as when Word saved it while this page was closed.
+  const [isWithoutPages] = useState(
+    files.isConvertible && !!version?.word && !version.pdf
+  )
+  const takeAtStart = useEffectEvent(() => {
+    taken.current.delete(version!.word!.id)
+    takeFromServer(version!.word!)
+  })
+  useEffect(() => {
+    if (isWithoutPages) takeAtStart()
+  }, [isWithoutPages])
   const isNewFile =
     !!last &&
     (word !== null ||
@@ -453,6 +511,7 @@ function PrepareForm({
       files: {
         word: word && isNew(word) ? word : null,
         pdf: ownPdf && isNew(ownPdf) ? ownPdf : null,
+        pdfOf: word ? sent.current.get(word) : version?.word?.id,
         added: added.filter(isNew),
         removed: [...removed, ...dropped].filter(
           (one) => !gone.current.has(one)
@@ -466,6 +525,8 @@ function PrepareForm({
         if (typeof file === "string") gone.current.add(file)
         else sent.current.set(file, fileId)
       },
+      isFollowingWord: async () =>
+        inWord.isOn && !!(await inWord.check())?.saved,
     })
   }
 
@@ -556,7 +617,7 @@ function PrepareForm({
         : "the template"
       : null
 
-  async function publish(isSure = false) {
+  async function publish(sure: { text?: boolean; word?: boolean } = {}) {
     if (missing.length > 0) {
       const [{ part }] = missing
       setIsChecked(true)
@@ -565,11 +626,37 @@ function PrepareForm({
       goToPart(part)
       return
     }
-    if (files.isBusy) return goToPart("pages")
-    if (isTemplate) return sendTemplate()
-    if (sameText && !isSure) return setAsks("same")
-    setAsks(null)
+    if (files.isBusy || notLoaded) return goToPart("pages")
+    if (inWord.isOpen && !sure.word) return setAsks("word")
     setIsGoing(true)
+    try {
+      // Word can have saved it a moment ago, or opened it again.
+      const state =
+        !inWord.isOn || !savedId
+          ? null
+          : sure.word
+            ? await inWord.stop()
+            : await inWord.check()
+      if (state?.saved && !taken.current.has(state.saved.id)) {
+        takeFromServer(state.saved)
+        setAsks(null)
+        setIsGoing(false)
+        return goToPart("pages")
+      }
+      if (state?.isOpen) {
+        setIsGoing(false)
+        return setAsks("word")
+      }
+    } catch {
+      setIsGoing(false)
+      return
+    }
+    setAsks(null)
+    if (isTemplate) return sendTemplate()
+    if (sameText && !sure.text) {
+      setIsGoing(false)
+      return setAsks("same")
+    }
     try {
       await autosave.saveNow()
       // The drawer shows everyone as they are now.
@@ -581,23 +668,28 @@ function PrepareForm({
     setIsGoing(false)
   }
 
-  const isComplete = missing.length === 0 && !files.isBusy && pages !== null
-  const isReady = isComplete && !sameText
+  const isComplete =
+    missing.length === 0 && !files.isBusy && !notLoaded && pages !== null
+  const isReady = isComplete && !sameText && !inWord.isOpen
   const barWords = isNothing
     ? "There is nothing to save yet"
     : isReady
       ? isTemplate
         ? "Ready to save"
         : "Ready to sign and publish"
-      : isComplete
-        ? `The text is still ${sameText}'s`
-        : wordName === null && isEmpty
-          ? "Start with your Word file"
-          : files.isBusy && missing.every(({ part }) => part === "files")
-            ? "Your file isn't ready yet"
-            : missing.length > 0
-              ? `Still missing: ${listWords(missing.map(({ words }) => words))}`
-              : "Opening the pages…"
+      : isComplete && inWord.isOpen
+        ? "Save and close it in Word first"
+        : isComplete
+          ? `The text is still ${sameText}'s`
+          : wordName === null && isEmpty
+            ? "Start with your Word file"
+            : notLoaded
+              ? "The file from Word didn't load"
+              : files.isBusy && missing.every(({ part }) => part === "files")
+                ? "Your file isn't ready yet"
+                : missing.length > 0
+                  ? `Still missing: ${listWords(missing.map(({ words }) => words))}`
+                  : "Opening the pages…"
 
   const placeWords = isTouch ? "Tap the page" : "Click the page"
   const isWaiting = files.isBusy || (hasPdf && !pdf)
@@ -613,6 +705,12 @@ function PrepareForm({
           ? null // Their own line stands there.
           : "Drag a box to move it, or its corner to change its size"
 
+  const wordFile = word ? { id: "", ...word.about } : (version?.word ?? null)
+  const currentWord = wordFile && {
+    memoId: savedId,
+    file: wordFile,
+    content: word?.content,
+  }
   const pdfHelp = (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3">
       <p className="min-w-0 flex-1 basis-56 text-muted-foreground">
@@ -640,23 +738,32 @@ function PrepareForm({
   const hasFilesCard = !isWide || !!last
   const pageParts = (
     <>
-      {isTemplate && wordName && (
+      {currentWord && inWord.isOn && (
+        <WordNote word={inWord} current={currentWord} files={files} />
+      )}
+      {isTemplate && wordName && !inWord.isOpen && !inWord.savedAt && (
         <PagesNote className="text-muted-foreground">
           Write words such as (month) or (amount) where the text changes each
           time.
         </PagesNote>
       )}
-      {sameText && (
+      {sameText && !inWord.isOpen && (
         <PagesNote className={alertTones.amber}>
-          This is still the text of {sameText}. Download it, change it in Word,
-          then add it here with Replace.
+          {inWord.isOn
+            ? `This is still the text of ${sameText}. Click Edit in Word to change it.`
+            : `This is still the text of ${sameText}. To change it, open this draft on a computer, or replace the files.`}
         </PagesNote>
       )}
       {wantsPdf && pdfHelp}
       {!hasFilesCard && hasPdf && files.pdfProblem && (
         <FieldError>{files.pdfProblem}</FieldError>
       )}
-      {pdf ? (
+      {notLoaded ? (
+        <LoadProblem
+          error={notLoaded.error}
+          retry={() => takeFromServer(notLoaded.file)}
+        />
+      ) : pdf ? (
         <SignatureBoxes
           pdf={pdf}
           signers={signers}
@@ -898,15 +1005,6 @@ function PrepareForm({
       Use one of your memos
     </Link>
   )
-  const savedWord = word ? { id: "", ...word.about } : (version?.word ?? null)
-  const downloadWord = (startedFrom || template?.id) && savedWord && (
-    <DownloadMemoFile
-      memoId={savedId}
-      file={savedWord}
-      content={word?.content}
-    />
-  )
-
   const filesProblem =
     files.wordProblem ?? files.pdfProblem ?? problemOf("files")
   const filesPart = last ? (
@@ -919,15 +1017,20 @@ function PrepareForm({
         </p>
       ) : (
         <p className="text-muted-foreground">
-          Download it, change it in Word, then add it here.
-          {!files.isConvertible && " This device needs it as a PDF too."}
+          {inWord.isOn
+            ? "Open it in Word and save it there. Or download it, and add the changed file here."
+            : "Download it, change it in Word, then add it here. This device needs it as a PDF too."}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {!isNewFile && memo && version?.word && (
-          <DownloadMemoFile memoId={memo.id} file={version.word} />
+        {inWord.isOn && currentWord && (
+          <EditInWord word={inWord} isMain={!isNewFile} />
         )}
-        <WordPicker files={files} variant={isNewFile ? "outline" : "default"}>
+        {!isNewFile && currentWord && <DownloadMemoFile {...currentWord} />}
+        <WordPicker
+          files={files}
+          variant={isNewFile || inWord.isOn ? "outline" : "default"}
+        >
           {isNewFile ? "Replace" : "Add the changed file"}
         </WordPicker>
         {!files.isConvertible && (
@@ -943,8 +1046,9 @@ function PrepareForm({
       <h2 className="font-medium">Files</h2>
       {!files.isConvertible && (
         <p className="text-muted-foreground">
-          A phone can't turn Word into a PDF, so add both here. On a computer
-          the Word file is enough.
+          {wordName
+            ? "To change the text, open this draft on a computer and use Edit in Word. Or replace both files here."
+            : "A phone can't turn Word into a PDF, so add both here. On a computer the Word file is enough."}
         </p>
       )}
       {fromMemo}
@@ -954,7 +1058,7 @@ function PrepareForm({
           about={wordName ? "Word file" : ".docx, up to 10 MB"}
         >
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
-            {downloadWord}
+            {currentWord && <DownloadMemoFile {...currentWord} />}
             <WordPicker
               files={files}
               variant={wordName ? "outline" : "default"}
@@ -1070,11 +1174,25 @@ function PrepareForm({
               )}
             </p>
             <div className="flex flex-wrap gap-2">
-              {downloadWord}
-              <WordPicker files={files} variant="outline">
-                Replace
-              </WordPicker>
-              {wrongPages}
+              {inWord.isOn && currentWord ? (
+                <WordButtons
+                  word={inWord}
+                  current={currentWord}
+                  files={files}
+                  isMain={sameText !== null}
+                  onWrongPages={
+                    hasPdf ? () => setWantsPdf(!wantsPdf) : undefined
+                  }
+                />
+              ) : (
+                <>
+                  {currentWord && <DownloadMemoFile {...currentWord} />}
+                  <WordPicker files={files} variant="outline">
+                    Replace
+                  </WordPicker>
+                  {wrongPages}
+                </>
+              )}
             </div>
           </div>
         ) : (
@@ -1270,13 +1388,25 @@ function PrepareForm({
         />
       )}
       <AskDialog
+        isOpen={asks === "word"}
+        close={() => setAsks(null)}
+        title="Save and close it in Word first?"
+        yes={isTemplate ? "Save without it" : "Go on without it"}
+        tone="violet"
+        isPending={isGoing}
+        onYes={() => void publish({ word: true })}
+      >
+        The document is still open in Word. What isn't saved there will be
+        missing here, and Word can't save it afterwards.
+      </AskDialog>
+      <AskDialog
         isOpen={asks === "same"}
         close={() => setAsks(null)}
         title="Publish with the same text?"
         yes="Publish anyway"
         tone="violet"
         isPending={false}
-        onYes={() => void publish(true)}
+        onYes={() => void publish({ text: true })}
       >
         The document is still exactly that of {sameText ?? "the template"}.
         Check that nothing in it has to change, such as a month or an amount.
@@ -1295,15 +1425,6 @@ function Part({ part, children }: { part?: DraftPart; children: ReactNode }) {
     </Card>
   )
 }
-
-/** A line above the pages. */
-const PagesNote = ({
-  className,
-  children,
-}: {
-  className: string
-  children: ReactNode
-}) => <p className={cn("rounded-lg border px-3 py-2", className)}>{children}</p>
 
 const FileRow = ({
   name,
