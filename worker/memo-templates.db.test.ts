@@ -212,7 +212,11 @@ it("lets only admins make, change and remove templates", async () => {
   for (const person of [writer, 1]) {
     const calls = [
       ["POST", "/memo-templates/drafts", draftFor([first])],
-      ["POST", "/memo-templates/drafts/from-memo", { memo: id }],
+      [
+        "POST",
+        "/memo-templates/drafts/from-memo",
+        { memo: id, replaces: null },
+      ],
       ["POST", `/memo-templates/drafts/${draft}/save`],
       ["POST", `/memo-templates/${id}/draft`],
       ["DELETE", `/memo-templates/${id}`],
@@ -418,10 +422,14 @@ it("makes a template from an own memo of the admin", async () => {
   const { body } = await send(admin, "POST", "/memos", draftFor([first]))
   for (const kind of kinds) await add(admin, body.id, kind)
   await publish(admin, body.id)
-  const from = (memo: string) =>
-    send(admin, "POST", "/memo-templates/drafts/from-memo", { memo })
+  const from = (memo: string, replaces: string | null = null) =>
+    send(admin, "POST", "/memo-templates/drafts/from-memo", { memo, replaces })
   expect((await from(await publishNew())).status).not.toBe(201)
-  const started = await from(body.id)
+  let started = await from(body.id)
+  expect(started.status).toBe(201)
+  // Nothing that was started goes without anyone saying so.
+  expect((await from(body.id)).status).toBe(409)
+  started = await from(body.id, started.body.id)
   expect(started.status).toBe(201)
   expect((await save(started.body.id)).status).toBe(204)
   expect((await templatesFor(writer)).all).toHaveLength(1)
@@ -450,6 +458,44 @@ it("removes started memos that nobody touched, after an hour", async () => {
   expect(await isThere(old)).toBe(false)
   expect(await isThere(touched)).toBe(true)
   expect(await isThere(recent)).toBe(true)
+})
+
+it("starts one draft, even when a template is opened twice at once", async () => {
+  const id = await addTemplate()
+  const [one, two] = await Promise.all([open(id), open(id)])
+  const drafts = await db
+    .select({ id: memos.id })
+    .from(memos)
+    .where(and(eq(memos.templateId, id), eq(memos.isTemplate, true)))
+  expect(drafts).toHaveLength(1)
+  expect([one, two]).toContain(drafts[0].id)
+
+  const news = await Promise.all(
+    [1, 2].map(() =>
+      send(admin, "POST", "/memo-templates/drafts", draftFor([first]))
+    )
+  )
+  expect(news.map(({ status }) => status).sort()).toEqual([201, 409])
+  const { ownDraft } = await templatesFor(admin)
+  await send(admin, "DELETE", `/memos/${ownDraft}`)
+})
+
+it("stops someone who is not an admin any more", async () => {
+  const id = await prepareTemplate()
+  const role = sql`user_id = (select u.id from users u
+    join employees e on e.id = u.employee_id where e.code = ${code(admin)})
+    and role = 'admin'`
+  const [{ user_id }] = (
+    await db.execute<{ user_id: string }>(
+      sql`delete from user_roles where ${role} returning user_id`
+    )
+  ).rows
+  const path = `/memos/${id}`
+  expect((await send(admin, "PUT", path, draftFor([first]))).status).toBe(403)
+  await db.execute(
+    sql`insert into user_roles (user_id, role) values (${user_id}, 'admin')`
+  )
+  expect((await send(admin, "DELETE", path)).status).toBe(204)
 })
 
 it("shows who can't sign any more", async () => {

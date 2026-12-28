@@ -133,6 +133,9 @@ async function startDraft(
     .insert(memos)
     .values({
       ...about,
+      // After any wait for a lock, unlike the time when it all began.
+      createdAt: sql`statement_timestamp()`,
+      changedAt: sql`statement_timestamp()`,
       subject,
       initiatorId: employeeId,
       firstWordId: shared.find(({ kind }) => kind === "word")?.fileId,
@@ -199,8 +202,9 @@ export async function startMemo(
 ): Promise<string> {
   if (!context.actor.employeeId) throw new Refusal("not_allowed")
   const { from, id } = parseInput(startInput, input)
+  // On its own, so that it never holds files that saving a template waits for.
+  await context.db.transaction((tx) => forgetUntouched(tx, context))
   return context.db.transaction(async (tx) => {
-    await forgetUntouched(tx, context)
     if (from === "memo") {
       return startDraft(tx, context, await contentOfEarlier(tx, context, id), {
         earlierId: id,
@@ -239,6 +243,7 @@ async function forgetUntouched(tx: Database, { actor }: Context) {
         sql`${memos.createdAt} < now() - interval '1 hour'`
       )
     )
+    .orderBy(asc(memos.id))
     .for("update")
   for (const { id } of untouched) await deleteDraft(tx, id)
 }
@@ -313,10 +318,27 @@ export async function addTemplateDraft(
   input: unknown
 ): Promise<string> {
   requireAdmin(context.actor)
-  return addMemo(context, input, { isTemplate: true })
+  return addMemo(context, input, async (tx) => {
+    await takeTurns(tx, context)
+    const [before] = await ownDraft(tx, context, null)
+    // It was started in another tab, and nobody would find it again.
+    if (before) throw new Refusal("record_changed")
+  })
 }
 
-const fromMemoInput = z.strictObject({ memo: z.uuid() })
+/** Two tabs of the same admin must not start the same draft twice. */
+const takeTurns = (tx: Database, { actor }: Context) =>
+  tx
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, actor.userId))
+    .for("no key update")
+
+const fromMemoInput = z.strictObject({
+  memo: z.uuid(),
+  /** The draft that is open, which goes. */
+  replaces: z.uuid().nullable(),
+})
 
 /** Starts a new template with one of this person's own memos. */
 export async function startTemplateFromMemo(
@@ -325,10 +347,12 @@ export async function startTemplateFromMemo(
 ): Promise<string> {
   requireAdmin(context.actor)
   if (!context.actor.employeeId) throw new Refusal("not_allowed")
-  const { memo } = parseInput(fromMemoInput, input)
+  const { memo, replaces } = parseInput(fromMemoInput, input)
   return context.db.transaction(async (tx) => {
+    await takeTurns(tx, context)
     const content = await contentOfEarlier(tx, context, memo)
     const [before] = await ownDraft(tx, context, null).for("update")
+    if ((before?.id ?? null) !== replaces) throw new Refusal("record_changed")
     if (before) await deleteDraft(tx, before.id)
     return startDraft(tx, context, content, { isTemplate: true })
   })
@@ -342,6 +366,7 @@ export async function openTemplateDraft(
   requireAdmin(context.actor)
   if (!context.actor.employeeId) throw new Refusal("not_allowed")
   return context.db.transaction(async (tx) => {
+    await takeTurns(tx, context)
     const [before] = await ownDraft(tx, context, id).for("update")
     const template = await lockTemplate(tx, id)
     if (before) {

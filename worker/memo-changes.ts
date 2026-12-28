@@ -46,6 +46,7 @@ import {
 } from "../shared/memos"
 import { longestPassword } from "../shared/passwords"
 import type { AuthService } from "./auth-service"
+import { requireAdmin } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
 import {
@@ -156,9 +157,11 @@ const change = <T>(
   id: string,
   work: (tx: Database, found: FoundMemo) => Promise<T>
 ): Promise<T> =>
-  context.db.transaction(async (tx) =>
-    work(tx, await findMemo({ ...context, db: tx }, id, { isLocked: true }))
-  )
+  context.db.transaction(async (tx) => {
+    const found = await findMemo({ ...context, db: tx }, id, { isLocked: true })
+    if (found.memo.isTemplate) requireAdmin(context.actor)
+    return work(tx, found)
+  })
 
 /** The version that this person prepares. */
 function requireDraft({ draft, memo }: FoundMemo) {
@@ -186,12 +189,15 @@ const nameOf = async (tx: Database, employeeId: string) => {
 export async function addMemo(
   context: Context,
   input: unknown,
-  { isTemplate = false } = {}
+  /** For a new template. Runs first, in the same transaction. */
+  checkTemplate?: (tx: Database) => Promise<void>
 ): Promise<string> {
+  const isTemplate = checkTemplate !== undefined
   const { employeeId } = context.actor
   if (!employeeId) throw new Refusal("not_allowed")
   const draft = parseInput(draftInput, input)
   return context.db.transaction(async (tx) => {
+    await checkTemplate?.(tx)
     const [{ id }] = await tx
       .insert(memos)
       .values({ subject: draft.subject, initiatorId: employeeId, isTemplate })
