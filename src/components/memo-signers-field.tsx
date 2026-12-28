@@ -8,13 +8,11 @@ import {
   PencilIcon,
   PlusIcon,
   Trash2Icon,
-  UserRoundIcon,
 } from "lucide-react"
 
 import { FormField } from "@/components/form-field"
 import { PersonAvatar } from "@/components/person"
 import { SearchSelect } from "@/components/search-select"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -78,7 +76,6 @@ export function MemoSignersField({
       ({ code }) =>
         code === except || !signers.some(({ person }) => person === code)
     )
-  const isTemplate = localStorage.getItem("sketch")?.startsWith("t")
   const count = signers.length - 1
 
   return (
@@ -110,21 +107,11 @@ export function MemoSignersField({
               <span className="w-3 shrink-0 text-muted-foreground tabular-nums">
                 {index + 1}
               </span>
-              {isOwn && isTemplate ? (
-                <Avatar aria-hidden="true">
-                  <AvatarFallback>
-                    <UserRoundIcon className="size-4" />
-                  </AvatarFallback>
-                </Avatar>
-              ) : (
-                <PersonAvatar name={name} code={person} />
-              )}
+              <PersonAvatar name={name} code={person} />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="break-words">
-                  {isOwn && isTemplate ? "Whoever writes the memo" : name}
-                </span>
+                <span className="break-words">{name}</span>
                 <span className="text-xs text-muted-foreground">
-                  {isOwn && !isTemplate ? `You · ${role}` : role}
+                  {isOwn ? `You · ${role}` : role}
                 </span>
                 {away && (
                   <span className="text-xs text-muted-foreground">
@@ -234,7 +221,7 @@ export function MemoSignersField({
               Add approver
             </Button>
           )}
-          {onRepeat && !isTemplate && (
+          {onRepeat && (
             <Button type="button" variant="outline" onClick={onRepeat}>
               Same people as last time
             </Button>

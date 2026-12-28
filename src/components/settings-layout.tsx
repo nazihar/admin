@@ -4,7 +4,6 @@ import {
   CalendarDaysIcon,
   ChevronRightIcon,
   ClockIcon,
-  FilePenLineIcon,
   FileTextIcon,
   GaugeIcon,
   HistoryIcon,
@@ -90,12 +89,6 @@ const adminParts = [
     title: "Project templates",
     icon: LayoutTemplateIcon,
     about: "Tasks that a new project can start with",
-  },
-  {
-    to: "/settings/memos",
-    title: "Memo templates",
-    icon: FilePenLineIcon,
-    about: "Memos that people can start a new one from",
   },
   {
     to: "/activity",
