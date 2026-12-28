@@ -23,9 +23,10 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { focusInPlace } from "@/lib/focus"
 import { formatAgo, formatMoment } from "@/lib/format"
-import { useChangeMark } from "@/lib/memo-api"
+import { isSending, useChangeMark } from "@/lib/memo-api"
 import { markNames } from "@/lib/memo-review"
 import { memoProblem } from "@/lib/memo-words"
+import { sendOnEnter } from "@/lib/send-on-enter"
 import { badgeTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import {
@@ -72,13 +73,14 @@ export function ReviewEntry({
 }) {
   const entry = useRef<HTMLDivElement>(null)
   const change = useChangeMark(memo.id, mark.id)
-  const { mutate, isPending } = change
+  const { mutate, mutateAsync, isPending } = change
   const [asks, setAsks] = useState<"share" | "delete" | null>(null)
   const [isEditing, setIsEditing] = useState(false)
   const { number, shape, version, page, by, at, text, resolved } = mark
   const kind = markNames[shape.kind]
   const name = number === null ? `your own ${kind.toLowerCase()}` : `${number}`
   const problem = memoProblem(change.error)
+  const canAnswer = memo.canMark && mark.isShared && !isSending(mark)
 
   // Chosen on the page, it comes into view here.
   useEffect(() => {
@@ -124,7 +126,7 @@ export function ReviewEntry({
             Only me
           </Badge>
         )}
-        {memo.canMark && mark.isShared && (
+        {canAnswer && (
           <Button
             variant="outline"
             size="sm"
@@ -197,9 +199,7 @@ export function ReviewEntry({
           // A mark can also stand without words, but a comment can't.
           canBeEmpty={shape.kind !== "comment"}
           change={change}
-          onSend={(next, close) =>
-            mutate({ type: "text", text: next || null }, { onSuccess: close })
-          }
+          onSend={(next) => mutateAsync({ type: "text", text: next || null })}
           onClose={() => setIsEditing(false)}
         />
       ) : (
@@ -229,15 +229,13 @@ export function ReviewEntry({
           Marked as done by {resolved.by.name}, {formatAgo(resolved.at)}
         </span>
       )}
-      {memo.canMark && mark.isShared && !isEditing && (
+      {canAnswer && !isEditing && (
         <Writing
           label={`Reply to ${name}`}
           send="Reply"
           isAlwaysThere
           change={change}
-          onSend={(text, close) =>
-            mutate({ type: "replies", text }, { onSuccess: close })
-          }
+          onSend={(text) => mutateAsync({ type: "replies", text })}
         />
       )}
       {!asks && problem && (
@@ -297,11 +295,13 @@ function Writing({
   isAlwaysThere?: boolean
   canBeEmpty?: boolean
   change: ReturnType<typeof useChangeMark>
-  onSend: (text: string, close: () => void) => void
+  onSend: (text: string) => Promise<unknown>
   onClose?: () => void
 }) {
   const [text, setText] = useState(start)
   const [isOpen, setIsOpen] = useState(!isAlwaysThere)
+  const canSend =
+    (canBeEmpty || text.trim() !== "") && (isAlwaysThere || !isPending)
 
   function close() {
     setText(start)
@@ -311,7 +311,18 @@ function Writing({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSend(text.trim(), close)
+    if (!canSend) return
+    const sent = onSend(text.trim())
+    if (!isAlwaysThere) {
+      sent.then(close, () => {})
+      return
+    }
+    // A reply shows at once. If that was wrong, people get their words back.
+    close()
+    sent.catch(() => {
+      setText((next) => next || text)
+      setIsOpen(true)
+    })
   }
 
   return (
@@ -326,7 +337,10 @@ function Writing({
         onChange={(event) => {
           reset()
           setText(event.target.value)
+          // After sending one with Enter, the next one starts right away.
+          setIsOpen(true)
         }}
+        onKeyDown={sendOnEnter}
         maxLength={longestMemoComment}
         ref={isAlwaysThere ? undefined : focusInPlace}
       />
@@ -343,11 +357,7 @@ function Writing({
           >
             Cancel
           </Button>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={isPending || (!canBeEmpty && !text.trim())}
-          >
+          <Button type="submit" size="sm" disabled={!canSend}>
             {send}
           </Button>
         </div>

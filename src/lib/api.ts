@@ -94,7 +94,7 @@ import type {
 } from "../../shared/requests"
 import type { SuggestSection } from "../../shared/suggestions"
 import type { FilesUsage, Usage } from "../../shared/limits"
-import type { UserEntry } from "../../shared/users"
+import type { UserEntry, UserName } from "../../shared/users"
 import { managesEquipment, seesEquipment, type Role } from "../../shared/access"
 import type { RefusalBody, RefusalCode } from "../../shared/refusals"
 
@@ -214,6 +214,15 @@ export const meQuery = queryOptions({
   queryFn: () => request<Me>("/me"),
   staleTime: 5 * 60_000,
 })
+
+/** As others see this person, for what they just wrote. */
+export function ownName(queryClient: QueryClient): UserName {
+  const me = queryClient.getQueryData(meQuery.queryKey)
+  return {
+    name: me?.employee?.fullName ?? me?.email ?? "You",
+    code: me?.employee?.code ?? null,
+  }
+}
 
 /** Only for choosing what to show. The server decides what is allowed. */
 export function useIsHr() {

@@ -50,7 +50,8 @@ function TaskPage({ id }: { id: string }) {
   const { data: task, error, refetch } = useQuery(taskQuery(id))
   const { mutate } = useChangeTask(id)
   const isNews = !!task?.news
-  const lastEvent = task?.events.at(-1)?.id
+  // Not a comment that is still being sent.
+  const lastEvent = task?.events.findLast(({ id }) => id > 0)?.id
 
   // Whoever opens it has seen it, so the bell stops counting it.
   useEffect(() => {

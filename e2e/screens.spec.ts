@@ -2772,8 +2772,9 @@ test("a task goes to someone, back and forth, until it is checked", async ({
   await expectNoSidewaysScroll(page)
   await comment.press("Enter")
   await expect(comment).toHaveValue("Please help, @Champa Testwala ")
-  await main.getByRole("button", { name: "Send", exact: true }).click()
+  await comment.press("Enter")
   await expect(comment).toHaveValue("")
+  await expect(main.getByText("Please help, @Champa Testwala")).toHaveCount(1)
   await expect(facts).toContainText("Champa Testwala")
 
   // The giver can also decide that it is done, and changes what it asks for.

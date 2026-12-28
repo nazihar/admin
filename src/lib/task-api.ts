@@ -6,13 +6,14 @@ import {
   type QueryClient,
 } from "@tanstack/react-query"
 
-import { request } from "@/lib/api"
+import { ownName, request } from "@/lib/api"
 import type {
   NewTask,
   TaskChanges,
   TaskDay,
   TaskDetails,
   TaskEmails,
+  TaskEvent,
   TaskLists,
   TaskStatus,
   TaskSummary,
@@ -117,12 +118,40 @@ function send(id: string, change: TaskChange): Promise<void> {
 
 export function useChangeTask(id: string) {
   const queryClient = useQueryClient()
+  const { queryKey } = taskQuery(id)
+  const mutationKey = [...queryKey, "change"]
   return useMutation({
+    mutationKey,
     mutationFn: (change: TaskChange) => send(id, change),
+    // A comment shows at once.
+    onMutate: async (change) => {
+      if (change.type !== "comments") return
+      // An answer from before the comment would hide it again.
+      await queryClient.cancelQueries({ queryKey })
+      const at = new Date()
+      const event: TaskEvent = {
+        id: -at.getTime(),
+        kind: "comment",
+        at: at.toISOString(),
+        by: ownName(queryClient),
+        message: change.message.trim(),
+        changed: [],
+        assignee: null,
+        team: null,
+      }
+      queryClient.setQueryData(
+        queryKey,
+        (task) => task && { ...task, events: [...task.events, event] }
+      )
+    },
     // Also after a refusal, which often means someone else was first.
     onSettled: (_, error, { type }) => {
       const mayBeGone = type === "unfollow" || type === "hand-back"
-      if (error || !mayBeGone) return reload(queryClient)
+      if (error || !mayBeGone) {
+        // The last change loads it for all of them.
+        if (queryClient.isMutating({ mutationKey }) > 1) return
+        return reload(queryClient)
+      }
       // They may not see this task anymore, so it isn't asked for again until
       // they open it.
       return Promise.all([
