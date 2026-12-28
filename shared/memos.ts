@@ -151,7 +151,37 @@ export type MemoDetails = MemoSummary & {
   canMark: boolean
   /** The server's clock when it answered, to say what was seen. */
   readAt: string
+  /** An admin prepares a template in it. */
+  isTemplate: boolean
+  /** For a draft that was filled in from another memo or a template. */
+  startedFrom: StartedFrom | null
 }
+
+export type StartedFrom = {
+  /** The subject of the template, unless it was deleted since. */
+  template: string | null
+  /** The number of the earlier memo. */
+  memo: string | null
+  /** Nobody changed the Word file yet. */
+  hasSameText: boolean
+}
+
+export type MemoTemplateSummary = {
+  id: string
+  subject: string
+  approvers: (PersonLink & { isGone: boolean })[]
+  changedAt: string
+}
+
+export type MemoTemplates = {
+  all: MemoTemplateSummary[]
+  canChange: boolean
+  /** A new template that this admin has started, but not saved yet. */
+  ownDraft: string | null
+}
+
+/** What a new memo is filled in from. */
+export type MemoStart = { from: "template" | "memo"; id: string }
 
 /** Someone who can be asked to sign. */
 export type MemoPerson = PersonLink & { awayUntil: string | null }

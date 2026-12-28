@@ -205,6 +205,15 @@ import {
 } from "./memo-changes"
 import { handOverMemos } from "./memo-handover"
 import {
+  addTemplateDraft,
+  listMemoTemplates,
+  openTemplateDraft,
+  removeMemoTemplate,
+  saveMemoTemplate,
+  startMemo,
+  startTemplateFromMemo,
+} from "./memo-templates"
+import {
   addMark,
   changeMarkText,
   deleteMark,
@@ -1149,6 +1158,41 @@ export function createApp({
   app.post("/memos", async (c) =>
     c.json({ id: await addMemo(c.var, await input(c)) }, 201)
   )
+
+  app.post("/memos/start", async (c) =>
+    c.json({ id: await startMemo(c.var, await input(c)) }, 201)
+  )
+
+  app.get("/memo-templates", async (c) =>
+    c.json(await listMemoTemplates(c.var))
+  )
+
+  app.get("/memo-templates/people", async (c) =>
+    c.json(await listMemoPeople(c.var, { withSelf: true }))
+  )
+
+  // A template is prepared like a memo, so the rest is under /memos/:id.
+  app.post("/memo-templates/drafts", async (c) =>
+    c.json({ id: await addTemplateDraft(c.var, await input(c)) }, 201)
+  )
+
+  app.post("/memo-templates/drafts/from-memo", async (c) =>
+    c.json({ id: await startTemplateFromMemo(c.var, await input(c)) }, 201)
+  )
+
+  app.post("/memo-templates/drafts/:id/save", async (c) => {
+    await saveMemoTemplate(c.var, idOf(c))
+    return c.body(null, 204)
+  })
+
+  app.post("/memo-templates/:id/draft", async (c) =>
+    c.json({ id: await openTemplateDraft(c.var, idOf(c)) }, 201)
+  )
+
+  app.delete("/memo-templates/:id", async (c) => {
+    await removeMemoTemplate(c.var, idOf(c))
+    return c.body(null, 204)
+  })
 
   app.get("/memos/:id", async (c) => c.json(await getMemo(c.var, idOf(c))))
 

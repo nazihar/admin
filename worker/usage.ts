@@ -5,6 +5,7 @@ import {
   backups,
   files,
   memoFiles,
+  memoTemplateFiles,
   usageReadings,
 } from "../db/schema"
 import {
@@ -45,6 +46,8 @@ async function readFiles(db: Database): Promise<FilesUsage> {
     when ${owners.taskId} is not null then 'task'
     when exists (select 1 from ${memoFiles}
       where ${memoFiles.fileId} = ${files.id}) then 'memo'
+    when exists (select 1 from ${memoTemplateFiles}
+      where ${memoTemplateFiles.fileId} = ${files.id}) then 'memo'
     else 'document' end`
   const places = await db
     .select({

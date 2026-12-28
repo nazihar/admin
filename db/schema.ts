@@ -1553,7 +1553,43 @@ export const signatures = pgTable(
   ]
 )
 
+/** Where someone signs, in shares of the page. All empty until it is chosen. */
+const boxColumns = () => ({
+  page: integer(),
+  x: doublePrecision(),
+  y: doublePrecision(),
+  width: doublePrecision(),
+  height: doublePrecision(),
+})
+const isWholeBox = (
+  table: Record<keyof ReturnType<typeof boxColumns>, AnyPgColumn>
+) =>
+  sql`num_nulls(${table.page}, ${table.x}, ${table.y}, ${table.width}, ${table.height}) in (0, 5)`
+
 export const memoStatusEnum = pgEnum("memo_status", memoStatuses)
+
+/**
+ * Memos to start new ones from. Admins make them, in a draft that is hidden
+ * from the memos (memos.isTemplate). Only what they saved stands here.
+ */
+export const memoTemplates = pgTable(
+  "memo_templates",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Also its name in the list. */
+    subject: text().notNull(),
+    /** Of whoever writes a memo from it, and where they sign. */
+    role: text().notNull(),
+    ...boxColumns(),
+    changedBy: uuid("changed_by")
+      .notNull()
+      .references(() => users.id),
+    changedAt: timestamp("changed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [check("memo_templates_box", isWholeBox(table))]
+)
 
 export const memos = pgTable(
   "memos",
@@ -1571,9 +1607,27 @@ export const memos = pgTable(
     changedAt: timestamp("changed_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /** An admin prepares a template in it. Nobody ever signs it. */
+    isTemplate: boolean("is_template").notNull().default(false),
+    /** The template that it started from, or that it is going to change. */
+    templateId: uuid("template_id").references(() => memoTemplates.id, {
+      onDelete: "set null",
+    }),
+    /** The earlier memo that it started from. */
+    earlierId: uuid("earlier_id").references((): AnyPgColumn => memos.id, {
+      onDelete: "set null",
+    }),
+    /** The Word file that it started with, to know whether it was changed. */
+    firstWordId: uuid("first_word_id").references(() => files.id, {
+      onDelete: "set null",
+    }),
   },
   (table) => [
     index("memos_initiator_idx").on(table.initiatorId),
+    check(
+      "memos_template",
+      sql`not ${table.isTemplate} or ${table.status} = 'draft'`
+    ),
     check(
       "memos_number",
       sql`(${table.status} = 'draft') = (${table.number} is null)`
@@ -1623,7 +1677,7 @@ export const memoFileKindEnum = pgEnum("memo_file_kind", [
   "attachment",
 ])
 
-/** Versions share the files that stayed the same. */
+/** Versions share the files that stayed the same, and so do memos and templates. */
 export const memoFiles = pgTable(
   "memo_files",
   {
@@ -1658,12 +1712,7 @@ export const memoSteps = pgTable(
     position: integer().notNull(),
     employeeId: employeeId(),
     role: text().notNull(),
-    page: integer(),
-    /** In shares of the page. */
-    x: doublePrecision(),
-    y: doublePrecision(),
-    width: doublePrecision(),
-    height: doublePrecision(),
+    ...boxColumns(),
     signedAt: timestamp("signed_at", { withTimezone: true }),
     returnedAt: timestamp("returned_at", { withTimezone: true }),
     reason: text(),
@@ -1673,12 +1722,12 @@ export const memoSteps = pgTable(
   },
   (table) => [
     unique("memo_steps_position_key").on(table.versionId, table.position),
-    unique("memo_steps_person_key").on(table.versionId, table.employeeId),
+    // An admin can also be an approver in a template that they prepare.
+    uniqueIndex("memo_steps_person_key")
+      .on(table.versionId, table.employeeId)
+      .where(sql`${table.position} > 0`),
     index("memo_steps_person_idx").on(table.employeeId),
-    check(
-      "memo_steps_box",
-      sql`num_nulls(${table.page}, ${table.x}, ${table.y}, ${table.width}, ${table.height}) in (0, 5)`
-    ),
+    check("memo_steps_box", isWholeBox(table)),
     check(
       "memo_steps_signed",
       sql`num_nulls(${table.signedAt}, ${table.signatureId}, ${table.signedFingerprint}) in (0, 3)`
@@ -1702,6 +1751,62 @@ export const memoCopies = pgTable(
   (table) => [
     primaryKey({ columns: [table.memoId, table.employeeId] }),
     index("memo_copies_person_idx").on(table.employeeId),
+  ]
+)
+
+/** Everyone who signs after the writer, in this order from 1 on. */
+export const memoTemplateSteps = pgTable(
+  "memo_template_steps",
+  {
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => memoTemplates.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    employeeId: employeeId(),
+    role: text().notNull(),
+    ...boxColumns(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.templateId, table.position] }),
+    unique("memo_template_steps_person_key").on(
+      table.templateId,
+      table.employeeId
+    ),
+    index("memo_template_steps_person_idx").on(table.employeeId),
+    check("memo_template_steps_box", isWholeBox(table)),
+  ]
+)
+
+export const memoTemplateCopies = pgTable(
+  "memo_template_copies",
+  {
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => memoTemplates.id, { onDelete: "cascade" }),
+    employeeId: employeeId(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.templateId, table.employeeId] }),
+    index("memo_template_copies_person_idx").on(table.employeeId),
+  ]
+)
+
+/** Memos that start from it share these files. */
+export const memoTemplateFiles = pgTable(
+  "memo_template_files",
+  {
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => memoTemplates.id, { onDelete: "cascade" }),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+    kind: memoFileKindEnum().notNull(),
+    pages: integer(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.templateId, table.fileId] }),
+    index("memo_template_files_file_idx").on(table.fileId),
   ]
 )
 
