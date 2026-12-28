@@ -246,7 +246,9 @@ test("a button shows that it is working, and nothing gets lost", async ({
   const title = form.getByLabel("Task", { exact: true })
   const add = form.getByRole("button", { name: "Add task" })
   await title.fill("Never saved")
-  const { width } = (await add.boundingBox())!
+  // Not its place on the screen, which still moves while the drawer opens.
+  const widthOf = () => add.evaluate((one: HTMLElement) => one.offsetWidth)
+  const width = await widthOf()
   const color = await add.evaluate((one) => getComputedStyle(one).opacity)
   let asked = 0
   page.on("request", (request) => {
@@ -258,7 +260,7 @@ test("a button shows that it is working, and nothing gets lost", async ({
   await expect(add).toHaveAttribute("aria-busy", "true")
   await expect(form.getByRole("status")).toHaveText("Saving…")
   await expect(add).toHaveCSS("opacity", color)
-  expect((await add.boundingBox())!.width).toBe(width)
+  expect(await widthOf()).toBe(width)
   // Neither a click, Enter nor the keyboard changes or sends anything.
   await add.click({ force: true, position: { x: width / 2, y: 10 } })
   await page.keyboard.press("Enter")
