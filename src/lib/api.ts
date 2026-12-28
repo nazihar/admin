@@ -83,7 +83,7 @@ import type {
 import type {
   NewOfficeRequest,
   OfficeDetails,
-  OfficeSummary,
+  OfficeRequests,
 } from "../../shared/office-requests"
 import type { Photos } from "../../shared/photos"
 import type {
@@ -283,10 +283,22 @@ export const importEmployees = (list: {
   giveLogins?: boolean
 }) => request<ImportResult>("/employees/import", "POST", list)
 
+/** With "all", also what a list leaves out at first because it is old. */
+export const withOlder = (path: string, isAll: boolean) =>
+  isAll ? `${path}?all` : path
+
 export const requestsQuery = queryOptions({
   queryKey: ["requests"],
   queryFn: () => request<RequestLists>("/requests"),
 })
+
+export const allRequestsQuery = (isAll: boolean) =>
+  isAll
+    ? queryOptions({
+        queryKey: ["requests", "all"],
+        queryFn: () => request<RequestLists>(withOlder("/requests", true)),
+      })
+    : requestsQuery
 
 export const requestQuery = (id: string) =>
   queryOptions({
@@ -402,10 +414,12 @@ export function useApproveRequests() {
   })
 }
 
-export const officeRequestsQuery = queryOptions({
-  queryKey: ["office-requests"],
-  queryFn: () => request<OfficeSummary[]>("/office-requests"),
-})
+export const officeRequestsQuery = (isAll: boolean) =>
+  queryOptions({
+    queryKey: ["office-requests", isAll ? "all" : "latest"],
+    queryFn: () =>
+      request<OfficeRequests>(withOlder("/office-requests", isAll)),
+  })
 
 export const officeRequestQuery = (id: string) =>
   queryOptions({

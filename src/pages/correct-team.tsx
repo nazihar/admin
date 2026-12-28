@@ -22,6 +22,8 @@ import {
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useFilters } from "@/hooks/use-filters"
+import { allows, choices } from "@/lib/address-filters"
 import {
   attendanceTeamQuery,
   meQuery,
@@ -68,6 +70,11 @@ export function CorrectTeamPage() {
   )
 }
 
+const rules = {
+  departments: choices("department"),
+  statuses: choices("status"),
+}
+
 /** A failed device leaves people without punches, or with only one. */
 const needsCorrection = ({ day }: Person) =>
   day.result === "absent" || day.result === "missing"
@@ -78,8 +85,8 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
   const today = officeToday()
   const [kind, setKind] = useState<CorrectionKind>("times")
   const [date, setDate] = useState(address.get("date") ?? today)
-  const [departments, setDepartments] = useState<string[]>([])
-  const [dayStatuses, setDayStatuses] = useState<string[]>([])
+  const { filters, change, reset: resetFilters, isFiltered } = useFilters(rules)
+  const { departments, statuses: dayStatuses } = filters
   /** Only what HR clicked. The rest follows from the day. */
   const [clicked, setClicked] = useState<Record<string, boolean>>({})
   const {
@@ -96,8 +103,7 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
   )
   const shown = people.filter(
     ({ department, day }) =>
-      (departments.length === 0 || departments.includes(department)) &&
-      (dayStatuses.length === 0 || dayStatuses.includes(statusOf(day)))
+      allows(departments, department) && allows(dayStatuses, statusOf(day))
   )
   const canChoose = shown.filter(({ isWaiting }) => !isWaiting)
   const isChosen = (person: Person) =>
@@ -165,20 +171,14 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <TableBar
-            isFiltered={departments.length > 0 || dayStatuses.length > 0}
-            onReset={() => {
-              setDepartments([])
-              setDayStatuses([])
-            }}
-          >
+          <TableBar isFiltered={isFiltered} onReset={resetFilters}>
             <FacetedFilter
               title="Department"
               options={count(({ department }) => department)
                 .sort(([one], [other]) => one.localeCompare(other))
                 .map(([name, count]) => ({ value: name, label: name, count }))}
               selected={departments}
-              onChange={setDepartments}
+              onChange={(departments) => change({ departments })}
             />
             <FacetedFilter
               title="Status"
@@ -195,7 +195,7 @@ function TeamForm({ ownCode }: { ownCode: string | undefined }) {
                 }
               )}
               selected={dayStatuses}
-              onChange={setDayStatuses}
+              onChange={(statuses) => change({ statuses })}
             />
           </TableBar>
           {date === "" ? (

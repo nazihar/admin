@@ -1,6 +1,3 @@
-import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-
 import { ResetFilters } from "@/components/empty-state"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
@@ -8,10 +5,16 @@ import { LoadProblem } from "@/components/load-problem"
 import { NewRequestLink } from "@/components/new-request-link"
 import { OwnRequestActions } from "@/components/own-request-actions"
 import { PageHeader } from "@/components/page-header"
-import { RequestFilter } from "@/components/request-filter"
+import {
+  findRequests,
+  RequestFilter,
+  requestRules,
+} from "@/components/request-filter"
 import { RequestRowCard } from "@/components/request-row-card"
 import { StatusBadge } from "@/components/status-badge"
-import { requestsQuery } from "@/lib/api"
+import { useFilters } from "@/hooks/use-filters"
+import { useOlder } from "@/hooks/use-older"
+import { allRequestsQuery } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { ownActions, ownPathOf, titleOf, wordsOf } from "@/lib/request-words"
 import { requestStatus } from "@/lib/status"
@@ -34,11 +37,18 @@ const columns: Column<RequestSummary>[] = [
 
 /** What the signed-in person asked for. */
 export function RequestsPage() {
-  const { data: lists, error, refetch } = useQuery(requestsQuery)
-  const [chosen, setChosen] = useState<string[]>([])
-  const shown = lists?.mine.filter(
-    (request) => chosen.length === 0 || chosen.includes(requestStatus(request))
+  const kept = useFilters(requestRules)
+  const {
+    data: lists,
+    error,
+    refetch,
+    older,
+  } = useOlder(
+    allRequestsQuery,
+    kept.isFiltered,
+    ({ hasOlder }) => hasOlder.mine
   )
+  const shown = lists && findRequests(lists.mine, kept.filters)
 
   return (
     <>
@@ -57,13 +67,14 @@ export function RequestsPage() {
         <>
           <RequestFilter
             requests={lists?.mine ?? []}
-            selected={chosen}
-            onChange={setChosen}
+            kept={kept}
+            placeholder="Words from the request"
           />
           <DataTable
             label="My requests"
             columns={columns}
             rows={shown}
+            older={older}
             keyOf={({ id }) => id}
             linkTo={ownPathOf}
             card={(request) => {
@@ -91,7 +102,7 @@ export function RequestsPage() {
                   }
                 : {
                     title: "Nothing matches",
-                    action: <ResetFilters onReset={() => setChosen([])} />,
+                    action: <ResetFilters onReset={kept.reset} />,
                   }
             }
           />

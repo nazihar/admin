@@ -1,10 +1,17 @@
-import { useState } from "react"
-import { useLocation, useNavigationType, useSearchParams } from "react-router"
+import { useEffect, useState } from "react"
+import {
+  useLocation,
+  useNavigationType,
+  useResolvedPath,
+  useSearchParams,
+} from "react-router"
 
 /**
- * Something that a page of tasks remembers behind a task, such as a filter. It
- * is kept in the address, so going back, reloading or a sent link still has it.
- * Each name also has to be in `kept` in `use-tasks-place.ts`.
+ * Something that a page remembers in its address, such as the filters of its
+ * list, so going back, reloading or a sent link still has it. A change takes
+ * the place of the earlier value and adds nothing to the browser's history, so
+ * the back button leaves the page. A drawer that opens over the page leaves it
+ * as it is. For filters, use `useFilters`.
  */
 export function useKept<T>(
   read: (address: URLSearchParams) => T,
@@ -16,21 +23,24 @@ export function useKept<T>(
   const [value, setValue] = useState(() => read(address))
 
   // A link to the same page, such as in the menu, starts with its own address.
-  // What this page writes itself only replaces the address.
-  const { key } = useLocation()
+  // What the page writes, and a drawer that closes, only replace the address.
+  const { key, pathname } = useLocation()
+  const isOpen = useResolvedPath("").pathname === pathname
   const isReplaced = useNavigationType() === "REPLACE"
   const [seen, setSeen] = useState(key)
-  if (key !== seen) {
+  if (key !== seen && isOpen) {
     setSeen(key)
     if (!isReplaced) setValue(read(address))
   }
 
-  function change(next: T) {
-    setValue(next)
+  const wanted = Object.entries(write(value))
+  const isWritten = wanted.every(([name, text]) => address.get(name) === text)
+  useEffect(() => {
+    if (!isOpen || isWritten) return
     setAddress(
       (earlier) => {
         const changed = new URLSearchParams(earlier)
-        for (const [name, text] of Object.entries(write(next))) {
+        for (const [name, text] of wanted) {
           if (text === null) changed.delete(name)
           else changed.set(name, text)
         }
@@ -38,7 +48,7 @@ export function useKept<T>(
       },
       { replace: true }
     )
-  }
+  })
 
-  return [value, change]
+  return [value, setValue]
 }

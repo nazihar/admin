@@ -66,6 +66,8 @@ export type RequestSummary =
   ProfileChangeSummary | LeaveSummary | CorrectionSummary | OfficeSummary
 
 export type RequestLists = {
+  /** Whether older ones were left out of "mine" and of "decided". */
+  hasOlder: { mine: boolean; decided: boolean }
   /** Whether anyone's requests can come to this person. */
   decides: boolean
   /** Waiting for this person's decision, oldest first. */

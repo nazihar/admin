@@ -1,6 +1,7 @@
 import { Link } from "react-router"
 
 import { useKept } from "@/hooks/use-kept"
+import { isDay } from "@/lib/address-filters"
 import { MonthPicker } from "@/components/date-pickers"
 import { ListCard } from "@/components/list-card"
 import { Loading } from "@/components/skeletons"
@@ -36,10 +37,6 @@ type CalendarProps = {
   /** Whom a card on a phone names. */
   other: Other
 }
-
-/** Whether something in the address is a date, such as "2026-03-10". */
-const isDay = (text: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text))
 
 /** When tasks are due: a month with their titles, and with dots on a phone. */
 export function TaskCalendar({ tasks, linkTo, other }: CalendarProps) {

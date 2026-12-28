@@ -1,5 +1,3 @@
-import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
 import {
@@ -14,13 +12,19 @@ import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
 import { PersonName } from "@/components/person"
-import { RequestFilter } from "@/components/request-filter"
+import {
+  findRequests,
+  RequestFilter,
+  requestRules,
+} from "@/components/request-filter"
 import { RequestRowCard } from "@/components/request-row-card"
 import { StatusBadge } from "@/components/status-badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useAnswers } from "@/hooks/use-answers"
-import { Refused, requestsQuery } from "@/lib/api"
+import { useFilters } from "@/hooks/use-filters"
+import { useOlder } from "@/hooks/use-older"
+import { Refused, allRequestsQuery } from "@/lib/api"
 import { approvalPathOf, titleOf, wordsOf } from "@/lib/request-words"
 import { requestStatus } from "@/lib/status"
 import { cn } from "@/lib/utils"
@@ -28,7 +32,17 @@ import type { RequestLists, RequestSummary } from "../../shared/requests"
 
 /** Other people's requests, for whoever answers them. */
 export function ApprovalsPage() {
-  const { data: lists, error, refetch } = useQuery(requestsQuery)
+  const kept = useFilters(requestRules)
+  const {
+    data: lists,
+    error,
+    refetch,
+    older,
+  } = useOlder(
+    allRequestsQuery,
+    kept.isFiltered,
+    ({ hasOlder }) => hasOlder.decided
+  )
   const problem =
     error ??
     (lists && !lists.decides ? new Refused({ error: "not_allowed" }) : null)
@@ -41,15 +55,19 @@ export function ApprovalsPage() {
       </>
     )
   }
-  return <ApprovalsTable lists={lists} />
+  return <ApprovalsTable lists={lists} kept={kept} older={older} />
 }
 
 /** What waits for this person comes first, and what is decided comes last. */
-function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
-  const [chosenStatuses, setChosenStatuses] = useState<string[]>([])
-  const isShown = (request: RequestSummary) =>
-    chosenStatuses.length === 0 ||
-    chosenStatuses.includes(requestStatus(request))
+function ApprovalsTable({
+  lists,
+  kept,
+  older,
+}: {
+  lists: RequestLists | undefined
+  kept: ReturnType<typeof useFilters<typeof requestRules>>
+  older: ReturnType<typeof useOlder>["older"]
+}) {
   const everything = lists && [
     ...lists.toDecide,
     ...lists.waitingForOthers,
@@ -57,7 +75,7 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
   ]
   const toDecide = lists?.toDecide ?? []
   // Only what is in sight can be chosen.
-  const answers = useAnswers(toDecide.filter(isShown))
+  const answers = useAnswers(findRequests(toDecide, kept.filters))
   const { quick, chosen, chooseAll } = answers
 
   const actionsFor = (request: RequestSummary) =>
@@ -129,14 +147,15 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
       />
       <RequestFilter
         requests={everything ?? []}
-        selected={chosenStatuses}
-        onChange={setChosenStatuses}
+        kept={kept}
+        placeholder="Person or request"
       />
       <AnswerBar answers={answers} chooseAllClassName="md:hidden" />
       <DataTable
         label="Approvals"
+        older={older}
         columns={columns}
-        rows={everything?.filter(isShown)}
+        rows={everything && findRequests(everything, kept.filters)}
         keyOf={({ id }) => id}
         linkTo={approvalPathOf}
         card={(request) => (
@@ -162,7 +181,7 @@ function ApprovalsTable({ lists }: { lists: RequestLists | undefined }) {
               }
             : {
                 title: "Nothing matches",
-                action: <ResetFilters onReset={() => setChosenStatuses([])} />,
+                action: <ResetFilters onReset={kept.reset} />,
               }
         }
       />

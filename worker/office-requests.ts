@@ -26,6 +26,7 @@ import {
   type OfficeDetails,
   type OfficeEvent,
   type OfficeStatus,
+  type OfficeRequests,
   type OfficeSummary,
 } from "../shared/office-requests"
 import type { Actor } from "./actor"
@@ -147,20 +148,20 @@ const toSummary = (row: Row): OfficeSummary => ({
 /** What this person asked for, newest first. */
 export async function findOwnOfficeRequests(
   { db, actor, today }: Context,
-  limit: number
+  limit?: number
 ): Promise<OfficeSummary[]> {
   if (!actor.employeeId) return []
-  const rows = await requestsOf(db, today)
+  const query = requestsOf(db, today)
     .query.where(eq(officeRequests.employeeId, actor.employeeId))
     .orderBy(desc(officeRequests.createdAt))
-    .limit(limit)
+  const rows = await (limit ? query.limit(limit) : query)
   return rows.map(toSummary)
 }
 
 /** New equipment that someone's own team asks for. */
 export async function findTeamOfficeRequests(
   { db, actor, today }: Context,
-  limit: number
+  limit?: number
 ): Promise<{ toDecide: OfficeSummary[]; decided: OfficeSummary[] }> {
   if (!actor.employeeId) return { toDecide: [], decided: [] }
   const find = (choose: (status: SQL) => SQL | undefined) => {
@@ -176,11 +177,10 @@ export async function findTeamOfficeRequests(
   const toDecide = await find((status) => sql`${status} = 'pending'`).orderBy(
     asc(officeRequests.createdAt)
   )
-  const decided = await find(
+  const query = find(
     (status) => sql`${status} not in ('pending', 'withdrawn')`
-  )
-    .orderBy(desc(officeRequests.createdAt))
-    .limit(limit)
+  ).orderBy(desc(officeRequests.createdAt))
+  const decided = await (limit ? query.limit(limit) : query)
   return {
     toDecide: toDecide.map(toSummary),
     decided: decided.map(toSummary),
@@ -196,17 +196,21 @@ const findOpen = (db: Database, today: string) =>
     .orderBy(asc(officeRequests.createdAt))
 
 /** For IT: what is open first, and then what was closed. */
-export async function listOfficeRequests({
-  db,
-  actor,
-  today,
-}: Context): Promise<OfficeSummary[]> {
+export async function listOfficeRequests(
+  { db, actor, today }: Context,
+  isAll = false
+): Promise<OfficeRequests> {
   if (!(await worksForIt(db, actor, today))) throw new Refusal("not_allowed")
-  const closed = await requestsOf(db, today)
+  const query = requestsOf(db, today)
     .query.where(notInArray(officeRequests.status, openStatuses))
     .orderBy(desc(officeRequests.createdAt))
-    .limit(closedShown)
-  return [...(await findOpen(db, today)), ...closed].map(toSummary)
+  // One more than is shown tells whether there are older ones.
+  const closed = await (isAll ? query : query.limit(closedShown + 1))
+  const shown = isAll ? closed : closed.slice(0, closedShown)
+  return {
+    requests: [...(await findOpen(db, today)), ...shown].map(toSummary),
+    hasOlder: shown.length < closed.length,
+  }
 }
 
 /** What IT has to do something about. The caller checks who may know. */

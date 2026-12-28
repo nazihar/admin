@@ -28,13 +28,13 @@ import { TaskFilterBar, tasksInView, TaskTable } from "@/components/task-list"
 import { ExportTasks, TaskViews, type TaskView } from "@/components/task-views"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { useKept } from "@/hooks/use-kept"
+import { useFilters } from "@/hooks/use-filters"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { Refused } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { projectQuery, useChangeProject } from "@/lib/project-api"
 import { statuses } from "@/lib/status"
-import { readFilters, writeFilters } from "@/lib/task-filters"
+import { taskRules } from "@/lib/task-filters"
 import { isOverdue, type TaskFilters } from "@/lib/task-words"
 import { mainDayLabel } from "@/lib/template-words"
 import { cn } from "@/lib/utils"
@@ -46,7 +46,7 @@ import { officeToday } from "../../shared/today"
 export function ProjectPage() {
   const { projectId = "" } = useParams()
   const { newTask } = useTasksPlace()
-  const [filters, setFilters] = useKept(readFilters, writeFilters)
+  const { filters, change } = useFilters(taskRules)
   const { data: project, error, refetch } = useQuery(projectQuery(projectId))
 
   return (
@@ -87,7 +87,7 @@ export function ProjectPage() {
           {project?.about && project.about.equipment.length > 0 && (
             <EquipmentToReturn equipment={project.about.equipment} />
           )}
-          <Tasks project={project} filters={filters} setFilters={setFilters} />
+          <Tasks project={project} filters={filters} change={change} />
         </>
       )}
     </>
@@ -277,11 +277,11 @@ function About({ project }: { project: ProjectDetails }) {
 function Tasks({
   project,
   filters,
-  setFilters,
+  change,
 }: {
   project: ProjectDetails | undefined
   filters: TaskFilters
-  setFilters: (filters: TaskFilters) => void
+  change: (filters: TaskFilters) => void
 }) {
   const { newTask, pathOf } = useTasksPlace()
   const tasks = project?.tasks ?? []
@@ -300,7 +300,7 @@ function Tasks({
         <TaskFilterBar
           tasks={tasks}
           filters={filters}
-          onChange={setFilters}
+          onChange={change}
           view={view}
           views={choice}
           people={[...people.values()]}
@@ -337,7 +337,7 @@ function Tasks({
               ),
             }}
             isFiltered={tasks.length > 0}
-            onReset={setFilters}
+            onReset={change}
           />
         )
       }}

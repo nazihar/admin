@@ -117,7 +117,11 @@ export type TaskLists = {
   following: TaskSummary[]
 }
 
+/** The lists, and whether older finished tasks were left out. */
+export type OwnTasks = TaskLists & { hasOlder: boolean }
+
 export type TeamTasks = {
+  hasOlder: boolean
   /** Everyone who reports to this person. */
   people: PersonLink[]
   tasks: TaskSummary[]

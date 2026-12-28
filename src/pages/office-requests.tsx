@@ -1,6 +1,3 @@
-import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-
 import { DataTable, type Column } from "@/components/data-table"
 import { ResetFilters } from "@/components/empty-state"
 import { FacetedFilter } from "@/components/faceted-filter"
@@ -12,6 +9,9 @@ import { PersonName } from "@/components/person"
 import { RequestRowCard } from "@/components/request-row-card"
 import { StatusBadge } from "@/components/status-badge"
 import { TableBar } from "@/components/table-bar"
+import { useFilters } from "@/hooks/use-filters"
+import { useOlder } from "@/hooks/use-older"
+import { allows, choices, hasWords, text } from "@/lib/address-filters"
 import { officeRequestsQuery } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { officeKindLabels } from "@/lib/labels"
@@ -57,27 +57,32 @@ const columns: Column<OfficeSummary>[] = [
   },
 ]
 
+const rules = {
+  search: text("search"),
+  kinds: choices("kind", { known: officeKinds }),
+  statuses: choices("status", { known: officeStatuses }),
+}
+
 /** What employees ask of IT: what is open first, and the oldest on top. */
 export function OfficeRequestsPage() {
-  const { data, error, refetch } = useQuery(officeRequestsQuery)
-  const [kinds, setKinds] = useState<string[]>([])
-  const [chosenStatuses, setChosenStatuses] = useState<string[]>([])
-  const everything = data ?? []
-  const reset = () => {
-    setKinds([])
-    setChosenStatuses([])
-  }
-
-  const allows = (chosen: string[], value: string) =>
-    chosen.length === 0 || chosen.includes(value)
+  const { filters, change, reset, isFiltered } = useFilters(rules)
+  const { data, error, refetch, older } = useOlder(
+    officeRequestsQuery,
+    isFiltered,
+    ({ hasOlder }) => hasOlder
+  )
+  const everything = data?.requests ?? []
+  const found = ({ search, kinds, statuses }: typeof filters) =>
+    everything.filter(
+      (one) =>
+        allows(kinds, one.officeKind) &&
+        allows(statuses, one.status) &&
+        hasWords(search, one.employee.fullName, one.employee.code, one.subject)
+    )
+  const shown = found(filters)
   // Each count ignores its own filter, so it shows what choosing it would add.
-  const ofAnyKind = everything.filter((one) =>
-    allows(chosenStatuses, one.status)
-  )
-  const withAnyStatus = everything.filter((one) =>
-    allows(kinds, one.officeKind)
-  )
-  const shown = ofAnyKind.filter((one) => allows(kinds, one.officeKind))
+  const ofAnyKind = found({ ...filters, kinds: [] })
+  const withAnyStatus = found({ ...filters, statuses: [] })
 
   if (error) {
     return (
@@ -93,14 +98,20 @@ export function OfficeRequestsPage() {
         page="Office requests"
         about={
           <ListCount
-            count={data?.filter(canHandle).length}
+            count={data?.requests.filter(canHandle).length}
             one="open request"
             many="open requests"
           />
         }
       />
       <TableBar
-        isFiltered={kinds.length + chosenStatuses.length > 0}
+        search={{
+          label: "Search requests",
+          placeholder: "Person or subject",
+          value: filters.search,
+          onChange: (search) => change({ search }),
+        }}
+        isFiltered={isFiltered}
         onReset={reset}
       >
         <FacetedFilter
@@ -110,8 +121,8 @@ export function OfficeRequestsPage() {
             label: officeKindLabels[kind],
             count: ofAnyKind.filter((one) => one.officeKind === kind).length,
           }))}
-          selected={kinds}
-          onChange={setKinds}
+          selected={filters.kinds}
+          onChange={(kinds) => change({ kinds })}
         />
         <FacetedFilter
           title="Status"
@@ -125,14 +136,15 @@ export function OfficeRequestsPage() {
                 .length,
             }
           })}
-          selected={chosenStatuses}
-          onChange={setChosenStatuses}
+          selected={filters.statuses}
+          onChange={(statuses) => change({ statuses })}
         />
       </TableBar>
       <DataTable
         label="Office requests"
         columns={columns}
         rows={data && shown}
+        older={older}
         keyOf={({ id }) => id}
         linkTo={({ id }) => `/office-requests/${id}`}
         card={(request) => (

@@ -1,3 +1,4 @@
+import { hasWords } from "@/lib/address-filters"
 import { Refused } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { addDays } from "../../shared/leave-days"
@@ -90,24 +91,20 @@ export function findTasks(
   { search, statuses, dues, priorities, people }: TaskFilters,
   today: string
 ): TaskSummary[] {
-  const words = search.trim().toLowerCase().split(/\s+/)
-  return tasks.filter((task) => {
-    const text = [
-      task.title,
-      task.assignee?.fullName,
-      task.giver.name,
-      task.project?.name,
-    ]
-      .join(" ")
-      .toLowerCase()
-    return (
-      words.every((word) => text.includes(word)) &&
+  return tasks.filter(
+    (task) =>
+      hasWords(
+        search,
+        task.title,
+        task.assignee?.fullName,
+        task.giver.name,
+        task.project?.name
+      ) &&
       (statuses.length === 0 || statuses.includes(task.status)) &&
       (dues.length === 0 || dues.includes(dueOf(task, today) ?? "")) &&
       (priorities.length === 0 || priorities.includes(task.priority)) &&
       (people.length === 0 || people.includes(task.assignee?.code ?? ""))
-    )
-  })
+  )
 }
 
 const newsWords: Record<NonNullable<TaskSummary["news"]>, string> = {

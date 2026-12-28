@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
@@ -20,8 +19,10 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
+import { useFilters } from "@/hooks/use-filters"
+import { choices, text } from "@/lib/address-filters"
 import { equipmentListQuery, useManagesEquipment } from "@/lib/api"
-import { findEquipment, type EquipmentFilters } from "@/lib/find-equipment"
+import { findEquipment } from "@/lib/find-equipment"
 import { badgeTones, statuses } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import {
@@ -29,7 +30,17 @@ import {
   type EquipmentSummary,
 } from "../../shared/equipment"
 
-const noFilters: EquipmentFilters = { search: "", types: [], statuses: [] }
+const rules = {
+  search: text("search"),
+  types: choices("type"),
+  // What the company no longer has shows once someone asks for it.
+  statuses: choices("status", {
+    known: equipmentStatuses,
+    start: equipmentStatuses.filter(
+      (status) => status !== "sold" && status !== "retired"
+    ),
+  }),
+}
 
 /** The list of everything that belongs to the company. */
 export function EquipmentListPage() {
@@ -69,10 +80,8 @@ function EquipmentList({
 }) {
   const everything = loaded ?? []
   const canManage = useManagesEquipment()
-  const [filters, setFilters] = useState(noFilters)
+  const { filters, change, reset, isFiltered } = useFilters(rules)
   const shown = findEquipment(everything, filters)
-  const change = (changes: Partial<EquipmentFilters>) =>
-    setFilters((current) => ({ ...current, ...changes }))
 
   // Each count ignores its own filter, so it shows what choosing it would add.
   const ofAnyType = findEquipment(everything, { ...filters, types: [] })
@@ -101,8 +110,8 @@ function EquipmentList({
           value: filters.search,
           onChange: (search) => change({ search }),
         }}
-        isFiltered={filters.types.length + filters.statuses.length > 0}
-        onReset={() => setFilters(noFilters)}
+        isFiltered={isFiltered}
+        onReset={reset}
       >
         <FacetedFilter
           title="Type"
@@ -182,8 +191,11 @@ function EquipmentList({
               }
             : {
                 title: "Nothing matches",
-                help: "Try fewer words or reset the filters.",
-                action: <ResetFilters onReset={() => setFilters(noFilters)} />,
+                help:
+                  filters.statuses.length > 0
+                    ? "What was sold or is not in use shows once you choose it under Status."
+                    : "Try fewer words or reset the filters.",
+                action: <ResetFilters onReset={reset} />,
               }
         }
       />

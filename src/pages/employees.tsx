@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { DownloadIcon, UploadIcon, UserPlusIcon } from "lucide-react"
 import { Link } from "react-router"
@@ -14,14 +13,25 @@ import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
 import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
+import { useFilters } from "@/hooks/use-filters"
+import { choices, hasFilters, text } from "@/lib/address-filters"
 import { employeesQuery, useIsHr } from "@/lib/api"
-import { findEmployees, type Filters } from "@/lib/find-employees"
+import { findEmployees } from "@/lib/find-employees"
 import { cn } from "@/lib/utils"
 import { badgeTones, statuses } from "@/lib/status"
 import type { EmployeeSummary } from "../../shared/employees"
 import { employmentStatuses } from "../../shared/employment"
 
-const noFilters: Filters = { search: "", departments: [], statuses: [] }
+const rules = {
+  search: text("search"),
+  departments: choices("department"),
+  locations: choices("location"),
+  // People who left show once HR asks for them.
+  statuses: choices("status", {
+    known: employmentStatuses,
+    start: employmentStatuses.filter((status) => status !== "left"),
+  }),
+}
 
 export function EmployeesPage() {
   const { data: everyone, error, refetch } = useQuery(employeesQuery)
@@ -60,20 +70,23 @@ function EmployeeList({
 }) {
   const everyone = loaded ?? []
   const isHr = useIsHr()
-  const [filters, setFilters] = useState(noFilters)
+  const { filters: kept, change, reset, isFiltered } = useFilters(rules)
+  // Only HR has this filter.
+  const filters = isHr ? kept : { ...kept, statuses: [] }
   const people = findEmployees(everyone, filters)
+  const locations = [
+    ...new Set(everyone.flatMap(({ location }) => location ?? [])),
+  ].sort()
   const departments = [
     ...new Set(everyone.flatMap(({ department }) => department ?? [])),
   ].sort()
-
-  const change = (changes: Partial<Filters>) =>
-    setFilters((current) => ({ ...current, ...changes }))
 
   // Each count ignores its own filter, so it shows what choosing it would add.
   const inAnyDepartment = findEmployees(everyone, {
     ...filters,
     departments: [],
   })
+  const inAnyLocation = findEmployees(everyone, { ...filters, locations: [] })
   const withAnyStatus = findEmployees(everyone, { ...filters, statuses: [] })
 
   return (
@@ -115,12 +128,12 @@ function EmployeeList({
       <TableBar
         search={{
           label: "Search employees",
-          placeholder: "Name, ID or designation",
+          placeholder: "Name, ID, email or phone",
           value: filters.search,
           onChange: (search) => change({ search }),
         }}
-        isFiltered={filters.departments.length + filters.statuses.length > 0}
-        onReset={() => setFilters(noFilters)}
+        isFiltered={isHr ? isFiltered : hasFilters(rules, filters)}
+        onReset={reset}
       >
         <FacetedFilter
           title="Department"
@@ -134,6 +147,19 @@ function EmployeeList({
           selected={filters.departments}
           onChange={(departments) => change({ departments })}
         />
+        {(locations.length > 1 || filters.locations.length > 0) && (
+          <FacetedFilter
+            title="Location"
+            options={locations.map((name) => ({
+              value: name,
+              label: name,
+              count: inAnyLocation.filter(({ location }) => location === name)
+                .length,
+            }))}
+            selected={filters.locations}
+            onChange={(locations) => change({ locations })}
+          />
+        )}
         {isHr && (
           <FacetedFilter
             title="Status"
@@ -177,8 +203,11 @@ function EmployeeList({
         )}
         empty={{
           title: "No one matches",
-          help: "Try fewer words or reset the filters.",
-          action: <ResetFilters onReset={() => setFilters(noFilters)} />,
+          help:
+            filters.statuses.length > 0
+              ? "People who left show once you choose that under Status."
+              : "Try fewer words or reset the filters.",
+          action: <ResetFilters onReset={reset} />,
         }}
       />
     </>
