@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactNode, type MouseEvent } from "react"
+import {
+  useEffect,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   ArrowDownIcon,
@@ -7,8 +13,6 @@ import {
   CircleCheckIcon,
   MessagesSquareIcon,
   XIcon,
-  ZoomInIcon,
-  ZoomOutIcon,
 } from "lucide-react"
 import {
   Link,
@@ -19,10 +23,12 @@ import {
 } from "react-router"
 
 import { LinkedText } from "@/components/linked-text"
+import { AttachmentBar, AttachmentView } from "@/components/attachment-view"
+import { DocumentTabs } from "@/components/document-tabs"
+import { ZoomButtons } from "@/components/zoom-buttons"
 import { LoadProblem } from "@/components/load-problem"
 import { AnswerMemo, OwnMemoActions } from "@/components/memo-actions"
 import { goToOwnPlace, MemoDocument } from "@/components/memo-document"
-import { MemoFilesCard } from "@/components/memo-files-card"
 import { MemoPrint } from "@/components/memo-print"
 import { Modal, useLeave } from "@/components/modal"
 import { PageHeader } from "@/components/page-header"
@@ -59,7 +65,7 @@ import { useMediaQuery } from "@/hooks/use-media-query"
 import { useRoomBelow } from "@/hooks/use-room-below"
 import { useMemoReview, type MemoReview } from "@/hooks/use-memo-review"
 import { usePageDrawer } from "@/hooks/use-page-drawer"
-import { largestZoom } from "@/hooks/use-pinch"
+import { useOpenedFile } from "@/hooks/use-opened-file"
 import { useConverterInAdvance } from "@/lib/converter-files"
 import { formatMoment } from "@/lib/format"
 import { memoQuery, useSeeMemo } from "@/lib/memo-api"
@@ -75,6 +81,7 @@ import { alertTones, badgeTones, memoStatus, type Status } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import type {
   MemoDetails,
+  MemoFile,
   MemoMark,
   MemoStepStatus,
   MemoVersion,
@@ -153,6 +160,7 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
   const isAsked = isWide && drawer.value !== null
   const isClosed = isWide && isHidden && !isAsked
   const side = useRoomBelow()
+  const { file, open: openFile, place } = useOpenedFile(version.attachments)
   const hasPanel = isWide && memo.canReview && !isClosed
   const done = doneWords(memo, address.get("done"))
 
@@ -167,6 +175,7 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
     setAddress(withVersion(next), { replace: true })
 
   function goTo(mark: MemoMark) {
+    openFile(null)
     review.goTo(mark)
     if (mark.version !== version.version) choose(mark.version)
   }
@@ -223,7 +232,6 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
         version={version}
         isLatest={version === published[0]}
       />
-      <MemoFilesCard memoId={memo.id} files={version.attachments} />
       <CopiesCard memo={memo} />
       <HistoryCard memo={memo} />
     </>
@@ -273,6 +281,9 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
             memo={memo}
             version={version}
             published={published}
+            file={file}
+            onOpen={openFile}
+            place={place}
             choose={(next) => {
               choose(next)
               showComments(next)
@@ -336,7 +347,11 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
             >
               <ReviewPanel
                 review={review}
-                hint="Select words on the page to comment on them"
+                hint={
+                  file
+                    ? "Comments are about the memo"
+                    : "Select words on the page to comment on them"
+                }
                 isBeside
                 onGoTo={goTo}
               />
@@ -357,7 +372,8 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
           review={review}
           count={count}
           panelPath={drawer.path}
-          withPlace={signsHere && !isPlaceSeen}
+          withPlace={signsHere && !isPlaceSeen && !file}
+          isReadingFile={file !== null}
           onGoTo={goTo}
         />
       )}
@@ -408,6 +424,7 @@ function PhoneBar({
   count,
   panelPath,
   withPlace,
+  isReadingFile,
   onGoTo,
 }: {
   memo: MemoDetails
@@ -417,6 +434,8 @@ function PhoneBar({
   panelPath: string
   /** Whether the place to sign is somewhere else on the page. */
   withPlace: boolean
+  /** An attachment is open, which nobody marks. */
+  isReadingFile: boolean
   onGoTo: (mark: MemoMark) => void
 }) {
   const { draft, words, tool, chosen, listed, setChosen } = review
@@ -507,7 +526,9 @@ function PhoneBar({
         <>
           {memo.canReview && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {memo.canMark && <ReviewTools review={review} withHighlight />}
+              {memo.canMark && !isReadingFile && (
+                <ReviewTools review={review} withHighlight />
+              )}
               <Link
                 to={panelPath}
                 aria-label={`Comments, ${count} open`}
@@ -562,13 +583,14 @@ function DrawerPanel({
   )
 }
 
-const zooms = [1, 1.25, 1.5, 2, 3, largestZoom]
-
 function DocumentPart({
   memo,
   version,
   published,
   choose,
+  file,
+  onOpen,
+  place,
   onPlace,
   tools,
   others,
@@ -579,6 +601,10 @@ function DocumentPart({
   version: MemoVersion
   published: MemoVersion[]
   choose: (version: number) => void
+  /** The attachment that is open instead of the memo. */
+  file: MemoFile | null
+  onOpen: (id: string | null) => void
+  place: RefObject<HTMLDivElement | null>
   onPlace: (isSeen: boolean) => void
   /** For marking the page. */
   tools: ReactNode
@@ -589,69 +615,83 @@ function DocumentPart({
   children: (page: number) => ReactNode
 }) {
   const [zoom, setZoom] = useState(1)
-  // Two fingers can leave it between these steps.
-  const smaller = zooms.findLast((one) => one < zoom)
-  const larger = zooms.find((one) => one > zoom)
-
+  const [fileZoom, setFileZoom] = useState(1)
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 lg:sticky lg:top-12 lg:z-10 lg:-my-2 lg:bg-background lg:py-2">
-        {published.length > 1 && (
-          <Select
-            items={published.map(({ version }) => ({
-              value: version,
-              label: `Version ${version}`,
-            }))}
-            value={version.version}
-            onValueChange={(next) => next && choose(next)}
+      <div ref={place} className="-mb-3" />
+      <div className="flex flex-col gap-2 lg:sticky lg:top-12 lg:z-10 lg:-my-2 lg:bg-background lg:py-2">
+        <DocumentTabs
+          files={version.attachments}
+          opened={file?.id ?? null}
+          onOpen={(id) => {
+            onOpen(id)
+            setFileZoom(1)
+          }}
+        />
+        {file ? (
+          <AttachmentBar
+            key={file.id}
+            memoId={memo.id}
+            file={file}
+            zoom={<ZoomButtons zoom={fileZoom} onZoom={setFileZoom} />}
           >
-            <SelectTrigger aria-label="Version">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {published.map(({ id, version }) => (
-                <SelectItem key={id} value={version}>
-                  Version {version}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            {last}
+          </AttachmentBar>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            {published.length > 1 && (
+              <Select
+                items={published.map(({ version }) => ({
+                  value: version,
+                  label: `Version ${version}`,
+                }))}
+                value={version.version}
+                onValueChange={(next) => next && choose(next)}
+              >
+                <SelectTrigger aria-label="Version">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {published.map(({ id, version }) => (
+                    <SelectItem key={id} value={version}>
+                      Version {version}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {tools}
+            <div className="ml-auto flex flex-wrap items-center gap-1">
+              {others}
+              <ZoomButtons zoom={zoom} onZoom={setZoom} />
+              <MemoPrint memo={memo} version={version} />
+              {last}
+            </div>
+          </div>
         )}
-        {tools}
-        <div className="ml-auto flex flex-wrap items-center gap-1">
-          {others}
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Smaller"
-            disabled={!smaller}
-            onClick={() => smaller && setZoom(smaller)}
-          >
-            <ZoomOutIcon />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Larger"
-            disabled={!larger}
-            onClick={() => larger && setZoom(larger)}
-          >
-            <ZoomInIcon />
-          </Button>
-          <MemoPrint memo={memo} version={version} />
-          {last}
-        </div>
       </div>
-      <MemoDocument
-        key={version.id}
-        memo={memo}
-        version={version}
-        zoom={zoom}
-        onZoom={setZoom}
-        onPlace={onPlace}
-      >
-        {children}
-      </MemoDocument>
+      {file && (
+        <AttachmentView
+          key={file.id}
+          memoId={memo.id}
+          file={file}
+          zoom={fileZoom}
+          onZoom={setFileZoom}
+        />
+      )}
+      {/* It stays, so it is there at once when someone comes back. */}
+      <div hidden={file !== null} className="min-w-0">
+        <MemoDocument
+          key={version.id}
+          memo={memo}
+          version={version}
+          zoom={zoom}
+          onZoom={setZoom}
+          onPlace={onPlace}
+        >
+          {children}
+        </MemoDocument>
+      </div>
     </>
   )
 }

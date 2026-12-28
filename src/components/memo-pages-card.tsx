@@ -97,9 +97,12 @@ export function ComingPages({
 export function WordDrop({
   files,
   problem,
+  isInCard = false,
 }: {
   files: MemoFiles
   problem?: string | null
+  /** Under the tabs for the attachments. */
+  isInCard?: boolean
 }) {
   const [isOver, setIsOver] = useState(false)
 
@@ -114,7 +117,7 @@ export function WordDrop({
     <Empty
       className={cn(
         "border-2 transition-colors",
-        documentHeight,
+        !isInCard && documentHeight,
         isOver && "border-blue-600 bg-blue-600/5 dark:border-blue-400",
         problem && "border-destructive"
       )}
@@ -177,12 +180,15 @@ export const PdfPicker = ({ files, ...props }: PickerProps) => (
 
 /** The document's card, with what to do on its pages at the top. */
 export function PagesCard({
+  tabs,
   header,
   hint,
   isHintStrong = false,
   problem,
   children,
 }: {
+  /** For the memo and its attachments. */
+  tabs?: ReactNode
   header?: ReactNode
   hint?: string | null
   /** There is something to do now. */
@@ -198,6 +204,7 @@ export function PagesCard({
       className={cn("overflow-visible", documentHeight)}
     >
       <CardContent className="flex min-w-0 flex-1 flex-col gap-3">
+        {tabs}
         {header}
         {(hint || problem) && (
           <div className="sticky top-12 z-10 -mx-4 flex flex-col gap-2 bg-card px-4 py-1">
