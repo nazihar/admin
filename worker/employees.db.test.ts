@@ -78,6 +78,7 @@ describe("signing in", () => {
       isManager: true,
       // Nobody is in IT.
       handlesOffice: true,
+      writesMemos: false,
       employee: { code: "NZ-0001", fullName: "Ayesha Sample" },
     })
   })

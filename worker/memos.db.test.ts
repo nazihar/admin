@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, like, sql } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn, testIdentify } from "../db/sample-data"
+
 import {
   emails,
   employees,
@@ -15,6 +16,7 @@ import {
   users,
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
+import type { Me } from "../shared/employees"
 import { encryptedSize, type Upload } from "../shared/files"
 import { addDays } from "../shared/leave-days"
 import type {
@@ -335,6 +337,14 @@ it("stops guessing the password", async () => {
     status: 429,
     body: { error: "too_many_tries" },
   })
+})
+
+it("knows who has started a memo before", async () => {
+  const writes = async (person: number) =>
+    (await send<Me>(person, "GET", "/me")).body.writesMemos
+  await prepare([first])
+  expect(await writes(writer)).toBe(true)
+  expect(await writes(hr)).toBe(false)
 })
 
 it("starts again from the first approver after a return", async () => {

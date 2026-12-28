@@ -44,6 +44,7 @@ import { useMediaQuery } from "@/hooks/use-media-query"
 import { useMemoReview, type MemoReview } from "@/hooks/use-memo-review"
 import { usePageDrawer } from "@/hooks/use-page-drawer"
 import { largestZoom } from "@/hooks/use-pinch"
+import { useConverterInAdvance } from "@/lib/converter-files"
 import { formatMoment } from "@/lib/format"
 import { memoQuery, useSeeMemo } from "@/lib/memo-api"
 import { countOpen } from "@/lib/memo-review"
@@ -74,6 +75,8 @@ function OneMemo({ id }: { id: string }) {
   const { data: memo, error, refetch } = useQuery(memoQuery(id))
   const { mutate: see } = useSeeMemo(id)
   const readAt = memo?.number ? memo.readAt : null
+  // Such as after a return, which needs a new Word file.
+  useConverterInAdvance(memo?.canPrepare ?? false)
 
   // Whoever opens it has seen it, so the bell stops counting it.
   useEffect(() => {

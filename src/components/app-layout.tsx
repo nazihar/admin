@@ -40,6 +40,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { meQuery, Refused } from "@/lib/api"
+import { useConverterCheck } from "@/lib/converter-files"
 import { NewRequest } from "@/pages/new-request"
 import { OwnSignatureDrawer } from "@/pages/own-signature"
 import { appName } from "../../shared/brand"
@@ -200,6 +201,7 @@ export function AppLayout() {
   const { pathname, search } = useLocation()
   const { data: me, error, refetch } = useQuery(meQuery)
   const [place, setPlace] = useState<HTMLElement | null>(null)
+  useConverterCheck(me?.writesMemos ?? false)
 
   if (error instanceof Refused && error.code === "not_signed_in") {
     return <Navigate to="/sign-in" replace state={pathname + search} />

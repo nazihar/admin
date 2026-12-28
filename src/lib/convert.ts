@@ -1,56 +1,14 @@
 import bangla from "@/assets/fonts/noto-sans-bengali-400.ttf?url"
 import banglaBold from "@/assets/fonts/noto-sans-bengali-700.ttf?url"
-import { converterVersion } from "../../shared/converter"
+import { loadLargeFiles } from "@/lib/converter-files"
+import { converterFolder as folder } from "../../shared/converter"
 
 // LibreOffice itself, in the browser, so a Word file never leaves this
-// computer to become a PDF. It is 80 MB, which the browser keeps afterwards,
-// and needs about 700 MB of memory while it works, so not on phones.
+// computer to become a PDF. It is 80 MB, which the browser keeps (see
+// converter-files.ts), and needs about 700 MB of memory while it works, so
+// not on phones.
 
-const folder = `/converter/${converterVersion}`
-
-/** Without a computer's memory or an up-to-date browser, it can't work. */
-export const canConvert = () =>
-  window.crossOriginIsolated &&
-  typeof DecompressionStream === "function" &&
-  !window.matchMedia("(pointer: coarse) and (max-width: 1023px)").matches
-
-export type ConvertStep =
-  { step: "download"; share: number } | { step: "start" } | { step: "convert" }
-
-async function fetchPart(path: string): Promise<Response> {
-  const response = await fetch(`${folder}/${path}`)
-  // For a file that isn't there, the server gives the page itself.
-  const isPage = response.headers.get("Content-Type")?.includes("text/html")
-  if (!response.ok || isPage) throw new Error(`The converter lacks ${path}`)
-  return response
-}
-
-/** Fetches both large files, which are cut into packed pieces. */
-async function download(
-  onShare: (share: number) => void
-): Promise<{ wasm: Blob; data: Blob }> {
-  const pieces = (await (await fetchPart("pieces.json")).json()) as Record<
-    string,
-    string[]
-  >
-  const count = Object.values(pieces).flat().length
-  let done = 0
-  const fetchPiece = async (name: string) => {
-    const piece = await (await fetchPart(name)).blob()
-    onShare(++done / count)
-    return piece
-  }
-  const load = async (name: string, type: string) => {
-    const packed = new Blob(await Promise.all(pieces[name].map(fetchPiece)))
-    const stream = packed.stream().pipeThrough(new DecompressionStream("gzip"))
-    return new Response(stream, { headers: { "Content-Type": type } }).blob()
-  }
-  const [wasm, data] = await Promise.all([
-    load("soffice.wasm", "application/wasm"),
-    load("soffice.data", "application/octet-stream"),
-  ])
-  return { wasm, data }
-}
+export type ConvertStep = "download" | "start" | "convert"
 
 const loadFont = async (address: string, filename: string) => ({
   filename,
@@ -114,10 +72,9 @@ class StoppedError extends Error {
   }
 }
 
-async function getParts(onStep: (step: ConvertStep) => void) {
-  onStep({ step: "download", share: 0 })
+async function getParts() {
   const [{ wasm, data }, fonts] = await Promise.all([
-    download((share) => onStep({ step: "download", share })),
+    loadLargeFiles(),
     Promise.all([
       loadFont(bangla, "NotoSansBengali-Regular.ttf"),
       loadFont(banglaBold, "NotoSansBengali-Bold.ttf"),
@@ -178,11 +135,12 @@ export async function convertToPdf(
     ready = null
     try {
       if (!converter) {
-        parts ??= await getParts(onStep)
-        onStep({ step: "start" })
+        onStep("download")
+        parts ??= await getParts()
+        onStep("start")
         converter = await start(parts, limit)
       }
-      onStep({ step: "convert" })
+      onStep("convert")
       const { data } = await converter.ask(
         {
           type: "convert",
