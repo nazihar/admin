@@ -66,18 +66,6 @@ export async function changeOwnNotifications(
     .where(eq(users.id, actor.userId))
 }
 
-/** For the older page of My tasks, which only has the morning email. */
-export async function changeTaskEmails(
-  { db, actor }: Context,
-  input: unknown
-): Promise<void> {
-  const { morning } = parseInput(ownInput.pick({ morning: true }), input)
-  await db
-    .update(users)
-    .set({ wantsTaskSummary: morning })
-    .where(eq(users.id, actor.userId))
-}
-
 // For the whole company, by admins.
 
 export async function getNotificationSettings(

@@ -352,7 +352,7 @@ export async function listTasks(
   return { ...lists, hasOlder: shown.length < closed.length }
 }
 
-/** For the bell and the home page: news, what is due, and what to check. */
+/** For the home page: news, what is due, and what to check. */
 export async function listWaitingTasks(
   context: Context
 ): Promise<TaskSummary[]> {

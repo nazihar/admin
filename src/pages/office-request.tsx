@@ -64,7 +64,7 @@ export function OfficeRequestPage({
   const { mutate } = useMoveOfficeRequest(id)
   const isNews = request !== undefined && request.isMine && request.hasNews
 
-  // Whoever opens it has seen it, so the bell stops counting it.
+  // Whoever opens it has seen it, so it isn't new anymore.
   useEffect(() => {
     if (isNews) mutate({ type: "seen" })
   }, [isNews, mutate])

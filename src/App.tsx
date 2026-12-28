@@ -69,6 +69,12 @@ import {
   RequestCorrectionPage,
 } from "@/pages/request-correction"
 import { EnterLeavePage, RequestLeavePage } from "@/pages/request-leave"
+import { NotificationsPage } from "@/pages/notifications"
+import { NotificationSettingsPage } from "@/pages/notification-settings"
+import {
+  CompanyNotificationsPage,
+  NewsKindPage,
+} from "@/pages/notification-setting-forms"
 import { NoticePage } from "@/pages/notice"
 import { NoticeFormPage } from "@/pages/notice-form"
 import { NoticesPage } from "@/pages/notices"
@@ -100,7 +106,6 @@ import {
   EditTaskFormPage,
   NewTaskFormPage,
 } from "@/pages/task-forms"
-import { TaskEmailsPage } from "@/pages/task-emails"
 import { MyTasksPage } from "@/pages/my-tasks"
 import { TeamTasksPage } from "@/pages/team-tasks"
 import { UsagePage } from "@/pages/usage"
@@ -231,6 +236,12 @@ export function App() {
               <Route path="replace/:step" element={<ReplaceApproverPage />} />
               <Route path="copies" element={<MemoCopiesPage />} />
             </Route>
+            <Route path="/notifications" element={<NotificationsPage />} />
+            {/* The emails about tasks were a page of their own before. */}
+            <Route
+              path="/tasks/emails"
+              element={<Navigate to="/tasks?notifications" replace />}
+            />
             <Route path="/away" element={<LeaveCalendarPage parent="home" />} />
             <Route
               path="/attendance"
@@ -303,7 +314,6 @@ export function App() {
               }
             >
               <Route path="new" element={<NewTaskFormPage />} />
-              <Route path="emails" element={<TaskEmailsPage />} />
             </Route>
             <Route
               path="/tasks/team"
@@ -433,6 +443,17 @@ export function App() {
               </Route>
               <Route path="/activity" element={<ActivityPage />} />
               <Route path="/usage" element={<UsagePage />} />
+              <Route
+                path="/settings/notifications"
+                element={
+                  <Page>
+                    <NotificationSettingsPage />
+                  </Page>
+                }
+              >
+                <Route path="company" element={<CompanyNotificationsPage />} />
+                <Route path=":kind" element={<NewsKindPage />} />
+              </Route>
               <Route
                 path="/settings/leave"
                 element={

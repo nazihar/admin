@@ -111,6 +111,9 @@ export const statuses = {
   returned: { label: "Returned", tone: "orange" },
   takenBack: { label: "Taken back", tone: "violet" },
   signed: { label: "Signed", tone: "green" },
+  emailAtOnce: { label: "At once", tone: "blue" },
+  emailMorning: { label: "In the morning", tone: "amber" },
+  emailNever: { label: "No email", tone: "gray" },
   notSetUp: { label: "Not set up", tone: "gray" },
 } as const satisfies Record<string, { label: string; tone: Tone }>
 

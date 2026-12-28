@@ -108,7 +108,7 @@ async function findWho(
 
 type Event = Omit<typeof taskEvents.$inferInsert, "taskId" | "userId">
 
-/** Call it after the change, because the bell tells about it as it is now. */
+/** Call it after the change, because the news tells about it as it is now. */
 async function addEvent(
   tx: Database,
   { actor, today }: Pick<Context, "actor" | "today">,

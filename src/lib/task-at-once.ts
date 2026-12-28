@@ -141,7 +141,7 @@ export const newComment = (
   team: null,
 })
 
-/** Whether a task stays under the bell once someone has seen its news. */
+/** Whether a task stays on the home page once someone has seen its news. */
 export const stillWaits = (task: TaskSummary, today: string) =>
   task.canTake ||
   (task.isGiver && task.status === "to_check") ||

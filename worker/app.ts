@@ -115,7 +115,6 @@ import { forgetOldNews, listNews, readNews } from "./news"
 import {
   changeNotificationSettings,
   changeOwnNotifications,
-  changeTaskEmails,
   getNotificationSettings,
   getOwnNotifications,
 } from "./notification-settings"
@@ -1278,16 +1277,6 @@ export function createApp({
 
   app.post("/memos/:id/marks/:mark/replies", async (c) => {
     await replyToMark(c.var, idOf(c), otherIdOf(c, "mark"), await input(c))
-    return c.body(null, 204)
-  })
-
-  app.get("/tasks/emails", async (c) => {
-    const { morning } = await getOwnNotifications(c.var)
-    return c.json({ morning })
-  })
-
-  app.put("/tasks/emails", async (c) => {
-    await changeTaskEmails(c.var, await input(c))
     return c.body(null, 204)
   })
 

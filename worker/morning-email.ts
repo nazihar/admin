@@ -261,7 +261,9 @@ function emailOf(lines: Line[]) {
   const isOne = lines.length === 1
   const texts = lines.map(({ text }) => `${text}.`)
   if (!lines.every(({ isFixed }) => isFixed)) {
-    texts.push("You can switch off this morning email in the tool.")
+    texts.push(
+      "You can switch off this morning email in the tool, under Notification settings."
+    )
   }
   return {
     kind: "morning" as const,

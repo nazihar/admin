@@ -48,6 +48,8 @@ export async function tellRecordChanged(
       by: actor.userId,
       text: `changed ${isOwn ? "their" : "your"} ${words}`,
       path: recordPath(code),
+      // A new photo doesn't hide a new address.
+      isPerText: true,
     }
   )
 }

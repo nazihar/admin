@@ -51,6 +51,7 @@ function NoticeForm({ notice }: { notice: NoticeDetails | undefined }) {
   const leave = useLeave()
   const { mutate, error, isPending, reset } = useSaveNotice(notice?.id)
   const [tellAgain, setTellAgain] = useState(false)
+  const [isImportant, setIsImportant] = useState(notice?.isImportant ?? false)
   const today = officeToday()
   const backTo = notice ? `/notices/${notice.id}` : "/notices"
 
@@ -61,6 +62,7 @@ function NoticeForm({ notice }: { notice: NoticeDetails | undefined }) {
       title: readText(form, "title").trim(),
       body: readText(form, "body").trim().replaceAll("\r\n", "\n"),
       shownUntil: readText(form, "shownUntil"),
+      isImportant,
     }
     // Only what changed, so that it doesn't undo someone else's change.
     const changes = Object.fromEntries(
@@ -135,6 +137,13 @@ function NoticeForm({ notice }: { notice: NoticeDetails | undefined }) {
             required
           />
         </FormField>
+        <CheckField
+          id="isImportant"
+          label="Important"
+          help="If the notification settings allow it, whoever hasn't opened it by the next morning gets an email."
+          checked={isImportant}
+          onChange={setIsImportant}
+        />
         {notice && (
           <CheckField
             id="tellAgain"

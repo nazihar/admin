@@ -304,7 +304,7 @@ export async function getOfficeRequest(
 const isWithIt = (status: OfficeStatus) =>
   status === "new" || status === "in_progress"
 
-/** The person who asked opened it, so the bell stops counting it. */
+/** The person who asked opened it, so it stops being new. */
 export async function markOfficeRequestSeen(
   { db, actor }: Context,
   id: string

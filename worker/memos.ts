@@ -389,7 +389,7 @@ export async function listMemos({
   )
 }
 
-/** For the home page and the bell: what this person has to do or to see. */
+/** For the home page: what this person has to do or to see. */
 export async function listWaitingMemos(
   context: Context
 ): Promise<MemoSummary[]> {

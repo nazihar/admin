@@ -174,7 +174,7 @@ export function useSeeMemo(id: string) {
   return useMutation({
     mutationFn: (until: string) =>
       request<void>(`${pathOf(id)}/seen`, "POST", { until }),
-    // The bell stops counting it at once.
+    // It isn't new anymore at once.
     onMutate: async () => {
       const see = (memos: MemoSummary[]) =>
         memos.map((memo) =>

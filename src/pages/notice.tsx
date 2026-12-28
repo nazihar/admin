@@ -44,7 +44,7 @@ export function NoticePage() {
   const { mutate: markRead } = useReadNotice()
   const isNew = notice?.isNew ?? false
 
-  // Whoever opens it has seen it, so the bell stops counting it.
+  // Whoever opens it has seen it, so it isn't new anymore.
   useEffect(() => {
     if (isNew) markRead(id)
   }, [id, isNew, markRead])

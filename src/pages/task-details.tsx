@@ -55,7 +55,7 @@ function TaskPage({ id }: { id: string }) {
   // Not a comment that is still being sent.
   const lastEvent = task?.events.findLast(isSaved)?.id
 
-  // Whoever opens it has seen it, so the bell stops counting it.
+  // Whoever opens it has seen it, so it isn't new anymore.
   useEffect(() => {
     if (isNews && lastEvent) mutate({ type: "seen", event: lastEvent })
   }, [isNews, lastEvent, mutate])

@@ -1,5 +1,5 @@
-import { MailIcon, PlusIcon } from "lucide-react"
-import { Link, useLocation, useSearchParams } from "react-router"
+import { PlusIcon } from "lucide-react"
+import { Link, useSearchParams } from "react-router"
 
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
@@ -56,7 +56,6 @@ export function MyTasksPage() {
   )
   // The open tab and view stay the same behind a task and after it.
   const { newTask, pathOf } = useTasksPlace()
-  const { search } = useLocation()
   const tasks = data?.[list] ?? []
   const people = new Map(
     tasks.flatMap(({ assignee }) =>
@@ -83,13 +82,6 @@ export function MyTasksPage() {
             <ExportTasks
               tasksIn={(view) => tasksInView(tasks, filters, view)}
             />
-            <Link
-              to={`/tasks/emails${search}`}
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              <MailIcon />
-              Emails
-            </Link>
             <Link to={newTask()} className={cn(buttonVariants())}>
               <PlusIcon />
               New task

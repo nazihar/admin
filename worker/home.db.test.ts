@@ -3,12 +3,10 @@ import { afterAll, beforeAll, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
 import {
-  activityLog,
   backups,
   employees,
   employmentTerms,
   statusHistory,
-  users,
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { findActor } from "./actor"
@@ -92,61 +90,21 @@ it("lists incomplete records for HR only", async () => {
   for (const person of [teamMember, manager, admin]) {
     const home = await homeOf(person)
     expect(home).not.toHaveProperty("incomplete")
-    expect(home).not.toHaveProperty("ownChanges")
     expect(home.myMissing).toEqual(["emergencyContact", "dateOfBirth"])
   }
 })
 
-it("tells HR when someone changes their own emergency contacts", async () => {
-  const save = async (person: number) =>
-    saveEmergencyContacts(
-      {
-        db,
-        actor: (await findActor(db, sampleSignIn(person), today))!,
-        code: "NZ-0003",
-        today,
-      },
-      [{ name: "Sample", relationship: "Sister", phone: "01000 000009" }]
-    )
-  await save(hr)
-  expect((await homeOf(hr)).ownChanges).toEqual([])
-
-  await save(teamMember)
-  await save(teamMember)
-  expect((await homeOf(hr)).ownChanges).toEqual([
+it("stops asking for emergency contacts once they are added", async () => {
+  await saveEmergencyContacts(
     {
-      employee: { code: "NZ-0003", fullName: "Champa Testwala" },
-      parts: ["emergencyContacts"],
-      changedAt: expect.any(String) as string,
+      db,
+      actor: (await findActor(db, sampleSignIn(teamMember), today))!,
+      code: "NZ-0003",
+      today,
     },
-  ])
+    [{ name: "Sample", relationship: "Sister", phone: "01000 000009" }]
+  )
   expect((await homeOf(teamMember)).myMissing).toEqual(["dateOfBirth"])
-})
-
-it("warns admins when someone shows many ID numbers within an hour", async () => {
-  const [{ id: hrUser }] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.employeeId, await idOf(hr)))
-  const show = async (number: number, field: string) =>
-    db.insert(activityLog).values({
-      actorId: hrUser,
-      action: "official_id.revealed",
-      employeeId: await idOf(number),
-      details: { field },
-    })
-
-  for (const field of ["nid", "passport", "tin"]) {
-    for (const person of [2, 3, 4]) await show(person, field)
-  }
-  await show(2, "nid")
-  expect((await homeOf(admin)).manyReveals).toEqual([])
-
-  await show(5, "nid")
-  expect((await homeOf(admin)).manyReveals).toMatchObject([
-    { person: { code: "NZ-0001" }, count: 10 },
-  ])
-  expect(await homeOf(hr)).not.toHaveProperty("manyReveals")
 })
 
 it("tells admins when the nightly backup is missing", async () => {

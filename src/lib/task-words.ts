@@ -126,7 +126,7 @@ const newsWords: Record<NonNullable<TaskSummary["news"]>, string> = {
   handed_over: "New task, from someone who left",
 }
 
-/** Why a task is under the bell. */
+/** Why a task is on the home page. */
 export function whyWaiting(task: TaskSummary, today: string): string {
   if (task.news === "assigned" && task.isMine) return "New task"
   if (task.news) return newsWords[task.news]
