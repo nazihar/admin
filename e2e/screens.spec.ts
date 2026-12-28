@@ -107,7 +107,8 @@ for (const path of [
   "/notices/new",
   "/leave",
   "/leave/new",
-  "/leave/holidays",
+  "/leave?tab=history",
+  "/leave?tab=holidays",
   "/leave/team",
   "/leave/team/calendar",
   "/away",
@@ -730,7 +731,8 @@ test("setting up leave", async ({ page, baseURL }, testInfo) => {
     .context()
     .addCookies([{ name: "sample-person", value: "sample-3", url: baseURL }])
   await page.goto("/leave")
-  await page.getByRole("link", { name: "Holidays" }).click()
+  await page.getByRole("tab", { name: "Holidays" }).click()
+  await expect(page).toHaveURL("/leave?tab=holidays")
   await page.getByRole("combobox", { name: "Year" }).click()
   await page.getByRole("option", { name: String(year) }).click()
   await expect(listRow(page, "Sample feast")).toContainText(
@@ -745,7 +747,9 @@ test("setting up leave", async ({ page, baseURL }, testInfo) => {
   await page
     .context()
     .addCookies([{ name: "sample-person", value: "sample-1", url: baseURL }])
+  // The address that it had before leads to the tab.
   await page.goto("/leave/holidays")
+  await expect(page).toHaveURL("/leave?tab=holidays")
   await page.getByRole("link", { name: "Change holidays" }).click()
   await page
     .getByRole("button", { name: `Remove Sample feast, 1 March ${year}` })
@@ -779,6 +783,13 @@ test("correcting a leave balance", async ({ page, baseURL }, testInfo) => {
   await expect(
     listRow(page, "Annual leave").filter({ hasText: "7.5 days" })
   ).toBeVisible()
+  await page.getByRole("tab", { name: "History" }).click()
+  await page.getByRole("button", { name: "Leave type" }).click()
+  await page.getByRole("option", { name: "Annual leave" }).click()
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL("/leave?tab=history&type=Annual+leave")
+  await expect(listRow(page, "Casual leave")).toHaveCount(0)
+  await expectNoSidewaysScroll(page)
   await expect(
     listRow(page, "Balance from before this tool").first()
   ).toBeVisible()
@@ -1282,7 +1293,7 @@ test("importing leave balances from Excel", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Save 1 balance" }).click()
   await expect(page).toHaveURL("/settings/leave")
 
-  await page.goto(`/employees/${number}/leave`)
+  await page.goto(`/employees/${number}/leave?tab=history`)
   await expect(listRow(page, "Balance from Excel").first()).toBeVisible()
   await expectNoSidewaysScroll(page)
 })

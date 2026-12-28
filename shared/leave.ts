@@ -11,6 +11,7 @@ export type LeaveEntryKind = (typeof leaveEntryKinds)[number]
 /** One line that explains the balance. */
 export type LeaveEntry = {
   id: string
+  typeName: string
   kind: LeaveEntryKind
   /** Below zero when days were used or taken away. */
   days: number
@@ -30,8 +31,6 @@ export type LeaveBalance = {
   left: number | null
   /** Days in requests that still wait for an answer. */
   waiting: number
-  /** Newest first. This year's for a yearly type, otherwise all of them. */
-  entries: LeaveEntry[]
 }
 
 export type EmployeeLeave = {
@@ -40,6 +39,8 @@ export type EmployeeLeave = {
   /** HR may correct everyone's balances except their own. */
   canCorrect: boolean
   balances: LeaveBalance[]
+  /** Of every year and type, the last one written down first. */
+  history: LeaveEntry[]
   /** For counting the days of a new request. */
   weekend: number[]
   holidays: string[]

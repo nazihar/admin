@@ -118,13 +118,20 @@ it("lets the person and their manager look, and nobody else", async () => {
 
 it("lets only HR correct a balance, and never their own", async () => {
   expect(await correct("Casual leave", 6.5)).toBe("saved")
-  const [casual] = (await leaveOn("2028-03-01")).balances
+  const { balances, history } = await leaveOn("2028-03-01")
+  const [casual] = balances
   expect(casual.left).toBe(6.5)
-  expect(casual.entries[0]).toMatchObject({
+  const corrected = {
+    typeName: "Casual leave",
     kind: "corrected",
     days: -3.5,
     note: "Sample reason",
-  })
+  }
+  expect(history[0]).toMatchObject(corrected)
+  // It is still in the history once the balance starts again.
+  const later = await leaveOn("2029-03-01")
+  expect(later.balances[0].left).toBe(10)
+  expect(later.history).toContainEqual(expect.objectContaining(corrected))
 
   expect(await correct("Casual leave", 6.5)).toBe("nothing_changed")
   expect(await correct("Maternity leave", 5)).toBe("invalid")

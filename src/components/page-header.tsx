@@ -4,6 +4,7 @@ import { Link } from "react-router"
 import { Breadcrumbs, type Parent } from "@/components/breadcrumbs"
 import { PersonAvatar } from "@/components/person"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 
 export type PageHeaderProps = {
   parents?: Parent[]
@@ -16,6 +17,8 @@ export type PageHeaderProps = {
   badge?: ReactNode
   /** A short line, only where it helps. */
   about?: ReactNode
+  /** The day, month or year, on a page without a search or filters. */
+  view?: ReactNode
   /** The page's buttons, with the main one last. */
   actions?: ReactNode
   /** Until the page knows what it is about. */
@@ -24,7 +27,7 @@ export type PageHeaderProps = {
 
 /**
  * The top of every page: where it is, its title, and its buttons on the same
- * row. The buttons go under the title where they don't fit beside it.
+ * row. What doesn't fit beside the title goes under it.
  */
 export function PageHeader({
   parents,
@@ -33,6 +36,7 @@ export function PageHeader({
   person,
   badge,
   about,
+  view,
   actions,
   isLoading = false,
 }: PageHeaderProps) {
@@ -69,8 +73,16 @@ export function PageHeader({
             )}
           </div>
         </div>
-        {actions && !isLoading && (
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        {(view || (actions && !isLoading)) && (
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-2",
+              view && "w-full sm:w-auto"
+            )}
+          >
+            {view}
+            {!isLoading && actions}
+          </div>
         )}
       </div>
     </>

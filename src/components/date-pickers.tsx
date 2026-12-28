@@ -43,7 +43,12 @@ export function DayPicker({
     >
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger
-          render={<Button variant="outline" className="min-w-44" />}
+          render={
+            <Button
+              variant="outline"
+              className="min-w-44 flex-1 sm:flex-none"
+            />
+          }
         >
           <CalendarIcon />
           {weekdays[new Date(date).getUTCDay()].slice(0, 3)}, {formatDate(date)}
@@ -111,7 +116,7 @@ export function MonthPicker({
         value={monthOfYear}
         onValueChange={(chosen) => chosen && change(`${year}-${chosen}`)}
       >
-        <SelectTrigger aria-label="Month" className="w-32">
+        <SelectTrigger aria-label="Month" className="w-32 flex-1 sm:flex-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -132,7 +137,7 @@ export function MonthPicker({
         value={year}
         onValueChange={(chosen) => chosen && change(`${chosen}-${monthOfYear}`)}
       >
-        <SelectTrigger aria-label="Year">
+        <SelectTrigger aria-label="Year" className="flex-1 sm:flex-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -175,7 +180,7 @@ export function YearPicker({
         value={String(year)}
         onValueChange={(chosen) => chosen && onChange(Number(chosen))}
       >
-        <SelectTrigger aria-label="Year">
+        <SelectTrigger aria-label="Year" className="flex-1 sm:flex-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -207,7 +212,7 @@ function StepButtons({
   children: ReactNode
 }) {
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex w-full items-center gap-1 sm:w-auto">
       <Button
         variant="outline"
         size="icon"

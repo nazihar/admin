@@ -88,51 +88,51 @@ const yearsAhead = 2
 function Month({ date, setDate, dueOn, linkTo, today }: PartProps) {
   const month = date.slice(0, 7)
   return (
-    <>
-      <MonthPicker
-        month={month}
-        last={`${Number(today.slice(0, 4)) + yearsAhead}-12`}
-        onChange={(next) => setDate(`${next}-01`)}
-      />
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <table aria-label="Calendar" className="w-full table-fixed text-sm">
-          <thead className="bg-muted">
-            <tr>
-              {weekdays.map((day) => (
-                <th key={day} scope="col" className="p-2 text-left">
-                  <abbr title={day} className="no-underline">
-                    {day.slice(0, 3)}
-                  </abbr>
-                </th>
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <div className="flex justify-center border-b p-2">
+        <MonthPicker
+          month={month}
+          last={`${Number(today.slice(0, 4)) + yearsAhead}-12`}
+          onChange={(next) => setDate(`${next}-01`)}
+        />
+      </div>
+      <table aria-label="Calendar" className="w-full table-fixed text-sm">
+        <thead className="bg-muted">
+          <tr>
+            {weekdays.map((day) => (
+              <th key={day} scope="col" className="p-2 text-left">
+                <abbr title={day} className="no-underline">
+                  {day.slice(0, 3)}
+                </abbr>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {weeksOf(month).map((week) => (
+            <tr key={week[0]} className="divide-x border-t">
+              {week.map((day) => (
+                <td
+                  key={day}
+                  className={cn(
+                    "h-28 p-1 align-top",
+                    !day.startsWith(month) && "bg-muted/40"
+                  )}
+                >
+                  <Day
+                    day={day}
+                    isToday={day === today}
+                    isOutside={!day.startsWith(month)}
+                    tasks={dueOn(day)}
+                    linkTo={linkTo}
+                  />
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {weeksOf(month).map((week) => (
-              <tr key={week[0]} className="divide-x border-t">
-                {week.map((day) => (
-                  <td
-                    key={day}
-                    className={cn(
-                      "h-28 p-1 align-top",
-                      !day.startsWith(month) && "bg-muted/40"
-                    )}
-                  >
-                    <Day
-                      day={day}
-                      isToday={day === today}
-                      isOutside={!day.startsWith(month)}
-                      tasks={dueOn(day)}
-                      linkTo={linkTo}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

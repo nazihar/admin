@@ -73,13 +73,15 @@ it("saves only the differences, and only when asked", async () => {
     [casual]: 6.5,
     [annual]: 31,
   })
-  const { balances } = await getEmployeeLeave({
+  const { history } = await getEmployeeLeave({
     db,
     actor: await actor(2),
     code: "NZ-0002",
     today,
   })
-  expect(balances[0].entries[0]).toMatchObject({
+  expect(
+    history.find(({ typeName }) => typeName === "Casual leave")
+  ).toMatchObject({
     kind: "corrected",
     days: -3.5,
     note: "Balance from Excel",

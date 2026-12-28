@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
-import { CalendarDaysIcon, PencilIcon, PlusIcon } from "lucide-react"
+import { PencilIcon, PlusIcon } from "lucide-react"
 import { Link, useParams } from "react-router"
 
-import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
-import { BalancesSkeleton, LeaveBalances } from "@/components/leave-balances"
+import { LeaveTabs } from "@/components/leave-tabs"
 import { RecordHeader } from "@/components/record-header"
 import { buttonVariants } from "@/components/ui/button"
 import { employeeLeaveQuery, meQuery } from "@/lib/api"
@@ -19,33 +18,15 @@ export function LeavePage() {
       <PageHeader
         page="My leave"
         actions={
-          <>
-            <Link
-              to="/leave/holidays"
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              <CalendarDaysIcon />
-              Holidays
+          me?.employee && (
+            <Link to="/leave/new" className={cn(buttonVariants())}>
+              <PlusIcon />
+              Request leave
             </Link>
-            {me?.employee && (
-              <Link to="/leave/new" className={cn(buttonVariants())}>
-                <PlusIcon />
-                Request leave
-              </Link>
-            )}
-          </>
+          )
         }
       />
-      {!me ? (
-        <BalancesSkeleton />
-      ) : me.employee ? (
-        <LeaveBalances code={me.employee.code} />
-      ) : (
-        <EmptyState
-          title="No leave"
-          help="This login has no employee record, so it has no leave."
-        />
-      )}
+      {me && <LeaveTabs code={me.employee?.code ?? null} isOwn />}
     </div>
   )
 }
@@ -81,7 +62,7 @@ export function EmployeeLeavePage() {
           )
         }
       />
-      <LeaveBalances code={code} />
+      <LeaveTabs key={code} code={code} />
     </div>
   )
 }

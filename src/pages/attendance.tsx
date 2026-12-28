@@ -10,7 +10,6 @@ import { LoadProblem } from "@/components/load-problem"
 import { RecordHeader } from "@/components/record-header"
 import { StatusBadge } from "@/components/status-badge"
 import { MonthPicker } from "@/components/date-pickers"
-import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -83,11 +82,14 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
       ? `/employees/${code}/attendance/change`
       : null
 
+  const view = <MonthPicker month={month} onChange={setMonth} />
+
   return (
     <>
       {isOwn ? (
         <PageHeader
           page="My attendance"
+          view={view}
           actions={
             <Link to="/attendance/change" className={cn(buttonVariants())}>
               <PlusIcon />
@@ -99,6 +101,7 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
         <RecordHeader
           code={code}
           page="Attendance"
+          view={view}
           actions={
             changePath && (
               <Link
@@ -112,7 +115,6 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
           }
         />
       )}
-      <TableBar view={<MonthPicker month={month} onChange={setMonth} />} />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : data ? (
