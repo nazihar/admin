@@ -9,6 +9,7 @@ const day: AttendanceDay = {
   firstAt: "09:20",
   lastAt: "17:50",
   lateMinutes: 20,
+  isNotIn: false,
   minutes: 510,
   leave: null,
   holiday: null,

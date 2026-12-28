@@ -1,10 +1,10 @@
-import type { AttendanceDay } from "../../shared/attendance"
+import { isLate, type AttendanceDay } from "../../shared/attendance"
 import { formatClock } from "./shifts"
 import type { Status } from "./status"
 
-/** Late has its own color, but only on a day that is otherwise fine. */
-export const statusOf = ({ result, lateMinutes }: AttendanceDay): Status =>
-  result === "present" && lateMinutes !== null ? "late" : result
+/** Late and "not in yet" say more than that today isn't over. */
+export const statusOf = (day: AttendanceDay): Status =>
+  isLate(day) ? "late" : day.isNotIn ? "notIn" : day.result
 
 /** 510 becomes "8 h 30 min". */
 export function formatMinutes(minutes: number): string {

@@ -1,0 +1,34 @@
+name: Test site day
+
+# The test site has no attendance device. This gives its made-up people their
+# punches of the day, so Home and the attendance pages have something to show.
+on:
+  schedule:
+    # 4:37 AM in Dhaka, before anyone would come.
+    - cron: "37 22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Not while the site is being published.
+  group: test-site
+
+jobs:
+  punches:
+    name: Add today's made-up punches
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx db/add-todays-punches.ts
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}

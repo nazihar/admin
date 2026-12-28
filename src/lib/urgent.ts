@@ -1,9 +1,10 @@
-import { formatDate, formatDay, formatDays } from "@/lib/format"
+import { formatAgo, formatDate, formatDay, formatDays } from "@/lib/format"
 import { needsMe, pathToOpen } from "@/lib/memo-words"
 import { approvalPathOf, detailsOf, titleOf } from "@/lib/request-words"
+import { formatClock } from "@/lib/shifts"
 import type { Tone } from "@/lib/status"
 import type { PersonLink } from "../../shared/employees"
-import type { Home, UpcomingDate } from "../../shared/home"
+import type { Home, HomeAttendance, UpcomingDate } from "../../shared/home"
 import { daysBetween } from "../../shared/leave-days"
 import { limitLabels, percent, usageLevels } from "../../shared/limits"
 import type { MemoSummary } from "../../shared/memos"
@@ -14,7 +15,16 @@ import { officeToday } from "../../shared/today"
 
 export type UrgentRow = {
   id: string
-  kind: "request" | "task" | "memo" | "office" | "record" | "backup" | "limit"
+  kind:
+    | "request"
+    | "task"
+    | "memo"
+    | "office"
+    | "record"
+    | "punch"
+    | "device"
+    | "backup"
+    | "limit"
   title: string
   about: string
   /** Why it can't wait. */
@@ -28,6 +38,8 @@ export type UrgentRow = {
   person?: PersonLink
   /** Something to approve or refuse. */
   request?: RequestSummary
+  /** A step that has a page of its own. */
+  action?: { to: string; label: string }
 }
 
 type Waiting = {
@@ -35,6 +47,8 @@ type Waiting = {
   ownCode?: string
   isHr: boolean
   home: Home
+  /** Empty if it couldn't be asked for. */
+  attendance?: HomeAttendance
   /** What this person has to approve or refuse. */
   requests: RequestSummary[]
   tasks: TaskSummary[]
@@ -52,6 +66,7 @@ export function findUrgent(waiting: Waiting, today: string): UrgentRow[] {
   const { home, requests, tasks, memos } = waiting
   return [
     ...urgentChecks(home),
+    ...(waiting.attendance ? urgentPunches(waiting.attendance, today) : []),
     ...requests.flatMap((request) => urgentRequest(request, today)),
     ...tasks.flatMap((task) => urgentTask(task, today)),
     ...memos.flatMap((memo) => urgentMemo(memo, today)),
@@ -103,6 +118,52 @@ function urgentChecks({ missedBackup, nearLimits = [] }: Home): UrgentRow[] {
       order: -100 * share,
       to: "/usage",
     })),
+  ]
+}
+
+/** Today's own punch isn't here, because it has a button at the top. */
+function urgentPunches(
+  { missing, silentSince }: HomeAttendance,
+  today: string
+): UrgentRow[] {
+  return [
+    ...(silentSince
+      ? [
+          {
+            id: "device",
+            kind: "device" as const,
+            title: "The attendance device is silent",
+            about: `Last connected: ${formatAgo(silentSince)}`,
+            why: "Not connected",
+            tone: "red" as const,
+            order: -500,
+            to: "/settings/attendance/device",
+          },
+        ]
+      : []),
+    ...(missing
+      ? [
+          {
+            id: "punch",
+            kind: "punch" as const,
+            title: missing.at ? "Punch missing" : "No punches",
+            about: missing.at
+              ? `Only one punch, at ${formatClock(missing.at)}`
+              : "Counts as absent until you ask for a change or leave",
+            why:
+              daysBetween(missing.date, today) === 1
+                ? "Yesterday"
+                : formatDate(missing.date),
+            tone: "amber" as const,
+            order: 0,
+            to: "/attendance",
+            action: {
+              to: `/attendance/change?date=${missing.date}`,
+              label: "Ask for a change",
+            },
+          },
+        ]
+      : []),
   ]
 }
 

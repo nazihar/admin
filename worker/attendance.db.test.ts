@@ -215,3 +215,27 @@ it("reports the month of everyone, for HR only", async () => {
     await expect(report(person)).rejects.toThrow(Refusal)
   }
 })
+
+it("shows who came late or isn't in yet, once punches arrive today", async () => {
+  const at = async (time: string) =>
+    (
+      await getAttendanceTeam(
+        db,
+        await actor(lead),
+        today,
+        { date: today },
+        new Date(`${today}T${time}:00+06:00`)
+      )
+    ).people.map(({ day }) => [day.lateMinutes, day.isNotIn])
+  // Number 3 starts at 10:00 by now.
+  const nothing = [null, false]
+  expect(await at("11:00")).toEqual([nothing, nothing])
+
+  await addPunches(db, await actor(hr), {
+    punches: [["3", `${today} 10:20:00`]],
+  })
+  expect(await at("10:20")).toEqual([
+    [20, false],
+    [null, true],
+  ])
+})

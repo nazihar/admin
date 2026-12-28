@@ -29,6 +29,8 @@ export type AttendanceDay = {
   lastAt: string | null
   /** Minutes after the start of the shift, if that is late. */
   lateMinutes: number | null
+  /** Today, once it is too late to come on time: no punch yet. */
+  isNotIn: boolean
   /** Minutes from the first punch to the last. */
   minutes: number | null
   /** Approved leave on this day. */
@@ -96,6 +98,11 @@ const samePunchMinutes = 5
 export const minutesOf = (clock: string) =>
   Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
 
+/** Late is only a mark, so it shows on a day that is otherwise fine. */
+export const isLate = ({ result, lateMinutes }: AttendanceDay) =>
+  (result === "present" || result === "open") && lateMinutes !== null
+
+/** The rules are in docs/attendance-rules.md. */
 export function judgeDay({
   date,
   firstAt,
@@ -105,6 +112,7 @@ export function judgeDay({
   holiday,
   isWeekend,
   isOpen,
+  timeNow,
   workedAt,
   usesDevice,
   correctedBy,
@@ -117,6 +125,8 @@ export function judgeDay({
   isWeekend: boolean
   /** More punches may still come for this day. */
   isOpen: boolean
+  /** Such as "10:15", only for today and while its punches arrive. */
+  timeNow: string | null
   /** Approved work outside the office, where nobody can punch. */
   workedAt: WorkPlace | null
   /** Otherwise every working day without leave counts as present. */
@@ -128,15 +138,17 @@ export function judgeDay({
   const isFullLeave = leave !== null && leave.halfDay === null
 
   // Someone with the morning off comes later, so that is not late.
-  const late =
-    firstAt &&
+  const canBeLate =
     !workedAt &&
     usesDevice &&
     isWorkday &&
     !isFullLeave &&
     leave?.halfDay !== "morning"
-      ? minutesOf(firstAt) - minutesOf(times.startsAt)
-      : 0
+  const minutesLate = (time: string | null) => {
+    if (!canBeLate || !time) return null
+    const late = minutesOf(time) - minutesOf(times.startsAt)
+    return late > times.graceMinutes ? late : null
+  }
 
   function result(): DayResult {
     if (isFullLeave) return "leave"
@@ -156,7 +168,8 @@ export function judgeDay({
     result: result(),
     firstAt,
     lastAt: minutes === null ? null : lastAt,
-    lateMinutes: late > times.graceMinutes ? late : null,
+    lateMinutes: minutesLate(firstAt),
+    isNotIn: firstAt === null && isOpen && minutesLate(timeNow) !== null,
     minutes,
     leave,
     holiday,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { addUp, judgeDay } from "./attendance"
+import { addUp, isLate, judgeDay } from "./attendance"
 
 const times = {
   effectiveFrom: "2026-01-01",
@@ -19,6 +19,7 @@ const judge = (day: Partial<Parameters<typeof judgeDay>[0]>) =>
     holiday: null,
     isWeekend: false,
     isOpen: false,
+    timeNow: null,
     workedAt: null,
     usesDevice: true,
     correctedBy: null,
@@ -86,6 +87,42 @@ describe("a day", () => {
       lastAt: "17:35",
     })
     expect(judge(at("09:05"))).toMatchObject({ minutes: null, lastAt: null })
+  })
+})
+
+describe("today", () => {
+  const today = (day: Parameters<typeof judge>[0], timeNow = "09:11") =>
+    judge({ isOpen: true, timeNow, ...day })
+
+  it("waits for the first punch once it would be late", () => {
+    expect(today({}).isNotIn).toBe(true)
+    expect(today({}, "09:10").isNotIn).toBe(false)
+    expect(today(at("09:30"), "10:00").isNotIn).toBe(false)
+    // Punches that come with a file say nothing about today yet.
+    expect(judge({ isOpen: true }).isNotIn).toBe(false)
+    const afternoon = {
+      typeName: "Casual leave",
+      halfDay: "afternoon" as const,
+    }
+    expect(today({ leave: afternoon }).isNotIn).toBe(true)
+  })
+
+  it.each([
+    ["the morning off", { leave: morning }],
+    ["the day off", { leave: fullLeave }],
+    ["work from home", home],
+    ["field work", visit],
+    ["a holiday", { holiday: "Eid" }],
+    ["a weekend", { isWeekend: true }],
+    ["no need to punch", { usesDevice: false }],
+  ])("doesn't wait for someone with %s", (_words, day) => {
+    expect(today(day, "17:00").isNotIn).toBe(false)
+  })
+
+  it("already shows who came late", () => {
+    expect(isLate(today(at("09:11")))).toBe(true)
+    expect(isLate(today(at("09:10")))).toBe(false)
+    expect(isLate(judge(at("09:30", "11:00")))).toBe(false)
   })
 })
 
