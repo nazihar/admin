@@ -1,3 +1,4 @@
+import type { RequestSummary } from "../../shared/requests"
 import type { DocumentKind } from "../../shared/documents"
 import type { OfficeKind } from "../../shared/office-requests"
 import type { CorrectionKind } from "../../shared/requests"
@@ -94,6 +95,13 @@ export const leaveEntryLabels: Record<LeaveEntryKind, string> = {
 export const halfDayLabels: Record<HalfDay, string> = {
   morning: "Morning only",
   afternoon: "Afternoon only",
+}
+
+export const requestKindLabels: Record<RequestSummary["kind"], string> = {
+  leave: "Leave",
+  attendance_correction: "Attendance",
+  office: "Office",
+  profile_change: "Change of details",
 }
 
 export const officeKindLabels: Record<OfficeKind, string> = {

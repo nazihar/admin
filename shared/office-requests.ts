@@ -58,6 +58,8 @@ export type OfficeEvent = {
   message: string | null
 }
 
+export type OfficeRequests = { requests: OfficeSummary[]; hasOlder: boolean }
+
 type Thing = Pick<EquipmentSummary, "id" | "name" | "tag">
 
 export type OfficeDetails = OfficeSummary & {

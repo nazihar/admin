@@ -1,24 +1,25 @@
+import {
+  allows,
+  choices,
+  hasWords,
+  isDay,
+  text,
+  type FiltersOf,
+} from "@/lib/address-filters"
 import type { PersonLink } from "../../shared/employees"
-import type { MemoSummary } from "../../shared/memos"
+import { memoStatuses, type MemoSummary } from "../../shared/memos"
 import { officeToday } from "../../shared/today"
 
-export type MemoFilters = {
-  search: string
-  statuses: string[]
+export const memoRules = {
+  search: text("search"),
   /** Employee IDs of who wrote it, or signs next. */
-  people: string[]
-  /** Dates such as 2026-01-31, or empty. */
-  from: string
-  to: string
+  people: choices("person"),
+  statuses: choices("status", { known: memoStatuses }),
+  /** The day of the last change. */
+  from: text("from", isDay),
+  to: text("to", isDay),
 }
-
-export const noMemoFilters: MemoFilters = {
-  search: "",
-  statuses: [],
-  people: [],
-  from: "",
-  to: "",
-}
+export type MemoFilters = FiltersOf<typeof memoRules>
 
 const peopleOf = ({ initiator, waitsFor }: MemoSummary) =>
   waitsFor ? [initiator, waitsFor] : [initiator]
@@ -37,13 +38,11 @@ export function filterMemos(
   memos: MemoSummary[],
   { search, statuses, people, from, to }: MemoFilters
 ): MemoSummary[] {
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   return memos.filter((memo) => {
-    const text = `${memo.number ?? ""} ${memo.subject}`.toLowerCase()
     const day = officeToday(new Date(memo.at))
     return (
-      words.every((word) => text.includes(word)) &&
-      (statuses.length === 0 || statuses.includes(memo.status)) &&
+      hasWords(search, memo.number, memo.subject) &&
+      allows(statuses, memo.status) &&
       (people.length === 0 ||
         peopleOf(memo).some(({ code }) => people.includes(code))) &&
       (!from || day >= from) &&

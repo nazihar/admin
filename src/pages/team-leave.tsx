@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { CalendarDaysIcon, UploadIcon } from "lucide-react"
 import { Link } from "react-router"
@@ -14,6 +13,8 @@ import { PersonItem } from "@/components/person-item"
 import { ExportButton } from "@/components/export-button"
 import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
+import { useFilters } from "@/hooks/use-filters"
+import { choices, text } from "@/lib/address-filters"
 import { balanceSheetQuery, useIsHr } from "@/lib/api"
 import { findEmployees } from "@/lib/find-employees"
 import { downloadBalances } from "@/lib/leave-file"
@@ -37,33 +38,25 @@ export function TeamLeavePage() {
   return <Balances sheet={data} />
 }
 
+const rules = { search: text("search"), departments: choices("department") }
+
 const nothing: LeaveBalanceSheet = { types: [], people: [] }
 
 function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
   const isHr = useIsHr()
   const sheet = loaded ?? nothing
-  const [search, setSearch] = useState("")
-  const [chosen, setChosen] = useState<string[]>([])
-
-  const reset = () => {
-    setSearch("")
-    setChosen([])
-  }
+  const { filters, change, reset, isFiltered } = useFilters(rules)
 
   const { types } = sheet
   const everyone = sheet.people.map((person) => ({
     ...person,
     code: formatEmployeeCode(person.number),
   }))
-  const matching = findEmployees(everyone, {
-    search,
+  const people = findEmployees(everyone, filters)
+  // The count ignores its own filter, so it shows what choosing it would add.
+  const inAnyDepartment = findEmployees(everyone, {
+    ...filters,
     departments: [],
-    statuses: [],
-  })
-  const people = findEmployees(matching, {
-    search: "",
-    departments: chosen,
-    statuses: [],
   })
   const departments = [
     ...new Set(everyone.flatMap(({ department }) => department ?? [])),
@@ -113,10 +106,10 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
         search={{
           label: "Search employees",
           placeholder: "Name or ID",
-          value: search,
-          onChange: setSearch,
+          value: filters.search,
+          onChange: (search) => change({ search }),
         }}
-        isFiltered={chosen.length > 0}
+        isFiltered={isFiltered}
         onReset={reset}
       >
         <FacetedFilter
@@ -124,11 +117,12 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
           options={departments.map((name) => ({
             value: name,
             label: name,
-            count: matching.filter(({ department }) => department === name)
-              .length,
+            count: inAnyDepartment.filter(
+              ({ department }) => department === name
+            ).length,
           }))}
-          selected={chosen}
-          onChange={setChosen}
+          selected={filters.departments}
+          onChange={(departments) => change({ departments })}
         />
       </TableBar>
 

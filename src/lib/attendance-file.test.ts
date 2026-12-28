@@ -19,6 +19,7 @@ it("makes a sheet of totals and a sheet of days, oldest first", () => {
   const [totals, days] = reportSheets([
     {
       employee: { code: "NZ-0002", fullName: "Sample Person" },
+      department: "IT",
       days: [
         {
           ...day,

@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
@@ -9,18 +8,20 @@ import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { TableBar } from "@/components/table-bar"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useFilters } from "@/hooks/use-filters"
+import { choices, isDay, text } from "@/lib/address-filters"
 import { activityKindLabels, describeActivity } from "@/lib/activity-words"
-import {
-  activityPeopleQuery,
-  activityQuery,
-  type ActivityFilters,
-} from "@/lib/api"
+import { activityPeopleQuery, activityQuery } from "@/lib/api"
 import { formatMoment } from "@/lib/format"
 import { activityKinds, type ActivityEntry } from "../../shared/activity"
 
-const noFilters: ActivityFilters = { kinds: [], people: [], from: "", to: "" }
+const rules = {
+  people: choices("person"),
+  kinds: choices("kind", { known: activityKinds }),
+  from: text("from", isDay),
+  to: text("to", isDay),
+}
 
 const isAboutSomeoneElse = ({ actor, employee }: ActivityEntry) =>
   employee !== null && employee.code !== actor?.code
@@ -57,11 +58,8 @@ const columns: Column<ActivityEntry>[] = [
 ]
 
 export function ActivityPage() {
-  const [filters, setFilters] = useState(noFilters)
-  const change = (changes: Partial<ActivityFilters>) =>
-    setFilters({ ...filters, ...changes })
+  const { filters, change, reset, isFiltered } = useFilters(rules)
   const { data: people = [] } = useQuery(activityPeopleQuery)
-  const isFiltered = Object.values(filters).some(({ length }) => length > 0)
   const { data, error, refetch, hasNextPage, fetchNextPage, isFetching } =
     useInfiniteQuery(activityQuery(filters))
   const entries = data?.pages.flatMap((page) => page.entries)
@@ -69,7 +67,7 @@ export function ActivityPage() {
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader page="Activity" />
-      <TableBar isFiltered={isFiltered} onReset={() => setFilters(noFilters)}>
+      <TableBar isFiltered={isFiltered} onReset={reset}>
         <FacetedFilter
           title="Person"
           options={people.map(({ code, fullName }) => ({
@@ -107,37 +105,28 @@ export function ActivityPage() {
       {error ? (
         <LoadProblem error={error} retry={refetch} />
       ) : (
-        <>
-          <DataTable
-            label="Activity"
-            columns={columns}
-            rows={entries}
-            keyOf={({ id }) => String(id)}
-            linkTo={() => null}
-            card={(entry) => <Entry entry={entry} />}
-            empty={
-              isFiltered
-                ? {
-                    title: "Nothing matches",
-                    help: "Nothing recorded matches these filters.",
-                    action: (
-                      <ResetFilters onReset={() => setFilters(noFilters)} />
-                    ),
-                  }
-                : { title: "Nothing recorded here yet" }
-            }
-          />
-          {hasNextPage && (
-            <Button
-              variant="outline"
-              className="self-center"
-              disabled={isFetching}
-              onClick={() => void fetchNextPage()}
-            >
-              Show older
-            </Button>
-          )}
-        </>
+        <DataTable
+          label="Activity"
+          columns={columns}
+          rows={entries}
+          keyOf={({ id }) => String(id)}
+          linkTo={() => null}
+          card={(entry) => <Entry entry={entry} />}
+          older={{
+            hasMore: hasNextPage,
+            isLoading: isFetching,
+            show: () => void fetchNextPage(),
+          }}
+          empty={
+            isFiltered
+              ? {
+                  title: "Nothing matches",
+                  help: "Nothing recorded matches these filters.",
+                  action: <ResetFilters onReset={reset} />,
+                }
+              : { title: "Nothing recorded here yet" }
+          }
+        />
       )}
     </div>
   )

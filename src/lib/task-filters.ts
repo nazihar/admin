@@ -1,45 +1,31 @@
-import { openStatuses, taskDues, type TaskFilters } from "@/lib/task-words"
-import { taskPriorities, taskStatuses } from "../../shared/tasks"
+import {
+  choices,
+  emptyOf,
+  hasFilters,
+  startOf,
+  text,
+  type FiltersOf,
+} from "@/lib/address-filters"
+import { openStatuses, taskDues } from "@/lib/task-words"
+import { isClosed, taskPriorities, taskStatuses } from "../../shared/tasks"
 
 /** At first only what is still open. Reset also shows what is finished. */
-export const openTasks: TaskFilters = {
-  search: "",
-  statuses: openStatuses,
-  dues: [],
-  priorities: [],
-  people: [],
+export const taskRules = {
+  search: text("search"),
+  statuses: choices("status", { known: taskStatuses, start: openStatuses }),
+  dues: choices("due", { known: taskDues }),
+  priorities: choices("priority", { known: taskPriorities }),
+  people: choices("people"),
 }
-export const allTasks: TaskFilters = { ...openTasks, statuses: [] }
+type Filters = FiltersOf<typeof taskRules>
 
-const readList = (
-  address: URLSearchParams,
-  name: string,
-  known: readonly string[]
-) =>
-  (address.get(name)?.split(",") ?? []).filter((value) => known.includes(value))
-const writeList = (values: string[]) => values.join(",") || null
+export const showsFinished = ({ statuses }: Filters) =>
+  statuses.length === 0 ||
+  taskStatuses.some((one) => isClosed(one) && statuses.includes(one))
 
-/** The filters in an address, without what isn't a filter. */
-export const readFilters = (address: URLSearchParams): TaskFilters => ({
-  search: address.get("search") ?? "",
-  statuses: address.has("status")
-    ? readList(address, "status", taskStatuses)
-    : openStatuses,
-  dues: readList(address, "due", taskDues),
-  priorities: readList(address, "priority", taskPriorities),
-  people: address.get("people")?.split(",") ?? [],
-})
+/** Whether someone looks for something among finished tasks too. */
+export const looksBack = (filters: Filters) =>
+  showsFinished(filters) && hasFilters(taskRules, { ...filters, statuses: [] })
 
-export const writeFilters = (filters: TaskFilters) => {
-  const { search, statuses, dues, priorities, people } = filters
-  return {
-    search: search || null,
-    status:
-      statuses.toSorted().join() === openStatuses.toSorted().join()
-        ? null
-        : (writeList(statuses) ?? "all"),
-    due: writeList(dues),
-    priority: writeList(priorities),
-    people: writeList(people),
-  }
-}
+export const openTasks = startOf(taskRules)
+export const allTasks = emptyOf(taskRules)

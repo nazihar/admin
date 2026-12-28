@@ -50,6 +50,19 @@ describe("findEmployees", () => {
     expect(codes({ search: "nz-0003" })).toEqual(["NZ-0003"])
   })
 
+  it("matches an email address, a work phone and a designation", () => {
+    const [one] = people
+    const reachable = { ...one, workPhone: "01700-000000", location: "Dhaka" }
+    const isFound = (filters: Partial<Filters>) =>
+      findEmployees([reachable], { search: "", departments: [], ...filters })
+        .length === 1
+    expect(isFound({ search: "nz-0001@example.com" })).toBe(true)
+    expect(isFound({ search: "01700" })).toBe(true)
+    expect(isFound({ search: "manager" })).toBe(true)
+    expect(isFound({ locations: ["Dhaka"] })).toBe(true)
+    expect(isFound({ locations: ["Sylhet"] })).toBe(false)
+  })
+
   it("shows any of the chosen values within one filter", () => {
     expect(codes({ departments: ["HR", "IT"] })).toHaveLength(3)
   })

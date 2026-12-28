@@ -37,6 +37,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useFilters } from "@/hooks/use-filters"
+import { hasWords, text } from "@/lib/address-filters"
 import {
   fieldProblem,
   listsQuery,
@@ -194,6 +196,8 @@ function ListChoice({
   )
 }
 
+const rules = { search: text("search") }
+
 function Entries({
   list,
   entries,
@@ -205,7 +209,7 @@ function Entries({
   setNaming: (entry: ListEntry | "new") => void
 }) {
   const { title, one } = words[list]
-  const [search, setSearch] = useState("")
+  const { filters, change, reset } = useFilters(rules)
   const toggle = useChangeList(list)
   const [asked, setAsked] = useState<ListEntry>()
   const [isAsking, setIsAsking] = useState(false)
@@ -213,7 +217,6 @@ function Entries({
     setIsAsking(false)
     toggle.reset()
   }
-  const wanted = search.trim().toLowerCase()
 
   const statusOf = ({ active }: ListEntry) => (
     <StatusBadge status={active ? "on" : "off"} />
@@ -253,10 +256,10 @@ function Entries({
         search={{
           label: `Search ${title.toLowerCase()}`,
           placeholder: `Name of the ${one}`,
-          value: search,
-          onChange: setSearch,
+          value: filters.search,
+          onChange: (search) => change({ search }),
         }}
-        onReset={() => setSearch("")}
+        onReset={reset}
       />
       <DataTable
         label={title}
@@ -271,9 +274,7 @@ function Entries({
           { title: "Status", cell: statusOf },
           { title: "Actions", isActions: true, cell: menuOf },
         ]}
-        rows={entries?.filter(({ name }) =>
-          name.toLowerCase().includes(wanted)
-        )}
+        rows={entries?.filter(({ name }) => hasWords(filters.search, name))}
         keyOf={({ id }) => id}
         linkTo={() => null}
         card={(entry) => (
@@ -303,7 +304,7 @@ function Entries({
               }
             : {
                 title: "Nothing matches",
-                action: <ResetFilters onReset={() => setSearch("")} />,
+                action: <ResetFilters onReset={reset} />,
               }
         }
       />

@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { PlusIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
@@ -16,8 +15,10 @@ import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useFilters } from "@/hooks/use-filters"
+import { emptyOf } from "@/lib/address-filters"
 import { memosQuery } from "@/lib/memo-api"
-import { filterMemos, noMemoFilters, peopleIn } from "@/lib/memo-filters"
+import { filterMemos, memoRules, peopleIn } from "@/lib/memo-filters"
 import {
   memoDay,
   needsMe,
@@ -99,11 +100,7 @@ const newMemo = (size?: "sm") => (
 export function MemosPage() {
   const [address, setAddress] = useSearchParams()
   const { data, error, refetch } = useQuery(memosQuery)
-  const [filters, setFilters] = useState(noMemoFilters)
-  const change = (changes: Partial<typeof filters>) =>
-    setFilters({ ...filters, ...changes })
-  const isFiltered = Object.values(filters).some(({ length }) => length > 0)
-  const reset = () => setFilters(noMemoFilters)
+  const { filters, change, reset, isFiltered } = useFilters(memoRules)
 
   const inList = (name: ListName) => data?.filter(lists[name].has)
   const asked = names.find((name) => name === address.get("list"))
@@ -111,7 +108,12 @@ export function MemosPage() {
   const list =
     asked ?? (data && inList("waiting")?.length === 0 ? "mine" : "waiting")
   const memos = inList(list)
-  const shown = memos && filterMemos(memos, filters)
+  // Only a few wait for someone, so they can be searched but not filtered.
+  const isShort = list === "waiting"
+  const inUse = isShort
+    ? { ...emptyOf(memoRules), search: filters.search }
+    : filters
+  const shown = memos && filterMemos(memos, inUse)
 
   return (
     <>
@@ -134,7 +136,14 @@ export function MemosPage() {
         <Tabs
           value={list}
           onValueChange={(name: string) =>
-            setAddress({ list: name }, { replace: true })
+            setAddress(
+              (earlier) => {
+                const changed = new URLSearchParams(earlier)
+                changed.set("list", name)
+                return changed
+              },
+              { replace: true }
+            )
           }
           className="gap-4"
         >
@@ -158,45 +167,58 @@ export function MemosPage() {
                 value: filters.search,
                 onChange: (search) => change({ search }),
               }}
-              isFiltered={isFiltered}
+              isFiltered={!isShort && isFiltered}
               onReset={reset}
             >
-              <FacetedFilter
-                title="Person"
-                options={peopleIn(memos ?? []).map(({ code, fullName }) => ({
-                  value: code,
-                  label: `${fullName}, ${code}`,
-                }))}
-                selected={filters.people}
-                onChange={(people) => change({ people })}
-              />
-              <FacetedFilter
-                title="Status"
-                options={memoStatuses.map((status) => {
-                  const { label, tone } = statuses[memoStatus[status]]
-                  return {
-                    value: status,
-                    label,
-                    badgeClassName: badgeTones[tone],
-                    count: memos?.filter((one) => one.status === status).length,
-                  }
-                })}
-                selected={filters.statuses}
-                onChange={(statuses) => change({ statuses })}
-              />
-              {(["from", "to"] as const).map((end) => (
-                <label key={end} className="flex items-center gap-2 text-sm">
-                  <span className="w-9 sm:w-auto">
-                    {end === "from" ? "From" : "To"}
-                  </span>
-                  <Input
-                    type="date"
-                    className="w-36"
-                    value={filters[end]}
-                    onChange={(event) => change({ [end]: event.target.value })}
+              {!isShort && (
+                <>
+                  <FacetedFilter
+                    title="Person"
+                    options={peopleIn(memos ?? []).map(
+                      ({ code, fullName }) => ({
+                        value: code,
+                        label: `${fullName}, ${code}`,
+                      })
+                    )}
+                    selected={filters.people}
+                    onChange={(people) => change({ people })}
                   />
-                </label>
-              ))}
+                  <FacetedFilter
+                    title="Status"
+                    options={memoStatuses.map((status) => {
+                      const { label, tone } = statuses[memoStatus[status]]
+                      return {
+                        value: status,
+                        label,
+                        badgeClassName: badgeTones[tone],
+                        count: memos?.filter((one) => one.status === status)
+                          .length,
+                      }
+                    })}
+                    selected={filters.statuses}
+                    onChange={(statuses) => change({ statuses })}
+                  />
+                  {(["from", "to"] as const).map((end) => (
+                    <label
+                      key={end}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <span className="w-25 sm:w-auto">
+                        {end === "from" ? "Changed from" : "Changed to"}
+                      </span>
+                      <Input
+                        type="date"
+                        min={end === "to" ? filters.from : undefined}
+                        className="w-36"
+                        value={filters[end]}
+                        onChange={(event) =>
+                          change({ [end]: event.target.value })
+                        }
+                      />
+                    </label>
+                  ))}
+                </>
+              )}
             </TableBar>
             <DataTable
               label={lists[list].label}

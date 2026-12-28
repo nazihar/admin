@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import {
@@ -14,12 +14,14 @@ import {
   leaveTypes,
   requests,
   statusHistory,
+  tasks,
   users,
 } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { addDays } from "../shared/leave-days"
 import type {
   NewTask,
+  OwnTasks,
   TaskDay,
   TaskDetails,
   TaskLists,
@@ -454,6 +456,55 @@ it("keeps a follower who left when the list changes", async () => {
   expect(answer.status).toBe(204)
   expect((await read(babul, id)).followers).toHaveLength(2)
   await db.delete(statusHistory).where(eq(statusHistory.id, left.id))
+})
+
+it("leaves out old finished tasks until someone asks for them", async () => {
+  const [{ id: givenBy }] = await db
+    .select({ id: users.id })
+    .from(users)
+    .innerJoin(employees, eq(employees.id, users.employeeId))
+    .where(eq(employees.code, codeOf(farid)))
+  const [{ id: assigneeId }] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.code, codeOf(champa)))
+  const added = await db
+    .insert(tasks)
+    .values(
+      Array.from({ length: 101 }, (_, index) => ({
+        title: index === 100 ? "Sample secret" : "Sample old task",
+        status: "done" as const,
+        assigneeId,
+        givenBy,
+        isPrivate: index === 100,
+        closedAt: new Date(Date.now() - (40 + index) * 86_400_000),
+      }))
+    )
+    .returning({ id: tasks.id, title: tasks.title })
+  const old = new Set(added.map(({ id }) => id))
+  const oldIn = (list: TaskSummary[]) =>
+    list.filter(({ id }) => old.has(id)).length
+
+  const lists = async (path: string) =>
+    (await send(champa, "GET", path)).body as OwnTasks
+  const latest = await lists("")
+  expect(latest.hasOlder).toBe(true)
+  expect(oldIn(latest.mine)).toBeLessThan(101)
+  const all = await lists("?all")
+  expect(all.hasOlder).toBe(false)
+  expect(oldIn(all.mine)).toBe(101)
+
+  // The manager still doesn't see the private one, however old it is.
+  const team = async (path: string) =>
+    (await send(esha, "GET", path)).body as TeamTasks
+  const recent = await team("/team")
+  expect(recent.hasOlder).toBe(true)
+  expect(oldIn(recent.tasks)).toBe(0)
+  const everything = await team("/team?all")
+  expect(everything.hasOlder).toBe(false)
+  expect(oldIn(everything.tasks)).toBe(100)
+
+  await db.delete(tasks).where(inArray(tasks.id, [...old]))
 })
 
 describe("the bell", () => {

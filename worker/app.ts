@@ -884,6 +884,9 @@ export function createApp({
     return c.body(null, 204)
   })
 
+  /** Whether someone asks for what a list leaves out because it is old. */
+  const wantsAll = (c: AppContext) => c.req.query("all") !== undefined
+
   const idOf = (c: AppContext) => parseInput(z.uuid(), c.req.param("id"))
 
   app.get("/equipment", async (c) => c.json(await listEquipment(c.var)))
@@ -976,14 +979,16 @@ export function createApp({
   })
 
   app.get("/requests", async (c) =>
-    c.json(await listRequests(c.var.db, c.var.actor, c.var.today))
+    c.json(await listRequests(c.var.db, c.var.actor, c.var.today, wantsAll(c)))
   )
 
-  app.get("/tasks", async (c) => c.json(await listTasks(c.var)))
+  app.get("/tasks", async (c) => c.json(await listTasks(c.var, wantsAll(c))))
 
   app.get("/tasks/waiting", async (c) => c.json(await listWaitingTasks(c.var)))
 
-  app.get("/tasks/team", async (c) => c.json(await listTeamTasks(c.var)))
+  app.get("/tasks/team", async (c) =>
+    c.json(await listTeamTasks(c.var, wantsAll(c)))
+  )
 
   app.get("/projects", async (c) => c.json(await listProjects(c.var)))
 
@@ -1306,7 +1311,7 @@ export function createApp({
   })
 
   app.get("/office-requests", async (c) =>
-    c.json(await listOfficeRequests(c.var))
+    c.json(await listOfficeRequests(c.var, wantsAll(c)))
   )
 
   app.post("/office-requests", async (c) => {

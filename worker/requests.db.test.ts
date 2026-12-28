@@ -180,9 +180,14 @@ describe("changing a request that waits", () => {
         createdAt: new Date(Date.now() + 60_000),
       }))
     )
-    const { mine } = await listRequests(db, worker, today)
+    const { mine, hasOlder } = await listRequests(db, worker, today)
     expect(mine).toHaveLength(51)
     expect(mine.at(-1)?.id).toBe(id)
+    expect(hasOlder).toEqual({ mine: true, decided: false })
+
+    const all = await listRequests(db, worker, today, true)
+    expect(all.hasOlder.mine).toBe(false)
+    expect(all.mine.length).toBeGreaterThanOrEqual(51)
   })
 
   it("only for one's own waiting request about the same section", async () => {

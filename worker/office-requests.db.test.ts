@@ -24,6 +24,7 @@ import type { Lists } from "../shared/lists"
 import type {
   NewOfficeRequest,
   OfficeDetails,
+  OfficeRequests,
   OfficeSummary,
 } from "../shared/office-requests"
 import type { RequestLists } from "../shared/requests"
@@ -408,4 +409,26 @@ it("logs no words", async () => {
   const log = await db.select().from(activityLog)
   expect(JSON.stringify(log)).not.toContain("secret")
   expect(log.at(-1)).toMatchObject({ action: "office_request.done" })
+})
+
+it("leaves out old closed requests until IT asks for them", async () => {
+  const [{ id: employeeId }] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.code, `NZ-000${employee}`))
+  await db.insert(officeRequests).values(
+    Array.from({ length: 201 }, () => ({
+      employeeId,
+      kind: "it_help" as const,
+      subject: "Sample question",
+      status: "done" as const,
+    }))
+  )
+  const list = async (path: string) =>
+    (await send(it4, "GET", `/office-requests${path}`)).body as OfficeRequests
+  const latest = await list("")
+  expect([latest.requests.length, latest.hasOlder]).toEqual([200, true])
+  const all = await list("?all")
+  expect([all.requests.length, all.hasOlder]).toEqual([201, false])
+  expect((await send(employee, "GET", "/office-requests?all")).status).toBe(403)
 })

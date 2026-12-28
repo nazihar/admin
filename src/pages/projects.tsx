@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
@@ -18,6 +17,8 @@ import {
 import { RowCard } from "@/components/row-card"
 import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
+import { useFilters } from "@/hooks/use-filters"
+import { allows, choices, hasWords, text } from "@/lib/address-filters"
 import { formatDate } from "@/lib/format"
 import { projectsQuery } from "@/lib/project-api"
 import { badgeTones, statuses } from "@/lib/status"
@@ -50,23 +51,23 @@ const columns: Column<ProjectSummary>[] = [
 const statusOf = ({ closedAt }: ProjectSummary) =>
   closedAt ? "closed" : "active"
 
+const rules = {
+  search: text("search"),
+  statuses: choices("status", {
+    known: ["active", "closed"],
+    start: ["active"],
+  }),
+}
+
 /** Those that someone works on, and those that everyone can read. */
 export function ProjectsPage() {
   const { data, error, refetch } = useQuery(projectsQuery)
-  const [search, setSearch] = useState("")
-  const [chosen, setChosen] = useState<string[]>(["active"])
-  const reset = () => {
-    setSearch("")
-    setChosen([])
-  }
-  const words = search.trim().toLowerCase().split(/\s+/)
+  const { filters, change, reset, isFiltered } = useFilters(rules)
   const found = (data ?? []).filter(({ name, owner }) =>
-    words.every((word) =>
-      `${name} ${owner.fullName}`.toLowerCase().includes(word)
-    )
+    hasWords(filters.search, name, owner.fullName, owner.code)
   )
   const shown = found
-    .filter((one) => chosen.length === 0 || chosen.includes(statusOf(one)))
+    .filter((one) => allows(filters.statuses, statusOf(one)))
     // Their own come first.
     .toSorted((one, other) => Number(other.isMember) - Number(one.isMember))
   const newProject = (
@@ -106,10 +107,10 @@ export function ProjectsPage() {
             search={{
               label: "Search projects",
               placeholder: "Project or owner",
-              value: search,
-              onChange: setSearch,
+              value: filters.search,
+              onChange: (search) => change({ search }),
             }}
-            isFiltered={chosen.length > 0}
+            isFiltered={isFiltered}
             onReset={reset}
           >
             <FacetedFilter
@@ -120,8 +121,8 @@ export function ProjectsPage() {
                 badgeClassName: badgeTones[statuses[status].tone],
                 count: found.filter((one) => statusOf(one) === status).length,
               }))}
-              selected={chosen}
-              onChange={setChosen}
+              selected={filters.statuses}
+              onChange={(statuses) => change({ statuses })}
             />
           </TableBar>
           <DataTable

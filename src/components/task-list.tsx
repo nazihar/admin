@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { Link } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
@@ -91,7 +91,7 @@ export function TaskFilterBar({
     <TableBar
       search={{
         label: "Search tasks",
-        placeholder: "Task or person",
+        placeholder: "Task, person or project",
         value: filters.search,
         onChange: (search) => change({ search }),
       }}
@@ -238,6 +238,7 @@ export function TaskTable({
   empty,
   isFiltered,
   onReset,
+  older,
 }: {
   label: string
   /** Left out while they load. */
@@ -249,12 +250,15 @@ export function TaskTable({
   /** Whether the filters hide something. */
   isFiltered: boolean
   onReset: (filters: TaskFilters) => void
+  /** For finished tasks that are left out at first. */
+  older?: ComponentProps<typeof DataTable>["older"]
 }) {
   return (
     <DataTable
       label={label}
       columns={columnsFor(other)}
       rows={tasks && sortTasks(tasks)}
+      older={older}
       keyOf={({ id }) => id}
       linkTo={linkTo}
       card={(task) => <TaskCard task={task} other={other} to={linkTo(task)} />}

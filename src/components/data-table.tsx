@@ -1,8 +1,9 @@
-import { Fragment, type ReactNode } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import { Link } from "react-router"
 
 import { EmptyState, type EmptyWords } from "@/components/empty-state"
 import { Loading } from "@/components/skeletons"
+import { Button } from "@/components/ui/button"
 import { ItemGroup } from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -34,6 +35,8 @@ export type Column<T> = {
 }
 
 const rowsLoading = 6
+/** More would make a long list slow. */
+const rowsAtOnce = 200
 
 /** The one width where every list changes, as the menu does. */
 const onPhone = "md:hidden"
@@ -59,6 +62,7 @@ export function DataTable<T>({
   linkTo,
   card,
   empty,
+  older,
 }: {
   label: string
   columns: Column<T>[]
@@ -69,14 +73,23 @@ export function DataTable<T>({
   /** The row on a phone. It is a list item. */
   card: (row: T) => ReactNode
   empty: EmptyWords
+  /** For a list that leaves out its oldest rows at first. */
+  older?: { hasMore: boolean; isLoading: boolean; show: () => void }
 }) {
-  if (rows?.length === 0) return <EmptyState {...empty} />
-  if (!rows) return <TableSkeleton columns={columns} />
+  const [most, setMost] = useState(rowsAtOnce)
+  // Something older may still match.
+  if (rows?.length === 0 && !older?.isLoading) {
+    return <EmptyState {...empty} />
+  }
+  if (!rows || rows.length === 0) return <TableSkeleton columns={columns} />
+
+  const shown = rows.slice(0, most)
+  const hasMore = rows.length > most
 
   return (
     <>
       <ItemGroup aria-label={label} className={cn("gap-2", onPhone)}>
-        {rows.map((row) => (
+        {shown.map((row) => (
           <Fragment key={keyOf(row)}>{card(row)}</Fragment>
         ))}
       </ItemGroup>
@@ -85,7 +98,7 @@ export function DataTable<T>({
         <Table aria-label={label}>
           <Titles columns={columns} />
           <TableBody>
-            {rows.map((row) => (
+            {shown.map((row) => (
               <DataRow
                 key={keyOf(row)}
                 row={row}
@@ -96,6 +109,19 @@ export function DataTable<T>({
           </TableBody>
         </Table>
       </div>
+      {(hasMore || older?.hasMore) && (
+        <Button
+          variant="outline"
+          className="self-center"
+          disabled={older?.isLoading}
+          onClick={() => {
+            if (!hasMore) older?.show()
+            setMost(most + rowsAtOnce)
+          }}
+        >
+          {older ? "Show older" : "Show more"}
+        </Button>
+      )}
     </>
   )
 }

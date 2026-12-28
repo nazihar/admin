@@ -97,7 +97,6 @@ const newestFirst = (
   lists
     .flat()
     .sort((one, other) => (of(other) ?? "").localeCompare(of(one) ?? ""))
-    .slice(0, shownHistory)
 
 const oldestFirst = (one: RequestSummary, other: RequestSummary) =>
   one.sentAt.localeCompare(other.sentAt)
@@ -105,8 +104,14 @@ const oldestFirst = (one: RequestSummary, other: RequestSummary) =>
 export async function listRequests(
   db: Database,
   actor: Actor,
-  today: string
+  today: string,
+  /** Everything that was ever asked, and not only the latest. */
+  isAll = false
 ): Promise<RequestLists> {
+  // One more than is shown tells whether there are older ones.
+  const limit = isAll ? undefined : shownHistory + 1
+  const latest = (requests: RequestSummary[]) =>
+    isAll ? requests : requests.slice(0, shownHistory)
   const findChanges = async (
     where: SQL | undefined,
     order: SQL,
@@ -123,8 +128,8 @@ export async function listRequests(
   }
   const findTeamHistory = async (where: SQL | undefined) =>
     [
-      ...(await findLeaveRequests(db, today, where, shownHistory)),
-      ...(await findCorrections(db, today, where, shownHistory)),
+      ...(await findLeaveRequests(db, today, where, limit)),
+      ...(await findCorrections(db, today, where, limit)),
     ].map(({ summary }) => summary)
 
   const isPending = eq(requests.status, "pending")
@@ -167,27 +172,37 @@ export async function listRequests(
     }
   }
 
-  const office = await findTeamOfficeRequests(
-    { db, actor, today },
-    shownHistory
-  )
+  const office = await findTeamOfficeRequests({ db, actor, today }, limit)
   const mine = actor.employeeId
     ? eq(requests.employeeId, actor.employeeId)
     : undefined
-  const sent = mine
+  const allSent = mine
     ? newestFirst(
         ({ sentAt }) => sentAt,
-        await findChanges(mine, desc(requests.createdAt), shownHistory),
+        await findChanges(mine, desc(requests.createdAt), limit),
         await findTeamHistory(mine),
-        await findOwnOfficeRequests({ db, actor, today }, shownHistory)
+        await findOwnOfficeRequests({ db, actor, today }, limit)
       )
     : []
+  const sent = latest(allSent)
   // The form for a change opens the one that waits, however old it is.
   const olderChanges = mine
     ? (
         await findChanges(and(mine, isPending), desc(requests.createdAt))
       ).filter(({ id }) => !sent.some((request) => request.id === id))
     : []
+  const allDecided = newestFirst(
+    ({ decidedAt }) => decidedAt,
+    others
+      ? await findChanges(
+          and(others, isDecided),
+          desc(requests.decidedAt),
+          limit
+        )
+      : [],
+    reachable ? await findTeamHistory(and(reachable, isDecided)) : [],
+    office.decided
+  )
   return {
     decides: reachable !== undefined || standsIn,
     toDecide: [...waitingChanges, ...forMe, ...office.toDecide].sort(
@@ -195,18 +210,11 @@ export async function listRequests(
     ),
     waitingForOthers: forOthers.sort(oldestFirst),
     mine: [...sent, ...olderChanges],
-    decided: newestFirst(
-      ({ decidedAt }) => decidedAt,
-      others
-        ? await findChanges(
-            and(others, isDecided),
-            desc(requests.decidedAt),
-            shownHistory
-          )
-        : [],
-      reachable ? await findTeamHistory(and(reachable, isDecided)) : [],
-      office.decided
-    ),
+    decided: latest(allDecided),
+    hasOlder: {
+      mine: sent.length < allSent.length,
+      decided: latest(allDecided).length < allDecided.length,
+    },
   }
 }
 
