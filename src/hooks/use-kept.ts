@@ -6,6 +6,8 @@ import {
   useSearchParams,
 } from "react-router"
 
+import { noteWritten } from "@/hooks/use-page-drawer"
+
 /**
  * Something that a page remembers in its address, such as the filters of its
  * list, so going back, reloading or a sent link still has it. A change takes
@@ -48,6 +50,7 @@ export function useKept<T>(
       },
       { replace: true }
     )
+    noteWritten()
   })
 
   return [value, setValue]

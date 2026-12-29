@@ -10,16 +10,32 @@ const passing = ["menu", "create", "more", "filters"]
  */
 export const chosenInDrawer = { isChosenInDrawer: true }
 
+/** The address without the drawers over it. */
+function pageBehind(pathname: string, search: string, drawers: string[]) {
+  const address = new URLSearchParams(search)
+  for (const one of drawers) address.delete(one)
+  return address.size > 0 ? `${pathname}?${address}` : pathname
+}
+
+/**
+ * What a page wrote in the address since a phone's drawer opened. The router
+ * knows it a moment after the browser, which is too late for a quick step back.
+ */
+let written: string | null = null
+
+export function noteWritten() {
+  const { pathname, search } = window.location
+  written = pageBehind(pathname, search, passing)
+}
+
 /**
  * For a drawer that opens over any page, so it is an addition to the page's
  * own address, such as "?new".
  */
 export function usePageDrawer(name: string) {
   const { pathname, search } = useLocation()
-  const address = new URLSearchParams(search)
-  const value = address.get(name)
-  for (const one of [name, ...passing]) address.delete(one)
-  const page = address.size > 0 ? `${pathname}?${address}` : pathname
+  const value = new URLSearchParams(search).get(name)
+  const page = pageBehind(pathname, search, [name, ...passing])
 
   return {
     /** Null while the drawer is closed. */
@@ -27,7 +43,7 @@ export function usePageDrawer(name: string) {
     /** The address of the page behind the drawer. */
     page,
     /** Opens the drawer over this page. */
-    path: `${page}${address.size > 0 ? "&" : "?"}${name}`,
+    path: `${page}${page.includes("?") ? "&" : "?"}${name}`,
   }
 }
 
@@ -50,15 +66,16 @@ export function usePhoneDrawer(name: string) {
 
   useEffect(() => {
     if (isOpen) {
-      if (!wasOpen.current) isOverPage.current = kind === "PUSH"
+      if (!wasOpen.current) {
+        isOverPage.current = kind === "PUSH"
+        written = null
+      }
       latest.current = page
-    } else if (
-      wasOpen.current &&
-      kind === "POP" &&
-      page !== latest.current &&
-      page.split("?")[0] === latest.current.split("?")[0]
-    ) {
-      void navigate(latest.current, { replace: true, state: chosenInDrawer })
+    } else if (wasOpen.current && kind === "POP") {
+      const to = written ?? latest.current
+      if (page !== to && page.split("?")[0] === to.split("?")[0]) {
+        void navigate(to, { replace: true, state: chosenInDrawer })
+      }
     }
     wasOpen.current = isOpen
   }, [isOpen, kind, page, navigate])
@@ -68,6 +85,7 @@ export function usePhoneDrawer(name: string) {
     /** For the `Modal`, once it has closed. */
     onClosed: (to: string) => {
       latest.current = to
+      written = null
       if (isOverPage.current) void navigate(-1)
       else void navigate(to, { replace: true })
     },
