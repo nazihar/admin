@@ -115,6 +115,7 @@ for (const path of [
   "/leave?tab=history",
   "/leave?tab=holidays",
   "/leave/team",
+  "/leave/holidays/import",
   "/leave/team/import",
   "/leave/team/calendar",
   "/away",
@@ -1300,6 +1301,77 @@ test("importing equipment from Excel, and exporting it", async ({
   expect(rows[1]).toEqual(
     expect.arrayContaining([85000, "NZ-0003", "Champa Testwala"])
   )
+})
+
+test("importing holidays from Excel", async ({ page }, testInfo) => {
+  // Each width has a year of its own, because both share the database.
+  const year = testInfo.project.name === "phone" ? 2041 : 2042
+  const name = `Sample festival ${year}`
+  await page.goto("/leave?tab=holidays")
+  await page.getByRole("link", { name: "Import" }).click()
+  const excel = async (first: string) => ({
+    name: "holidays.xlsx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(
+      await (
+        await makeExcel([
+          {
+            sheet: "Holidays",
+            widths: [],
+            rows: [
+              ["Name", "First day", "Last day"],
+              [name, first, `5/3/${year}`],
+              ["Sample day", `26/3/${year}`, ""],
+            ],
+          },
+        ])
+      ).arrayBuffer()
+    ),
+  })
+  await page.getByLabel("Excel file").setInputFiles(await excel("soon"))
+  await expect(
+    page.getByText("Row 2: First day is missing or not valid.")
+  ).toBeVisible()
+  await page.getByLabel("Excel file").setInputFiles(await excel(`3/3/${year}`))
+  await expect(page.getByText(`${name}:`)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Import 2 holidays" }).click()
+  await expect(page).toHaveURL("/leave?tab=holidays")
+  await page.goto(`/leave?tab=holidays&year=${year}`)
+  await expect(listRow(page, name)).toContainText("3 days")
+  await expectNoSidewaysScroll(page)
+})
+
+test("exporting requests to Excel", async ({ page }, testInfo) => {
+  // Each width enters one of its own, so there is always one that is approved.
+  const days = testInfo.project.name === "phone" ? 20 : 21
+  const date = addDays(officeToday(), -days)
+  const entered = await page.request.post(
+    "/api/employees/NZ-0004/attendance-corrections",
+    { data: { kind: "home", date, note: "Sample" } }
+  )
+  expect(entered.ok()).toBe(true)
+  for (const [path, name] of [
+    ["/approvals", "requests"],
+    ["/approvals?status=approved", "requests"],
+  ]) {
+    await page.goto(path)
+    const download = page.waitForEvent("download")
+    await page.getByRole("button", { name: "Export" }).click()
+    const file = await download
+    expect(file.suggestedFilename()).toMatch(new RegExp(`^${name}-`))
+    const [headers, ...rows] = await readSheet(
+      await readFile(await file.path())
+    )
+    expect(headers).toContain("Approved by manager")
+    expect(rows.length).toBeGreaterThan(0)
+    if (path.includes("approved")) {
+      const status = headers.indexOf("Status")
+      expect(new Set(rows.map((row) => row[status]))).toEqual(
+        new Set(["Approved"])
+      )
+    }
+  }
 })
 
 test("exporting people to Excel", async ({ page }) => {

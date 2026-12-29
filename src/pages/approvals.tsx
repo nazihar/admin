@@ -6,6 +6,7 @@ import {
   ChooseRequest,
   AnswerDialogs,
 } from "@/components/answer-requests"
+import { ExportButton } from "@/components/export-button"
 import { ResetFilters } from "@/components/empty-state"
 import { DataTable, type Column } from "@/components/data-table"
 import { ListCount } from "@/components/list-count"
@@ -24,7 +25,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { useAnswers } from "@/hooks/use-answers"
 import { useFilters } from "@/hooks/use-filters"
 import { useOlder } from "@/hooks/use-older"
-import { Refused, allRequestsQuery } from "@/lib/api"
+import { Refused, allRequestsQuery, exportRequests, useIsHr } from "@/lib/api"
+import { downloadRequests } from "@/lib/request-file"
 import { approvalPathOf, titleOf, wordsOf } from "@/lib/request-words"
 import { requestStatus } from "@/lib/status"
 import { cn } from "@/lib/utils"
@@ -73,6 +75,8 @@ function ApprovalsTable({
     ...lists.waitingForOthers,
     ...lists.decided,
   ]
+  const shown = everything && findRequests(everything, kept.filters)
+  const isHr = useIsHr()
   const toDecide = lists?.toDecide ?? []
   // Only what is in sight can be chosen.
   const answers = useAnswers(findRequests(toDecide, kept.filters))
@@ -144,6 +148,21 @@ function ApprovalsTable({
             many="requests wait for you"
           />
         }
+        actions={
+          isHr && (
+            <ExportButton
+              disabled={!shown?.length || older.isLoading}
+              save={async () =>
+                downloadRequests(
+                  await exportRequests(
+                    kept.isFiltered ? shown!.map(({ id }) => id) : null
+                  ),
+                  false
+                )
+              }
+            />
+          )
+        }
       />
       <RequestFilter
         requests={everything ?? []}
@@ -155,7 +174,7 @@ function ApprovalsTable({
         label="Approvals"
         older={older}
         columns={columns}
-        rows={everything && findRequests(everything, kept.filters)}
+        rows={shown}
         keyOf={({ id }) => id}
         linkTo={approvalPathOf}
         card={(request) => (

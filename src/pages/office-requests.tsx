@@ -1,5 +1,6 @@
 import { DataTable, type Column } from "@/components/data-table"
 import { ResetFilters } from "@/components/empty-state"
+import { ExportButton } from "@/components/export-button"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
@@ -12,9 +13,10 @@ import { TableBar } from "@/components/table-bar"
 import { useFilters } from "@/hooks/use-filters"
 import { useOlder } from "@/hooks/use-older"
 import { allows, choices, hasWords, text } from "@/lib/address-filters"
-import { officeRequestsQuery } from "@/lib/api"
+import { exportOfficeRequests, officeRequestsQuery } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { officeKindLabels } from "@/lib/labels"
+import { downloadRequests } from "@/lib/request-file"
 import { titleOf } from "@/lib/request-words"
 import { badgeTones, officeStatus, requestStatus, statuses } from "@/lib/status"
 import {
@@ -101,6 +103,19 @@ export function OfficeRequestsPage() {
             count={data?.requests.filter(canHandle).length}
             one="open request"
             many="open requests"
+          />
+        }
+        actions={
+          <ExportButton
+            disabled={shown.length === 0 || older.isLoading}
+            save={async () =>
+              downloadRequests(
+                await exportOfficeRequests(
+                  isFiltered ? shown.map(({ id }) => id) : null
+                ),
+                true
+              )
+            }
           />
         }
       />

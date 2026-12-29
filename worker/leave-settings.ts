@@ -154,7 +154,7 @@ export async function changeLeaveType(
   )
 }
 
-const newHoliday = z
+export const newHoliday = z
   .strictObject({
     name: z.string().trim().min(1).max(100),
     startsOn: z.iso.date(),
@@ -172,6 +172,8 @@ const newHoliday = z
 function datesBetween(first: string, last: string, limit: number): string[] {
   const dates: string[] = []
   const day = new Date(`${first}T00:00:00Z`)
+  // The form is checked as a whole even when this is not a date.
+  if (Number.isNaN(day.getTime())) return dates
   while (dates.length < limit) {
     const date = day.toISOString().slice(0, 10)
     if (date > last) break
@@ -181,35 +183,49 @@ function datesBetween(first: string, last: string, limit: number): string[] {
   return dates
 }
 
-/** A holiday of several days is saved as one row for each day. */
+type NewHoliday = z.output<typeof newHoliday>
+
+export const datesOf = ({ startsOn, endsOn }: NewHoliday) =>
+  datesBetween(startsOn, endsOn, longestHoliday)
+
 export async function addHoliday(
   db: Database,
   actor: Actor,
   input: unknown
 ): Promise<void> {
   requireHr(actor)
-  const { name, startsOn, endsOn } = parseInput(newHoliday, input)
+  const holiday = parseInput(newHoliday, input)
+  await db.transaction((tx) => saveHoliday(tx, actor, holiday))
+}
 
-  await db.transaction(async (tx) => {
-    const dates = datesBetween(startsOn, endsOn, longestHoliday)
-    const added = await tx
-      .insert(holidays)
-      .values(dates.map((date) => ({ date, name })))
-      .onConflictDoNothing()
-      .returning({ date: holidays.date })
-    if (added.length < dates.length) {
-      throw new Refusal("date_conflict", ["startsOn"])
-    }
-    await recountLeave(tx, actor, officeToday(), {
-      isHoliday: true,
-      name,
-      dates,
-    })
-    await tx.insert(activityLog).values({
-      actorId: actor.userId,
-      action: "holiday.added",
-      details: { field: name, startsOn, endsOn },
-    })
+/**
+ * One row for each day, inside the caller's transaction. The caller checks who
+ * may do it.
+ */
+export async function saveHoliday(
+  tx: Database,
+  actor: Actor,
+  holiday: NewHoliday
+): Promise<void> {
+  const { name, startsOn, endsOn } = holiday
+  const dates = datesOf(holiday)
+  const added = await tx
+    .insert(holidays)
+    .values(dates.map((date) => ({ date, name })))
+    .onConflictDoNothing()
+    .returning({ date: holidays.date })
+  if (added.length < dates.length) {
+    throw new Refusal("date_conflict", ["startsOn"])
+  }
+  await recountLeave(tx, actor, officeToday(), {
+    isHoliday: true,
+    name,
+    dates,
+  })
+  await tx.insert(activityLog).values({
+    actorId: actor.userId,
+    action: "holiday.added",
+    details: { field: name, startsOn, endsOn },
   })
 }
 
