@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router"
 
 import { CheckField } from "@/components/check-field"
+import { DateInput } from "@/components/date-input"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -125,10 +126,9 @@ function NoticeForm({ notice }: { notice: NoticeDetails | undefined }) {
             "Choose today or a later day."
           )}
         >
-          <Input
+          <DateInput
             id="shownUntil"
             name="shownUntil"
-            type="date"
             defaultValue={notice?.shownUntil ?? addDays(today, usualDays)}
             // An old notice can keep its day.
             min={

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useParams, useSearchParams } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { Form } from "@/components/form"
@@ -220,9 +221,8 @@ function LeaveForm({
             `Choose a day from the last ${isForOther ? daysToEnter : 30} days or later.`
           )}
         >
-          <Input
+          <DateInput
             id="startsOn"
-            type="date"
             value={startsOn}
             onChange={(event) => setStartsOn(event.target.value)}
             required
@@ -238,9 +238,8 @@ function LeaveForm({
             "Choose a day after the first, within one year from now."
           )}
         >
-          <Input
+          <DateInput
             id="endsOn"
-            type="date"
             min={startsOn}
             value={lastDay}
             onChange={(event) => setLastDay(event.target.value)}

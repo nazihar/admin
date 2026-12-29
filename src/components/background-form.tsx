@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { PlusIcon, Trash2Icon } from "lucide-react"
 
+import { DateInput } from "@/components/date-input"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -217,10 +218,9 @@ export function BackgroundFields({
             />
           </FormField>
           <FormField id={`startedOn-${key}`} label="Started on">
-            <Input
+            <DateInput
               id={`startedOn-${key}`}
               name={`startedOn-${key}`}
-              type="date"
               defaultValue={value?.startedOn ?? undefined}
             />
           </FormField>
@@ -233,10 +233,9 @@ export function BackgroundFields({
               "Choose a date after the start."
             )}
           >
-            <Input
+            <DateInput
               id={`endedOn-${key}`}
               name={`endedOn-${key}`}
-              type="date"
               defaultValue={value?.endedOn ?? undefined}
             />
           </FormField>
