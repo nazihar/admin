@@ -13,9 +13,14 @@
   },
   // Punches wait here until they are copied to the database.
   "durable_objects": {
-    "bindings": [{ "name": "DEVICE_INBOX", "class_name": "DeviceInbox" }],
+    "bindings": [
+      { "name": "DEVICE_INBOX", "class_name": "DeviceInbox" },
+      { "name": "SERVER", "class_name": "Server" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DeviceInbox"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["DeviceInbox", "Server"] },
+  ],
   "vars": {
     "APP_ENV": "local",
     // Protects made-up numbers only. The real key is a secret.

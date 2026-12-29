@@ -1,11 +1,26 @@
 import { describe, expect, it, vi } from "vitest"
 
-import worker from "./index"
+import worker, { Server } from "./index"
 
 // Exists only at Cloudflare. The browser tests run the real one.
-vi.mock("cloudflare:workers", () => ({ DurableObject: class {} }))
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    ctx: unknown
+    env: unknown
+    constructor(ctx: unknown, env: unknown) {
+      this.ctx = ctx
+      this.env = env
+    }
+  },
+}))
 
-const env = { APP_ENV: "test" } as Env
+const env = {
+  APP_ENV: "test",
+  SERVER: {
+    idFromName: (name: string) => name,
+    get: () => new Server({} as DurableObjectState, env),
+  },
+} as unknown as Env
 const get = (path: string) =>
   worker.fetch(
     new Request(`http://localhost${path}`),

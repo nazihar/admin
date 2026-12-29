@@ -6,6 +6,7 @@ export const limitUnits = [
   "requests",
   "emails",
   "ms",
+  "GB-s",
 ] as const
 
 /** What each free plan allows, read from its pages on 25 December 2026. */
@@ -20,6 +21,8 @@ export const freeLimits = {
     period: "month",
   },
   cloudflare_requests: { unit: "requests", most: 100_000, period: "day" },
+  // One Durable Object that runs all day uses 11,059 of them.
+  cloudflare_running: { unit: "GB-s", most: 13_000, period: "day" },
   // For one request. Cloudflare often allows more, so this only shows the time
   // that 99 in 100 requests stay within.
   cloudflare_time: { unit: "ms", most: 10, period: "request" },
@@ -59,6 +62,7 @@ export const limitLabels: Record<LimitName, string> = {
   neon_files: "Stored files",
   neon_files_transfer: "Data sent by file storage",
   cloudflare_requests: "Requests to the site",
+  cloudflare_running: "Server running time",
   cloudflare_time: "Computing time for each request",
   cloudflare_stopped: "Requests that Cloudflare stopped",
   emails: "Emails sent",
@@ -75,6 +79,8 @@ export const limitConsequences: Record<LimitName, string> = {
   neon_files_transfer:
     "At the limit, nobody can open files until next month. On the test site, the database counts in this too.",
   cloudflare_requests: "At the limit, the tool stops until 6 AM.",
+  cloudflare_running:
+    "At the limit, people can look things up but save nothing until 6 AM.",
   cloudflare_time:
     "Cloudflare often allows more. You'll see a warning once it stops requests.",
   cloudflare_stopped:

@@ -4,6 +4,7 @@ import { connect } from "./database"
 import { answerDevice, isDeviceCall } from "./device-calls"
 import { DeviceInbox as Inbox } from "./device-inbox"
 import { neonAuth } from "./neon-auth"
+import { passOn, Server as BaseServer, serverOf } from "./server"
 
 const openDatabase = ({ DATABASE_URL: url }: Bindings) => {
   if (!url) throw new Error("DATABASE_URL is missing")
@@ -24,12 +25,20 @@ export class DeviceInbox extends Inbox {
   }
 }
 
+export class Server extends BaseServer {
+  protected readonly app = app
+
+  daily() {
+    return runDaily(this.env, openDatabase)
+  }
+}
+
 export { SignInLimit } from "./sign-in-limit"
 
 export default {
   fetch: (request, env, context) =>
     isDeviceCall(request)
       ? answerDevice(request, deviceInbox(env))
-      : app.fetch(request, env, context),
-  scheduled: (_event, env) => runDaily(env, openDatabase),
+      : passOn(request, env.SERVER, () => app.fetch(request, env, context)),
+  scheduled: (_event, env) => serverOf(env.SERVER).daily(),
 } satisfies ExportedHandler<Env>

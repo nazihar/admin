@@ -14,16 +14,19 @@
   // 6:10 AM in Dhaka, just after the email service starts a new day.
   "triggers": { "crons": ["10 0 * * *"] },
   // Punches wait in the first until they are copied to the database. The second
-  // counts tries to sign in, before the database is asked.
+  // counts tries to sign in, before the database is asked. The third runs the
+  // app, see worker/server.ts.
   "durable_objects": {
     "bindings": [
       { "name": "DEVICE_INBOX", "class_name": "DeviceInbox" },
       { "name": "SIGN_IN_LIMIT", "class_name": "SignInLimit" },
+      { "name": "SERVER", "class_name": "Server" },
     ],
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["DeviceInbox"] },
     { "tag": "v2", "new_sqlite_classes": ["SignInLimit"] },
+    { "tag": "v3", "new_sqlite_classes": ["Server"] },
   ],
   // Neon trusts localhost on the test database. Production gets its own address.
   "vars": {
@@ -56,6 +59,7 @@
         "bindings": [
           { "name": "DEVICE_INBOX", "class_name": "DeviceInbox" },
           { "name": "SIGN_IN_LIMIT", "class_name": "SignInLimit" },
+          { "name": "SERVER", "class_name": "Server" },
         ],
       },
     },
