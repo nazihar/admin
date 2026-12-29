@@ -61,7 +61,7 @@ The first login has the HR and admin roles, so that someone can add the first pe
 
 ## Before moving the live site into a Durable Object
 
-On the test site, a Durable Object runs the app. The live site has no `SERVER` in `wrangler.jsonc`, so its Worker runs the app itself, and no release changes that. Before adding `SERVER` and `VERSION` there, find out how often the real attendance device calls. The free plan allows Durable Objects 13,000 GB-s and 100,000 requests a day, for both sites together. A device that calls every 3 seconds instead of once a minute could keep its own store awake all day, which uses 11,059 GB-s before the app has done anything. Connect the device to the test site, and look at **Server running time** and **Requests inside the server** on the usage page after a full office day.
+On the test site, a Durable Object runs the app. The live site has no `SERVER` in `wrangler.jsonc`, so its Worker runs the app itself, and no release changes that. Before adding `SERVER` and `VERSION` there, find out how often the real attendance device calls. The free plan allows Durable Objects 13,000 GB-s and 100,000 requests a day, for both sites together. If a device that calls every 3 seconds instead of once a minute kept its own store awake all day, that alone would use 11,059 GB-s. On 29 December 2026 Cloudflare counted only the time of the requests themselves, 2.2 GB-s for 587 of them, so it should be far less. Only a real device can show it. Connect the device to the test site, and look at **Server running time** and **Requests inside the server** on the usage page after a full office day. New figures can take half an hour to appear.
 
 ## Inviting everyone
 

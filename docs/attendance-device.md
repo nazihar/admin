@@ -14,7 +14,7 @@ If it doesn't connect:
 
 - "A device called with a wrong address" means that it reached the tool. Check the digits. If the device drops everything after the domain name, the tool needs another way to recognize it.
 - Nothing at all means that it didn't reach the tool. Check its network, DNS and clock. HTTPS needs a correct clock.
-- Without HTTPS on the device, use `http://` and port 80. People on the office network could then read the address, so prefer HTTPS. This works on the test site. The live address is a Pages project, which may send every `http://` call on to `https://`, so test it before relying on it.
+- Without HTTPS on the device, use `http://` and port 80. People on the office network could then read the address, so prefer HTTPS. This works on the test site. The live address sends every `http://` call on to `https://`, so there the device needs HTTPS.
 
 Only one site can have the device. Use the test site first, then make an address on the live site and enter that one.
 
@@ -37,9 +37,10 @@ Read on 26 December 2026, for Cloudflare's free plan:
 | ------------------------------------- | ------------- | --------------------------------------------------- |
 | Requests to the site                  | 100,000       | About 1,500, or 29,000 if it calls every 3 seconds  |
 | Requests to Durable Objects           | 100,000       | The same, and one for each page that shows punches  |
+| Running time of Durable Objects       | 13,000 GB-s   | Under 1 so far, without a real device               |
 | Rows written by Durable Objects       | 100,000       | About 2,000 for 200 people with 4 punches each      |
 | Neon's running time (100 hours/month) |               | At most 4 hours a month more, from six copies a day |
 
 Over a limit, or after an error in the server, the device gets an error (429 or 500) and never an "OK", so it keeps its punches and sends them later.
 
-The nightly reading of "Requests to the site" includes the device, so admins are warned at 70%.
+The nightly readings of requests and running time include the device, so admins are warned at 70%. Read the running time after its first full day: [releases.md](releases.md) says why.
