@@ -257,3 +257,20 @@ readUsage().catch((error: unknown) => {
   console.error("The use could not be read.", { name: (error as Error).name })
   process.exitCode = 1
 })
+
+// Temporary: totals only, removed before merging.
+const w = (from: string, to: string) =>
+  `limit: 100, filter: { scriptName: "admin-test", datetime_geq: "${from}", datetime_leq: "${to}" }`
+const asks: Record<string, string> = {
+  before: `workersInvocationsAdaptive(${w("2026-12-28T09:26:00Z", "2026-12-29T09:25:00Z")}) { sum { requests } quantiles { cpuTimeP50 cpuTimeP99 wallTimeP50 } dimensions { status } }`,
+  after: `workersInvocationsAdaptive(${w("2026-12-29T09:26:00Z", "2026-12-29T23:00:00Z")}) { sum { requests } quantiles { cpuTimeP50 cpuTimeP99 wallTimeP50 } dimensions { status } }`,
+  objects: `durableObjectsInvocationsAdaptiveGroups(limit: 100, filter: { scriptName: "admin-test", datetime_geq: "2026-12-29T09:26:00Z", datetime_leq: "2026-12-29T23:00:00Z" }) { sum { requests errors } quantiles { wallTimeP50 wallTimeP99 } dimensions { status } }`,
+  running: `durableObjectsPeriodicGroups(limit: 100, filter: { datetimeHour_geq: "2026-12-29T09:00:00Z", datetimeHour_leq: "2026-12-29T23:00:00Z" }) { sum { cpuTime duration activeTime exceededCpuErrors } dimensions { datetimeHour } }`,
+}
+for (const [name, ask] of Object.entries(asks)) {
+  try {
+    console.log("TEMP", name, JSON.stringify(await lastWeek<unknown>(ask)))
+  } catch (error) {
+    console.log("TEMP", name, (error as Error).message)
+  }
+}
