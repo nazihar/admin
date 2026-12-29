@@ -874,12 +874,21 @@ test("the page follows what Word saves", async ({ page }, { project }) => {
   const { path } = (await (await opening).json()) as { path: string }
   const word = (method: string, headers = {}, data?: Buffer | string) =>
     page.request.fetch(path, { method, headers, data })
+  await expect(page.getByText(/^Waiting for Word/)).toBeVisible()
+  // First Word only shows it, until someone clicks Enable Editing.
+  expect((await word("GET")).status()).toBe(200)
+  await expect(page.getByText(/click Enable Editing/)).toBeVisible({
+    timeout: 10_000,
+  })
   const locked = await word("LOCK", {}, "<lockinfo/>")
   expect(locked.status()).toBe(200)
   const token = locked.headers()["lock-token"]
-  await expect(page.getByText(/^Open in Word\. Press Save there/)).toBeVisible()
+  await expect(page.getByText(/^Open in Word\. Press Save there/)).toBeVisible({
+    timeout: 10_000,
+  })
   await expect(page.getByRole("button", { name: "Open again" })).toBeVisible()
   await page.getByRole("button", { name: "Not working?" }).click()
+  await expect(page.getByText(/If Word shows "View Only"/)).toBeVisible()
   await expect(
     page.getByRole("button", { name: "Add changed file" })
   ).toBeVisible()
@@ -905,6 +914,16 @@ test("the page follows what Word saves", async ({ page }, { project }) => {
     timeout: 10_000,
   })
   await expect(page.getByRole("button", { name: "Edit in Word" })).toBeVisible()
+
+  // Opened and closed in Word before the page asks again.
+  await page.getByRole("button", { name: "Edit in Word" }).click()
+  await expect(page.getByText(/^Waiting for Word/)).toBeVisible()
+  await word("GET")
+  const short = await word("LOCK", {}, "<lockinfo/>")
+  await word("UNLOCK", { "Lock-Token": short.headers()["lock-token"] })
+  await expect(page.getByText(/^Saved from Word at/)).toBeVisible({
+    timeout: 10_000,
+  })
 
   // What Word saves while the page is closed gets its pages at the next visit.
   await page.goto("/memos?list=mine")

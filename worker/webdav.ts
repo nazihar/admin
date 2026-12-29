@@ -30,11 +30,19 @@ export type DavFile = {
 export type DavLock = { token: string; until: Date }
 
 /** Every save makes a new file, so its ID says whether it is the same. */
-const aboutFile = ({ id, type, storedAt }: DavFile) => ({
-  "Content-Type": type,
+const stateOf = ({ id, storedAt }: Pick<DavFile, "id" | "storedAt">) => ({
   "Last-Modified": storedAt.toUTCString(),
   ETag: `"${id}"`,
 })
+
+const aboutFile = (file: DavFile) => ({
+  "Content-Type": file.type,
+  ...stateOf(file),
+})
+
+/** Or Word would take its own save for one of someone else. */
+export const answerSaved = (file: Pick<DavFile, "id" | "storedAt">) =>
+  answer(204, stateOf(file))
 
 export const sendContent = (
   file: DavFile,

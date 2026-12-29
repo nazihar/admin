@@ -1719,6 +1719,13 @@ export const wordLinks = pgTable("word_links", {
   /** Encrypted, so that the same person gets the same address again. */
   keyEncrypted: bytea("key_encrypted").notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }).notNull().defaultNow(),
+  /**
+   * When Word last fetched the file. In Protected View it does only that, and
+   * locks the file once someone clicks Enable Editing.
+   */
+  readAt: timestamp("read_at", { withTimezone: true }),
+  /** When Word last closed a file that it could change. */
+  closedAt: timestamp("closed_at", { withTimezone: true }),
   /** Word has the file open. It says so again every few minutes. */
   lockToken: text("lock_token"),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
