@@ -35,6 +35,8 @@ it("shows admins the latest reading, and warns from 70%", async () => {
     { name: "neon_hours", used: 90, readAt: new Date("2026-12-24T18:30:00Z") },
     { name: "neon_hours", used: 69, readAt: at },
     { name: "cloudflare_requests", used: 70_000, readAt: at },
+    { name: "cloudflare_time", used: 125, readAt: at },
+    { name: "cloudflare_stopped", used: 3, readAt: at },
   ])
   await db.insert(backups).values({ at, name: "daily-2026-12-26", size: 5 })
 
@@ -42,7 +44,10 @@ it("shows admins the latest reading, and warns from 70%", async () => {
   expect(usage.limits[0]).toMatchObject({ used: 69, readAt: at.toISOString() })
   expect(usage.lastBackup).toMatchObject({ name: "daily-2026-12-26", size: 5 })
   const home = await getHome(db, await actorOf(admin), officeToday())
-  expect(home.nearLimits).toEqual([{ name: "cloudflare_requests", share: 0.7 }])
+  expect(home.nearLimits).toEqual([
+    { name: "cloudflare_requests", share: 0.7 },
+    { name: "cloudflare_stopped", share: 3 },
+  ])
 })
 
 it("shows nobody else", async () => {

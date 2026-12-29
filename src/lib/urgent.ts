@@ -6,7 +6,7 @@ import type { Tone } from "@/lib/status"
 import type { PersonLink } from "../../shared/employees"
 import type { Home, HomeAttendance, UpcomingDate } from "../../shared/home"
 import { daysBetween } from "../../shared/leave-days"
-import { limitLabels, percent, usageLevels } from "../../shared/limits"
+import { limitLabels, shareWords, usageLevels } from "../../shared/limits"
 import type { MemoSummary } from "../../shared/memos"
 import type { OfficeSummary } from "../../shared/office-requests"
 import type { RequestSummary } from "../../shared/requests"
@@ -111,9 +111,12 @@ function urgentChecks({ missedBackup, nearLimits = [] }: Home): UrgentRow[] {
     ...nearLimits.map(({ name, share }) => ({
       id: name,
       kind: "limit" as const,
-      title: "A free plan is getting full",
+      title:
+        name === "cloudflare_stopped"
+          ? "Some requests didn't work"
+          : "A free plan is getting full",
       about: limitLabels[name],
-      why: `${percent(share)} used`,
+      why: shareWords(name, share),
       tone: share >= usageLevels.urgent ? ("red" as const) : ("amber" as const),
       order: -100 * share,
       to: "/usage",

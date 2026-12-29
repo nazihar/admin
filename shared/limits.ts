@@ -20,8 +20,11 @@ export const freeLimits = {
     period: "month",
   },
   cloudflare_requests: { unit: "requests", most: 100_000, period: "day" },
-  // For one request. A few longer ones are fine, so this is about 99 in 100.
+  // For one request. Cloudflare often allows more, so this only shows the time
+  // that 99 in 100 requests stay within.
   cloudflare_time: { unit: "ms", most: 10, period: "request" },
+  // For taking too long or too much memory. One is already too many.
+  cloudflare_stopped: { unit: "requests", most: 1, period: "week" },
   // Also 3,000 a month, which 100 a day hardly passes.
   emails: { unit: "emails", most: 100, period: "day" },
   cloudflare_backups: { unit: "bytes", most: 1024 ** 3, period: null },
@@ -30,7 +33,7 @@ export const freeLimits = {
   {
     unit: (typeof limitUnits)[number]
     most: number
-    period: "month" | "day" | "request" | null
+    period: "month" | "week" | "day" | "request" | null
   }
 >
 export type LimitName = keyof typeof freeLimits
@@ -45,6 +48,10 @@ export const stopUploadsAt = 0.95
 export const shareUsed = (name: LimitName, used: number) =>
   used / freeLimits[name].most
 
+/** The share that a warning is about. Going over in computing time isn't. */
+export const shareToWarnAbout = (name: LimitName, used: number | null) =>
+  name === "cloudflare_time" ? 0 : shareUsed(name, used ?? 0)
+
 export const limitLabels: Record<LimitName, string> = {
   neon_hours: "Database running time",
   neon_database: "Database size",
@@ -53,6 +60,7 @@ export const limitLabels: Record<LimitName, string> = {
   neon_files_transfer: "Data sent by file storage",
   cloudflare_requests: "Requests to the site",
   cloudflare_time: "Computing time for each request",
+  cloudflare_stopped: "Requests that Cloudflare stopped",
   emails: "Emails sent",
   cloudflare_backups: "Stored backups",
 }
@@ -67,10 +75,19 @@ export const limitConsequences: Record<LimitName, string> = {
   neon_files_transfer:
     "At the limit, nobody can open files until next month. On the test site, the database counts in this too.",
   cloudflare_requests: "At the limit, the tool stops until 6 AM.",
-  cloudflare_time: "Above the limit, some pages can fail to open.",
+  cloudflare_time:
+    "Cloudflare often allows more. You'll see a warning once it stops requests.",
+  cloudflare_stopped:
+    "They needed too much computing time, so a page didn't open or a change wasn't saved.",
   emails: "At the limit, emails wait until the next day.",
   cloudflare_backups: "At the limit, new backups fail.",
 }
+
+/** Such as "72% used". Of stopped requests, the number says more. */
+export const shareWords = (name: LimitName, share: number) =>
+  name === "cloudflare_stopped"
+    ? `${share} this week`
+    : `${percent(share)} used`
 
 export const percent = (share: number) => `${Math.floor(share * 100)}%`
 

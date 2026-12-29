@@ -2,7 +2,12 @@ import { gte, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { Client } from "pg"
 
-import { freeLimits, shareUsed, usageLevels } from "../shared/limits"
+import {
+  freeLimits,
+  shareToWarnAbout,
+  shareUsed,
+  usageLevels,
+} from "../shared/limits"
 import type { LimitName } from "../shared/limits"
 import { spaceUsed } from "../worker/files"
 import { backups, emails, usageReadings } from "./schema"
@@ -99,11 +104,15 @@ async function readUsage() {
       const time = await computingTime(env("WORKER"))
       // Nobody used a new site yet.
       if (time !== null) readings.cloudflare_time = time
+      readings.cloudflare_stopped = await stoppedRequests(env("WORKER"))
     })
 
     for (const [name, used] of Object.entries(readings)) {
       const share = shareUsed(name as LimitName, used)
-      const level = share >= usageLevels.warn ? "::warning::" : ""
+      const level =
+        shareToWarnAbout(name as LimitName, used) >= usageLevels.warn
+          ? "::warning::"
+          : ""
       const { most, unit } = freeLimits[name as LimitName]
       console.log(
         `${level}${name}: ${(share * 100).toFixed(2)}% of ${most} ${unit}`
@@ -147,7 +156,7 @@ async function answerOf(url: string, key: string, body?: unknown) {
 
 type Invocations = {
   sum: { requests: number }
-  dimensions: { date: string }
+  dimensions: { date: string; status: string }
   quantiles: { cpuTimeP99: number }
 }
 
@@ -204,6 +213,14 @@ async function computingTime(worker: string): Promise<number | null> {
   const [week] = await lastWeek("quantiles { cpuTimeP99 }", worker)
   // Cloudflare answers in microseconds.
   return week ? week.quantiles.cpuTimeP99 / 1000 : null
+}
+
+/** Too much computing time or memory, which Cloudflare names in several ways. */
+async function stoppedRequests(worker: string): Promise<number> {
+  const fields = "sum { requests } dimensions { status }"
+  return (await lastWeek(fields, worker))
+    .filter(({ dimensions }) => dimensions.status.startsWith("exceeded"))
+    .reduce((total, { sum }) => total + sum.requests, 0)
 }
 
 readUsage().catch((error: unknown) => {

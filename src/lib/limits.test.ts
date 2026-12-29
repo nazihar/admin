@@ -24,3 +24,10 @@ it("warns at 70% and 85%", () => {
     "almost",
   ])
 })
+
+it("warns about stopped requests, not about computing time", () => {
+  expect(usageStatus("cloudflare_time", 125)).toBe("below")
+  expect(usageStatus("cloudflare_stopped", 0)).toBe("below")
+  expect(usageStatus("cloudflare_stopped", 1)).toBe("almost")
+  expect(usedWords("cloudflare_stopped", 3)).toBe("3 this week")
+})

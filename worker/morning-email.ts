@@ -33,7 +33,7 @@ import {
   limitConsequences,
   limitLabels,
   percent,
-  shareUsed,
+  shareToWarnAbout,
   usageLevels,
 } from "../shared/limits"
 import { newsKind, type EmailWay, type NewsKind } from "../shared/notifications"
@@ -499,13 +499,17 @@ async function findWarnings(db: Database): Promise<Warning[]> {
     roles: ["admin" as const],
   }
   const warnings = limits.flatMap(({ name, used }) => {
-    const share = shareUsed(name, used ?? 0)
+    const share = shareToWarnAbout(name, used)
     if (share < usageLevels.warn) return []
     const level =
       share >= usageLevels.urgent ? usageLevels.urgent : usageLevels.warn
+    const state =
+      name === "cloudflare_stopped"
+        ? `: ${share} this week`
+        : ` is at ${percent(share)} of what is free`
     return {
       ...about,
-      text: `${limitLabels[name]} is at ${percent(share)} of what is free. ${limitConsequences[name].replace(/\.$/, "")}`,
+      text: `${limitLabels[name]}${state}. ${limitConsequences[name].replace(/\.$/, "")}`,
       topic: `limit:${name}:${level}`,
     }
   })
