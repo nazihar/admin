@@ -1,26 +1,19 @@
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate } from "react-router"
 
 import { DetailsSkeleton, FormSkeleton, Loading } from "@/components/skeletons"
 import { PageHeader } from "@/components/page-header"
 import { CheckField } from "@/components/check-field"
-import { ImportProblems, ImportSteps } from "@/components/import-steps"
-import { LoadProblem } from "@/components/load-problem"
-import { WaitingButton } from "@/components/waiting-button"
-import { buttonVariants } from "@/components/ui/button"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+  ImportResult as ImportResultCard,
+  ImportSteps,
+} from "@/components/import-steps"
+import { LoadProblem } from "@/components/load-problem"
+import { useFileImport } from "@/hooks/use-file-import"
 import { customFieldsQuery, importEmployees, Refused, useIsHr } from "@/lib/api"
 import { downloadTemplate, readExcel } from "@/lib/excel"
+import { formatCount } from "@/lib/format"
 import { columnsWith, describeProblem, readPeople } from "@/lib/import-file"
-import { cn } from "@/lib/utils"
 import { mostImported, type ImportResult } from "../../shared/import-result"
 import { jobListNames, type JobListName } from "../../shared/lists"
 
@@ -67,12 +60,13 @@ export function ImportEmployeesPage() {
 
 function Import() {
   const isHr = useIsHr()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const customFields = useQuery({ ...customFieldsQuery, enabled: isHr })
-  const [checked, setChecked] = useState<Checked | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const [isBusy, setIsBusy] = useState(false)
+  const columns = columnsWith(customFields.data ?? [])
+  const { checked, steps, download, save } = useFileImport({
+    check: (file) => check(file, columns),
+    doneTo: "/employees",
+  })
 
   if (!isHr) {
     return (
@@ -96,39 +90,11 @@ function Import() {
       </Loading>
     )
   }
-  const columns = columnsWith(customFields.data)
 
-  async function run(work: () => Promise<void>) {
-    setIsBusy(true)
-    setProblem(null)
-    try {
-      await work()
-    } catch {
-      setProblem("That didn't work. Check your connection, then try again.")
-    } finally {
-      setIsBusy(false)
-    }
-  }
-
-  const choose = (file: File | undefined) =>
-    run(async () => {
-      setChecked(null)
-      if (!file) return
-      const answer = await check(file, columns)
-      if (typeof answer === "string") setProblem(answer)
-      else setChecked(answer)
-    })
-
-  const save = ({ people, ...content }: Checked, giveLogins: boolean) =>
-    run(async () => {
+  const add = ({ people, ...content }: Checked, giveLogins: boolean) =>
+    save(async () => {
       const result = await importEmployees({ people, save: true, giveLogins })
-      if (result.added) {
-        await queryClient.invalidateQueries()
-        void navigate("/employees")
-      } else {
-        // Someone else added a person with the same number a moment ago.
-        setChecked({ ...content, people, result })
-      }
+      return result.added ? null : { ...content, people, result }
     })
 
   return (
@@ -136,18 +102,16 @@ function Import() {
       <ImportSteps
         template="One row for each person. The second sheet explains the columns."
         file="It is checked first. Nobody is added until you choose Import."
-        problem={problem}
-        isBusy={isBusy}
-        onDownload={() => void run(() => downloadTemplate(columns))}
-        onChoose={(file) => void choose(file)}
+        {...steps}
+        onDownload={() => download(() => downloadTemplate(columns))}
       />
 
       {checked && (
         <CheckResult
           checked={checked}
           columns={columns}
-          isBusy={isBusy}
-          onSave={(giveLogins) => void save(checked, giveLogins)}
+          isBusy={steps.isBusy}
+          onSave={(giveLogins) => add(checked, giveLogins)}
         />
       )}
     </div>
@@ -168,80 +132,50 @@ function CheckResult({
   const { people, rows, ignoredHeaders, result } = checked
   const { problems, newNames, existingLogins } = result
   const [giveLogins, setGiveLogins] = useState(true)
-  const isReady = problems.length === 0
+
+  const count = formatCount(people.length, "person", "people")
 
   return (
-    <Card role="group" aria-label="Result">
-      <CardHeader className="border-b">
-        <CardTitle>
-          {isReady ? "3. Check and import" : "Correct these in Excel first"}
-        </CardTitle>
-        <CardDescription role="status">
-          {people.length} {people.length === 1 ? "person" : "people"} in the
-          file
-          {!isReady &&
-            `, ${problems.length} ${problems.length === 1 ? "problem" : "problems"}`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
-        <ImportProblems
-          problems={problems.map((problem) =>
-            describeProblem(problem, rows, columns)
-          )}
-        />
-        {ignoredHeaders.length > 0 && (
-          <p className="break-words">
-            <span className="font-medium">Columns left out:</span>{" "}
-            {ignoredHeaders.join(", ")}
-          </p>
-        )}
-        {jobListNames
-          .filter((list) => newNames[list].length > 0)
-          .map((list) => (
-            <p key={list} className="break-words">
-              <span className="font-medium">{newNameLabels[list]}:</span>{" "}
-              {newNames[list].join(", ")}
-            </p>
-          ))}
-        {isReady && (
-          <p className="text-muted-foreground">
-            Check new names for spelling mistakes. They are added to your lists.
-          </p>
-        )}
-        {isReady && (
-          <CheckField
-            id="giveLogins"
-            label="Give logins"
-            help="They sign in with their company email and choose their own password. Untick this if the emails don't work yet. An admin can give the logins later in Users."
-            checked={giveLogins}
-            onChange={setGiveLogins}
-          />
-        )}
-        {isReady && giveLogins && existingLogins.length > 0 && (
-          <p className="break-words">
-            <span className="font-medium">Already have a login:</span>{" "}
-            {existingLogins.join(", ")}. Ask an admin to connect{" "}
-            {existingLogins.length === 1 ? "it" : "them"} in Users.
-          </p>
-        )}
-      </CardContent>
-      {isReady && (
-        <CardFooter className="justify-end gap-2">
-          <Link
-            to="/employees"
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Cancel
-          </Link>
-          <WaitingButton
-            waiting="Importing…"
-            isWaiting={isBusy}
-            onClick={() => onSave(giveLogins)}
-          >
-            Import {people.length} {people.length === 1 ? "person" : "people"}
-          </WaitingButton>
-        </CardFooter>
+    <ImportResultCard
+      title="Check and import"
+      about={`${count} in the file`}
+      problems={problems.map((problem) =>
+        describeProblem(problem, rows, columns)
       )}
-    </Card>
+      ignoredHeaders={ignoredHeaders}
+      isBusy={isBusy}
+      save={{
+        label: `Import ${count}`,
+        waiting: "Importing…",
+        cancelTo: "/employees",
+        onSave: () => onSave(giveLogins),
+      }}
+    >
+      {jobListNames
+        .filter((list) => newNames[list].length > 0)
+        .map((list) => (
+          <p key={list} className="break-words">
+            <span className="font-medium">{newNameLabels[list]}:</span>{" "}
+            {newNames[list].join(", ")}
+          </p>
+        ))}
+      <p className="text-muted-foreground">
+        Check new names for spelling mistakes. They are added to your lists.
+      </p>
+      <CheckField
+        id="giveLogins"
+        label="Give logins"
+        help="They sign in with their company email and choose their own password. Untick this if the emails don't work yet. An admin can give the logins later in Users."
+        checked={giveLogins}
+        onChange={setGiveLogins}
+      />
+      {giveLogins && existingLogins.length > 0 && (
+        <p className="break-words">
+          <span className="font-medium">Already have a login:</span>{" "}
+          {existingLogins.join(", ")}. Ask an admin to connect{" "}
+          {existingLogins.length === 1 ? "it" : "them"} in Users.
+        </p>
+      )}
+    </ImportResultCard>
   )
 }

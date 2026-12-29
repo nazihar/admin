@@ -1,10 +1,12 @@
+import { asc, eq } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
+import { activityLog } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { findActor } from "./actor"
 import { getEmployeeLeave } from "./leave"
-import { getBalanceSheet, importBalances } from "./leave-import"
+import { exportBalances, getBalanceSheet, importBalances } from "./leave-import"
 import { Refusal } from "./refusal"
 
 const { db, close } = await freshDatabase()
@@ -115,4 +117,27 @@ it("names every problem, and then saves nothing", async () => {
     saved: false,
   })
   expect(await sheet()).toEqual(before)
+})
+
+it("exports the people that were asked for, only for HR, and logs it", async () => {
+  const save = async (person: number, numbers: number[] | null) =>
+    exportBalances(db, await actor(person), today, { numbers })
+  // 5 manages a team, and sees its balances without a file.
+  for (const person of [2, 5]) {
+    await expect(save(person, null)).rejects.toThrow(Refusal)
+  }
+  expect((await save(hr, null)).people).toHaveLength(7)
+  // 7 has left.
+  const { people } = await save(hr, [2, 7])
+  expect(people.map(({ number }) => number)).toEqual([2])
+
+  const logged = await db
+    .select({ details: activityLog.details })
+    .from(activityLog)
+    .where(eq(activityLog.action, "leave.exported"))
+    .orderBy(asc(activityLog.id))
+  expect(logged.map(({ details }) => details)).toEqual([
+    { count: 7 },
+    { count: 1 },
+  ])
 })
