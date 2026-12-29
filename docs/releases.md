@@ -27,7 +27,7 @@ People open `admin.naziharitsolution.com`. Its DNS stays at GoDaddy, and Cloudfl
 
 Do this only when the first release is ready. Everything fits the free plans.
 
-1. **Address:** give the Cloudflare key the **Pages** permission from [setup.md](setup.md#1-cloudflare). Run [Address](https://github.com/nazihar/admin/actions/workflows/address.yml), then add the CNAME record it shows at GoDaddy, where the DNS of `naziharitsolution.com` is. Always run it before adding the record. Run it again later: the state changes to `active`.
+1. **Address:** do step 4 first, at least the environment with its reviewer and the Cloudflare key. Run [Address](https://github.com/nazihar/admin/actions/workflows/address.yml) and approve it, then add the CNAME record it shows at GoDaddy, where the DNS of `naziharitsolution.com` is. Always run it before adding the record. Run it again later: the state changes to `active`.
 2. **Resend:** `naziharitsolution.com` sends the emails. Create two keys that can only send: one for the tool, and one for Neon in the next step.
 3. **Neon:** create a second project named `admin-production` in **AWS Asia Pacific (Singapore)** and enable **Auth**. Under Auth, add `https://admin.naziharitsolution.com` as a trusted domain and turn off localhost. Neon counts the free limits for each project separately. In the project's **Settings**, **Better Auth**:
    - Replace the shared email sender, which is only for testing, with a **custom SMTP provider**: host `smtp.resend.com`, port `465`, username `resend`, and Neon's Resend key as the password. Use `no-reply@naziharitsolution.com` as the sender, and `Nazihar Group` as its name. Then send a test email.
@@ -36,20 +36,22 @@ Do this only when the first release is ready. Everything fits the free plans.
 4. **GitHub:** open [Environments](https://github.com/nazihar/admin/settings/environments) and create `production`:
    - **Required reviewers:** yourself. Without this the release refuses to run.
    - **Deployment branches:** only `master`.
+   - In Cloudflare, under **Account API tokens**, create a key named `github-live`. Start from scratch with an **Account policy**, and allow only **Workers Scripts**, **Workers KV Storage** and **Pages** (read and write), and **Account Analytics** (read). Save it only here and in the environment of the next step, never as a repository secret.
    - Add the environment secrets below. Never use the test site's values here.
 
-| Name             | Value                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`   | The `admin-production` connection string                                                       |
-| `NEON_AUTH_URL`  | Its Auth base URL                                                                              |
-| `ID_KEY`         | A new long random password. Keep it in two places: without it, ID numbers and backups are lost |
-| `ADMIN_EMAIL`    | The owner's email address, for the first login                                                 |
-| `RESEND_API_KEY` | The Resend key                                                                                 |
-| `FILES_ADDRESS`  | `AWS_ENDPOINT_URL_S3` from the Storage tab of `admin-files`                                    |
-| `FILES_KEY_ID`   | `AWS_ACCESS_KEY_ID` from there                                                                 |
-| `FILES_KEY`      | `AWS_SECRET_ACCESS_KEY` from there                                                             |
+| Name                   | Value                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN` | The Cloudflare token `github-live`                                                             |
+| `DATABASE_URL`         | The `admin-production` connection string                                                       |
+| `NEON_AUTH_URL`        | Its Auth base URL                                                                              |
+| `ID_KEY`               | A new long random password. Keep it in two places: without it, ID numbers and backups are lost |
+| `ADMIN_EMAIL`          | The owner's email address, for the first login                                                 |
+| `RESEND_API_KEY`       | The Resend key                                                                                 |
+| `FILES_ADDRESS`        | `AWS_ENDPOINT_URL_S3` from the Storage tab of `admin-files`                                    |
+| `FILES_KEY_ID`         | `AWS_ACCESS_KEY_ID` from there                                                                 |
+| `FILES_KEY`            | `AWS_SECRET_ACCESS_KEY` from there                                                             |
 
-5. **Nightly backups:** create a second environment, `production-nightly`, that allows only `master` and has no reviewer, because nobody can approve it at night. Add `DATABASE_URL`, `ID_KEY` and the three `FILES_` secrets with the same values, and `NEON_API_KEY`, a project-scoped key for `admin-production`. Also add `FILES_NEON_API_KEY`, a project-scoped key for `admin-files`, and `FILES_PROJECT`, that project's id from its **Settings**. They show how much data the files sent this month. After the first release, add the [repository variable](https://github.com/nazihar/admin/settings/variables/actions) `LIVE` with the value `true`.
+5. **Nightly backups:** create a second environment, `production-nightly`, that allows only `master` and has no reviewer, because nobody can approve it at night. Add `CLOUDFLARE_API_TOKEN`, `DATABASE_URL`, `ID_KEY` and the three `FILES_` secrets with the same values, and `NEON_API_KEY`, a project-scoped key for `admin-production`. Also add `FILES_NEON_API_KEY`, a project-scoped key for `admin-files`, and `FILES_PROJECT`, that project's id from its **Settings**. They show how much data the files sent this month. After the first release, add the [repository variable](https://github.com/nazihar/admin/settings/variables/actions) `LIVE` with the value `true`.
 
 The first login has the HR and admin roles, so that someone can add the first people. Add yourself as an employee with the same email address, then choose **Give a login** for that person under **Users**. The two become one, with the same password and roles.
 

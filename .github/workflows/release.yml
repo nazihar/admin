@@ -89,9 +89,6 @@ jobs:
           POSTGRES_PASSWORD: local-only
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 2s --health-retries 15
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,6 +108,8 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BACKUP_KEY: ${{ secrets.ID_KEY }}
           KV_NAME: admin-production-backups
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CHECK_DATABASE_URL: postgres://postgres:local-only@localhost:5432/postgres
           # Nothing is there to copy before the first release.
           MAY_BE_EMPTY: "true"
@@ -137,6 +136,8 @@ jobs:
           FILES_ADDRESS: ${{ secrets.FILES_ADDRESS }}
           FILES_KEY_ID: ${{ secrets.FILES_KEY_ID }}
           FILES_KEY: ${{ secrets.FILES_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Prepare and check the storage for files
         run: npx tsx db/prepare-files.ts
         env:
@@ -146,6 +147,9 @@ jobs:
           SITE_ADDRESS: https://admin.naziharitsolution.com
       - name: Publish the screens at the live address
         run: scripts/address.sh publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Check that the live site answers
         run: |
           for _ in 1 2 3 4 5 6; do
@@ -183,7 +187,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --ignore-scripts && npx wrangler rollback --env production --yes --message "Undone from GitHub" && scripts/address.sh undo
+      - run: npm ci --ignore-scripts
+      - run: npx wrangler rollback --env production --yes --message "Undone from GitHub" && scripts/address.sh undo
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
