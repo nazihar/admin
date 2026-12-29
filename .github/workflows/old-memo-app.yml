@@ -1,0 +1,44 @@
+name: Old memo app
+
+# Moves made-up memos of the old memo app to the test site, to try the move.
+# See docs/old-memo-app.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Not while the site is being published.
+  group: test-site
+
+jobs:
+  try:
+    name: Move made-up memos to the test site
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: local-only
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx db/try-old-memo-app.ts
+        env:
+          OLD_DATABASE_URL: postgres://postgres:local-only@localhost:5432/postgres
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          ID_ENCRYPTION_KEY: ${{ secrets.TEST_ID_KEY }}
+          FILES_ADDRESS: ${{ secrets.TEST_FILES_ADDRESS }}
+          FILES_KEY_ID: ${{ secrets.TEST_FILES_KEY_ID }}
+          FILES_KEY: ${{ secrets.TEST_FILES_KEY }}

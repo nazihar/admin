@@ -39,7 +39,7 @@ const auth: AuthService = {
 }
 /** What the storage has, encrypted, by the ID of the file. */
 export const stored = new Map<string, ArrayBuffer>()
-const fileStore: FileStore = {
+export const fileStore: FileStore = {
   uploadAddress: (id) => Promise.resolve(`https://files.example/${id}`),
   openAddress: (id) => Promise.resolve(`https://files.example/${id}`),
   sizeOf: (id) => Promise.resolve(stored.get(id)?.byteLength ?? null),

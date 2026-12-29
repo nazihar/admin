@@ -1787,9 +1787,13 @@ export const memoSteps = pgTable(
       .where(sql`${table.position} > 0`),
     index("memo_steps_person_idx").on(table.employeeId),
     check("memo_steps_box", isWholeBox(table)),
+    // Only someone without a place on the pages can sign without a picture.
+    // In the old memo app people could approve like that.
     check(
       "memo_steps_signed",
-      sql`num_nulls(${table.signedAt}, ${table.signatureId}, ${table.signedFingerprint}) in (0, 3)`
+      sql`(${table.signedAt} is null) = (${table.signedFingerprint} is null)
+        and (${table.signatureId} is null or ${table.signedAt} is not null)
+        and (${table.signedAt} is null or ${table.signatureId} is not null or ${table.page} is null)`
     ),
     check(
       "memo_steps_returned",

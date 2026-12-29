@@ -414,6 +414,13 @@
       "when": 1798563481187,
       "tag": "0058_day_corrected_news",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798568833393,
+      "tag": "0059_memo_steps_without_picture",
+      "breakpoints": true
     }
   ]
 }
