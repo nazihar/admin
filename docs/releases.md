@@ -59,6 +59,10 @@ Do this only when the first release is ready. Everything fits the free plans.
 
 The first login has the HR and admin roles, so that someone can add the first people. Add yourself as an employee with the same email address, then choose **Give a login** for that person under **Users**. The two become one, with the same password and roles.
 
+## Before moving the live site into a Durable Object
+
+On the test site, a Durable Object runs the app. The live site has no `SERVER` in `wrangler.jsonc`, so its Worker runs the app itself, and no release changes that. Before adding `SERVER` and `VERSION` there, find out how often the real attendance device calls. The free plan allows Durable Objects 13,000 GB-s and 100,000 requests a day, for both sites together. A device that calls every 3 seconds instead of once a minute could keep its own store awake all day, which uses 11,059 GB-s before the app has done anything. Connect the device to the test site, and look at **Server running time** and **Requests inside the server** on the usage page after a full office day.
+
 ## Inviting everyone
 
 Resend's free plan sends 100 emails a day, and the test site shares them. So the live site sends at most 90 (`EMAILS_A_DAY` in `wrangler.jsonc`). Each invited person needs two: the invitation, and the code to set a password. So the tool sends at most 40 invitations a day and the rest on the following mornings. Inviting 200 people takes five days.

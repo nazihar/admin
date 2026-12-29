@@ -1752,5 +1752,9 @@ export function createApp({
     return c.json({ error: "Something went wrong" }, 500)
   })
 
+  // Puts all addresses in order now, while the server starts. Otherwise the
+  // first request does it, and the free plan gives each one little time.
+  app.router.match("GET", "/")
+
   return app
 }

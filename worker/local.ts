@@ -6,6 +6,7 @@ import type { AuthService, SignedIn } from "./auth-service"
 import { connect } from "./database"
 import { answerDevice, isDeviceCall } from "./device-calls"
 import type { FileStore } from "./file-store"
+import { passOn, Server as BaseServer } from "./server"
 import { DeviceInbox as Inbox } from "./device-inbox"
 
 const localHosts = ["localhost", "127.0.0.1"]
@@ -87,12 +88,16 @@ export class DeviceInbox extends Inbox {
   }
 }
 
+export class Server extends BaseServer {
+  protected readonly app = app
+}
+
 export default {
   fetch: (request, env, context) => {
     if (isDeviceCall(request)) return answerDevice(request, deviceInbox(env))
     const [, fileId] = new URL(request.url).pathname.split(localFilesPath)
     return fileId
       ? answerFile(request, fileId)
-      : app.fetch(request, env, context)
+      : passOn(request, env, () => app.fetch(request, env, context))
   },
 } satisfies ExportedHandler<Env>
