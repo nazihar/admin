@@ -20,6 +20,7 @@ import {
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
@@ -27,6 +28,11 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useIsPhone } from "@/hooks/use-is-phone"
+import {
+  nameWithCount,
+  shortCount,
+  useWaitingCounts,
+} from "@/hooks/use-waiting-counts"
 import { meQuery, Refused } from "@/lib/api"
 import { useConverterCheck } from "@/lib/converter-files"
 import { menuFor, openLinkOf, type MenuGroup } from "@/lib/menu"
@@ -39,6 +45,7 @@ function AppMenu({ groups }: { groups: MenuGroup[] }) {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
   const openLink = openLinkOf(groups, pathname)
+  const counts = useWaitingCounts(groups)
 
   return (
     <Sidebar variant="floating" collapsible="icon">
@@ -63,20 +70,37 @@ function AppMenu({ groups }: { groups: MenuGroup[] }) {
             {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
             <SidebarGroupContent>
               <SidebarMenu>
-                {links.map(({ to, label, icon: Icon }) => (
-                  <SidebarMenuItem key={to}>
-                    <SidebarMenuButton
-                      isActive={to === openLink}
-                      tooltip={label}
-                      render={
-                        <Link to={to} onClick={() => setOpenMobile(false)} />
-                      }
-                    >
-                      <Icon />
-                      <span>{label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {links.map(({ to, label, icon: Icon }) => {
+                  const count = counts[to] ?? 0
+                  const name = nameWithCount(label, count)
+                  return (
+                    <SidebarMenuItem key={to}>
+                      <SidebarMenuButton
+                        isActive={to === openLink}
+                        tooltip={name}
+                        render={
+                          <Link
+                            to={to}
+                            aria-label={name}
+                            onClick={() => setOpenMobile(false)}
+                          />
+                        }
+                      >
+                        <Icon />
+                        <span>{label}</span>
+                      </SidebarMenuButton>
+                      {count > 0 && (
+                        // In the colors of the count in a phone's bar.
+                        <SidebarMenuBadge
+                          aria-hidden
+                          className="rounded-full bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground"
+                        >
+                          {shortCount(count)}
+                        </SidebarMenuBadge>
+                      )}
+                    </SidebarMenuItem>
+                  )
+                })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

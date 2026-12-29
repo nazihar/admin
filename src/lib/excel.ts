@@ -42,7 +42,8 @@ export function download(blob: Blob, name: string) {
   link.href = url
   link.download = name
   link.click()
-  URL.revokeObjectURL(url)
+  // On a phone's home screen the browser takes a moment to fetch it.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 /** An empty sheet with the columns, and one that explains them. */
