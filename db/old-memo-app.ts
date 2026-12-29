@@ -37,7 +37,12 @@ export type OldStep = {
   changedAt: Date
 }
 
-export type OldAttachment = { id: string; name: string; file: string }
+export type OldAttachment = {
+  id: string
+  name: string
+  file: string
+  mimeType: string
+}
 
 export type OldVersion = {
   id: string
@@ -117,7 +122,8 @@ export async function readOldApp(
       coalesce(signed_at, updated_at, created_at) as "changedAt"
     from memo_version_users where deleted_at is null order by step, id`)
   const attachments = await rows<OldAttachment & { versionId: string }>(`
-    select l.memo_version_id as "versionId", a.id, a.name, a.file
+    select l.memo_version_id as "versionId", a.id, a.name, a.file,
+      a.mime_type as "mimeType"
     from memo_version_attachments l
     join memo_attachments a on a.id = l.memo_attachment_id
     where l.deleted_at is null and a.deleted_at is null

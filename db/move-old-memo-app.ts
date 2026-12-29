@@ -3,7 +3,7 @@ import { PDFDocument } from "@cantoo/pdf-lib"
 import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import { encryptFile } from "../shared/file-encryption"
-import { typeOfName } from "../shared/files"
+import { fileTypes, typeOfName } from "../shared/files"
 import {
   longestSubject,
   memoNumber,
@@ -62,6 +62,8 @@ export type Moved = {
   attachmentsLeftOut: number
 }
 
+const movedAction = "old_memo.moved"
+
 type Person = { employeeId: string; userId: string }
 /** By the ID of the old app. */
 type People = Map<string, Person>
@@ -98,6 +100,10 @@ export async function moveOldApp(
   return moved
 }
 
+/** Not a draft that was put away before anyone else saw it. */
+const wasNeeded = ({ status, versions }: OldMemo) =>
+  status !== "archived" || versions.some(({ publishedAt }) => publishedAt)
+
 /** Whoever a memo or a signature belongs to needs a record here. */
 async function findPeople(
   tx: Database,
@@ -106,10 +112,12 @@ async function findPeople(
 ): Promise<People> {
   const needed = new Set([
     ...old.people.filter(({ signature }) => signature).map(({ id }) => id),
-    ...old.memos.flatMap(({ createdBy, versions }) => [
-      createdBy,
-      ...versions.flatMap(({ steps }) => steps.map(({ userId }) => userId)),
-    ]),
+    ...old.memos
+      .filter(wasNeeded)
+      .flatMap(({ createdBy, versions }) => [
+        createdBy,
+        ...versions.flatMap(({ steps }) => steps.map(({ userId }) => userId)),
+      ]),
   ])
   const records = await tx
     .select({
@@ -132,6 +140,15 @@ async function findPeople(
     }
     let { userId } = record
     if (!userId) {
+      const [taken] = await tx
+        .select({ employeeId: users.employeeId })
+        .from(users)
+        .where(sql`lower(${users.email}) = lower(${record.email})`)
+      if (taken) {
+        throw new CannotMove(
+          "Someone's address belongs to a login without their record. Choose Give a login for them under Users first."
+        )
+      }
       const [user] = await tx
         .insert(users)
         .values({ employeeId: record.id, email: record.email })
@@ -190,6 +207,11 @@ class Move {
       const { employeeId } = this.people.get(id)!
       if (await currentSignature(this.tx, employeeId)) continue
       const picture = await this.read(signature.file, null)
+      // It came before, and they have removed it since.
+      const newId = signatureIdOf(employeeId, picture)
+      if ((await this.tx.$count(signatures, eq(signatures.id, newId))) > 0) {
+        continue
+      }
       await this.signature(id, picture, signature.at, true)
       this.moved.signatures++
     }
@@ -197,14 +219,19 @@ class Move {
 
   async memo(old: OldMemo) {
     const id = newIdOf("memo", old.id)
-    if ((await this.tx.$count(memos, eq(memos.id, id))) > 0) {
+    // Its writer can have deleted it here since then.
+    const wasMoved = and(
+      eq(activityLog.action, movedAction),
+      sql`${activityLog.details} ->> 'id' = ${id}`
+    )
+    if ((await this.tx.$count(activityLog, wasMoved)) > 0) {
       this.moved.memosBefore++
       return
     }
     const published = old.versions.filter(({ publishedAt }) => publishedAt)
     const latest = published.at(-1)
     const isArchived = old.status === "archived"
-    if (isArchived && !latest) {
+    if (!wasNeeded(old)) {
       this.moved.memosLeftOut++
       return
     }
@@ -234,12 +261,18 @@ class Move {
       await this.version(old, subject, version, {
         number: index + 1,
         outcome: version === latest ? latestOutcome! : outcomeOf(version),
+        goesOn:
+          version === latest &&
+          !draft &&
+          status !== "approved" &&
+          status !== "cancelled",
       })
     }
     if (draft) {
       await this.version(old, subject, draft, {
         number: published.length + 1,
         outcome: null,
+        goesOn: true,
       })
     } else if (status === "returned" || status === "taken_back") {
       await startNextVersion(
@@ -260,6 +293,9 @@ class Move {
       })
       .where(eq(memos.id, id))
     await this.markSeen(id, old)
+    await this.tx
+      .insert(activityLog)
+      .values({ action: movedAction, details: { id } })
     this.moved.memos++
   }
 
@@ -294,7 +330,16 @@ class Move {
     memo: OldMemo,
     subject: string,
     old: OldVersion,
-    { number, outcome }: { number: number; outcome: MemoOutcome | null }
+    {
+      number,
+      outcome,
+      goesOn,
+    }: {
+      number: number
+      outcome: MemoOutcome | null
+      /** Someone can still work on it, or on a copy of it. */
+      goesOn: boolean
+    }
   ) {
     const memoId = newIdOf("memo", memo.id)
     const versionId = newIdOf("version", old.id)
@@ -319,9 +364,17 @@ class Move {
       await this.tx.insert(memoFiles).values({ versionId, fileId, kind, pages })
     }
 
-    // Without a file, someone never opened the empty document.
     const document = await this.old.read(old.file)
+    // Someone never opened the empty document of a draft.
+    if (!document && publishedAt) {
+      throw new CannotMove("Its document is missing.")
+    }
     const end = old.file.split(".").at(-1)!
+    if (end !== "docx" && goesOn) {
+      throw new CannotMove(
+        `Its document is a .${end} file, and only Word files can go on here. Finish it or archive it in the old app first.`
+      )
+    }
     if (document) {
       await add(end === "docx" ? "word" : "attachment", {
         id: `document/${old.id}`,
@@ -329,9 +382,19 @@ class Move {
         content: document,
       })
     }
-    for (const { id, name, file } of old.attachments) {
+    for (const { id, name, file, mimeType } of old.attachments) {
       const content = await this.read(file, null)
-      await add("attachment", { id: `attachment/${id}`, name, content })
+      const known = nameWithType(name, mimeType)
+      if (!known && !publishedAt) {
+        throw new CannotMove(
+          "A draft has an attachment of a type that can't be added here. Save it as another type in the old app first."
+        )
+      }
+      await add("attachment", {
+        id: `attachment/${id}`,
+        name: known ?? name,
+        content,
+      })
     }
 
     const signings = await this.signings(memo, old)
@@ -368,6 +431,8 @@ class Move {
     }
     const others: Signing[] = []
     for (const step of old.steps) {
+      // Here, nobody approves what they wrote themselves.
+      if (!old.publishedAt && step.userId === memo.createdBy) continue
       const hasSigned = step.status === "approved"
       const hasReturned = step.status === "returned"
       others.push({
@@ -500,14 +565,8 @@ class Move {
     isCurrent: boolean
   ): Promise<string> {
     const { employeeId } = this.people.get(oldUserId)!
-    const id = newIdOf("signature", `${employeeId}/${hashOf(picture)}`)
-    const here = eq(signatures.id, id)
-    if ((await this.tx.$count(signatures, here)) > 0) {
-      if (isCurrent) {
-        await this.tx.update(signatures).set({ replacedAt: null }).where(here)
-      }
-      return id
-    }
+    const id = signatureIdOf(employeeId, picture)
+    if ((await this.tx.$count(signatures, eq(signatures.id, id))) > 0) return id
     const ink = await inkOfPicture(picture)
     if (!ink) throw new CannotMove("A signature is an empty picture.")
     await this.tx.insert(signatures).values({
@@ -565,6 +624,16 @@ class Move {
   }
 }
 
+const signatureIdOf = (employeeId: string, picture: Uint8Array) =>
+  newIdOf("signature", `${employeeId}/${hashOf(picture)}`)
+
+/** The old app also took names without an ending. */
+function nameWithType(name: string, mimeType: string): string | null {
+  if (typeOfName(name)) return name
+  const end = Object.entries(fileTypes).find(([type]) => type === mimeType)?.[1]
+  return end ? `${name}.${end}` : null
+}
+
 const folderOf = (key: string) => key.split("/")[0]
 
 /** Empty words say nothing. */
@@ -577,20 +646,32 @@ const outcomeOf = (old: OldVersion): MemoOutcome | null => {
 }
 
 /** From points of the page to shares of what people see of it. */
-function boxOf(
+export function boxOf(
   place: OldPlace,
   seen: { x: number; y: number; width: number; height: number },
   angle: number
 ): MemoBox {
-  if (angle % 360 !== 0) {
-    throw new CannotMove("Someone signs on a turned page.")
-  }
-  return {
-    page: place.page + 1,
-    x: (place.x - seen.x) / seen.width,
-    y: 1 - (place.y - seen.y + place.height) / seen.height,
-    width: place.width / seen.width,
-    height: place.height / seen.height,
+  const left = (place.x - seen.x) / seen.width
+  const bottom = (place.y - seen.y) / seen.height
+  const width = place.width / seen.width
+  const height = place.height / seen.height
+  const page = place.page + 1
+  // A page can be stored on its side. People see it turned to the right.
+  switch (((angle % 360) + 360) % 360) {
+    case 90:
+      return { page, x: bottom, y: left, width: height, height: width }
+    case 180:
+      return { page, x: 1 - left - width, y: bottom, width, height }
+    case 270:
+      return {
+        page,
+        x: 1 - bottom - height,
+        y: 1 - left - width,
+        width: height,
+        height: width,
+      }
+    default:
+      return { page, x: left, y: 1 - bottom - height, width, height }
   }
 }
 

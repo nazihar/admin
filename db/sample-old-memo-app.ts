@@ -162,7 +162,9 @@ export async function makeOldApp(
       memo_id: memoId,
       name,
       file,
-      mime_type: "application/octet-stream",
+      mime_type: name.includes(".")
+        ? "application/octet-stream"
+        : "application/pdf",
       size: content.length,
     })
     for (const versionId of versionIds) {
@@ -283,6 +285,15 @@ export async function makeOldApp(
   await memo("draft", "Old memo: parking", "draft", 17)
   await version("draft-1", "draft", "draft", day(17))
   await step("d1", "draft-1", "first", 1)
+  // The old app let people approve what they wrote themselves.
+  await step("d2", "draft-1", "writer", 2)
+  await attach(
+    "offer",
+    "draft",
+    ["draft-1"],
+    "Offer",
+    await sample("memo-chairs.pdf")
+  )
   await memo("archived", "Old memo: summer party", "archived", 18)
   await version("archived-1", "archived", "archived", day(18), {
     ...(await review("archived-1", "memo-chairs.pdf")),
@@ -295,4 +306,6 @@ export async function makeOldApp(
   await version("never-1", "never", "archived", day(20), {
     archived_at: day(20, 6),
   })
+  // Nobody needs a record for this one.
+  await step("n1", "never-1", "stranger", 1)
 }

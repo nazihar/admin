@@ -19,10 +19,12 @@ Real memos and signatures never go to the test site, into this repository or int
 
 Comments on the pages, templates, meetings and tasks stay behind. Nobody gets an email or news about the move.
 
-It moves everything or nothing, and can run again. It stops, and says why, if:
+It moves everything or nothing, and can run again. What someone deleted here since then doesn't come back. It stops, and says why, if:
 
 - someone in a memo has no record here;
 - a file is missing, or isn't the one that people signed;
+- someone's address belongs to a login that isn't connected to their record;
+- a memo that isn't finished was written as a spreadsheet, or a draft has an attachment of a type that can't be added here;
 - a memo that still waits has someone who signs in more than one place, because here everyone has one. Finish it in the old app first.
 
 ## Passwords

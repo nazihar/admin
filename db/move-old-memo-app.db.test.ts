@@ -23,7 +23,12 @@ import {
   stored,
   writer,
 } from "../worker/memo-test-app"
-import { movePasswords, moveOldApp, type Moved } from "./move-old-memo-app"
+import {
+  boxOf,
+  movePasswords,
+  moveOldApp,
+  type Moved,
+} from "./move-old-memo-app"
 import { hashOf, readOldApp, type OldApp } from "./old-memo-app"
 import { addSampleData } from "./sample-data"
 import { makeOldApp, samplePasswordHash } from "./sample-old-memo-app"
@@ -95,6 +100,32 @@ it("moves nothing while someone has no record", async () => {
   )
   expect(await db.$count(memos)).toBe(0)
   await change(address(first))
+})
+
+it("says what to do if an address has a login without its record", async () => {
+  const link = (employeeId: string | null) =>
+    db
+      .update(users)
+      .set({ employeeId })
+      .where(eq(users.email, address(writer)))
+  const [{ id }] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.code, code(writer)))
+  await link(null)
+  await expect(moveOldApp(db, files, old)).rejects.toThrow("Give a login")
+  await link(id)
+})
+
+it("moves nothing if the document of a sent memo is missing", async () => {
+  const read = (key: string) =>
+    key.startsWith("memoVersions/unsigned")
+      ? Promise.resolve(null)
+      : old.read(key)
+  await expect(moveOldApp(db, files, { ...old, read })).rejects.toThrow(
+    "Memo 2 of 8, from the oldest: Its document is missing."
+  )
+  expect(await db.$count(memos)).toBe(0)
 })
 
 it("moves nothing if a signed PDF was changed", async () => {
@@ -237,6 +268,12 @@ it("goes on with memos that came back, and with a draft", async () => {
 
   const draft = await open(writer, "Old memo: parking")
   expect(draft).toMatchObject({ status: "draft", number: null })
+  const [version] = draft.versions
+  expect(version.steps.map(({ person }) => person.code)).toEqual([
+    code(writer),
+    code(first),
+  ])
+  expect(version.attachments.map(({ name }) => name)).toEqual(["Offer.pdf"])
   expect(await add(writer, draft.id, "pdf", { pages: 1 })).toBeTruthy()
   // Nobody else learns that there is a draft.
   expect((await list(first)).map(({ id }) => id)).not.toContain(draft.id)
@@ -267,6 +304,37 @@ it("gives each person their signature, without the paper of a photo", async () =
   let empty = 0
   for (let at = 3; at < data.length; at += 4) if (data[at] === 0) empty++
   expect(empty / (info.width * info.height)).toBeGreaterThan(0.5)
+})
+
+it("doesn't bring back what someone removed here", async () => {
+  const draft = await open(writer, "Old memo: parking")
+  await send(writer, "DELETE", `/memos/${draft.id}`)
+  await send(first, "DELETE", "/signature")
+  const count = await db.$count(memos)
+  expect(await moveOldApp(db, files, old)).toMatchObject({
+    memos: 0,
+    signatures: 0,
+  })
+  expect(await db.$count(memos)).toBe(count)
+  const { body } = await send(first, "GET", "/signature")
+  expect(body).toBeNull()
+})
+
+it("finds the place on pages that are stored on their side", () => {
+  // Near the lower left corner of a page that is 200 wide and 100 high.
+  const place = { page: 0, x: 20, y: 10, width: 40, height: 5 }
+  const at = (angle: number) => {
+    const { x, y, width, height } = boxOf(
+      place,
+      { x: 0, y: 0, width: 200, height: 100 },
+      angle
+    )
+    return [x, y, width, height].map((share) => Number(share.toFixed(3)))
+  }
+  expect(at(0)).toEqual([0.1, 0.85, 0.2, 0.05])
+  expect(at(90)).toEqual([0.1, 0.1, 0.05, 0.2])
+  expect(at(180)).toEqual([0.7, 0.1, 0.2, 0.05])
+  expect(at(270)).toEqual([0.85, 0.7, 0.05, 0.2])
 })
 
 it("moves passwords only for those who never signed in here", async () => {
