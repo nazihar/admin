@@ -48,6 +48,7 @@ import {
   saveRepair,
   takeEquipmentBack,
 } from "./equipment"
+import { exportEquipment, importEquipment } from "./equipment-file"
 import { exportEmployees } from "./export"
 import { getHome } from "./home"
 import { getHomeAttendance } from "./home-attendance"
@@ -971,6 +972,17 @@ export function createApp({
 
   app.post("/equipment", async (c) =>
     c.json({ id: await addEquipment(c.var, await input(c)) }, 201)
+  )
+
+  app.post("/equipment/import", async (c) => {
+    const result = await importEquipment(c.var, await input(c))
+    if (result.added) sendEmails(c)
+    return c.json(result)
+  })
+
+  // Not a GET, because every export is written to the activity log.
+  app.post("/equipment/export", async (c) =>
+    c.json(await exportEquipment(c.var, await input(c)))
   )
 
   app.get("/equipment/:id", async (c) =>

@@ -61,6 +61,7 @@ import { MemoTemplatesPage } from "@/pages/memo-templates"
 import { TeamLeavePage } from "@/pages/team-leave"
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
+import { ImportEquipmentPage } from "@/pages/import-equipment"
 import { ImportPunchesPage } from "@/pages/import-punches"
 import { LetterPage } from "@/pages/letter"
 import { LetterTemplatePage } from "@/pages/letter-template"
@@ -424,6 +425,7 @@ export function App() {
             >
               <Route path="new" element={<EquipmentFormPage />} />
             </Route>
+            <Route path="/equipment/import" element={<ImportEquipmentPage />} />
             <Route
               path="/equipment/:id"
               element={

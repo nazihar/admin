@@ -27,6 +27,10 @@ import type {
 import type { ActivityPage } from "../../shared/activity"
 import type { CustomField } from "../../shared/custom-fields"
 import type { DocumentKind } from "../../shared/documents"
+import type {
+  EquipmentImportResult,
+  ExportedEquipment,
+} from "../../shared/equipment-file"
 import type { ExportedPerson, ExportExtra } from "../../shared/export"
 import type { AttachedFiles, FilePlace } from "../../shared/files"
 import type { Home, HomeAttendance } from "../../shared/home"
@@ -700,6 +704,16 @@ export const equipmentListQuery = queryOptions({
   queryKey: ["equipment"],
   queryFn: () => request<EquipmentSummary[]>("/equipment"),
 })
+
+/** For a file. Null is everything, and every file is written to the log. */
+export const exportEquipment = (ids: string[] | null) =>
+  request<ExportedEquipment[]>("/equipment/export", "POST", { ids })
+
+/** Checks a list from a file, and with "save" also adds it. */
+export const importEquipment = (list: {
+  equipment: unknown[]
+  save: boolean
+}) => request<EquipmentImportResult>("/equipment/import", "POST", list)
 
 export const equipmentQuery = (id: string) =>
   queryOptions({

@@ -5,6 +5,8 @@ import { Link } from "react-router"
 import { ResetFilters } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { DataTable, type Column } from "@/components/data-table"
+import { ExportButton } from "@/components/export-button"
+import { ImportLink } from "@/components/import-link"
 import { ListCount } from "@/components/list-count"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
@@ -21,7 +23,12 @@ import {
 } from "@/components/ui/item"
 import { useFilters } from "@/hooks/use-filters"
 import { choices, text } from "@/lib/address-filters"
-import { equipmentListQuery, useManagesEquipment } from "@/lib/api"
+import {
+  equipmentListQuery,
+  exportEquipment,
+  useManagesEquipment,
+} from "@/lib/api"
+import { downloadEquipment } from "@/lib/equipment-file"
 import { findEquipment } from "@/lib/find-equipment"
 import { badgeTones, statuses } from "@/lib/status"
 import { cn } from "@/lib/utils"
@@ -95,12 +102,23 @@ function EquipmentList({
           <ListCount count={loaded && shown.length} one="item" many="items" />
         }
         actions={
-          canManage && (
-            <Link to="/equipment/new" className={cn(buttonVariants())}>
-              <PlusIcon />
-              Add equipment
-            </Link>
-          )
+          <>
+            {canManage && <ImportLink to="/equipment/import" />}
+            <ExportButton
+              disabled={shown.length === 0}
+              save={async () =>
+                downloadEquipment(
+                  await exportEquipment(shown.map(({ id }) => id))
+                )
+              }
+            />
+            {canManage && (
+              <Link to="/equipment/new" className={cn(buttonVariants())}>
+                <PlusIcon />
+                Add equipment
+              </Link>
+            )}
+          </>
         }
       />
       <TableBar
