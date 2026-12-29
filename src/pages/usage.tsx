@@ -136,9 +136,11 @@ function Limit({ limit: { name, used } }: { limit: Usage["limits"][number] }) {
     <div className="flex flex-col gap-1.5">
       <Progress value={Math.min(shareUsed(name, used ?? 0) * 100, 100)}>
         <ProgressLabel>{limitLabels[name]}</ProgressLabel>
-        <span className="ml-auto">
-          <StatusBadge status={usageStatus(name, used)} />
-        </span>
+        {name !== "cloudflare_time" && (
+          <span className="ml-auto">
+            <StatusBadge status={usageStatus(name, used)} />
+          </span>
+        )}
       </Progress>
       <p className="text-sm text-muted-foreground">
         {used !== null && `${usedWords(name, used)}. `}

@@ -1,11 +1,16 @@
 import {
   freeLimits,
-  shareUsed,
+  shareToWarnAbout,
   usageLevels,
   type LimitName,
 } from "../../shared/limits"
 
-const periodWords = { month: "this month", day: "on the busiest day this week" }
+const periodWords = {
+  month: "this month",
+  week: "this week",
+  day: "on the busiest day this week",
+  request: "for 99 in 100 requests this week",
+}
 
 const count = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 })
 
@@ -19,6 +24,7 @@ export function formatBytes(bytes: number): string {
 
 /** Such as "12.5 of 100 hours this month". */
 export function usedWords(name: LimitName, used: number): string {
+  if (name === "cloudflare_stopped") return `${count.format(used)} this week`
   const { unit, most, period } = freeLimits[name]
   const amounts =
     unit === "bytes"
@@ -29,7 +35,7 @@ export function usedWords(name: LimitName, used: number): string {
 
 export function usageStatus(name: LimitName, used: number | null) {
   if (used === null) return "unknown"
-  const share = shareUsed(name, used)
+  const share = shareToWarnAbout(name, used)
   if (share >= usageLevels.urgent) return "almost"
   return share >= usageLevels.warn ? "near" : "below"
 }

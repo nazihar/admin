@@ -12,7 +12,7 @@ import {
   statusHistory,
 } from "../db/schema"
 import { recordDetails, type Home, type UpcomingDate } from "../shared/home"
-import { shareUsed, usageLevels } from "../shared/limits"
+import { shareToWarnAbout, usageLevels } from "../shared/limits"
 import type { Actor } from "./actor"
 import { currentJobs, currentStatuses } from "./current"
 import type { Database } from "./database"
@@ -88,7 +88,7 @@ export async function getHome(
       home.missedBackup = { lastAt: lastBackup?.at ?? null }
     }
     home.nearLimits = limits
-      .map(({ name, used }) => ({ name, share: shareUsed(name, used ?? 0) }))
+      .map(({ name, used }) => ({ name, share: shareToWarnAbout(name, used) }))
       .filter(({ share }) => share >= usageLevels.warn)
   }
   return home
