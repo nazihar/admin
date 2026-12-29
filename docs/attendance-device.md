@@ -37,7 +37,7 @@ Read on 26 December 2026, for Cloudflare's free plan:
 | ------------------------------------- | ------------- | --------------------------------------------------- |
 | Requests to the site                  | 100,000       | About 1,500, or 29,000 if it calls every 3 seconds  |
 | Requests to Durable Objects           | 100,000       | The same, and one for each page that shows punches  |
-| Running time of Durable Objects       | 13,000 GB-s   | Little, or up to 11,059 if it calls every 3 seconds |
+| Running time of Durable Objects       | 13,000 GB-s   | Under 1 so far, without a real device               |
 | Rows written by Durable Objects       | 100,000       | About 2,000 for 200 people with 4 punches each      |
 | Neon's running time (100 hours/month) |               | At most 4 hours a month more, from six copies a day |
 
