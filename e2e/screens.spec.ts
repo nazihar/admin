@@ -1042,7 +1042,7 @@ test("every kind of request from the top bar, over any page", async ({
     ])
   const drawer = page.getByRole("dialog", { name: "New request" })
   const choose = async (type: string) => {
-    await page.getByRole("button", { name: "New request" }).click()
+    await page.getByRole("button", { name: "Create or request" }).click()
     await expectNoSidewaysScroll(page)
     await page.getByRole("menuitem", { name: type }).click()
   }
@@ -1079,6 +1079,55 @@ test("every kind of request from the top bar, over any page", async ({
   await choose("Change to my details")
   await expect(page).toHaveURL(/\/employees\/NZ-\d+$/)
   await expect(drawer).toHaveCount(0)
+})
+
+test("creating something from the top bar, by role", async ({
+  page,
+  baseURL,
+}) => {
+  const openMenuAs = async (person: number) => {
+    await page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+    await page.goto("/")
+    await page.getByRole("button", { name: "Create or request" }).click()
+  }
+  const items = page
+    .getByRole("group", { name: "Create" })
+    .getByRole("menuitem")
+  const everyone = ["New task", "New memo"]
+
+  await openMenuAs(3)
+  await expect(items).toHaveText(everyone)
+  await openMenuAs(2)
+  await expect(items).toHaveText([...everyone, "Add equipment"])
+  await openMenuAs(1)
+  await expect(items).toHaveText([...everyone, "Add employee", "New notice"])
+  await expectNoSidewaysScroll(page)
+
+  // The last request can still be reached on a phone.
+  const last = page.getByRole("menuitem", { name: "Change to my details" })
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).toBeInViewport()
+
+  await items.filter({ hasText: "New notice" }).click()
+  await expect(page.getByRole("dialog", { name: "New notice" })).toBeVisible()
+  await openMenuAs(1)
+  await items.filter({ hasText: "Add employee" }).click()
+  await expect(page).toHaveURL("/employees/new")
+  await openMenuAs(2)
+  await items.filter({ hasText: "Add equipment" }).click()
+  await expect(
+    page.getByRole("dialog", { name: "New equipment" })
+  ).toBeVisible()
+  await openMenuAs(3)
+  await items.filter({ hasText: "New task" }).click()
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible()
+  await openMenuAs(3)
+  await items.filter({ hasText: "New memo" }).click()
+  await expect(page.getByRole("dialog", { name: "New memo" })).toBeVisible()
 })
 
 test("attendance on the home page, once a device sends punches", async ({
