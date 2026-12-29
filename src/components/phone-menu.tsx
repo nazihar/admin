@@ -5,6 +5,7 @@ import {
   MonitorIcon,
   MoonIcon,
   SignatureIcon,
+  SmartphoneIcon,
   SunIcon,
 } from "lucide-react"
 import { Link, useNavigate } from "react-router"
@@ -25,6 +26,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { usePageDrawer, usePhoneDrawer } from "@/hooks/use-page-drawer"
 import { useSignOut } from "@/lib/api"
+import { useInstall } from "@/lib/install"
 import type { MenuGroup } from "@/lib/menu"
 import type { Me } from "../../shared/employees"
 
@@ -37,6 +39,7 @@ export function PhoneMenu({ me, groups }: { me: Me; groups: MenuGroup[] }) {
   const { path: pathToSignature } = usePageDrawer("signature")
   const { path: pathToNotifications } = usePageDrawer("notifications")
   const { theme, setTheme } = useTheme()
+  const { install } = useInstall()
   const navigate = useNavigate()
   const { mutate: signOut } = useSignOut()
   if (value === null) return null
@@ -68,6 +71,16 @@ export function PhoneMenu({ me, groups }: { me: Me; groups: MenuGroup[] }) {
           },
         ]}
       >
+        {install && (
+          <Button
+            variant="outline"
+            className="h-11"
+            onClick={() => void install()}
+          >
+            <SmartphoneIcon />
+            Install the app
+          </Button>
+        )}
         <Tabs value={theme} onValueChange={setTheme}>
           <TabsList aria-label="Theme" className="h-11! w-full">
             <TabsTrigger value="light">

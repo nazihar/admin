@@ -3458,6 +3458,57 @@ test("the tool can be added to a home screen", async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test("a phone offers to install the tool until someone closes it", async ({
+  page,
+}) => {
+  // What Chrome does by itself after a while.
+  const offer = (outcome = "accepted") =>
+    page.evaluate((outcome) => {
+      const event = new Event("beforeinstallprompt", { cancelable: true })
+      const prompt = () => {
+        document.body.dataset.asked = "yes"
+        return Promise.resolve({ outcome })
+      }
+      window.dispatchEvent(Object.assign(event, { prompt }))
+      return event.defaultPrevented
+    }, outcome)
+  const card = page.getByRole("group", { name: "Install the app" })
+  await page.goto("/")
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached()
+  await expect(card).toHaveCount(0)
+  expect(await offer()).toBe(isPhoneSize())
+  if (!isPhoneSize()) {
+    await expect(card).toHaveCount(0)
+    return
+  }
+  await expect(card).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await card.getByRole("button", { name: "Install", exact: true }).click()
+  await expect(page.locator("body")).toHaveAttribute("data-asked", "yes")
+  await expect(card).toHaveCount(0)
+
+  // A no to the browser's question counts only for this visit.
+  await offer("dismissed")
+  await card.getByRole("button", { name: "Install", exact: true }).click()
+  await expect(card).toHaveCount(0)
+  await offer()
+  await expect(card).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached()
+
+  await offer()
+  await card.getByRole("button", { name: "Don't offer this again" }).click()
+  await expect(card).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached()
+  await offer()
+  await openMenu(page)
+  await expect(
+    page.getByRole("button", { name: "Install the app" })
+  ).toBeVisible()
+  await expect(card).toHaveCount(0)
+})
+
 test("the sidebar shows how many wait, as the bar of a phone does", async ({
   page,
   baseURL,
