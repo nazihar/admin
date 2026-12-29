@@ -1,0 +1,1 @@
+CREATE INDEX "leave_entries_request_idx" ON "leave_entries" USING btree ("request_id");
