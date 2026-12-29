@@ -981,6 +981,7 @@ export const leaveEntries = pgTable(
       table.typeId,
       table.year
     ),
+    index("leave_entries_request_idx").on(table.requestId),
     uniqueIndex("leave_entries_one_grant_key")
       .on(table.employeeId, table.typeId, table.year)
       .where(sql`${table.kind} = 'granted'`),

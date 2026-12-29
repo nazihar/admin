@@ -19,6 +19,8 @@ export async function prepare(
     const db = drizzle({ client })
     await migrate(db, { migrationsFolder })
     console.log("The database is up to date.")
+    const before = await switchOffJit(db)
+    console.log(`Compiling of questions (JIT) was ${before}, and is off.`)
     await work(db)
   } catch (error) {
     // The log is public, and database errors can repeat the saved values.
@@ -32,6 +34,22 @@ export async function prepare(
   } finally {
     await client.end().catch(() => undefined)
   }
+}
+
+/**
+ * Postgres compiles a question that looks like a lot of work before it answers.
+ * For ours that took up to 20 times as long as the answer itself. Backups don't
+ * include this setting, so every publish makes sure of it. It counts for new
+ * connections. Answers what it was for this one.
+ */
+export async function switchOffJit(db: Database): Promise<string> {
+  const { rows } = (await db.execute(sql`show jit`)) as {
+    rows: { jit: string }[]
+  }
+  await db.execute(sql`do $$ begin
+    execute format('alter database %I set jit = off', current_database());
+  end $$`)
+  return rows[0].jit
 }
 
 export const hasEmail = (email: string) =>

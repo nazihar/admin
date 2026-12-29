@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm"
 import { afterAll, expect, it } from "vitest"
 
-import { addFirstAdmin, hasEmail } from "./prepare"
+import { connect } from "../worker/database"
+import { addFirstAdmin, hasEmail, switchOffJit } from "./prepare"
 import { employees, userRoles, users } from "./schema"
 import { freshDatabase } from "./test-database"
 
@@ -25,4 +26,14 @@ it("gives a new site its first admin, and only the first", async () => {
   expect(await addFirstAdmin(db, "someone.else@office.test")).toBe(false)
   expect(await db.$count(users)).toBe(1)
   expect(await db.$count(employees)).toBe(0)
+})
+
+it("switches off JIT for new connections", async () => {
+  await switchOffJit(db)
+  const next = await connect(process.env.TEST_DATABASE_URL ?? "")
+  try {
+    expect(await switchOffJit(next.db)).toBe("off")
+  } finally {
+    await next.close()
+  }
 })

@@ -400,6 +400,13 @@
       "when": 1798525073502,
       "tag": "0056_known_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798533308744,
+      "tag": "0057_leave_entries_request",
+      "breakpoints": true
     }
   ]
 }
