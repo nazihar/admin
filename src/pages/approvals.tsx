@@ -1,10 +1,9 @@
 import { Link } from "react-router"
 
 import {
-  AnswerBar,
   AnswerButtons,
-  ChooseRequest,
   AnswerDialogs,
+  AnswerProblem,
 } from "@/components/answer-requests"
 import { ExportButton } from "@/components/export-button"
 import { ResetFilters } from "@/components/empty-state"
@@ -21,8 +20,7 @@ import {
 import { RequestRowCard } from "@/components/request-row-card"
 import { StatusBadge } from "@/components/status-badge"
 import { buttonVariants } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { useAnswers } from "@/hooks/use-answers"
+import { canAnswerInList, useAnswers } from "@/hooks/use-answers"
 import { useFilters } from "@/hooks/use-filters"
 import { useOlder } from "@/hooks/use-older"
 import { Refused, allRequestsQuery, exportRequests, useIsHr } from "@/lib/api"
@@ -78,14 +76,12 @@ function ApprovalsTable({
   const shown = everything && findRequests(everything, kept.filters)
   const isHr = useIsHr()
   const toDecide = lists?.toDecide ?? []
-  // Only what is in sight can be chosen.
-  const answers = useAnswers(findRequests(toDecide, kept.filters))
-  const { quick, chosen, chooseAll } = answers
+  const answers = useAnswers()
 
   const actionsFor = (request: RequestSummary) =>
-    quick.includes(request) ? (
+    !toDecide.includes(request) ? null : canAnswerInList(request) ? (
       <AnswerButtons answers={answers} request={request} />
-    ) : toDecide.includes(request) ? (
+    ) : (
       <Link
         to={approvalPathOf(request)}
         aria-label={`Review ${request.employee.fullName}, ${titleOf(request)}`}
@@ -93,21 +89,9 @@ function ApprovalsTable({
       >
         Review
       </Link>
-    ) : null
+    )
 
-  const choice: Column<RequestSummary> = {
-    title: "Choose",
-    head: (
-      <Checkbox
-        aria-label="Choose all"
-        checked={chosen.length === quick.length}
-        onCheckedChange={chooseAll}
-      />
-    ),
-    cell: (request) => <ChooseRequest answers={answers} request={request} />,
-  }
   const columns: Column<RequestSummary>[] = [
-    ...(quick.length > 1 ? [choice] : []),
     {
       title: "Employee",
       isLink: true,
@@ -169,7 +153,7 @@ function ApprovalsTable({
         kept={kept}
         placeholder="Person or request"
       />
-      <AnswerBar answers={answers} chooseAllClassName="md:hidden" />
+      <AnswerProblem answers={answers} />
       <DataTable
         label="Approvals"
         older={older}
@@ -188,7 +172,6 @@ function ApprovalsTable({
               />
             }
             description={`${titleOf(request)}, ${wordsOf(request)}`}
-            before={<ChooseRequest answers={answers} request={request} />}
             actions={actionsFor(request)}
           />
         )}

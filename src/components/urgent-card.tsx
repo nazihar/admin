@@ -17,7 +17,7 @@ import { Link } from "react-router"
 import {
   AnswerButtons,
   AnswerDialogs,
-  AnswerProblems,
+  AnswerProblem,
 } from "@/components/answer-requests"
 import { Lines, SmallLink } from "@/components/home-parts"
 import { PersonAvatar } from "@/components/person"
@@ -63,9 +63,7 @@ export function UrgentCard({
   const [isAll, setIsAll] = useState(false)
   const shown = isAll ? rows : rows.slice(0, shownUrgent)
   const hidden = rows.length - shown.length
-  const answers = useAnswers(
-    shown.flatMap(({ request }) => (request ? [request] : []))
-  )
+  const answers = useAnswers()
 
   return (
     <Card role="group" aria-label="Urgent" className="gap-0 py-0">
@@ -79,7 +77,7 @@ export function UrgentCard({
       )}
       {/* The request may be gone from the list, such as when it was answered. */}
       <div className="px-4 pt-3 empty:hidden">
-        <AnswerProblems answers={answers} />
+        <AnswerProblem answers={answers} />
       </div>
       {rows.length === 0 ? (
         <CardContent className="flex items-center gap-3 py-4">

@@ -437,23 +437,15 @@ export function useAnswerRequest(which: RequestLink) {
   })
 }
 
-/** Approves one after the other, and says which ones were not saved. */
-export function useApproveRequests() {
+/** Approves a request from a list, where any of them can be answered. */
+export function useApproveRequest() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (requests: RequestSummary[]) => {
-      const failed: { request: RequestSummary; error: Error }[] = []
-      for (const each of requests) {
-        try {
-          await request(`${requestPath(each)}/decision`, "POST", {
-            approve: true,
-          })
-        } catch (error) {
-          failed.push({ request: each, error: error as Error })
-        }
-      }
-      return failed
-    },
+    mutationFn: (which: RequestSummary) =>
+      request<void>(`${requestPath(which)}/decision`, "POST", {
+        approve: true,
+      }),
+    // Also after a refusal, which often means someone else answered first.
     onSettled: () => queryClient.invalidateQueries(),
   })
 }
@@ -960,16 +952,6 @@ export const attendanceTeamQuery = (date: string) =>
     queryKey: ["attendance", "team", date],
     queryFn: () => request<AttendanceTeam>(`/attendance?date=${date}`),
   })
-
-/** The same correction for many people at once. */
-export function useCorrectTeam() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (change: { codes: string[]; correction: NewCorrection }) =>
-      request<void>("/attendance/corrections", "POST", change),
-    onSuccess: () => queryClient.invalidateQueries(),
-  })
-}
 
 /** Everyone's month. It comes in parts, which are fetched one by one. */
 export const attendanceReportQuery = (month: string) =>

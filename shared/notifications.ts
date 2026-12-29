@@ -156,13 +156,6 @@ export const newsKinds = {
     email: "morning",
     many: "of your approved leaves changed because of a holiday",
   },
-  day_corrected: {
-    area: "requests",
-    what: "HR corrects one day for many people",
-    who: "Each of them",
-    email: "never",
-    many: "of your days were corrected",
-  },
   leave_file_added: {
     area: "requests",
     what: "A file is added to leave that was already sent",

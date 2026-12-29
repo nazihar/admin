@@ -15,7 +15,6 @@ import { AttendanceSettingsPage } from "@/pages/attendance-settings"
 import { ShiftPage } from "@/pages/shift"
 import { AttendancePage, EmployeeAttendancePage } from "@/pages/attendance"
 import { AttendanceTeamPage } from "@/pages/attendance-team"
-import { CorrectTeamPage } from "@/pages/correct-team"
 import { AttendanceReportPage } from "@/pages/attendance-report"
 import { ActivityPage } from "@/pages/activity"
 import { CorrectLeavePage } from "@/pages/correct-leave"
@@ -294,10 +293,6 @@ export function App() {
             >
               <Route path="numbers/:number" element={<MatchNumberPage />} />
             </Route>
-            <Route
-              path="/attendance/team/correct"
-              element={<CorrectTeamPage />}
-            />
             <Route
               path="/attendance/team/report"
               element={<AttendanceReportPage />}

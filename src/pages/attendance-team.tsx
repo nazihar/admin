@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { PencilIcon, TableIcon } from "lucide-react"
+import { TableIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { ResetFilters } from "@/components/empty-state"
@@ -97,13 +97,6 @@ export function AttendanceTeamPage() {
               >
                 <TableIcon />
                 Monthly report
-              </Link>
-              <Link
-                to={`/attendance/team/correct?date=${date}`}
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                <PencilIcon />
-                Correct this day
               </Link>
             </>
           )
