@@ -1,8 +1,11 @@
+import type { ReactNode } from "react"
 import { DownloadIcon } from "lucide-react"
+import { Link } from "react-router"
 
 import { CardColumns } from "@/components/card-columns"
 import { FormField } from "@/components/form-field"
-import { Button } from "@/components/ui/button"
+import { WaitingButton } from "@/components/waiting-button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -12,6 +15,8 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { formatCount } from "@/lib/format"
+import { cn } from "@/lib/utils"
 
 const mostProblemsShown = 50
 
@@ -69,7 +74,79 @@ export function ImportSteps({
   )
 }
 
-export function ImportProblems({ problems }: { problems: string[] }) {
+/** The last step: what is wrong in the file, or what it adds. */
+export function ImportResult({
+  title,
+  about,
+  problems,
+  ignoredHeaders,
+  isBusy,
+  save,
+  children,
+}: {
+  /** Once nothing is wrong, such as "Check and import". */
+  title: string
+  /** What is in the file, such as "12 people in the file". */
+  about: string
+  problems: string[]
+  /** Columns that are not in the template. */
+  ignoredHeaders: string[]
+  isBusy: boolean
+  /** Left out when there is nothing to save. */
+  save?: {
+    label: string
+    waiting?: string
+    cancelTo: string
+    onSave: () => void
+  }
+  /** Shown once nothing is wrong. */
+  children?: ReactNode
+}) {
+  const isReady = problems.length === 0
+  return (
+    <Card role="group" aria-label="Result">
+      <CardHeader className="border-b">
+        <CardTitle>
+          {isReady ? `3. ${title}` : "Correct these in Excel first"}
+        </CardTitle>
+        <CardDescription role="status">
+          {about}
+          {!isReady &&
+            `, ${formatCount(problems.length, "problem", "problems")}`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <ImportProblems problems={problems} />
+        {ignoredHeaders.length > 0 && (
+          <p className="break-words">
+            <span className="font-medium">Columns left out:</span>{" "}
+            {ignoredHeaders.join(", ")}
+          </p>
+        )}
+        {isReady && children}
+      </CardContent>
+      {isReady && save && (
+        <CardFooter className="justify-end gap-2">
+          <Link
+            to={save.cancelTo}
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            Cancel
+          </Link>
+          <WaitingButton
+            waiting={save.waiting}
+            isWaiting={isBusy}
+            onClick={save.onSave}
+          >
+            {save.label}
+          </WaitingButton>
+        </CardFooter>
+      )}
+    </Card>
+  )
+}
+
+function ImportProblems({ problems }: { problems: string[] }) {
   if (problems.length === 0) return null
   return (
     <>

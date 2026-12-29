@@ -97,6 +97,31 @@ export async function getBalanceSheet(
   }
 }
 
+const exportInput = z.strictObject({
+  /** The employee numbers that the filters leave, or null for everyone. */
+  numbers: z.array(z.int()).max(10_000).nullable(),
+})
+
+/** What HR saves as a file, which is written to the log. */
+export async function exportBalances(
+  db: Database,
+  actor: Actor,
+  today: string,
+  input: unknown
+): Promise<LeaveBalanceSheet> {
+  requireHr(actor)
+  const { numbers } = parseInput(exportInput, input)
+  const { types, people } = await getBalanceSheet(db, actor, today)
+  const wanted = numbers && new Set(numbers)
+  const chosen = people.filter(({ number }) => !wanted || wanted.has(number))
+  await db.insert(activityLog).values({
+    actorId: actor.userId,
+    action: "leave.exported",
+    details: { count: chosen.length },
+  })
+  return { types, people: chosen }
+}
+
 const importInput = z.strictObject({
   people: z
     .array(

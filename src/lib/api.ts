@@ -638,6 +638,10 @@ export const balanceSheetQuery = queryOptions({
   staleTime: 0,
 })
 
+/** For a file. Null is everyone, and every file is written to the log. */
+export const exportBalances = (numbers: number[] | null) =>
+  request<LeaveBalanceSheet>("/leave-balances/export", "POST", { numbers })
+
 /** Checks the balances from a file, and with "save" also saves them. */
 export const importBalances = (list: { people: unknown[]; save: boolean }) =>
   request<LeaveImportResult>("/leave-balances", "POST", list)

@@ -8,7 +8,7 @@ import { FormSection } from "@/components/form-section"
 import type { Column } from "@/components/data-table"
 import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
-import { SettingsHeader } from "@/components/settings-header"
+import { PageHeader } from "@/components/page-header"
 import { TableSection } from "@/components/table-section"
 import { WaitingButton } from "@/components/waiting-button"
 import {
@@ -38,7 +38,11 @@ export function ImportPunchesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader page="Import punches" parent="attendance" />
+      <PageHeader
+        parents={[{ to: "/attendance/team", label: "Attendance" }]}
+        page="Import"
+        title="Import punches"
+      />
       {error ? (
         <LoadProblem
           error={error}
@@ -190,7 +194,7 @@ function Days({ punches }: { punches: string[] }) {
 type UnknownNumber = UnknownNumbers["numbers"][number]
 
 const pathOf = ({ deviceNumber }: UnknownNumber) =>
-  `/settings/attendance/punches/numbers/${deviceNumber}`
+  `/attendance/team/import/numbers/${deviceNumber}`
 
 const numberColumns: Column<UnknownNumber>[] = [
   {

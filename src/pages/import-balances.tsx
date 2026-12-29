@@ -1,33 +1,30 @@
-import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate } from "react-router"
 
-import { ImportProblems, ImportSteps } from "@/components/import-steps"
+import { ImportResult, ImportSteps } from "@/components/import-steps"
 import { LoadProblem } from "@/components/load-problem"
-import { SettingsHeader } from "@/components/settings-header"
-import { WaitingButton } from "@/components/waiting-button"
-import { buttonVariants } from "@/components/ui/button"
+import { PageHeader } from "@/components/page-header"
+import { useFileImport } from "@/hooks/use-file-import"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { getBalanceSheet, importBalances, Refused, useIsHr } from "@/lib/api"
+  exportBalances,
+  getBalanceSheet,
+  importBalances,
+  Refused,
+  useIsHr,
+} from "@/lib/api"
 import { readExcel } from "@/lib/excel"
+import { formatCount } from "@/lib/format"
 import {
   describeBalanceProblem,
   downloadBalances,
   readBalances,
 } from "@/lib/leave-file"
-import { cn } from "@/lib/utils"
 import { mostImported } from "../../shared/import-result"
 import type {
   LeaveBalanceSheet,
   LeaveImportResult,
 } from "../../shared/leave-import"
+
+const page = "/leave/team"
 
 type Checked = ReturnType<typeof readBalances> & {
   types: LeaveBalanceSheet["types"]
@@ -57,11 +54,11 @@ async function check(file: File): Promise<Checked | string> {
 
 export function ImportBalancesPage() {
   const isHr = useIsHr()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [checked, setChecked] = useState<Checked | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const [isBusy, setIsBusy] = useState(false)
+  const { checked, steps, download, save } = useFileImport({
+    check,
+    doneTo: page,
+  })
 
   if (!isHr) {
     return (
@@ -72,68 +69,37 @@ export function ImportBalancesPage() {
     )
   }
 
-  async function run(work: () => Promise<void>) {
-    setIsBusy(true)
-    setProblem(null)
-    try {
-      await work()
-    } catch {
-      setProblem("That didn't work. Check your connection, then try again.")
-    } finally {
-      setIsBusy(false)
-    }
-  }
-
-  const choose = (file: File | undefined) =>
-    run(async () => {
-      setChecked(null)
-      if (!file) return
-      const answer = await check(file)
-      if (typeof answer === "string") setProblem(answer)
-      else setChecked(answer)
-    })
-
-  const save = (content: Checked) =>
-    run(async () => {
-      const result = await importBalances({
-        people: content.people,
-        save: true,
-      })
-      if (result.saved) {
-        await queryClient.invalidateQueries()
-        void navigate("/settings/leave")
-      } else {
-        // Someone else changed a balance a moment ago.
-        setChecked({ ...content, result })
-      }
-    })
-
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader parent="leave" page="Import balances" />
+      <PageHeader
+        parents={[{ to: page, label: "Leave" }]}
+        page="Import"
+        title="Import leave balances"
+      />
       <ImportSteps
         template="It lists everyone with the days they have left now. Write the right number of days, and leave a cell empty to keep it as it is."
         file="It is checked first. Nothing changes until you choose Save."
-        problem={problem}
-        isBusy={isBusy}
+        {...steps}
         onDownload={() =>
-          void run(async () => downloadBalances(await getBalanceSheet()))
+          download(async () => downloadBalances(await exportBalances(null)))
         }
-        onChoose={(file) => void choose(file)}
       />
       {checked && (
         <CheckResult
           checked={checked}
-          isBusy={isBusy}
-          onSave={() => void save(checked)}
+          isBusy={steps.isBusy}
+          onSave={() =>
+            save(async () => {
+              const { people } = checked
+              const result = await importBalances({ people, save: true })
+              return result.saved ? null : { ...checked, result }
+            })
+          }
         />
       )}
     </div>
   )
 }
-
-const count = (number: number, one: string, many: string) =>
-  `${number} ${number === 1 ? one : many}`
 
 function CheckResult({
   checked: { people, rows, types, ignoredHeaders, result },
@@ -145,55 +111,36 @@ function CheckResult({
   onSave: () => void
 }) {
   const { problems, changes } = result
-  const isReady = problems.length === 0
-  const inFile = `${count(people.length, "person", "people")} in the file`
+  const inFile = `${formatCount(people.length, "person", "people")} in the file`
 
   return (
-    <Card role="group" aria-label="Result">
-      <CardHeader className="border-b">
-        <CardTitle>
-          {isReady ? "3. Check and save" : "Correct these in Excel first"}
-        </CardTitle>
-        <CardDescription role="status">
-          {inFile},{" "}
-          {isReady
-            ? count(changes, "balance changes", "balances change")
-            : count(problems.length, "problem", "problems")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
-        <ImportProblems
-          problems={problems.map((problem) =>
-            describeBalanceProblem(problem, rows, types)
-          )}
-        />
-        {ignoredHeaders.length > 0 && (
-          <p className="break-words">
-            <span className="font-medium">Columns left out:</span>{" "}
-            {ignoredHeaders.join(", ")}
-          </p>
-        )}
-        {isReady && (
-          <p className="text-muted-foreground">
-            {changes > 0
-              ? "Everyone sees the change in their own leave history."
-              : "The balances in this file are already saved."}
-          </p>
-        )}
-      </CardContent>
-      {isReady && changes > 0 && (
-        <CardFooter className="justify-end gap-2">
-          <Link
-            to="/settings/leave"
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Cancel
-          </Link>
-          <WaitingButton isWaiting={isBusy} onClick={onSave}>
-            Save {count(changes, "balance", "balances")}
-          </WaitingButton>
-        </CardFooter>
+    <ImportResult
+      title="Check and save"
+      about={
+        problems.length > 0
+          ? inFile
+          : `${inFile}, ${formatCount(changes, "balance changes", "balances change")}`
+      }
+      problems={problems.map((problem) =>
+        describeBalanceProblem(problem, rows, types)
       )}
-    </Card>
+      ignoredHeaders={ignoredHeaders}
+      isBusy={isBusy}
+      save={
+        changes > 0
+          ? {
+              label: `Save ${formatCount(changes, "balance", "balances")}`,
+              cancelTo: page,
+              onSave,
+            }
+          : undefined
+      }
+    >
+      <p className="text-muted-foreground">
+        {changes > 0
+          ? "Everyone sees the change in their own leave history."
+          : "The balances in this file are already saved."}
+      </p>
+    </ImportResult>
   )
 }

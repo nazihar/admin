@@ -7,6 +7,7 @@ import { DataTable, type Column } from "@/components/data-table"
 import { PersonName } from "@/components/person"
 import { PageHeader } from "@/components/page-header"
 import { FacetedFilter } from "@/components/faceted-filter"
+import { ImportLink } from "@/components/import-link"
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonItem } from "@/components/person-item"
@@ -89,6 +90,7 @@ export function AttendanceTeamPage() {
         actions={
           isHr && (
             <>
+              <ImportLink to="/attendance/team/import" />
               <Link
                 to="/attendance/team/report"
                 className={cn(buttonVariants({ variant: "outline" }))}

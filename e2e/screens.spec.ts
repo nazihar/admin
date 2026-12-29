@@ -138,8 +138,10 @@ for (const path of [
   "/leave?tab=history",
   "/leave?tab=holidays",
   "/leave/team",
+  "/leave/team/import",
   "/leave/team/calendar",
   "/away",
+  "/attendance/team/import",
   "/attendance/team/correct",
   "/requests",
   "/requests?new",
@@ -1423,7 +1425,11 @@ test("finding someone in everyone's leave balances", async ({ page }) => {
 
   const download = page.waitForEvent("download")
   await page.getByRole("button", { name: "Export" }).click()
-  expect((await download).suggestedFilename()).toBe("leave-balances.xlsx")
+  const file = await download
+  expect(file.suggestedFilename()).toBe("leave-balances.xlsx")
+  // Only what the filters leave.
+  const rows = await readSheet(await readFile(await file.path()))
+  expect(rows.slice(1).map(([id]) => id)).toEqual(["NZ-0008"])
   await page.getByRole("link", { name: /Hasan/ }).click()
   await expect(page).toHaveURL("/employees/NZ-0008/leave")
 })
@@ -1431,11 +1437,8 @@ test("finding someone in everyone's leave balances", async ({ page }) => {
 test("importing leave balances from Excel", async ({ page }, testInfo) => {
   // Each width changes someone else, because both share the database.
   const number = testInfo.project.name === "phone" ? "NZ-0004" : "NZ-0008"
-  await page.goto("/settings/leave")
-  await page
-    .getByRole("group", { name: "Balances" })
-    .getByRole("link", { name: "Import" })
-    .click()
+  await page.goto("/leave/team")
+  await page.getByRole("link", { name: "Import" }).click()
   const download = page.waitForEvent("download")
   await page.getByRole("button", { name: "Download template" }).click()
   const [headers, ...people] = await readSheet(
@@ -1471,7 +1474,7 @@ test("importing leave balances from Excel", async ({ page }, testInfo) => {
   await page.getByLabel("Excel file").setInputFiles(await file(3.5))
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save 1 balance" }).click()
-  await expect(page).toHaveURL("/settings/leave")
+  await expect(page).toHaveURL("/leave/team")
 
   await page.goto(`/employees/${number}/leave?tab=history`)
   await expect(listRow(page, "Balance from Excel").first()).toBeVisible()
@@ -1600,7 +1603,7 @@ test("the attendance device sends punches by itself", async ({
   await page.setViewportSize({ width: 360, height: 740 })
   await expectNoSidewaysScroll(page)
 
-  await page.goto("/settings/attendance/punches")
+  await page.goto("/attendance/team/import")
   await expect(page.getByRole("link", { name: "Number 903" })).toContainText(
     "1 punch,"
   )
@@ -1624,11 +1627,8 @@ test("importing punches and matching a number", async ({ page }, testInfo) => {
   const isPhone = testInfo.project.name === "phone"
   const number = isPhone ? "901" : "902"
   const name = isPhone ? "Champa Testwala" : "Esha Demo"
-  await page.goto("/settings/attendance")
-  await page
-    .getByRole("group", { name: "Punches" })
-    .getByRole("link", { name: "Import" })
-    .click()
+  await page.goto("/attendance/team")
+  await page.getByRole("link", { name: "Import" }).click()
   await setDate(page.getByLabel("Leave out punches before"), "2026-02-01")
   await page.getByLabel("File from the attendance device").setInputFiles({
     name: "attlog.dat",
@@ -1653,7 +1653,7 @@ test("importing punches and matching a number", async ({ page }, testInfo) => {
   await page.getByRole("option", { name }).click()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save number" }).click()
-  await expect(page).toHaveURL("/settings/attendance/punches")
+  await expect(page).toHaveURL("/attendance/team/import")
   await expect(
     page.getByRole("link", { name: `Number ${number}` })
   ).toBeHidden()
