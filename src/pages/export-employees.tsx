@@ -87,6 +87,7 @@ function ExportForm() {
   return (
     <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
       <p className="text-sm text-muted-foreground">
+        The file has everyone who works here, also when the list is filtered.
         Work details are always included. NID, passport and TIN numbers never
         are.
       </p>

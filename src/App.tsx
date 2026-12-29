@@ -214,6 +214,7 @@ export function App() {
               element={<Navigate to="/leave?tab=holidays" replace />}
             />
             <Route path="/leave/team" element={<TeamLeavePage />} />
+            <Route path="/leave/team/import" element={<ImportBalancesPage />} />
             <Route
               path="/leave/team/calendar"
               element={<LeaveCalendarPage parent="leave" />}
@@ -277,6 +278,16 @@ export function App() {
               <Route path="change" element={<RequestCorrectionPage />} />
             </Route>
             <Route path="/attendance/team" element={<AttendanceTeamPage />} />
+            <Route
+              path="/attendance/team/import"
+              element={
+                <Page>
+                  <ImportPunchesPage />
+                </Page>
+              }
+            >
+              <Route path="numbers/:number" element={<MatchNumberPage />} />
+            </Route>
             <Route
               path="/attendance/team/correct"
               element={<CorrectTeamPage />}
@@ -534,20 +545,6 @@ export function App() {
                 path="/settings/letters"
                 element={<LetterTemplatesPage />}
               />
-            </Route>
-            <Route
-              path="/settings/leave/balances"
-              element={<ImportBalancesPage />}
-            />
-            <Route
-              path="/settings/attendance/punches"
-              element={
-                <Page>
-                  <ImportPunchesPage />
-                </Page>
-              }
-            >
-              <Route path="numbers/:number" element={<MatchNumberPage />} />
             </Route>
             <Route
               path="/settings/letters/new"

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { PlusIcon, UploadIcon } from "lucide-react"
+import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
@@ -45,7 +45,6 @@ export function AttendanceSettingsPage() {
             startsOn={data.startsOn}
           />
           <Device />
-          <Punches />
         </>
       ) : (
         <Loading>
@@ -125,25 +124,6 @@ function Device() {
             </>
           )
         )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function Punches() {
-  return (
-    <Card role="group" aria-label="Punches">
-      <CardHeader className="border-b">
-        <CardTitle>Punches</CardTitle>
-        <CardAction>
-          <Link to="/settings/attendance/punches" className={cardButton}>
-            <UploadIcon />
-            Import
-          </Link>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">
-        Match the device's numbers to people, or bring in its file.
       </CardContent>
     </Card>
   )

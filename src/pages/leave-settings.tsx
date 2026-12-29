@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { PlusIcon, Trash2Icon } from "lucide-react"
 import { Link } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
@@ -42,7 +42,6 @@ export function LeaveSettingsPage() {
           <LeaveTypes types={data.types} />
           <WorkingWeek {...data} />
           <Holidays holidays={data.holidays} />
-          <Balances />
         </>
       ) : (
         <Loading>
@@ -109,27 +108,6 @@ function LeaveTypes({ types }: { types: LeaveType[] | undefined }) {
         />
       )}
     />
-  )
-}
-
-function Balances() {
-  return (
-    <Card role="group" aria-label="Balances">
-      <CardHeader className="border-b">
-        <CardTitle>Balances</CardTitle>
-        <CardAction className="flex gap-2">
-          <CardLink to="/leave/team">See all</CardLink>
-          <CardLink to="/settings/leave/balances">
-            <UploadIcon />
-            Import
-          </CardLink>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">
-        Set how many days everyone has left from an Excel file, such as when you
-        start using this tool.
-      </CardContent>
-    </Card>
   )
 }
 

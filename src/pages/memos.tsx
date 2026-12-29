@@ -107,9 +107,8 @@ export function MemosPage() {
   const { filters, change, reset, isFiltered } = useFilters(memoRules)
 
   const inList = (name: ListName) => data?.filter(lists[name].has)
-  // Without anything to do, people come for their own.
-  const list =
-    asked ?? (data && inList("waiting")?.length === 0 ? "mine" : "waiting")
+  // Also when nothing waits, because most people never write a memo.
+  const list = asked ?? "waiting"
   const memos = inList(list)
   // Only a few wait for someone, so they can be searched but not filtered.
   const isShort = list === "waiting"

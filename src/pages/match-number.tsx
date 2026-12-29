@@ -14,7 +14,7 @@ import { unknownNumbersQuery, useMatchNumber } from "@/lib/api"
 import { readText } from "@/lib/record-form"
 import type { UnknownNumbers } from "../../shared/punches"
 
-const backTo = "/settings/attendance/punches"
+const backTo = "/attendance/team/import"
 
 /** HR says whose number it is that the device wrote. */
 export function MatchNumberPage() {

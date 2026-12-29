@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
-import { DownloadIcon, UploadIcon, UserPlusIcon } from "lucide-react"
+import { DownloadIcon, UserPlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { ResetFilters } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { DataTable, type Column } from "@/components/data-table"
+import { ImportLink } from "@/components/import-link"
 import { ListCount } from "@/components/list-count"
 import { PersonItem } from "@/components/person-item"
 import { FacetedFilter } from "@/components/faceted-filter"
@@ -103,13 +104,7 @@ function EmployeeList({
         actions={
           isHr && (
             <>
-              <Link
-                to="/employees/import"
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                <UploadIcon />
-                Import
-              </Link>
+              <ImportLink to="/employees/import" />
               <Link
                 to="/employees/export"
                 className={cn(buttonVariants({ variant: "outline" }))}

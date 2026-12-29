@@ -2,7 +2,7 @@
 
 What the punches mean for a day is in [attendance-rules.md](attendance-rules.md).
 
-The office has a ZKTeco uFace800 Plus. It can send its punches to the tool by itself, with ZKTeco's push protocol (called ADMS or Cloud Server on the device). Importing its file on `/settings/attendance/punches` still works, and nothing is saved twice.
+The office has a ZKTeco uFace800 Plus. It can send its punches to the tool by itself, with ZKTeco's push protocol (called ADMS or Cloud Server on the device). Importing its file with Import on the Attendance page still works, and nothing is saved twice.
 
 ## Connecting it
 
