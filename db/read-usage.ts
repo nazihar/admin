@@ -96,16 +96,6 @@ async function readUsage() {
       readings.cloudflare_requests = await busiestDay()
     })
     await read("Cloudflare's computing time", async () => {
-      for (const fields of [
-        "sum { requests errors } quantiles { cpuTimeP50 cpuTimeP75 cpuTimeP90 cpuTimeP99 cpuTimeP999 } dimensions { status }",
-        "sum { requests errors } quantiles { cpuTimeP50 cpuTimeP90 cpuTimeP99 wallTimeP50 } dimensions { date status }",
-        "sum { requests } quantiles { cpuTimeP50 cpuTimeP99 } dimensions { datetimeHour }",
-      ])
-        await lastWeek(fields, env("WORKER")).then(
-          (rows) =>
-            rows.forEach((row) => console.log("CPU", JSON.stringify(row))),
-          (error: unknown) => console.log("CPU", String(error))
-        )
       const time = await computingTime(env("WORKER"))
       // Nobody used a new site yet.
       if (time !== null) readings.cloudflare_time = time
