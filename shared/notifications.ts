@@ -43,7 +43,7 @@ export const newsKinds = {
   },
   sign_in_code: {
     area: "logins",
-    what: "Code for a first or forgotten password",
+    what: "Code for a password, or for an admin on a new device",
     who: "That person",
     email: "at_once",
     isFixed: true,
@@ -68,6 +68,13 @@ export const newsKinds = {
     area: "logins",
     what: "HR, IT or admin role given or taken away",
     who: "That person and the other admins",
+    email: "at_once",
+    isFixed: true,
+  },
+  login_moved: {
+    area: "logins",
+    what: "Login moved to another email address",
+    who: "The address from before, and the other admins",
     email: "at_once",
     isFixed: true,
   },
@@ -222,10 +229,10 @@ export const newsKinds = {
   },
   employees_exported: {
     area: "records",
-    what: "Employees exported to Excel",
+    what: "Employees or leave balances exported to Excel",
     who: "The other admins",
     email: "never",
-    many: "exports of employees were made",
+    many: "exports to Excel were made",
   },
 
   notice_new: {

@@ -62,6 +62,27 @@ export async function emailNewAddress(
   })
 }
 
+/** Whoever reads the address from before, in case they don't know about it. */
+export async function emailOldAddress(
+  db: Database,
+  userId: string,
+  toAddress: string
+): Promise<void> {
+  // Nobody reads the addresses of the made-up people.
+  if (toAddress.toLowerCase().endsWith("@example.com")) return
+  await db.insert(emails).values({
+    userId,
+    toAddress,
+    kind: "news",
+    newsKind: "login_moved",
+    mustAct: true,
+    subject: `Your login to ${appName} moved to another address`,
+    text: `An admin moved your login to ${appName} to another email address, so this one no longer works. If you didn't expect this, tell HR or another admin now.`,
+    button: "Open the tool",
+    path: "/",
+  })
+}
+
 const sentWords: Record<RequestKind, string> = {
   profile_change: "suggested a change to their record",
   leave: "asked for leave",
@@ -536,14 +557,15 @@ export const emailLoginPaused = (
   db: Database,
   today: string,
   userId: string,
-  pause: string
+  pause: string,
+  isElsewhere: boolean
 ) =>
   saveFor(db, today, eq(users.id, userId), {
     kind: "news",
     newsKind: "login_paused",
     mustAct: true,
     subject: `Your login to ${appName} is paused`,
-    text: `There were too many wrong tries to sign in to ${appName} with your address, so trying again is paused for ${pause}. If it wasn't you, tell HR.`,
+    text: `There were too many wrong tries to sign in to ${appName} with your address, so trying again is paused for ${pause}.${isElsewhere ? " You can still sign in on a device you used before." : ""} If it wasn't you, tell HR.`,
     button: "Choose a new password",
     path: "/set-password",
   })

@@ -23,6 +23,9 @@ export const refusalStatus = {
   storage_full: 409,
   wrong_password: 401,
   wrong_code: 422,
+  /** An admin on a new device, who just got an email. */
+  code_needed: 401,
+  password_too_short: 422,
   too_many_tries: 429,
 } as const
 export type RefusalCode = keyof typeof refusalStatus

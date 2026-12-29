@@ -1,4 +1,4 @@
-import { desc } from "drizzle-orm"
+import { desc, eq } from "drizzle-orm"
 import { afterAll, beforeAll, expect, it } from "vitest"
 
 import {
@@ -7,7 +7,7 @@ import {
   sampleSignIn,
   testIdentify,
 } from "../db/sample-data"
-import { activityLog } from "../db/schema"
+import { activityLog, users } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
 import { largestPhoto, type Photos } from "../shared/photos"
 import { createApp } from "./app"
@@ -112,8 +112,8 @@ it("opens photos only with a pass that the server made", async () => {
   const { photos, pass } = await list(colleague)
   const id = photos[code]
   const [name, value] = pass.split("=")
-  const [end, signature] = decodeURIComponent(value).split(".")
-  const later = encodeURIComponent(`${Number(end) + 1}.${signature}`)
+  const [userId, end, signature] = decodeURIComponent(value).split(".")
+  const later = encodeURIComponent(`${userId}.${Number(end) + 1}.${signature}`)
 
   for (const cookie of ["", `${name}=`, `${name}=${end}`, `${name}=${later}`]) {
     const response = await open(id, cookie)
@@ -122,10 +122,24 @@ it("opens photos only with a pass that the server made", async () => {
   }
 })
 
+it("a pass ends with the login", async () => {
+  const { photos, pass } = await list(colleague)
+  const them = eq(users.email, "person2@example.com")
+  await db.update(users).set({ disabledAt: new Date() }).where(them)
+  expect((await open(photos[code], pass)).status).toBe(401)
+  await db.update(users).set({ disabledAt: null }).where(them)
+  expect((await open(photos[code], pass)).status).toBe(200)
+})
+
+it("refuses anything huge before it is read", async () => {
+  const response = await save(hr, new Uint8Array(5 * 1024 * 1024 + 1))
+  expect(response.status).toBe(413)
+})
+
 it("a pass ends after some hours", async () => {
   const { photos, pass } = await list(colleague)
   const [name, value] = pass.split("=")
-  const end = Number(decodeURIComponent(value).split(".")[0])
+  const end = Number(decodeURIComponent(value).split(".")[1])
   expect(end - Date.now()).toBeLessThanOrEqual(12 * 60 * 60 * 1000)
 
   const now = Date.now

@@ -187,36 +187,41 @@ export const closeWord = (context: Context, id: string): Promise<WordState> =>
 type WordServices = { db: Database; files: Files; today: string }
 type Link = typeof wordLinks.$inferSelect
 
-/** Everything that Word asks at such an address. */
+/** The answer to whatever doesn't need the database, so that it can sleep. */
+export function answerWithoutKey(
+  { method }: Request,
+  path: string
+): Response | null {
+  // Word asks this first, also about the folders above. It says nothing about
+  // whether there is a file.
+  if (method === "OPTIONS") return answer(200)
+  return /^[0-9a-f]{32}(\/|$)/.test(path) ? null : answer(404)
+}
+
+/** Everything that Word asks at an address with a key. */
 export async function answerWord(
   request: Request,
   path: string,
   services: WordServices
 ): Promise<Response> {
   const { method } = request
-  // Word asks this first, also about the folders above. It says nothing about
-  // whether there is a file.
-  if (method === "OPTIONS") return answer(200)
-
   const [key, name] = path.split("/")
   const { db, files: storage, today } = services
-  const [found] = key
-    ? await db
-        .select({
-          link: wordLinks,
-          memoId: memoVersions.memoId,
-          authUserId: users.authUserId,
-        })
-        .from(wordLinks)
-        .innerJoin(memoVersions, eq(memoVersions.id, wordLinks.versionId))
-        .innerJoin(users, eq(users.id, wordLinks.userId))
-        .where(
-          and(
-            eq(wordLinks.keyHash, await hashOf(key)),
-            gt(wordLinks.usedAt, sql`now() - ${keyWorksFor}`)
-          )
-        )
-    : []
+  const [found] = await db
+    .select({
+      link: wordLinks,
+      memoId: memoVersions.memoId,
+      authUserId: users.authUserId,
+    })
+    .from(wordLinks)
+    .innerJoin(memoVersions, eq(memoVersions.id, wordLinks.versionId))
+    .innerJoin(users, eq(users.id, wordLinks.userId))
+    .where(
+      and(
+        eq(wordLinks.keyHash, await hashOf(key)),
+        gt(wordLinks.usedAt, sql`now() - ${keyWorksFor}`)
+      )
+    )
   if (!found) return answer(404)
   const { link, memoId } = found
 

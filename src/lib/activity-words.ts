@@ -92,6 +92,7 @@ const actionWords: Record<ActivityAction, string> = {
   "office_request.reopened": "Opened a finished request again",
   "user.invited": "Gave a login",
   "user.password_set": "Set their password",
+  "user.signed_in": "Signed in",
   "user.sign_in_blocked": "Login paused after too many wrong tries",
   "user.disabled": "Switched off the login",
   "user.enabled": "Switched on the login",

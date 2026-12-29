@@ -3,7 +3,7 @@ import type { Context as HonoContext } from "hono"
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie"
 import { z } from "zod"
 
-import { employeePhotos, employees } from "../db/schema"
+import { employeePhotos, employees, users } from "../db/schema"
 import { largestPhoto, type Photos } from "../shared/photos"
 import type { Actor } from "./actor"
 import { currentStatuses } from "./current"
@@ -12,6 +12,7 @@ import { log, openRecord, type Context } from "./editing"
 import { parseInput } from "./input"
 import { tellRecordChanged } from "./record-news"
 import { Refusal } from "./refusal"
+import { findUsers } from "./save-email"
 
 // A list of people asks for many photos at once, and asking Neon who is signed
 // in for each of them would be slow and could meet its limits. So whoever loads
@@ -33,24 +34,36 @@ function signingKey(secret: string | undefined): string {
   return `photos:${secret}`
 }
 
-export async function savePass(c: HonoContext, secret: string | undefined) {
+export async function savePass(
+  c: HonoContext,
+  { userId }: Actor,
+  secret: string | undefined
+) {
   const seconds = passHours * 60 * 60
   const end = String(Date.now() + seconds * 1000)
-  await setSignedCookie(c, cookieName, end, signingKey(secret), {
+  await setSignedCookie(c, cookieName, `${userId}.${end}`, signingKey(secret), {
     ...cookieOptions,
     maxAge: seconds,
   })
 }
 
-/** Throws if there is no pass, it has ended, or someone else made it. */
-export async function checkPass(c: HonoContext, secret: string | undefined) {
-  const end = await getSignedCookie(
+/**
+ * Answers whose pass it is. Throws if there is none, it has ended, or someone
+ * else made it.
+ */
+export async function checkPass(
+  c: HonoContext,
+  secret: string | undefined
+): Promise<string> {
+  const pass = await getSignedCookie(
     c,
     signingKey(secret),
     cookieName,
     cookieOptions.prefix
   )
+  const [userId, end] = (pass || "").split(".")
   if (!end || Number(end) <= Date.now()) throw new Refusal("not_signed_in")
+  return userId
 }
 
 export const forgetPass = (c: HonoContext) =>
@@ -76,10 +89,17 @@ export async function listPhotos(
   return Object.fromEntries(rows.map(({ code, id }) => [code, id]))
 }
 
+/** Only while they can still sign in. */
 export async function readPhoto(
   db: Database,
+  today: string,
+  userId: string,
   id: string
 ): Promise<Uint8Array<ArrayBuffer>> {
+  const isThem = eq(users.id, userId)
+  if ((await findUsers(db, today, isThem)).length === 0) {
+    throw new Refusal("not_signed_in")
+  }
   const [row] = await db
     .select({ photo: employeePhotos.photo })
     .from(employeePhotos)

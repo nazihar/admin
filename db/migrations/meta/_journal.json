@@ -393,6 +393,13 @@
       "when": 1798521144312,
       "tag": "0055_word_read_at",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798525073502,
+      "tag": "0056_known_devices",
+      "breakpoints": true
     }
   ]
 }

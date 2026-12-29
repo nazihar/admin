@@ -76,6 +76,8 @@ const app = createApp({
     return sampleAuth.find(id)
   },
   openDatabase,
+  emailCode: () => Promise.resolve(),
+  makeCode: () => "123456",
   fileStore,
 })
 

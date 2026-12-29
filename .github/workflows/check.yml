@@ -51,7 +51,8 @@ jobs:
   screens:
     name: Screens on phone and computer
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Installing the browser takes from half a minute to four.
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18

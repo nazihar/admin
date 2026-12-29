@@ -1,6 +1,7 @@
-import { and, count, desc, eq, gte, isNull, lt, ne, or } from "drizzle-orm"
+import { and, count, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm"
 
 import { emails, users } from "../db/schema"
+import { appName } from "../shared/brand"
 import { officeToday, startOfOfficeDay } from "../shared/today"
 import type { Database } from "./database"
 import { hasRole } from "./has-role"
@@ -68,7 +69,8 @@ ${text
 export async function countToday(
   db: Database,
   now: Date,
-  onlyInvitations = false
+  /** Only these. */
+  kind?: (typeof emails.$inferSelect)["kind"]
 ) {
   // The email service counts days in UTC.
   const midnight = new Date(Math.floor(now.getTime() / day) * day)
@@ -78,7 +80,7 @@ export async function countToday(
     .where(
       and(
         gte(emails.sentAt, midnight),
-        onlyInvitations ? eq(emails.kind, "invitation") : undefined
+        kind ? eq(emails.kind, kind) : undefined
       )
     )
   return sent
@@ -97,7 +99,8 @@ export async function sendWaitingEmails(
   const sent = await countToday(db, now)
   let left = Math.min(mostAtOnce, most - sent)
   let othersLeft = Math.floor(most * shareForAll) - sent
-  let invitationsLeft = mostInvitations - (await countToday(db, now, true))
+  let invitationsLeft =
+    mostInvitations - (await countToday(db, now, "invitation"))
 
   while (left > 0) {
     const goesOn = await db.transaction(async (tx) => {
@@ -111,7 +114,8 @@ export async function sendWaitingEmails(
           path: emails.path,
           mustAct: emails.mustAct,
           userId: users.id,
-          to: users.email,
+          to: sql<string>`coalesce(${emails.toAddress}, ${users.email})`,
+          isElsewhere: sql<boolean>`${emails.toAddress} is not null`,
         })
         .from(emails)
         .innerJoin(users, eq(users.id, emails.userId))
@@ -157,13 +161,45 @@ export async function sendWaitingEmails(
         .update(emails)
         .set(isRejected ? { failedAt: now } : { sentAt: now })
         .where(eq(emails.id, email.id))
-      if (isRejected) await tellRefused(tx, email.userId, now)
+      if (isRejected && !email.isElsewhere)
+        await tellRefused(tx, email.userId, now)
       if (email.kind === "invitation") invitationsLeft--
       return true
     })
     if (!goesOn) return
     left--
     othersLeft--
+  }
+}
+
+/**
+ * For someone who waits for it on the screen. It never stands in the database,
+ * and the day's limit doesn't stop it.
+ */
+export async function emailDeviceCode(
+  { key, from, site }: Pick<EmailSettings, "key" | "from" | "site">,
+  to: string,
+  code: string
+): Promise<void> {
+  const content = contentOf(
+    {
+      subject: `${code} is your sign-in code for ${appName}`,
+      text: `Your code is ${code}. It works for 10 minutes.\nSomeone signed in with your password on a device that is new to ${appName}. If it wasn't you, they know your password, so choose a new one now.`,
+      button: "Choose a new password",
+      path: "/set-password",
+    },
+    site
+  )
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ from, to, ...content }),
+  })
+  if (!response.ok) {
+    throw new Error(`Resend answered ${response.status} to a code`)
   }
 }
 

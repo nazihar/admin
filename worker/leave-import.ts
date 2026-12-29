@@ -12,9 +12,11 @@ import type {
 import { requireHr, type Actor } from "./actor"
 import { currentJobs, currentStatuses, managesSomeone } from "./current"
 import type { Database } from "./database"
+import { hasRole } from "./has-role"
 import { parseInput } from "./input"
 import { balanceOf, bringAllUpToDate } from "./leave-entries"
 import { getLeaveSettings } from "./leave-settings"
+import { tell } from "./news"
 import { Refusal } from "./refusal"
 
 const note = "Balance from Excel"
@@ -118,6 +120,13 @@ export async function exportBalances(
     actorId: actor.userId,
     action: "leave.exported",
     details: { count: chosen.length },
+  })
+  await tell(db, today, hasRole(db, "admin"), {
+    kind: "employees_exported",
+    by: actor.userId,
+    text: `exported the leave balances of ${chosen.length} ${chosen.length === 1 ? "person" : "people"} to Excel`,
+    path: "/activity",
+    isApart: true,
   })
   return { types, people: chosen }
 }
