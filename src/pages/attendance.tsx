@@ -18,13 +18,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@/components/ui/item"
+import { RowCard } from "@/components/row-card"
 import { useKeptMonth } from "@/hooks/use-kept-date"
 import { attendanceMonthQuery, meQuery } from "@/lib/api"
 import { describeDay, statusOf } from "@/lib/attendance-words"
@@ -90,7 +84,8 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
         <PageHeader
           page="My attendance"
           view={view}
-          actions={
+          mainOnPhone="plus"
+          main={
             <Link to="/attendance/change" className={cn(buttonVariants())}>
               <PlusIcon />
               Ask for a change
@@ -102,7 +97,7 @@ function Month({ code, isOwn = false }: { code: string; isOwn?: boolean }) {
           code={code}
           page="Attendance"
           view={view}
-          actions={
+          main={
             changePath && (
               <Link
                 to={changePath}
@@ -230,26 +225,14 @@ function Days({
       rows={days}
       keyOf={({ date }) => date}
       linkTo={linkOf}
-      card={(day) => {
-        const to = linkOf(day)
-        return (
-          <div role="listitem">
-            <Item
-              variant="outline"
-              size="sm"
-              render={to ? <Link to={to} /> : undefined}
-            >
-              <ItemContent className="min-w-0">
-                <ItemTitle>{nameOf(day)}</ItemTitle>
-                <ItemDescription>{wordsOf(day)}</ItemDescription>
-              </ItemContent>
-              <ItemActions>
-                <StatusBadge status={statusOf(day)} />
-              </ItemActions>
-            </Item>
-          </div>
-        )
-      }}
+      card={(day) => (
+        <RowCard
+          title={nameOf(day)}
+          description={wordsOf(day)}
+          to={linkOf(day)}
+          badge={<StatusBadge status={statusOf(day)} />}
+        />
+      )}
       empty={{ title: "No days are counted in this month" }}
     />
   )

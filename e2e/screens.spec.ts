@@ -185,7 +185,9 @@ for (const path of [
 ]) {
   test(`${path} fits the screen`, async ({ page }) => {
     await page.goto(path)
-    await expect(page.getByRole("button").first()).toBeVisible()
+    await expect(
+      page.getByRole("button").or(page.getByRole("link")).first()
+    ).toBeVisible()
     await expect(page.getByLabel("Loading")).toHaveCount(0)
     if (!["/sign-in", "/set-password"].includes(path)) {
       // A drawer or dialog keeps the page behind it from screen readers.
@@ -201,6 +203,111 @@ for (const path of [
   })
 }
 
+/** On a computer the menu is always open. */
+async function openMenu(page: Page) {
+  if (!isPhoneSize()) return
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Menu" })
+    .click()
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible()
+}
+
+async function signOut(page: Page) {
+  if (isPhoneSize()) {
+    await openMenu(page)
+    await page.getByRole("button", { name: "Sign out" }).click()
+    return
+  }
+  await page.getByRole("button", { name: "Your account" }).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+}
+
+const expectAccount = async (page: Page, name: string) => {
+  if (isPhoneSize()) {
+    await openMenu(page)
+    await expect(page.getByRole("dialog")).toContainText(name)
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    return
+  }
+  await page.getByRole("button", { name: "Your account" }).click()
+  await expect(page.getByRole("menu")).toContainText(name)
+  await page.keyboard.press("Escape")
+}
+
+/** Chooses something from the plus. */
+async function choosePlus(page: Page, name: string) {
+  if (isPhoneSize()) {
+    await page.getByRole("link", { name: "Create or request" }).click()
+    await expectNoSidewaysScroll(page)
+    await page
+      .getByRole("dialog", { name: "New", exact: true })
+      .getByRole("link", { name })
+      .click()
+    return
+  }
+  await page.getByRole("button", { name: "Create or request" }).click()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("menuitem", { name }).click()
+}
+
+/** A phone has the page's rarer buttons and the views behind "…". */
+async function openMore(page: Page) {
+  if (!isPhoneSize()) return
+  // A form that was just saved is still closing.
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.getByRole("link", { name: "More for this page" }).click()
+  await expect(
+    page.getByRole("dialog", { name: "More for this page" })
+  ).toBeVisible()
+}
+
+/** Clears the filters. */
+async function resetFilters(page: Page) {
+  if (isPhoneSize()) await page.getByRole("link", { name: /^Filter/ }).click()
+  await page.getByRole("button", { name: "Reset", exact: true }).click()
+  if (isPhoneSize()) await showResults(page)
+}
+
+async function showResults(page: Page) {
+  await page.getByRole("button", { name: "Show results" }).click()
+  await expect(page.getByRole("dialog", { name: "Filter" })).toHaveCount(0)
+}
+
+/** Chooses List, Board or Calendar. */
+async function chooseView(page: Page, name: string) {
+  await openMore(page)
+  await page.getByRole("tab", { name }).click()
+  await expect(
+    page.getByRole("dialog", { name: "More for this page" })
+  ).toHaveCount(0)
+}
+
+/** Chooses in one filter, and closes it again. */
+async function filterBy(
+  page: Page,
+  title: string,
+  ...choices: (string | RegExp)[]
+) {
+  if (isPhoneSize()) {
+    await page.getByRole("link", { name: /^Filter/ }).click()
+    const drawer = page.getByRole("dialog", { name: "Filter" })
+    for (const name of choices) {
+      await drawer
+        .getByRole("region", { name: title })
+        .getByRole("checkbox", { name })
+        .click()
+    }
+    await expectNoSidewaysScroll(page)
+    await showResults(page)
+    return
+  }
+  await page.getByRole("button", { name: title }).click()
+  for (const name of choices) await page.getByRole("option", { name }).click()
+  await page.keyboard.press("Escape")
+}
+
 /** Scrolls down the page and looks for anything that lies over the top bar. */
 async function expectToScrollUnderTopBar(page: Page) {
   await expect(page.getByLabel("Loading")).toHaveCount(0)
@@ -211,7 +318,7 @@ async function expectToScrollUnderTopBar(page: Page) {
     // So that the end of a short page gets there too.
     const space = document.createElement("div")
     space.style.flex = "0 0 100vh"
-    page.append(space)
+    bar.nextElementSibling?.append(space)
     const { left, right, top, height } = bar.getBoundingClientRect()
     const end = document.documentElement.scrollHeight - window.innerHeight
     const found = new Set<string>()
@@ -245,19 +352,18 @@ test("finding an employee", async ({ page }) => {
   ).toHaveCount(1)
 
   await page.getByLabel("Search employees").fill("")
-  await page.getByRole("button", { name: "Department" }).click()
-  await page.getByRole("option", { name: "Accounts" }).click()
-  await page.getByRole("option", { name: "Sales" }).click()
+  await filterBy(page, "Department", "Accounts", "Sales")
   // One more has left the company, which HR sees only after asking for it.
   await expect(page.getByRole("status")).toHaveText("3 people")
 
-  const filter = page.getByRole("button", { name: "Department" })
-  await expect(filter).toContainText("AccountsSales")
-  await page.getByRole("option", { name: "IT" }).click()
-  await expect(filter).toContainText("3 selected")
-  await page.keyboard.press("Escape")
+  const filter = isPhoneSize()
+    ? page.getByRole("link", { name: "Filter, in use" })
+    : page.getByRole("button", { name: "Department" })
+  await expect(filter).toContainText(isPhoneSize() ? "Filter" : "AccountsSales")
+  await filterBy(page, "Department", "IT")
+  await expect(filter).toContainText(isPhoneSize() ? "Filter" : "3 selected")
 
-  await page.getByRole("button", { name: "Reset" }).click()
+  await resetFilters(page)
   await expect(page.getByLabel("Search employees")).toHaveValue("")
 })
 
@@ -606,6 +712,7 @@ test("changing one's own contacts and photo at once", async ({
   await page.getByRole("button", { name: "Save changes" }).click()
   await expect(page.getByText("01000 000777")).toBeVisible()
 
+  await openMore(page)
   await page.getByRole("link", { name: "Edit photo" }).click()
   await page.getByLabel("New photo").setInputFiles({
     name: "picture.png",
@@ -858,6 +965,7 @@ test("setting up leave", async ({ page, baseURL }, testInfo) => {
   // The address that it had before leads to the tab.
   await page.goto("/leave/holidays")
   await expect(page).toHaveURL("/leave?tab=holidays")
+  await openMore(page)
   await page.getByRole("link", { name: "Change holidays" }).click()
   await page
     .getByRole("button", { name: `Remove Sample feast, 1 March ${year}` })
@@ -870,7 +978,9 @@ test("setting up leave", async ({ page, baseURL }, testInfo) => {
 test("correcting a leave balance", async ({ page, baseURL }, testInfo) => {
   const number = testInfo.project.name === "phone" ? 2 : 4
   await page.goto(`/employees/NZ-000${number}`)
+  await openMore(page)
   await page.getByRole("link", { name: "Open: Leave" }).click()
+  await openMore(page)
   await page.getByRole("link", { name: "Correct a balance" }).click()
   await page.getByLabel("Leave type").click()
   await page.getByRole("option", { name: "Annual leave" }).click()
@@ -892,9 +1002,7 @@ test("correcting a leave balance", async ({ page, baseURL }, testInfo) => {
     listRow(page, "Annual leave").filter({ hasText: "7.5 days" })
   ).toBeVisible()
   await page.getByRole("tab", { name: "History" }).click()
-  await page.getByRole("button", { name: "Leave type" }).click()
-  await page.getByRole("option", { name: "Annual leave" }).click()
-  await page.keyboard.press("Escape")
+  await filterBy(page, "Leave type", "Annual leave")
   await expect(page).toHaveURL("/leave?tab=history&type=Annual+leave")
   await expect(listRow(page, "Casual leave")).toHaveCount(0)
   await expectNoSidewaysScroll(page)
@@ -923,7 +1031,8 @@ test("requesting leave, and the manager deciding", async ({
 
   await signInAs(isPhone ? 3 : 6)
   await page.goto("/leave")
-  await page.getByRole("link", { name: "Request leave" }).click()
+  if (isPhone) await choosePlus(page, "Leave")
+  else await page.getByRole("link", { name: "Request leave" }).click()
   await page.getByLabel("Leave type").click()
   await page.getByRole("option", { name: "Casual leave" }).click()
   await setDate(page.getByLabel("First day"), date)
@@ -1044,17 +1153,22 @@ test("searching a long list in a form", async ({ page }) => {
 
 test("the buttons at the top right", async ({ page }) => {
   await page.goto("/")
-  await page.getByRole("button", { name: "Theme" }).click()
-  await page.getByRole("menuitemradio", { name: "Dark" }).click()
+  if (isPhoneSize()) {
+    await openMenu(page)
+    await page.getByRole("tab", { name: "Dark" }).click()
+  } else {
+    await page.getByRole("button", { name: "Theme" }).click()
+    await page.getByRole("menuitemradio", { name: "Dark" }).click()
+  }
   await expect(page.locator("html")).toHaveClass(/dark/)
   await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 
   await page.getByRole("button", { name: /^Notifications/ }).click()
   await expect(page.getByRole("dialog")).toContainText("Notifications")
   await page.keyboard.press("Escape")
 
-  await page.getByRole("button", { name: "Your account" }).click()
-  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await signOut(page)
   await expect(page).toHaveURL("/sign-in")
 })
 
@@ -1069,11 +1183,7 @@ test("every kind of request from the top bar, over any page", async ({
       { name: "sample-person", value: `sample-${number}`, url: baseURL },
     ])
   const drawer = page.getByRole("dialog", { name: "New request" })
-  const choose = async (type: string) => {
-    await page.getByRole("button", { name: "Create or request" }).click()
-    await expectNoSidewaysScroll(page)
-    await page.getByRole("menuitem", { name: type }).click()
-  }
+  const choose = (type: string) => choosePlus(page, type)
   await page.goto("/employees?from=here")
 
   // The drawer opens over the page, and closing it changes nothing there.
@@ -1120,11 +1230,15 @@ test("creating something from the top bar, by role", async ({
         { name: "sample-person", value: `sample-${person}`, url: baseURL },
       ])
     await page.goto("/")
-    await page.getByRole("button", { name: "Create or request" }).click()
+    await page
+      .getByRole(isPhoneSize() ? "link" : "button", {
+        name: "Create or request",
+      })
+      .click()
   }
   const items = page
     .getByRole("group", { name: "Create" })
-    .getByRole("menuitem")
+    .getByRole(isPhoneSize() ? "link" : "menuitem")
   const everyone = ["New task", "New memo"]
 
   await openMenuAs(3)
@@ -1136,7 +1250,9 @@ test("creating something from the top bar, by role", async ({
   await expectNoSidewaysScroll(page)
 
   // The last request can still be reached on a phone.
-  const last = page.getByRole("menuitem", { name: "Change to my details" })
+  const last = page.getByRole(isPhoneSize() ? "link" : "menuitem", {
+    name: "Change to my details",
+  })
   await last.scrollIntoViewIfNeeded()
   await expect(last).toBeInViewport()
 
@@ -1216,15 +1332,20 @@ test("attendance on the home page, once a device sends punches", async ({
     .getByRole("link", { name: "3 not in yet" })
     .click()
   await expect(page).toHaveURL("/attendance/team?status=notIn")
-  await expect(page.getByRole("button", { name: "Status" })).toContainText(
-    "Not in yet"
-  )
+  if (isPhoneSize()) {
+    await page.getByRole("link", { name: "Filter, in use" }).click()
+    await expect(
+      page.getByRole("checkbox", { name: "Not in yet" })
+    ).toBeChecked()
+  } else {
+    await expect(page.getByRole("button", { name: "Status" })).toContainText(
+      "Not in yet"
+    )
+  }
   await expectNoSidewaysScroll(page)
 })
 
-test("the home page leads to a record that needs details", async ({
-  page,
-}, testInfo) => {
+test("the home page leads to a record that needs details", async ({ page }) => {
   await page.goto("/")
   const card = page.getByRole("group", { name: "Coming up" })
   const records = card.getByRole("link", {
@@ -1242,10 +1363,9 @@ test("the home page leads to a record that needs details", async ({
   await drawer.getByRole("link", { name: /Champa Testwala/ }).click()
   await expect(page).toHaveURL("/employees/NZ-0003")
 
-  if (testInfo.project.name === "phone") {
-    await page.getByRole("button", { name: "Toggle Sidebar" }).click()
-  }
-  await page.getByRole("link", { name: "Employees" }).first().click()
+  if (isPhoneSize())
+    await page.getByRole("link", { name: "Back to Employees" }).click()
+  else await page.getByRole("link", { name: "Employees" }).first().click()
   await expect(page.getByLabel("Search employees")).toBeVisible()
 })
 
@@ -1320,6 +1440,7 @@ test("importing equipment from Excel, and exporting it", async ({
 }, testInfo) => {
   const mark = testInfo.project.name
   await page.goto("/equipment")
+  await openMore(page)
   await page.getByRole("link", { name: "Import" }).click()
   const template = page.waitForEvent("download")
   await page.getByRole("button", { name: "Download template" }).click()
@@ -1368,6 +1489,7 @@ test("importing equipment from Excel, and exporting it", async ({
   await page.getByLabel("Search equipment").fill(`X-${mark}`)
   await expect(page.getByRole("status")).toHaveText("1 item")
   const file = page.waitForEvent("download")
+  await openMore(page)
   await page.getByRole("button", { name: "Export" }).click()
   const rows = await readSheet(await readFile(await (await file).path()))
   expect(rows).toHaveLength(2)
@@ -1381,6 +1503,7 @@ test("importing holidays from Excel", async ({ page }, testInfo) => {
   const year = testInfo.project.name === "phone" ? 2041 : 2042
   const name = `Sample festival ${year}`
   await page.goto("/leave?tab=holidays")
+  await openMore(page)
   await page.getByRole("link", { name: "Import" }).click()
   const excel = async (first: string) => ({
     name: "holidays.xlsx",
@@ -1430,6 +1553,7 @@ test("exporting requests to Excel", async ({ page }, testInfo) => {
   ]) {
     await page.goto(path)
     const download = page.waitForEvent("download")
+    await openMore(page)
     await page.getByRole("button", { name: "Export" }).click()
     const file = await download
     expect(file.suggestedFilename()).toMatch(new RegExp(`^${name}-`))
@@ -1449,6 +1573,7 @@ test("exporting requests to Excel", async ({ page }, testInfo) => {
 
 test("exporting people to Excel", async ({ page }) => {
   await page.goto("/employees")
+  await openMore(page)
   await page.getByRole("link", { name: "Export" }).click()
   await page.getByRole("checkbox", { name: "Personal contact" }).click()
   const downloading = page.waitForEvent("download")
@@ -1510,28 +1635,99 @@ test("an admin switches a login off and on, and gives a role", async ({
   await page.goto("/activity")
   await expect(listRow(page, "Changed the roles: Admin").first()).toBeVisible()
   await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: "Kind" }).click()
-  await page.getByRole("option", { name: "Settings" }).click()
+  await filterBy(page, "Kind", "Settings")
   await expect(page.getByText("Changed the roles: Admin")).toHaveCount(0)
-  await page.getByRole("option", { name: "Settings" }).click()
-  await page.keyboard.press("Escape")
+  await filterBy(page, "Kind", "Settings")
 
-  await page.getByRole("button", { name: "Person" }).click()
-  await page.getByRole("option", { name: /NZ-0003/ }).click()
-  await page.keyboard.press("Escape")
+  await filterBy(page, "Person", /NZ-0003/)
   await expect(page.getByText("Changed the roles: Admin")).toHaveCount(0)
   await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: "Reset" }).click()
+  await resetFilters(page)
   await expect(listRow(page, "Changed the roles: Admin").first()).toBeVisible()
+  if (isPhoneSize()) await page.getByRole("link", { name: /^Filter/ }).click()
   await setDate(page.getByLabel("To", { exact: true }), "2026-01-01")
+  if (isPhoneSize()) await showResults(page)
   await expect(page.getByText("matches these filters")).toBeVisible()
 })
 
-test("moving around with the menu", async ({ page }, testInfo) => {
-  await page.goto("/")
-  if (testInfo.project.name === "phone") {
-    await page.getByRole("button", { name: "Toggle Sidebar" }).click()
+test("a phone has a bar at the bottom, and a way back instead of it", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.skip(!isPhoneSize())
+  const bar = page.getByRole("navigation", { name: "Main" })
+  for (const [person, third] of [
+    [3, "Requests"],
+    [8, "Approvals"],
+  ] as const) {
+    await context.addCookies([
+      { name: "sample-person", value: `sample-${person}`, url: baseURL },
+    ])
+    await page.goto("/")
+    await expect(bar.getByRole("link")).toHaveText([
+      /Home/,
+      /Tasks/,
+      "",
+      new RegExp(third),
+      "Menu",
+    ])
+    await expect(bar.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
   }
+
+  // Closing a drawer leaves no step in the way of going back.
+  await page.goto("/employees")
+  await page.goto("/tasks")
+  await openMenu(page)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(page).toHaveURL("/tasks")
+  // The back button closes one too, and keeps what was chosen in it.
+  await page.getByRole("link", { name: /^Filter/ }).click()
+  await page.getByRole("checkbox", { name: "Overdue" }).click()
+  await expect(page).toHaveURL(/due=/)
+  await page.goBack()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(page).toHaveURL(/\/tasks\?.*due=[^&]+$/)
+  await page.goBack()
+  await expect(page).toHaveURL("/employees")
+
+  // The menu opens a list without its filters, also the one that is open.
+  await page.goto("/tasks?due=overdue")
+  await openMenu(page)
+  await page
+    .getByRole("dialog", { name: "Menu" })
+    .getByRole("link", { name: "My tasks" })
+    .click()
+  await expect(page).toHaveURL("/tasks")
+  // On a list of tasks, the plus makes one for that list.
+  await page.goto("/tasks/team")
+  await choosePlus(page, "New task")
+  await expect(page).toHaveURL("/tasks/team/new")
+
+  // What opens from a list has the arrow back there, and no bar.
+  await page.goto("/")
+  await bar.getByRole("link", { name: "Menu" }).click()
+  await page.getByRole("link", { name: "Employees" }).last().click()
+  await expect(page).toHaveURL("/employees")
+  await listRow(page, "Dipu").getByRole("link").first().click()
+  await expect(page).toHaveURL("/employees/NZ-0004")
+  await expect(bar).toBeHidden()
+  await expect(
+    page.getByRole("button", { name: /^Notifications/ })
+  ).toBeHidden()
+  await page.getByRole("link", { name: "Back to Employees" }).click()
+  await expect(page).toHaveURL("/employees")
+  await expect(bar).toBeVisible()
+  await expectNoSidewaysScroll(page)
+})
+
+test("moving around with the menu", async ({ page }) => {
+  await page.goto("/")
+  await openMenu(page)
   await page.getByRole("link", { name: "Equipment" }).click()
 
   await expect(
@@ -1599,14 +1795,13 @@ test("finding someone in everyone's leave balances", async ({ page }) => {
   await page.goto("/leave/team")
   await expect(page.getByRole("status")).toContainText(/\d+ people/)
   await expect(page.getByRole("link", { name: /Gita Mockup/ })).toHaveCount(0)
-  await page.getByRole("button", { name: "Department" }).click()
-  await page.getByRole("option", { name: /Sales/ }).click()
-  await page.keyboard.press("Escape")
+  await filterBy(page, "Department", /Sales/)
   await page.getByLabel("Search employees").fill("hasan")
   await expect(page.getByRole("status")).toContainText("1 person")
   await expectNoSidewaysScroll(page)
 
   const download = page.waitForEvent("download")
+  await openMore(page)
   await page.getByRole("button", { name: "Export" }).click()
   const file = await download
   expect(file.suggestedFilename()).toBe("leave-balances.xlsx")
@@ -1621,6 +1816,7 @@ test("importing leave balances from Excel", async ({ page }, testInfo) => {
   // Each width changes someone else, because both share the database.
   const number = testInfo.project.name === "phone" ? "NZ-0004" : "NZ-0008"
   await page.goto("/leave/team")
+  await openMore(page)
   await page.getByRole("link", { name: "Import" }).click()
   const download = page.waitForEvent("download")
   await page.getByRole("button", { name: "Download template" }).click()
@@ -1811,6 +2007,7 @@ test("importing punches and matching a number", async ({ page }, testInfo) => {
   const number = isPhone ? "901" : "902"
   const name = isPhone ? "Champa Testwala" : "Esha Demo"
   await page.goto("/attendance/team")
+  await openMore(page)
   await page.getByRole("link", { name: "Import" }).click()
   await setDate(page.getByLabel("Leave out punches before"), "2026-02-01")
   await page.getByLabel("File from the attendance device").setInputFiles({
@@ -2016,7 +2213,8 @@ test("asking to correct a day, and the manager deciding", async ({
   await expectNoSidewaysScroll(page)
 
   await page.goto("/attendance")
-  await page.getByRole("link", { name: "Ask for a change" }).click()
+  if (isPhoneSize()) await choosePlus(page, "Attendance correction")
+  else await page.getByRole("link", { name: "Ask for a change" }).click()
   await setDate(page.getByLabel("Day", { exact: true }), date)
   await page.getByLabel("Started at").fill("09:00")
   await page.getByLabel("Finished at").fill("17:30")
@@ -2158,6 +2356,7 @@ test("HR corrects a day for many people", async ({ page }, testInfo) => {
   while ([5, 6].includes(new Date(date).getUTCDay())) date = addDays(date, -1)
 
   await page.goto(`/attendance/team?date=${date}`)
+  await openMore(page)
   await page.getByRole("link", { name: "Correct this day" }).click()
   await expectDate(page.getByLabel("Day", { exact: true }), date)
   await page.getByLabel("Started at").fill("09:00")
@@ -2180,6 +2379,7 @@ test("HR corrects a day for many people", async ({ page }, testInfo) => {
 
 test("the monthly attendance report", async ({ page }) => {
   await page.goto("/attendance/team")
+  await openMore(page)
   await page.getByRole("link", { name: "Monthly report" }).click()
   await expect(
     page.getByRole("heading", { name: "Monthly attendance report" })
@@ -2188,6 +2388,7 @@ test("the monthly attendance report", async ({ page }) => {
   await expect(listRow(page, "Farid Specimen")).toBeVisible()
   await expectNoSidewaysScroll(page)
   const download = page.waitForEvent("download")
+  await openMore(page)
   await page.getByRole("button", { name: "Export" }).click()
   const [headers, first] = await readSheet(
     await readFile(await (await download).path())
@@ -2293,6 +2494,7 @@ test("a template of one's own, and a project from it", async ({
   await signInAs(6)
   await page.goto("/settings/templates")
   await listRow(page, name).getByRole("link").click()
+  await openMore(page)
   await page.getByRole("button", { name: "Remove" }).click()
   await answer(page, "Remove template")
   await expect(page).toHaveURL("/settings/templates")
@@ -2356,10 +2558,12 @@ test("a project for someone who leaves", async ({
   await signInAs(1)
   await page.goto(project)
   await expect(page.getByText(/^1 of \d+ tasks done$/)).toBeVisible()
+  await openMore(page)
   await page.getByRole("link", { name: "Change date" }).click()
   await setDate(page.getByLabel("Last day"), addDays(lastDay, 1))
   await page.getByRole("button", { name: "Save date" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
+  await openMore(page)
   await page.getByRole("link", { name: "Edit" }).click()
   await page.getByLabel("Name", { exact: true }).fill(`Goodbye ${name}`)
   await expect(page.getByLabel("Owner")).toHaveCount(0)
@@ -2367,6 +2571,7 @@ test("a project for someone who leaves", async ({
   await expect(
     page.getByRole("heading", { name: `Goodbye ${name}`, level: 1 })
   ).toBeVisible()
+  await openMore(page)
   await page.getByRole("button", { name: "Close project" }).click()
   await answer(page, "Close project")
   await expect(page.getByText("Closed", { exact: true })).toBeVisible()
@@ -2385,6 +2590,8 @@ test("IT looks after equipment and its types, and admins only look", async ({
       ])
   await signInAs(2)
   await page.goto("/equipment")
+  if (isPhoneSize())
+    await page.getByRole("link", { name: "Create or request" }).click()
   await expect(
     page.getByRole("link", { name: "Add equipment" }).first()
   ).toBeVisible()
@@ -2451,6 +2658,7 @@ test("giving equipment to someone and taking it back", async ({
   await expect(listRow(page, "1,25,000 taka")).toBeVisible()
   await expectNoSidewaysScroll(page)
 
+  await openMore(page)
   await page.getByRole("link", { name: "Edit" }).click()
   await page.getByLabel("Price in taka").fill("85000")
   await setDate(page.getByLabel("Warranty until"), addDays(officeToday(), 10))
@@ -2465,13 +2673,12 @@ test("giving equipment to someone and taking it back", async ({
   await page
     .getByRole("navigation", { name: "breadcrumb" })
     .getByRole("link", { name: "Equipment" })
+    .first()
     .click()
   await page.getByLabel("Search equipment").fill(name)
   // What isn't in use any more is hidden at first.
   await expect(page.getByText("0 items", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Status" }).click()
-  await page.getByRole("option", { name: "Not in use" }).click()
-  await page.keyboard.press("Escape")
+  await filterBy(page, "Status", "Not in use")
   await expect(page.getByText("1 item", { exact: true })).toBeVisible()
   await expectNoSidewaysScroll(page)
 })
@@ -2497,8 +2704,12 @@ test("asking for equipment, and getting it from IT", async ({
 
   await signInAs(asker)
   await page.goto("/requests")
-  await page.getByRole("link", { name: "New request" }).first().click()
-  await drawer.getByRole("link", { name: /^New equipment/ }).click()
+  if (isPhoneSize()) {
+    await choosePlus(page, "New equipment")
+  } else {
+    await page.getByRole("link", { name: "New request" }).first().click()
+    await drawer.getByRole("link", { name: /^New equipment/ }).click()
+  }
   await expect(drawer.getByText("Goes to your manager, then IT")).toBeVisible()
   await page.getByLabel("In a few words").fill(subject)
   await expectNoSidewaysScroll(page)
@@ -2618,6 +2829,11 @@ test("writing a letter from a template", async ({ page }, testInfo) => {
   await expect(page.getByText(/You have completed/).last()).toBeVisible()
   await page.emulateMedia({ media: "screen" })
 
+  await openMore(page)
+  await page.getByRole("button", { name: "Remove" }).click()
+  await page.getByRole("button", { name: "Keep it" }).click()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await openMore(page)
   await page.getByRole("button", { name: "Remove" }).click()
   await page.getByRole("button", { name: "Remove letter" }).click()
   await expect(page).toHaveURL(`/employees/${code}?tab=documents`)
@@ -2640,16 +2856,14 @@ test("signing in, with a first or forgotten password", async ({ page }) => {
   await page.getByRole("button", { name: "Save and sign in" }).click()
   await expect(page).toHaveURL("/")
 
-  await page.getByRole("button", { name: "Your account" }).click()
-  await expect(page.getByRole("menu")).toContainText("Babul Example")
-  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expectAccount(page, "Babul Example")
+  await signOut(page)
   await expect(page).toHaveURL("/sign-in")
 
   await page.getByLabel("Company email").fill("person5@example.com")
   await page.getByLabel("Password").fill("made-up password")
   await page.getByRole("button", { name: "Sign in" }).click()
-  await page.getByRole("button", { name: "Your account" }).click()
-  await expect(page.getByRole("menu")).toContainText("Esha Demo")
+  await expectAccount(page, "Esha Demo")
 })
 
 test("an admin signs in on a new device with an emailed code", async ({
@@ -2712,7 +2926,9 @@ test("an admin manages the record of someone in HR", async ({
     { name: "sample-person", value: "sample-6", url: "http://localhost:4173" },
   ])
   await page.goto("/employees/NZ-0001")
+  await openMore(page)
   await expect(page.getByRole("link", { name: "Edit photo" })).toBeVisible()
+  await page.keyboard.press("Escape")
   await expectNoSidewaysScroll(page)
   for (const form of [
     "edit/work",
@@ -2734,6 +2950,7 @@ test("HR adds a photo and removes it", async ({ page }, testInfo) => {
   // The two sizes run at the same moment, so each has its own person.
   const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
   await page.goto(`/employees/${code}`)
+  await openMore(page)
   await page.getByRole("link", { name: "Edit photo" }).click()
 
   const file = page.getByLabel("New photo")
@@ -2756,12 +2973,15 @@ test("HR adds a photo and removes it", async ({ page }, testInfo) => {
   await expect(photo).toBeVisible()
   await expectNoSidewaysScroll(page)
 
+  await openMore(page)
   await page.getByRole("link", { name: "Edit photo" }).click()
   await page.getByRole("button", { name: "Remove photo" }).click()
   await expect(page.locator("form img")).toHaveCount(0)
   await page.getByRole("button", { name: "Save changes" }).click()
   await expect(page).toHaveURL(new RegExp(`/employees/${code}$`))
+  await openMore(page)
   await expect(page.getByRole("link", { name: "Edit photo" })).toBeVisible()
+  await page.keyboard.press("Escape")
   await expect(photo).toHaveCount(0)
 })
 
@@ -2778,8 +2998,12 @@ test("asking for leave from the home page, also for an absent day", async ({
   await expect(leave).toContainText("Casual leave")
   await expect(leave).toContainText("days left")
   await expectNoSidewaysScroll(page)
-  await page.getByRole("link", { name: "New request" }).click()
-  await page.getByRole("link", { name: /^Leave/ }).click()
+  if (isPhoneSize()) {
+    await choosePlus(page, "Leave")
+  } else {
+    await page.getByRole("link", { name: "New request" }).click()
+    await page.getByRole("link", { name: /^Leave/ }).click()
+  }
 
   // Leave in the next year has the balance of that year.
   const year = Number(officeToday().slice(0, 4)) + 1
@@ -2798,7 +3022,7 @@ test("asking for leave from the home page, also for an absent day", async ({
 test("the menu keeps one's own things apart from others'", async ({
   page,
   baseURL,
-}, testInfo) => {
+}) => {
   const own = [
     "Home",
     "My attendance",
@@ -2831,8 +3055,19 @@ test("the menu keeps one's own things apart from others'", async ({
         { name: "sample-person", value: `sample-${person}`, url: baseURL },
       ])
     await page.goto("/requests")
-    if (testInfo.project.name === "phone") {
-      await page.getByRole("button", { name: "Toggle Sidebar" }).click()
+    if (isPhoneSize()) {
+      await openMenu(page)
+      const menu = page.getByRole("dialog", { name: "Menu" })
+      const groups = heading ? ["", heading] : [""]
+      for (const label of groups) {
+        const found = links.slice(...(label ? [own.length] : [0, own.length]))
+        await expect(
+          menu
+            .getByRole("group", { name: label || "Pages", exact: true })
+            .getByRole("link")
+        ).toHaveText(found)
+      }
+      continue
     }
     const menu = page.locator('[data-sidebar="content"]').first()
     await expect(menu.getByRole("link")).toHaveText([...links])
@@ -2968,6 +3203,8 @@ test("HR writes a notice, and everyone sees it until they read it", async ({
   await drawer.getByRole("button", { name: "Close" }).last().click()
   await expect(drawer).toHaveCount(0)
   await expect(page).toHaveURL("/notices")
+  // A phone has the way back in the place of the bell.
+  if (isPhoneSize()) await page.getByRole("link", { name: /^Back to/ }).click()
   await bell.click()
   // It stays there, but isn't new anymore.
   const inTray = page
@@ -3006,6 +3243,7 @@ test("HR writes a notice, and everyone sees it until they read it", async ({
   await expect(drawer).toContainText("It closes at 4 pm.")
   await drawer.getByRole("button", { name: "Close" }).last().click()
   await expect(drawer).toHaveCount(0)
+  if (isPhoneSize()) await page.getByRole("link", { name: /^Back to/ }).click()
   await bell.click()
   await expect(inTray).toBeVisible()
   await expect(inTray.getByText("New", { exact: true })).toHaveCount(0)
@@ -3068,6 +3306,7 @@ test("the bell lists what others did until it is read, and a page keeps it", asy
   ).toBeVisible()
 
   // Everything stands on the page, and the filters find it.
+  if (isPhoneSize()) await page.getByRole("link", { name: /^Back to/ }).click()
   await page.getByRole("button", { name: /^Notifications/ }).click()
   await tray.getByRole("link", { name: "See all notifications" }).click()
   await expect(page).toHaveURL("/notifications")
@@ -3118,8 +3357,13 @@ test("people choose their own notifications, over any page", async ({
   await expect(drawer).toHaveCount(0)
   await expect(page).toHaveURL("/employees")
 
-  await page.getByRole("button", { name: "Your account" }).click()
-  await page.getByRole("menuitem", { name: "Notifications" }).click()
+  if (isPhoneSize()) {
+    await openMenu(page)
+    await page.getByRole("link", { name: "Notification settings" }).click()
+  } else {
+    await page.getByRole("button", { name: "Your account" }).click()
+    await page.getByRole("menuitem", { name: "Notifications" }).click()
+  }
   await expect(followed).not.toBeChecked()
 
   // The settings for the whole company are for admins only.
@@ -3186,6 +3430,7 @@ test("managers see their own team's leave", async ({ page, baseURL }) => {
   await expect(listRow(page, "Farid Specimen")).toBeVisible()
   await expect(page.getByRole("button", { name: /Export/ })).toHaveCount(0)
   await expectNoSidewaysScroll(page)
+  await openMore(page)
   await page.getByRole("link", { name: "Who is away" }).click()
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Who is away"
@@ -3220,9 +3465,7 @@ test("the approvals show the answered ones too, behind a filter", async ({
   page,
 }) => {
   await page.goto("/approvals")
-  await page.getByRole("button", { name: "Status" }).click()
-  await page.getByRole("option", { name: /^Approved/ }).click()
-  await page.keyboard.press("Escape")
+  await filterBy(page, "Status", /^Approved/)
   await expect(listRow(page, "Approved").first()).toBeVisible()
   await expect(page.getByRole("button", { name: /^Refuse / })).toHaveCount(0)
   await listRow(page, "Approved").first().click()
@@ -3279,7 +3522,8 @@ test("a task goes to someone, back and forth, until it is checked", async ({
 
   // Giving it.
   await page.goto("/tasks")
-  await page.getByRole("link", { name: "New task" }).first().click()
+  if (isPhoneSize()) await choosePlus(page, "New task")
+  else await page.getByRole("link", { name: "New task" }).first().click()
   const form = page.getByRole("dialog", { name: "New task" })
   await form.getByRole("button", { name: "Add task" }).click()
   await expect(page.locator("#title-problem")).toBeVisible()
@@ -3385,7 +3629,8 @@ test("a task goes to someone, back and forth, until it is checked", async ({
   await expect(facts).toContainText("Champa Testwala")
 
   // The giver can also decide that it is done, and changes what it asks for.
-  await main.getByRole("link", { name: "Edit" }).click()
+  await openMore(page)
+  await page.getByRole("link", { name: "Edit" }).click()
   const edit = page.getByRole("dialog", { name: "Edit task" })
   await edit.getByRole("combobox", { name: "Priority" }).click()
   await page.getByRole("option", { name: "High" }).click()
@@ -3429,15 +3674,21 @@ test("a manager sees the tasks of the team, and gives one", async ({
   await expect(assign).toHaveCount(0)
   await expect(page.getByText(/^Gave it to Esha Demo/)).toBeVisible()
   await expectNoSidewaysScroll(page)
+  await openMore(page)
   await page.getByRole("button", { name: "Cancel task" }).click()
   await answer(page, "Cancel task")
   await expect(page.getByRole("button", { name: "Open again" })).toBeVisible()
   await page.goto("/tasks/team?view=board")
   await expect(page.getByLabel("Loading")).toHaveCount(0)
+  await openMore(page)
   await expect(page.getByRole("tab", { name: "Board" })).toBeVisible()
+  if (isPhoneSize()) await page.keyboard.press("Escape")
+  await expect(
+    page.getByRole("dialog", { name: "More for this page" })
+  ).toHaveCount(0)
   await expect(page.getByRole("link", { name: title })).toHaveCount(0)
   await expectNoSidewaysScroll(page)
-  await page.getByRole("tab", { name: "List" }).click()
+  await chooseView(page, "List")
   await expect(listRow(page, title)).toHaveCount(0)
 })
 
@@ -3451,7 +3702,7 @@ test("an own task needs no questions", async ({ page }, testInfo) => {
   await expectNoSidewaysScroll(page)
 
   // On the board, it moves without a question too.
-  await page.getByRole("tab", { name: "Board" }).click()
+  await chooseView(page, "Board")
   await page.getByRole("button", { name: `Move: ${title}` }).click()
   await untilSaved(page, "/status", () =>
     page.getByRole("menuitem", { name: "In progress" }).click()
@@ -3465,7 +3716,7 @@ test("an own task needs no questions", async ({ page }, testInfo) => {
     ).toContainText(title)
   }
   await expectNoSidewaysScroll(page)
-  await page.getByRole("tab", { name: "List" }).click()
+  await chooseView(page, "List")
 
   const row = listRow(page, title)
   const finishing = await holdSaving(page, "**/status")
@@ -3476,7 +3727,7 @@ test("an own task needs no questions", async ({ page }, testInfo) => {
   await finishing.reconnect()
   await row.getByRole("button", { name: "Done" }).click()
   await expect(row).toHaveCount(0)
-  await page.getByRole("button", { name: "Reset", exact: true }).click()
+  await resetFilters(page)
   await expect(listRow(page, title)).toContainText("Done")
 })
 
@@ -3503,6 +3754,7 @@ test("a task that repeats comes back, and the list goes to Excel", async ({
   await expect(row).toContainText(formatDate(addDays(officeToday(), 7)))
 
   const download = page.waitForEvent("download")
+  await openMore(page)
   await page.getByRole("button", { name: "Export" }).click()
   const [headers, ...rows] = await readSheet(
     await readFile(await (await download).path())
@@ -3525,18 +3777,21 @@ test("the filters of tasks are still there after a task", async ({
   const search = page.getByLabel("Search tasks")
   await search.pressSequentially("old invoices")
   await expect(search).toHaveValue("old invoices")
-  await page.getByRole("button", { name: "Person" }).click()
-  await page.getByRole("option", { name: /Hasan/ }).click()
-  await page.keyboard.press("Escape")
+  await filterBy(page, "Person", /Hasan/)
   await listRow(page, title).getByRole("link").first().click()
   await expect(
     page.getByRole("heading", { name: title, level: 1 })
   ).toBeVisible()
   await page.goBack()
   await expect(search).toHaveValue("old invoices")
-  await expect(page.getByRole("button", { name: /^Person/ })).toContainText(
-    "Hasan"
-  )
+  if (isPhoneSize())
+    await expect(
+      page.getByRole("link", { name: "Filter, in use" })
+    ).toBeVisible()
+  else
+    await expect(page.getByRole("button", { name: /^Person/ })).toContainText(
+      "Hasan"
+    )
   await expectNoSidewaysScroll(page)
 
   // The menu starts again without them.
@@ -3596,7 +3851,7 @@ test("a project shows its tasks as a list, a board and a calendar", async ({
   await expectNoSidewaysScroll(page)
 
   // An own task moves at once, by dragging or from its menu.
-  await page.getByRole("tab", { name: "Board" }).click()
+  await chooseView(page, "Board")
   const column = (label: string) =>
     isPhone
       ? page.getByRole("tabpanel", { name: label })
@@ -3627,7 +3882,7 @@ test("a project shows its tasks as a list, a board and a calendar", async ({
   await expect(column("Done")).toContainText("Buy the paint")
 
   // The calendar, and a task from it and back.
-  await page.getByRole("tab", { name: "Calendar" }).click()
+  await chooseView(page, "Calendar")
   await expectNoSidewaysScroll(page)
   await page.getByRole("link", { name: "Choose a color" }).click()
   await expect(
@@ -3653,6 +3908,7 @@ test("a project shows its tasks as a list, a board and a calendar", async ({
   await signInAs(1)
   await page.goto("/projects")
   await listRow(page, name).getByRole("link").click()
+  await openMore(page)
   await page.getByRole("button", { name: "Close project" }).click()
   await answer(page, "Close project")
   await expect(page.getByRole("button", { name: "Open again" })).toBeVisible()
@@ -3675,18 +3931,22 @@ test("every list keeps its filters in the address", async ({ page }) => {
   await expect(search).toHaveValue("hasan")
 
   // Each choice takes the place of the earlier ones.
-  await page.getByRole("button", { name: "Reset" }).first().click()
+  await resetFilters(page)
   await expect(search).toHaveValue("")
   await expect.poll(() => params().getAll("search")).toEqual([])
   await expect.poll(() => params().getAll("status")).toEqual(["all"])
-  await page.getByRole("button", { name: "Status" }).click()
-  await page.getByRole("option", { name: /Confirmed/ }).click()
+  await filterBy(page, "Status", /Confirmed/)
   await expect.poll(() => params().getAll("status")).toEqual(["confirmed"])
-  await page.keyboard.press("Escape")
   await page.reload()
-  await expect(page.getByRole("button", { name: /^Status/ })).toContainText(
-    "Confirmed"
-  )
+  if (isPhoneSize()) {
+    await expect(
+      page.getByRole("link", { name: "Filter, in use" })
+    ).toBeVisible()
+  } else {
+    await expect(page.getByRole("button", { name: /^Status/ })).toContainText(
+      "Confirmed"
+    )
+  }
   await expectNoSidewaysScroll(page)
 
   // None of it is in the way of going back.

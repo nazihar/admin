@@ -1,12 +1,6 @@
-import { Link } from "react-router"
+import { RowList } from "@/components/row-list"
 
-import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item"
+import { RowCard } from "@/components/row-card"
 import { formatDate } from "@/lib/format"
 import type { HeldEquipment } from "../../shared/equipment"
 
@@ -19,26 +13,21 @@ export function EquipmentItems({
   canOpen: boolean
 }) {
   return (
-    <ItemGroup className="gap-2">
+    <RowList>
       {equipment.map(({ id, name, type, tag, givenOn }) => (
-        <div role="listitem" key={id}>
-          <Item
-            variant="outline"
-            size="sm"
-            render={canOpen ? <Link to={`/equipment/${id}`} /> : undefined}
-          >
-            <ItemContent className="min-w-0">
-              <ItemTitle>{name}</ItemTitle>
-              <ItemDescription>
-                {[type, tag].filter(Boolean).join(", ")}
-              </ItemDescription>
-              <span className="text-xs text-muted-foreground">
-                Since {formatDate(givenOn)}
-              </span>
-            </ItemContent>
-          </Item>
-        </div>
+        <RowCard
+          key={id}
+          title={name}
+          description={
+            <>
+              {[type, tag].filter(Boolean).join(", ")}
+              <br />
+              Since {formatDate(givenOn)}
+            </>
+          }
+          to={canOpen ? `/equipment/${id}` : null}
+        />
       ))}
-    </ItemGroup>
+    </RowList>
   )
 }

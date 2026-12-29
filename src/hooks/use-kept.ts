@@ -24,13 +24,13 @@ export function useKept<T>(
 
   // A link to the same page, such as in the menu, starts with its own address.
   // What the page writes, and a drawer that closes, only replace the address.
-  const { key, pathname } = useLocation()
+  const { key, pathname, state } = useLocation()
   const isOpen = useResolvedPath("").pathname === pathname
   const isReplaced = useNavigationType() === "REPLACE"
   const [seen, setSeen] = useState(key)
   if (key !== seen && isOpen) {
     setSeen(key)
-    if (!isReplaced) setValue(read(address))
+    if (!isReplaced || state?.isChosenInDrawer) setValue(read(address))
   }
 
   const wanted = Object.entries(write(value))

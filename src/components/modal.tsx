@@ -27,7 +27,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer"
-import { useMediaQuery } from "@/hooks/use-media-query"
+import { useIsPhone } from "@/hooks/use-is-phone"
 
 type Kind = "drawer" | "dialog"
 
@@ -55,6 +55,10 @@ type ModalProps = {
   kind?: Kind
   /** Only shows something, so it needs a button of its own to close it. */
   isDetails?: boolean
+  /** Nothing gets lost when it closes, also after changes. */
+  isSavedAtOnce?: boolean
+  /** Goes to the page behind it, instead of taking the place of its address. */
+  onClosed?: (to: string) => void
   children: ReactNode
 }
 
@@ -79,10 +83,12 @@ function OneModal({
   parent,
   kind = "drawer",
   isDetails = false,
+  isSavedAtOnce = false,
+  onClosed,
   children,
 }: ModalProps) {
   const navigate = useNavigate()
-  const isPhone = useMediaQuery("(max-width: 767px)")
+  const isPhone = useIsPhone()
   const [isOpen, setIsOpen] = useState(false)
   /** The address that it closes at. */
   const closingAt = useRef<string>(null)
@@ -125,14 +131,15 @@ function OneModal({
       if (open) return
       // A slip beside the form must not lose what someone filled in.
       const isSlip = ["outside-press", "swipe"].includes(details.reason)
-      if (isSlip && isChanged.current) details.cancel()
+      if (isSlip && isChanged.current && !isSavedAtOnce) details.cancel()
       else close()
     },
     onOpenChangeComplete: (open: boolean) => {
       // Someone may have followed a link behind it while it closed. The
       // address knows that before the page does.
       if (!open && closingAt.current === window.location.pathname) {
-        void navigate(next.current, { replace: true })
+        if (onClosed) onClosed(next.current)
+        else void navigate(next.current, { replace: true })
       }
     },
   }
@@ -160,7 +167,7 @@ function OneModal({
             {content}
           </div>
           {isDetails ? (
-            <DrawerFooter>
+            <DrawerFooter className="max-md:*:h-11">
               <DrawerClose render={<Button variant="outline" />}>
                 Close
               </DrawerClose>

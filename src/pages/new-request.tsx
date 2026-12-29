@@ -1,6 +1,7 @@
 import { useId } from "react"
 import { Link } from "react-router"
 
+import { RowList } from "@/components/row-list"
 import { EmptyState } from "@/components/empty-state"
 import { Modal } from "@/components/modal"
 import { buttonVariants } from "@/components/ui/button"
@@ -9,7 +10,6 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
@@ -59,7 +59,7 @@ function TypeGroup({ label, types }: { label: string; types: RequestType[] }) {
       <h3 id={titleId} className="text-sm font-medium">
         {label}
       </h3>
-      <ItemGroup aria-labelledby={titleId} className="gap-2">
+      <RowList aria-labelledby={titleId}>
         {types.map((type) => (
           <div key={type.id} role="listitem">
             <Item
@@ -77,7 +77,7 @@ function TypeGroup({ label, types }: { label: string; types: RequestType[] }) {
             </Item>
           </div>
         ))}
-      </ItemGroup>
+      </RowList>
     </section>
   )
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { RowList } from "@/components/row-list"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 
@@ -75,10 +76,11 @@ export function ListSkeleton({
 }) {
   return (
     <CardFrame title={title}>
-      <div className="flex flex-col gap-2">
+      <RowList role="presentation">
         {times(rows, (index) => (
           <div
             key={index}
+            data-slot="item"
             className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5"
           >
             {withAvatar && (
@@ -90,7 +92,7 @@ export function ListSkeleton({
             </div>
           </div>
         ))}
-      </div>
+      </RowList>
     </CardFrame>
   )
 }

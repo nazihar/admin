@@ -192,7 +192,7 @@ function Holidays({ holidays }: { holidays: Holiday[] }) {
           <RowCard
             title={holiday.name}
             description={`${weekdayOf(holiday.date)}, ${formatDate(holiday.date)}`}
-            badge={removeButton(holiday)}
+            buttons={removeButton(holiday)}
           />
         )}
       />

@@ -34,6 +34,7 @@ export function TemplatePage() {
       <SettingsHeader
         parent="templates"
         page={template?.name ?? "Template"}
+        kind="Template"
         about={
           template?.description && <LinkedText text={template.description} />
         }

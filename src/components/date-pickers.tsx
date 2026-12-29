@@ -212,7 +212,7 @@ function StepButtons({
   children: ReactNode
 }) {
   return (
-    <div className="flex w-full items-center gap-1 sm:w-auto">
+    <div className="flex w-full items-center gap-1 max-md:*:h-11! max-md:*:min-w-11 sm:w-auto">
       <Button
         variant="outline"
         size="icon"

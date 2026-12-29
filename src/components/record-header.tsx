@@ -36,6 +36,7 @@ export function RecordHeader({
         ...(page && code ? [{ to: recordPath(code, part), label: name }] : []),
       ]}
       page={page ?? name}
+      kind={page ? undefined : "Employee"}
       {...(page ? { about: person && <PersonName {...person} /> } : { person })}
       {...header}
     />

@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
-import { DateInput } from "@/components/date-input"
+import { DateFilter } from "@/components/date-filter"
 import { ResetFilters } from "@/components/empty-state"
 import { SettingsHeader } from "@/components/settings-header"
 import { DataTable, type Column } from "@/components/data-table"
@@ -87,18 +87,13 @@ export function ActivityPage() {
           onChange={(kinds) => change({ kinds })}
         />
         {(["from", "to"] as const).map((end) => (
-          <div key={end} className="flex items-center gap-2 text-sm">
-            <label htmlFor={end} className="w-9 sm:w-auto">
-              {end === "from" ? "From" : "To"}
-            </label>
-            <DateInput
-              id={end}
-              className="w-44"
-              min={end === "to" ? filters.from : undefined}
-              value={filters[end]}
-              onChange={(event) => change({ [end]: event.target.value })}
-            />
-          </div>
+          <DateFilter
+            key={end}
+            title={end === "from" ? "From" : "To"}
+            min={end === "to" ? filters.from : undefined}
+            value={filters[end]}
+            onChange={(day) => change({ [end]: day })}
+          />
         ))}
       </TableBar>
 
@@ -136,10 +131,7 @@ function Entry({ entry }: { entry: ActivityEntry }) {
   const { actor, employee, at } = entry
 
   return (
-    <div
-      role="listitem"
-      className="flex flex-col gap-1 rounded-lg border px-3 py-2.5 text-sm"
-    >
+    <div role="listitem" className="flex flex-col gap-1 px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-2">
         {actor ? <PersonName {...actor} /> : "The system"}
         <time dateTime={at} className="text-xs text-muted-foreground">

@@ -21,7 +21,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { useMediaQuery } from "@/hooks/use-media-query"
+import { useIsPhone } from "@/hooks/use-is-phone"
 import { toDate, toDay, weeksOf } from "@/lib/calendar-days"
 import { formatCount, formatDate, weekdays } from "@/lib/format"
 import { badgeTones, statuses, taskStatus } from "@/lib/status"
@@ -40,7 +40,7 @@ type CalendarProps = {
 
 /** When tasks are due: a month with their titles, and with dots on a phone. */
 export function TaskCalendar({ tasks, linkTo, other }: CalendarProps) {
-  const isPhone = useMediaQuery("(max-width: 767px)")
+  const isPhone = useIsPhone()
   const today = officeToday()
   const [date, setDate] = useKept(
     (address) => {

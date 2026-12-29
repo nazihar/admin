@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronRightIcon, SearchIcon } from "lucide-react"
 
+import { RowList } from "@/components/row-list"
 import { EmptyState } from "@/components/empty-state"
 import { LoadProblem } from "@/components/load-problem"
 import { ListSkeleton, Loading } from "@/components/skeletons"
@@ -16,7 +17,6 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemTitle,
 } from "@/components/ui/item"
 import { memosQuery, memoTemplatesQuery } from "@/lib/memo-api"
@@ -137,7 +137,7 @@ function ChooseOne({
           {...(rows?.length ? { title: "Nothing matches" } : empty)}
         />
       ) : (
-        <ItemGroup className="gap-2">
+        <RowList>
           {shown.map(({ id, title, about, end }) => (
             <div role="listitem" key={id}>
               <Item
@@ -160,7 +160,7 @@ function ChooseOne({
               </Item>
             </div>
           ))}
-        </ItemGroup>
+        </RowList>
       )}
     </>
   )

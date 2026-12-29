@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { PaperclipIcon } from "lucide-react"
 
+import { RowList } from "@/components/row-list"
 import { AskDialog } from "@/components/ask-dialog"
 import { EmptyState } from "@/components/empty-state"
 import { FileField } from "@/components/file-field"
@@ -28,7 +29,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { ItemGroup } from "@/components/ui/item"
 import {
   attachedFileQuery,
   attachedFilesQuery,
@@ -76,7 +76,7 @@ export function AttachedFilesCard({
         {isEmpty ? (
           <EmptyState title="No files yet" action={button} />
         ) : (
-          <ItemGroup className="gap-2">
+          <RowList>
             {data.files.map((file) => (
               <FileItem
                 key={file.id}
@@ -86,7 +86,7 @@ export function AttachedFilesCard({
                 }
               />
             ))}
-          </ItemGroup>
+          </RowList>
         )}
       </CardContent>
 

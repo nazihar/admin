@@ -1,8 +1,8 @@
 import type { ComponentProps, ReactNode } from "react"
-import { Link } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
 import { ResetFilters, type EmptyWords } from "@/components/empty-state"
+import { RowCard } from "@/components/row-card"
 import { TableBar } from "@/components/table-bar"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { PersonName } from "@/components/person"
@@ -10,18 +10,13 @@ import { StatusBadge } from "@/components/status-badge"
 import { TakeButton, TaskSteps } from "@/components/task-actions"
 import {
   dueWords,
+  moreAbout,
   TaskDoer,
   TaskStatusBadges,
   TaskTitle,
 } from "@/components/task-parts"
 import type { TaskView } from "@/components/task-views"
-import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemFooter,
-  ItemTitle,
-} from "@/components/ui/item"
+import { useTasksPlace } from "@/hooks/use-tasks-place"
 import { badgeTones, statuses, taskStatus } from "@/lib/status"
 import { hasMainStep } from "@/lib/task-steps"
 import { allTasks } from "@/lib/task-filters"
@@ -193,7 +188,7 @@ function TaskButtons({ task }: { task: TaskSummary }) {
   return (
     <>
       {task.canTake && <TakeButton task={task} size="sm" />}
-      <TaskSteps task={task} onlyMain />
+      <TaskSteps task={task} which="main" />
     </>
   )
 }
@@ -279,45 +274,42 @@ export function TaskCard({
   task,
   other,
   to,
+  buttons = hasButtons(task) && <TaskButtons task={task} />,
 }: {
   task: TaskSummary
   other: Other
   to: string
+  buttons?: ReactNode
 }) {
+  const due = task.dueOn ? `Due ${dueWords(task)}` : "No date"
+  const isFromOther = other === "giver" && !task.isGiver
+  const more = moreAbout(task, useTasksPlace().projectId)
+
   return (
-    <Item
-      variant="outline"
-      size="sm"
-      role="listitem"
-      className="relative has-[a:hover]:bg-muted"
-    >
-      <ItemContent className="min-w-0">
-        <ItemTitle className="line-clamp-none">
-          {/* The link is stretched over the whole card. */}
-          <Link
-            to={to}
-            className="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
-          >
-            <TaskTitle task={task} />
-          </Link>
-        </ItemTitle>
-        <ItemDescription className="line-clamp-none">
-          {task.dueOn ? `Due ${dueWords(task)}` : "No date"}
-        </ItemDescription>
-        <div className="mt-1 text-sm">
-          {other === "giver" && task.isGiver ? null : (
-            <OtherPerson task={task} other={other} />
+    <RowCard
+      title={task.title}
+      description={
+        <>
+          {isFromOther ? `${due}, from ${task.giver.name}` : due}
+          {more && <span className="block">{more}</span>}
+          {other === "doer" && (
+            <span className="mt-1 block text-foreground">
+              <TaskDoer task={task} />
+            </span>
           )}
-        </div>
-      </ItemContent>
-      <ItemFooter className="flex-wrap">
-        <TaskStatusBadges task={task} />
-        {hasButtons(task) && (
-          <div className="relative z-10 ml-auto flex flex-wrap gap-2">
-            <TaskButtons task={task} />
-          </div>
-        )}
-      </ItemFooter>
-    </Item>
+        </>
+      }
+      to={to}
+      badge={
+        <>
+          <TaskStatusBadges task={task} />
+          {task.news && <StatusBadge status="new" />}
+          {(task.priority === "high" || task.priority === "urgent") && (
+            <StatusBadge status={task.priority} />
+          )}
+        </>
+      }
+      buttons={buttons}
+    />
   )
 }

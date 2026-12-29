@@ -9,6 +9,10 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { refusalWords } from "@/lib/refusal-words"
 import { cn } from "@/lib/utils"
 
+/** The buttons of a drawer stay in sight while the rest scrolls. */
+export const stickyFooter =
+  "max-md:*:h-11 sticky -bottom-4 z-10 -mx-4 -mb-4 bg-popover pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-linear-to-t before:from-popover"
+
 /**
  * The buttons at the end of a form, laid out as shadcn/ui does it: next to
  * each other on a page and in a dialog, and under each other in a drawer,
@@ -52,7 +56,7 @@ export function FormButtons({
 
   if (modal?.kind === "drawer") {
     return (
-      <DrawerFooter className="sticky -bottom-4 z-10 -mx-4 -mb-4 bg-popover pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-linear-to-t before:from-popover">
+      <DrawerFooter className={stickyFooter}>
         {alert}
         {children}
         {cancel}

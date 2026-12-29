@@ -20,7 +20,7 @@ export type EmptyWords = {
 export function EmptyState({ title, help, action }: EmptyWords) {
   return (
     // shadcn/ui's border for this is dashed.
-    <Empty className="border">
+    <Empty className="border max-md:flex-none">
       <EmptyHeader>
         <EmptyTitle>{title}</EmptyTitle>
         {help && <EmptyDescription>{help}</EmptyDescription>}

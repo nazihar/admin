@@ -35,7 +35,7 @@ export function CustomFieldsPage() {
       <SettingsHeader
         page="Custom fields"
         about="Extra details on every record. Don't use them for ID numbers, salary, bank or health details."
-        actions={
+        main={
           !error && (
             <Link to="/settings/fields/new" className={cn(buttonVariants())}>
               <PlusIcon />

@@ -36,6 +36,7 @@ import {
 } from "@/components/memo-pages-card"
 import { MemoReturnedCard } from "@/components/memo-returned-card"
 import { MemoSignersField } from "@/components/memo-signers-field"
+import { useLeave } from "@/components/modal"
 import { PageHeader } from "@/components/page-header"
 import { PeopleSelect } from "@/components/people-select"
 import { PrepareBar } from "@/components/prepare-bar"
@@ -1454,7 +1455,7 @@ function DeleteDraft({
   stop: () => Promise<void>
   goOn: () => void
 }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const [isAsking, setIsAsking] = useState(false)
   const { mutate, error, isPending, reset } = useDeleteMemo()
 
@@ -1477,7 +1478,7 @@ function DeleteDraft({
         onYes={() =>
           void stop().then(() =>
             mutate(id, {
-              onSuccess: () => navigate("/memos?list=mine"),
+              onSuccess: () => leave("/memos?list=mine"),
               onError: goOn,
             })
           )

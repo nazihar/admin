@@ -14,19 +14,14 @@ import { PersonName } from "@/components/person"
 import { StatusBadge } from "@/components/status-badge"
 import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@/components/ui/item"
+import { RowCard } from "@/components/row-card"
 import { useFilters } from "@/hooks/use-filters"
 import { choices, text } from "@/lib/address-filters"
 import {
   equipmentListQuery,
   exportEquipment,
   useManagesEquipment,
+  meQuery,
 } from "@/lib/api"
 import { downloadEquipment } from "@/lib/equipment-file"
 import { findEquipment } from "@/lib/find-equipment"
@@ -87,6 +82,8 @@ function EquipmentList({
 }) {
   const everything = loaded ?? []
   const canManage = useManagesEquipment()
+  const { data: me } = useQuery(meQuery)
+  const isIt = me?.roles.includes("it")
   const { filters, change, reset, isFiltered } = useFilters(rules)
   const shown = findEquipment(everything, filters)
 
@@ -112,13 +109,16 @@ function EquipmentList({
                 )
               }
             />
-            {canManage && (
-              <Link to="/equipment/new" className={cn(buttonVariants())}>
-                <PlusIcon />
-                Add equipment
-              </Link>
-            )}
           </>
+        }
+        mainOnPhone={isIt ? "plus" : "page"}
+        main={
+          canManage && (
+            <Link to="/equipment/new" className={cn(buttonVariants())}>
+              <PlusIcon />
+              Add equipment
+            </Link>
+          )
         }
       />
       <TableBar
@@ -163,33 +163,26 @@ function EquipmentList({
         keyOf={({ id }) => id}
         linkTo={({ id }) => `/equipment/${id}`}
         card={(one) => (
-          <div role="listitem">
-            <Item
-              variant="outline"
-              size="sm"
-              render={<Link to={`/equipment/${one.id}`} />}
-            >
-              <ItemContent className="min-w-0">
-                <ItemTitle>{one.name}</ItemTitle>
-                <ItemDescription>
-                  {[one.type, one.tag, !one.holder && one.location]
-                    .filter(Boolean)
-                    .join(", ")}
-                </ItemDescription>
+          <RowCard
+            title={one.name}
+            description={
+              <>
+                {[one.type, one.tag, !one.holder && one.location]
+                  .filter(Boolean)
+                  .join(", ")}
                 {one.holder && (
-                  <div className="text-sm text-muted-foreground">
+                  <span className="mt-1 block text-foreground">
                     <PersonName
                       name={one.holder.fullName}
                       code={one.holder.code}
                     />
-                  </div>
+                  </span>
                 )}
-              </ItemContent>
-              <ItemActions>
-                <StatusBadge status={one.status} />
-              </ItemActions>
-            </Item>
-          </div>
+              </>
+            }
+            to={`/equipment/${one.id}`}
+            badge={<StatusBadge status={one.status} />}
+          />
         )}
         empty={
           everything.length === 0

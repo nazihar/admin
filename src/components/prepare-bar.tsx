@@ -44,7 +44,7 @@ export function PrepareBar({
     <div
       role="group"
       aria-label={isTemplate ? "Save" : "Publish"}
-      className="sticky bottom-3 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-3 text-sm shadow-lg"
+      className="sticky bottom-3 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-3 text-sm shadow-lg max-md:bottom-0 max-md:-mx-3 max-md:-mb-3 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:bg-background max-md:shadow-none max-md:[&_button]:h-11"
     >
       <p
         role="status"

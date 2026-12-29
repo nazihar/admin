@@ -4,6 +4,7 @@ import { Trash2Icon } from "lucide-react"
 import { useNavigate } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
+import { useLeave } from "@/components/modal"
 import { Button } from "@/components/ui/button"
 import {
   memoTemplatesQuery,
@@ -73,7 +74,7 @@ export function LeaveTemplate({
 }
 
 export function DeleteTemplate({ id, stop, goOn }: Saving & { id: string }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const [isAsking, setIsAsking] = useState(false)
   const { mutate, error, isPending, reset } = useDeleteTemplate(id)
 
@@ -96,7 +97,7 @@ export function DeleteTemplate({ id, stop, goOn }: Saving & { id: string }) {
         onYes={() =>
           void stop().then(() =>
             mutate(undefined, {
-              onSuccess: () => navigate(list),
+              onSuccess: () => leave(list),
               onError: goOn,
             })
           )

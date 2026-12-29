@@ -103,21 +103,21 @@ export function NotificationsPage() {
           )
         }
         actions={
-          <>
-            <Link
-              to={pathToSettings}
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              <SettingsIcon />
-              Settings
-            </Link>
-            {(data?.unread ?? 0) > 0 && (
-              <Button onClick={() => read({ all: true })}>
-                <CheckCheckIcon />
-                Mark all as read
-              </Button>
-            )}
-          </>
+          <Link
+            to={pathToSettings}
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            <SettingsIcon />
+            Settings
+          </Link>
+        }
+        main={
+          (data?.unread ?? 0) > 0 && (
+            <Button onClick={() => read({ all: true })}>
+              <CheckCheckIcon />
+              Mark all as read
+            </Button>
+          )
         }
       />
       {error ? (
@@ -165,7 +165,7 @@ export function NotificationsPage() {
             keyOf={({ id }) => String(id)}
             linkTo={({ path }) => path}
             card={(news) => (
-              <NewsRow news={news} className="rounded-lg border px-3" />
+              <NewsRow news={news} className="rounded-none px-4 py-3" />
             )}
             empty={
               isHiding

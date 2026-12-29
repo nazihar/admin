@@ -27,7 +27,13 @@ import { AttachmentBar, AttachmentView } from "@/components/attachment-view"
 import { DocumentTabs } from "@/components/document-tabs"
 import { ZoomButtons } from "@/components/zoom-buttons"
 import { LoadProblem } from "@/components/load-problem"
-import { AnswerMemo, OwnMemoActions } from "@/components/memo-actions"
+import {
+  AnswerMemo,
+  hasNextVersion,
+  hasOwnMemoActions,
+  PrepareVersion,
+  OwnMemoActions,
+} from "@/components/memo-actions"
 import { goToOwnPlace, MemoDocument } from "@/components/memo-document"
 import { MemoPrint } from "@/components/memo-print"
 import { Modal, useLeave } from "@/components/modal"
@@ -244,21 +250,27 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
       <PageHeader
         parents={parents}
         page={memo.number ?? "Memo"}
+        kind="Memo"
         title={version.subject}
         badge={<MemoBadge memo={memo} latest={published[0]} />}
         about={[
           numberWithVersion(memo),
           `from ${memo.isMine ? "you" : memo.initiator.fullName}`,
         ].join(" · ")}
-        actions={
-          <>
-            <OwnMemoActions memo={memo} />
-            {memo.isMyTurn && (
-              <div className="hidden gap-2 lg:flex">
-                <AnswerMemo memo={memo} />
-              </div>
-            )}
-          </>
+        actions={hasOwnMemoActions(memo) && <OwnMemoActions memo={memo} />}
+        // The bottom of a phone is for reviewing.
+        mainOnPhone="page"
+        main={
+          (hasNextVersion(memo) || (memo.isMyTurn && isWide)) && (
+            <>
+              <PrepareVersion memo={memo} />
+              {memo.isMyTurn && (
+                <div className="hidden gap-2 lg:flex">
+                  <AnswerMemo memo={memo} />
+                </div>
+              )}
+            </>
+          )
         }
       />
       {done && (

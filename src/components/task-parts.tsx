@@ -36,6 +36,21 @@ export function TaskDoer({
 export const dueWords = ({ dueOn }: Pick<TaskSummary, "dueOn">) =>
   dueOn ? formatDate(dueOn) : "No date"
 
+/** What else helps to recognize the task, if anything. */
+export const moreAbout = (
+  { project, steps, repeats, isPrivate }: TaskSummary,
+  /** The project whose page this is. */
+  openProject: string | undefined
+): string =>
+  [
+    project && project.id !== openProject && project.name,
+    steps.total > 0 && `${steps.done} of ${steps.total} steps done`,
+    repeats && taskRepeatLabels[repeats],
+    isPrivate && "Private",
+  ]
+    .filter(Boolean)
+    .join(", ")
+
 /** The title, and under it what else helps to recognize the task. */
 export function TaskTitle({
   task,
@@ -45,14 +60,9 @@ export function TaskTitle({
   /** Off where the priority has a place of its own. */
   hasPriority?: boolean
 }) {
-  const { title, priority, isPrivate, repeats, steps, news, project } = task
+  const { title, priority, news } = task
   const { projectId } = useTasksPlace()
-  const more = [
-    project && project.id !== projectId && project.name,
-    steps.total > 0 && `${steps.done} of ${steps.total} steps done`,
-    repeats && taskRepeatLabels[repeats],
-    isPrivate && "Private",
-  ].filter(Boolean)
+  const more = moreAbout(task, projectId)
 
   return (
     <>
@@ -61,9 +71,9 @@ export function TaskTitle({
         {news && <StatusBadge status="new" />}
         {hasPriority && <StatusBadge status={priority} />}
       </span>
-      {more.length > 0 && (
+      {more && (
         <span className="block font-normal break-words text-muted-foreground">
-          {more.join(", ")}
+          {more}
         </span>
       )}
     </>

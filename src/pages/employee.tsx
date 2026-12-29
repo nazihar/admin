@@ -9,6 +9,8 @@ import {
   useSearchParams,
 } from "react-router"
 
+import { PageTabs } from "@/components/page-tabs"
+import { RowList } from "@/components/row-list"
 import { EmptyState } from "@/components/empty-state"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { CardColumns } from "@/components/card-columns"
@@ -43,10 +45,9 @@ import {
   Item,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemTitle,
 } from "@/components/ui/item"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
 import {
   employeeQuery,
   useChangeRecord,
@@ -453,7 +454,7 @@ function Record({ record }: { record: EmployeeRecord }) {
             }}
             empty={record.letters.length === 0 && "No letters yet"}
           >
-            <ItemGroup className="gap-2">
+            <RowList>
               {record.letters.map(({ id, title, writtenAt }) => (
                 <div role="listitem" key={id}>
                   <Item
@@ -468,7 +469,7 @@ function Record({ record }: { record: EmployeeRecord }) {
                   </Item>
                 </div>
               ))}
-            </ItemGroup>
+            </RowList>
           </Section>
         )}
       </>
@@ -554,13 +555,13 @@ function Record({ record }: { record: EmployeeRecord }) {
         <CardColumns>{contents.profile}</CardColumns>
       ) : (
         <Tabs value={tab} onValueChange={openTab} className="gap-4">
-          <TabsList>
+          <PageTabs>
             {tabs.map((name) => (
               <TabsTrigger key={name} value={name}>
                 {recordTabs[name]}
               </TabsTrigger>
             ))}
-          </TabsList>
+          </PageTabs>
           {tabs.map((name) => (
             <TabsContent key={name} value={name}>
               <CardColumns>{contents[name]}</CardColumns>

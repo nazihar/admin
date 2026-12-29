@@ -1,23 +1,16 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { PrinterIcon, Trash2Icon } from "lucide-react"
-import { useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 
+import { AskDialog } from "@/components/ask-dialog"
+import { useLeave } from "@/components/modal"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { RecordHeader } from "@/components/record-header"
-import { WaitingButton } from "@/components/waiting-button"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { letterQuery, useRemoveLetter } from "@/lib/api"
 import { formatDay } from "@/lib/format"
 import { recordPath } from "@/lib/record-tabs"
@@ -52,25 +45,20 @@ function printLetter({ title, employee }: LetterDetails) {
 
 function Letter({ letter }: { letter: LetterDetails }) {
   const { title, body, employee, writtenAt, writtenBy } = letter
-  const [isRemoving, setIsRemoving] = useState(false)
 
   return (
     <>
       <RecordHeader
         code={employee.code}
         page={title}
+        kind="Letter"
         part="letters"
-        actions={
-          <>
-            <Button variant="outline" onClick={() => setIsRemoving(true)}>
-              <Trash2Icon />
-              Remove
-            </Button>
-            <Button onClick={() => printLetter(letter)}>
-              <PrinterIcon />
-              Print or save as PDF
-            </Button>
-          </>
+        actions={<RemoveLetter letter={letter} />}
+        main={
+          <Button onClick={() => printLetter(letter)}>
+            <PrinterIcon />
+            Print or save as PDF
+          </Button>
         }
       />
       <div className="print:hidden">
@@ -94,54 +82,37 @@ function Letter({ letter }: { letter: LetterDetails }) {
       <p className="hidden pt-[20mm] text-[11pt] leading-relaxed break-words whitespace-pre-wrap text-black print:block">
         {body}
       </p>
-
-      <Dialog open={isRemoving} onOpenChange={setIsRemoving}>
-        <DialogContent>
-          <RemoveLetter letter={letter} close={() => setIsRemoving(false)} />
-        </DialogContent>
-      </Dialog>
     </>
   )
 }
 
-function RemoveLetter({
-  letter: { id, employee },
-  close,
-}: {
-  letter: LetterDetails
-  close: () => void
-}) {
-  const navigate = useNavigate()
+function RemoveLetter({ letter: { id, employee } }: { letter: LetterDetails }) {
+  const leave = useLeave()
+  const [isAsking, setIsAsking] = useState(false)
   const { mutate, error, isPending } = useRemoveLetter(id, employee.code)
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>Remove this letter?</DialogTitle>
-        <DialogDescription>
-          Its text is deleted and can't be brought back.
-        </DialogDescription>
-      </DialogHeader>
-      <p role="alert" className="text-sm text-destructive">
-        {error && "Not removed. Reload the page, then try again."}
-      </p>
-      <DialogFooter>
-        <Button variant="outline" onClick={close}>
-          Keep it
-        </Button>
-        <WaitingButton
-          variant="destructive"
-          isWaiting={isPending}
-          onClick={() =>
-            mutate(undefined, {
-              onSuccess: () =>
-                void navigate(recordPath(employee.code, "letters")),
-            })
-          }
-        >
-          Remove letter
-        </WaitingButton>
-      </DialogFooter>
+      <Button variant="outline" onClick={() => setIsAsking(true)}>
+        <Trash2Icon />
+        Remove
+      </Button>
+      <AskDialog
+        isOpen={isAsking}
+        close={() => setIsAsking(false)}
+        title="Remove this letter?"
+        no="Keep it"
+        yes="Remove letter"
+        problem={error && "Not removed. Reload the page, then try again."}
+        isPending={isPending}
+        onYes={() =>
+          mutate(undefined, {
+            onSuccess: () => leave(recordPath(employee.code, "letters")),
+          })
+        }
+      >
+        Its text is deleted and can't be brought back.
+      </AskDialog>
     </>
   )
 }

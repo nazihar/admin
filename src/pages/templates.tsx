@@ -49,7 +49,7 @@ export function TemplatesPage() {
             />
           )
         }
-        actions={
+        main={
           !error && (
             <Link to="/settings/templates/new" className={cn(buttonVariants())}>
               <PlusIcon />
