@@ -1,7 +1,45 @@
 # Moving from the old memo app
 
-The company used another app for memos (`nazihar/memo`) before this one. Its people, signatures and memos move here once, after the live site is released. Nobody has to do anything themselves.
+The company used another app for memos (`nazihar/memo`) before this one. Its people, signatures and memos move here once, after the live site is released. `db/old-memo-app.ts` reads its database and files, and `db/move-old-memo-app.ts` writes them here.
+
+Real memos and signatures never go to the test site, into this repository or into a log.
+
+## What moves
+
+| In the old app         | Here                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| People                 | Matched by their company email. Everyone in a memo needs a record first. Whoever has no login gets one, without an invitation email |
+| Passwords              | Stay the same, except for people who signed in here already                                                                         |
+| Signatures             | Everyone's own, unless they have one here. The paper of a photo is removed                                                          |
+| Approved memos         | The signed PDF itself, exactly as it was, with the dates, comments and a number of this app                                         |
+| Memos still waiting    | Go on where they were, with the signatures they have                                                                                |
+| Returned memos, drafts | Their writer goes on with them                                                                                                      |
+| Archived memos         | Cancelled, with the reason. Left out if they were never sent                                                                        |
+| Attachments            | All, except types that can't be added here. The PDF of the memo shows those                                                         |
+
+Comments on the pages, templates, meetings and tasks stay behind. Nobody gets an email or news about the move.
+
+It moves everything or nothing, and can run again. It stops, and says why, if:
+
+- someone in a memo has no record here;
+- a file is missing, or isn't the one that people signed;
+- a memo that still waits has someone who signs in more than one place, because here everyone has one. Finish it in the old app first.
 
 ## Passwords
 
-Both apps keep passwords in the same way, so the hash can move and people sign in with the password they know. Neon doesn't promise this. [Old passwords](https://github.com/nazihar/admin/actions/workflows/old-passwords.yml) tries it on the test site with a made-up account. Run it again shortly before the real move. If it ever fails, people set a password once with an emailed code, under **First time here, or forgot your password?**
+Both apps keep passwords in the same way, so the hash can move and people sign in with the password they know. Neon doesn't promise this. [Old passwords](https://github.com/nazihar/admin/actions/workflows/old-passwords.yml) tries it on the test site with a made-up account, and worked on 30 December 2026. Run it again shortly before the real move. If it ever fails, people set a password once with an emailed code, under **First time here, or forgot your password?**
+
+Admins need 14 characters here. An admin with a shorter one is asked for a new one.
+
+## Trying it
+
+[Old memo app](https://github.com/nazihar/admin/actions/workflows/old-memo-app.yml) makes a copy of the old app with made-up memos, and moves them to the test site. All of them start with "Old memo".
+
+## The real move
+
+Still to build: fetching the database and the files from the old server, in a job that the owner approves.
+
+1. Release the live site, and add everyone from the old app under **Employees**, with the same email address.
+2. Finish memos that are nearly done in the old app, and ask people to stop using it.
+3. Run the move. Look at some memos and signatures here.
+4. Let the old address forward to this app. Keep the old server and its `backups` folder until everyone has worked here for some weeks.

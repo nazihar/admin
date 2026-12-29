@@ -4,6 +4,10 @@ import { Client } from "pg"
 
 import { neonAuth } from "../worker/neon-auth"
 import { movePassword } from "./old-passwords"
+import {
+  samplePassword as password,
+  samplePasswordHash as hash,
+} from "./sample-old-memo-app"
 
 /**
  * Tries on the test site whether a password of the old memo app works with
@@ -11,10 +15,6 @@ import { movePassword } from "./old-passwords"
  * removed again. The log is public, so it may only say what was tried.
  */
 
-// What the old app itself made of this made-up password.
-const password = "made-up old password"
-const hash =
-  "3aecb86e93667ad218e219d9fee71446:13cd661fdbe544afa5ced6e7a874a5dd2f74b5153e8ec3ce28a24cf2a900f66bef3388a81551fc8c444db5f5901e93a1017030a9c2fafa77d14bbeded04739ac"
 // Resend takes emails to this address and shows them to nobody.
 const email = `delivered+old-password-${Date.now()}@resend.dev`
 
