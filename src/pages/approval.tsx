@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { CheckIcon, XIcon } from "lucide-react"
 import { Link, useParams, Navigate } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { DetailsSkeleton, Loading } from "@/components/skeletons"
 import { ApproveDialog } from "@/components/approve-dialog"
 import { Modal } from "@/components/modal"
@@ -34,7 +35,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import {
   Refused,
   requestQuery,
@@ -247,10 +247,9 @@ function ShortenForm({
             : answerProblem(error)
         }
       >
-        <Input
+        <DateInput
           id="endsOn"
           name="endsOn"
-          type="date"
           min={leave.startsOn}
           max={latest}
           defaultValue={likely < latest ? likely : latest}

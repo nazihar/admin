@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useSearchParams } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { EmployeeField } from "@/components/employee-field"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -231,10 +232,9 @@ function NewProjectForm({
                 help="The dates of the tasks count from this day. A date that is already over becomes today."
                 problem={fieldProblem(error, "date", "Enter a date.")}
               >
-                <Input
+                <DateInput
                   id="date"
                   name="date"
-                  type="date"
                   defaultValue={chosen.get("date") ?? undefined}
                   required
                 />

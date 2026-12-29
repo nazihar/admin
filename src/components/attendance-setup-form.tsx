@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 
+import { DateInput } from "@/components/date-input"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
 import { Form } from "@/components/form"
@@ -136,10 +137,9 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
               "Choose a date after they joined."
             )}
           >
-            <Input
+            <DateInput
               id="deviceUseFrom"
               name="deviceUseFrom"
-              type="date"
               min={joiningDate}
               defaultValue={useFrom}
               required
@@ -175,10 +175,9 @@ export function AttendanceSetupForm({ record }: { record: EmployeeRecord }) {
                 )
           }
         >
-          <Input
+          <DateInput
             id="effectiveFrom"
             name="effectiveFrom"
-            type="date"
             min={joiningDate}
           />
         </FormField>

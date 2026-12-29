@@ -2,6 +2,7 @@ import { type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { EmptyState } from "@/components/empty-state"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -275,10 +276,9 @@ function GiveForm({
             "Enter a date up to today, and not before it last changed hands."
           )}
         >
-          <Input
+          <DateInput
             id="date"
             name="date"
-            type="date"
             defaultValue={officeToday()}
             max={officeToday()}
             required

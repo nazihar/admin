@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router"
 
 import { CheckField } from "@/components/check-field"
+import { DateInput } from "@/components/date-input"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -231,10 +232,9 @@ function MoveProjectForm({
           help="Tasks that aren't done move by the same number of days. This doesn't change the employee's record."
           problem={fieldProblem(error, "date", "Enter another date.")}
         >
-          <Input
+          <DateInput
             id="date"
             name="date"
-            type="date"
             defaultValue={about?.date}
             required
           />
@@ -285,12 +285,7 @@ export function EndField({
       label="Ends (optional)"
       problem={fieldProblem(error, "endsOn", "Enter a date.")}
     >
-      <Input
-        id="endsOn"
-        name="endsOn"
-        type="date"
-        defaultValue={endsOn ?? undefined}
-      />
+      <DateInput id="endsOn" name="endsOn" defaultValue={endsOn ?? undefined} />
     </FormField>
   )
 }

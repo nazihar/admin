@@ -29,26 +29,45 @@ import {
 import { useNewRequest } from "@/hooks/use-new-request"
 import { usePageDrawer } from "@/hooks/use-page-drawer"
 import { useSignOut } from "@/lib/api"
+import { createItemsFor } from "@/lib/create-items"
 import { requestTypesFor } from "@/lib/request-types"
 import type { Me } from "../../shared/employees"
 
-/** Opens the form of any kind of request, over the page that is open. */
-function QuickRequest({ me }: { me: Me }) {
+/** Makes something new, or opens any kind of request over the open page. */
+function QuickCreate({ me }: { me: Me }) {
   const { pathTo } = useNewRequest()
+  const createItems = createItemsFor(me)
+  const requestGroups = requestTypesFor(me)
+  if (createItems.length === 0 && requestGroups.length === 0) return null
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="outline" size="icon" aria-label="New request" />
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Create or request"
+          />
         }
       >
         <PlusIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
-        {requestTypesFor(me).map(({ label, types }, index) => (
+        {createItems.length > 0 && (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Create</DropdownMenuLabel>
+            {createItems.map(({ to, label, icon: Icon }) => (
+              <DropdownMenuItem key={to} render={<Link to={to} />}>
+                <Icon />
+                {label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        )}
+        {requestGroups.map(({ label, types }, index) => (
           <Fragment key={label}>
-            {index > 0 && <DropdownMenuSeparator />}
+            {(index > 0 || createItems.length > 0) && <DropdownMenuSeparator />}
             <DropdownMenuGroup>
               <DropdownMenuLabel>{label}</DropdownMenuLabel>
               {types.map((type) => (
@@ -173,7 +192,7 @@ function UserMenu({ me }: { me: Me }) {
 export function TopActions({ me }: { me: Me }) {
   return (
     <div className="ml-auto flex items-center gap-1">
-      {me.employee && <QuickRequest me={me} />}
+      <QuickCreate me={me} />
       <ThemeSwitcher />
       <NotificationTray />
       <UserMenu me={me} />

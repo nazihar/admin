@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
@@ -265,10 +266,9 @@ function EquipmentForm({
       </FormSection>
       <FormSection title="Purchase and warranty">
         <FormField id="purchasedOn" label="Bought on">
-          <Input
+          <DateInput
             id="purchasedOn"
             name="purchasedOn"
-            type="date"
             defaultValue={equipment?.purchasedOn ?? undefined}
           />
         </FormField>
@@ -294,10 +294,9 @@ function EquipmentForm({
           label="Warranty until"
           help={`IT gets a reminder ${warrantyDays} days before.`}
         >
-          <Input
+          <DateInput
             id="warrantyEndsOn"
             name="warrantyEndsOn"
-            type="date"
             defaultValue={equipment?.warrantyEndsOn ?? undefined}
           />
         </FormField>
@@ -386,10 +385,9 @@ function DateField({ label, error }: { label: string; error: Error | null }) {
         "Enter a date up to today, and not before it last changed hands."
       )}
     >
-      <Input
+      <DateInput
         id="date"
         name="date"
-        type="date"
         defaultValue={officeToday()}
         max={officeToday()}
         required
@@ -621,9 +619,8 @@ function RepairForm({
             "Choose a day up to today."
           )}
         >
-          <Input
+          <DateInput
             id="startedOn"
-            type="date"
             value={startedOn}
             onChange={(event) => setStartedOn(event.target.value)}
             max={officeToday()}
@@ -646,10 +643,9 @@ function RepairForm({
                 )
           }
         >
-          <Input
+          <DateInput
             id="endedOn"
             name="endedOn"
-            type="date"
             defaultValue={repair?.endedOn ?? undefined}
             min={startedOn}
             max={officeToday()}

@@ -32,9 +32,9 @@ test("an empty field says what it needs", () => {
   const empty = { required: true, value: " " }
   expect(problemOf(control(empty))).toBe("Fill this in.")
   expect(problemOf(control({ ...empty, type: "date" }))).toBe("Choose a date.")
-  expect(problemOf(control({ ...empty, getAttribute: () => "true" }))).toBe(
-    "Choose one from the list."
-  )
+  const hidden = { ...empty, getAttribute: () => "true" }
+  expect(problemOf(control({ ...hidden, type: "date" }))).toBe("Choose a date.")
+  expect(problemOf(control(hidden))).toBe("Choose one from the list.")
   expect(problemOf(control({ ...empty, disabled: true }))).toBeNull()
 })
 
