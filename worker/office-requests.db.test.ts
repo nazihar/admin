@@ -27,6 +27,7 @@ import type {
   OfficeRequests,
   OfficeSummary,
 } from "../shared/office-requests"
+import type { ExportedRequest } from "../shared/request-export"
 import type { RequestLists } from "../shared/requests"
 import { officeToday } from "../shared/today"
 import { createApp } from "./app"
@@ -431,4 +432,37 @@ it("leaves out old closed requests until IT asks for them", async () => {
   const all = await list("?all")
   expect([all.requests.length, all.hasOlder]).toEqual([201, false])
   expect((await send(employee, "GET", "/office-requests?all")).status).toBe(403)
+})
+
+it("exports who approved and answered, for whoever does IT's work", async () => {
+  const id = await askFor("equipment")
+  const other = await askFor("repair")
+  await move(manager, id, "decision", { approve: true })
+  await move(it4, id, "decision", { approve: false, reason: "Private words" })
+  const save = (person: number, wanted: string[] | null) =>
+    send(person, "POST", "/office-requests/export", { ids: wanted })
+  for (const person of [employee, manager, admin]) {
+    expect((await save(person, null)).status).toBe(403)
+  }
+  const all = (await save(it4, null)).body as ExportedRequest[]
+  expect(ids(all.map(({ request }) => request)).sort()).toEqual(
+    [id, other].sort()
+  )
+
+  const { body } = await save(it4, [id])
+  expect(body).toMatchObject([
+    {
+      request: { id, status: "refused" },
+      managerApproval: { by: { code: "NZ-0005" } },
+      answer: { by: { code: "NZ-0004" } },
+    },
+  ])
+  expect(JSON.stringify(body)).not.toContain("Private words")
+
+  // Once it is open again, nobody has answered it yet.
+  await move(it4, other, "done", { message: null })
+  await move(employee, other, "reopen", { message: "Still broken" })
+  expect((await save(it4, [other])).body).toMatchObject([
+    { managerApproval: null, answer: null },
+  ])
 })

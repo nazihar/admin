@@ -62,6 +62,7 @@ import { TeamLeavePage } from "@/pages/team-leave"
 import { LeaveCalendarPage } from "@/pages/leave-calendar"
 import { EmployeeLeavePage, LeavePage } from "@/pages/leave"
 import { ImportEquipmentPage } from "@/pages/import-equipment"
+import { ImportHolidaysPage } from "@/pages/import-holidays"
 import { ImportPunchesPage } from "@/pages/import-punches"
 import { LetterPage } from "@/pages/letter"
 import { LetterTemplatePage } from "@/pages/letter-template"
@@ -213,6 +214,10 @@ export function App() {
             <Route
               path="/leave/holidays"
               element={<Navigate to="/leave?tab=holidays" replace />}
+            />
+            <Route
+              path="/leave/holidays/import"
+              element={<ImportHolidaysPage />}
             />
             <Route path="/leave/team" element={<TeamLeavePage />} />
             <Route path="/leave/team/import" element={<ImportBalancesPage />} />

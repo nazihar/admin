@@ -9,6 +9,7 @@ import {
 } from "../db/sample-data"
 import { activityLog, userRoles, users } from "../db/schema"
 import { freshDatabase } from "../db/test-database"
+import type { ExportedRequest } from "../shared/request-export"
 import type { ProfileChangeDetails, RequestLists } from "../shared/requests"
 import { createApp } from "./app"
 
@@ -213,4 +214,38 @@ it("keeps private values out of the activity log", async () => {
     .orderBy(desc(activityLog.id))
   expect(entries.length).toBeGreaterThan(0)
   expect(JSON.stringify(entries)).not.toContain("B+")
+})
+
+it("exports other people's requests for HR, without values or reasons", async () => {
+  const id = await suggest(employee, "personal", { fatherName: "Secret 444" })
+  for (const person of [employee, manager, admin]) {
+    expect((await send(person, "POST", "/export", { ids: null })).status).toBe(
+      403
+    )
+  }
+  const read = async (wanted: string[] | null) =>
+    (await send(hr, "POST", "/export", { ids: wanted }))
+      .body as ExportedRequest[]
+  expect(await read([id])).toMatchObject([
+    { request: { id, status: "pending" }, answer: null },
+  ])
+  const reason = "Private words"
+  await send(hr, "POST", `/${id}/decision`, { approve: false, reason })
+  const [answered] = await read([id])
+  expect(answered).toMatchObject({
+    request: { status: "refused" },
+    managerApproval: null,
+    answer: { by: { code: "NZ-0001" } },
+  })
+  expect(JSON.stringify(answered)).not.toMatch(/Secret|Private/)
+
+  const { toDecide, waitingForOthers, decided } = await lists(hr)
+  expect(await read(null)).toHaveLength(
+    toDecide.length + waitingForOthers.length + decided.length
+  )
+  const [logged] = await db
+    .select()
+    .from(activityLog)
+    .where(eq(activityLog.action, "requests.exported"))
+  expect(logged.details).toEqual({ count: 1 })
 })

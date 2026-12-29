@@ -45,6 +45,8 @@ import type {
   ShiftTimes,
 } from "../../shared/attendance-settings"
 import type { DeviceConnection } from "../../shared/attendance-device"
+import type { HolidayImportResult } from "../../shared/holiday-import"
+import type { ExportedRequest } from "../../shared/request-export"
 import type { ImportResult } from "../../shared/import-result"
 import type { EmployeeLeave } from "../../shared/leave"
 import type { LeaveMonth } from "../../shared/leave-calendar"
@@ -326,6 +328,10 @@ export const requestsQuery = queryOptions({
   queryFn: () => request<RequestLists>("/requests"),
 })
 
+/** For a file. Null is everything, and every file is written to the log. */
+export const exportRequests = (ids: string[] | null) =>
+  request<ExportedRequest[]>("/requests/export", "POST", { ids })
+
 export const allRequestsQuery = (isAll: boolean) =>
   isAll
     ? queryOptions({
@@ -447,6 +453,9 @@ export function useApproveRequests() {
     onSettled: () => queryClient.invalidateQueries(),
   })
 }
+
+export const exportOfficeRequests = (ids: string[] | null) =>
+  request<ExportedRequest[]>("/office-requests/export", "POST", { ids })
 
 export const officeRequestsQuery = (isAll: boolean) =>
   queryOptions({
@@ -632,6 +641,10 @@ export const holidaysQuery = queryOptions({
   queryKey: ["leave", "holidays"],
   queryFn: () => request<Holiday[]>("/holidays"),
 })
+
+/** Checks holidays from a file, and with "save" also adds them. */
+export const importHolidays = (list: { holidays: unknown[]; save: boolean }) =>
+  request<HolidayImportResult>("/holidays/import", "POST", list)
 
 export const getBalanceSheet = () =>
   request<LeaveBalanceSheet>("/leave-balances")
