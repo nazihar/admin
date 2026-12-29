@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
+import { DateInput } from "@/components/date-input"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { FormField } from "@/components/form-field"
 import { FormSection } from "@/components/form-section"
@@ -125,9 +126,8 @@ function DeviceFile({ startsOn }: { startsOn: string }) {
           label="Leave out punches before"
           help="Importing the same days again changes nothing."
         >
-          <Input
+          <DateInput
             id="from"
-            type="date"
             value={from}
             disabled={isBusy}
             onChange={(event) => setFrom(event.target.value)}

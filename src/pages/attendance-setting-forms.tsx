@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
@@ -323,12 +324,7 @@ function ShiftTimesForm({ shift }: { shift: Shift }) {
             help="Can be in the future. For Ramadan, add one entry for its first day and one for the day after it."
             problem={fieldProblem(error, "effectiveFrom", "Choose a date.")}
           >
-            <Input
-              id="effectiveFrom"
-              name="effectiveFrom"
-              type="date"
-              required
-            />
+            <DateInput id="effectiveFrom" name="effectiveFrom" required />
           </FormField>
         </div>
         <TimesFields error={error} times={timesOn(shift, officeToday())} />
@@ -384,10 +380,9 @@ function OfficeForm({ shifts, usualShiftId, startsOn }: AttendanceSettings) {
           help="Nobody is marked absent before this day. After choosing an earlier one, restart the attendance device, so it sends its older punches."
           problem={fieldProblem(error, "startsOn", "Enter a date.")}
         >
-          <Input
+          <DateInput
             id="startsOn"
             name="startsOn"
-            type="date"
             defaultValue={startsOn}
             required
           />

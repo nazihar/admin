@@ -34,7 +34,7 @@ export function problemOf(control: Control): string | null {
   }
   if (control.required && value.trim() === "") {
     // The input that keeps the value of a choice is hidden from people.
-    return control.getAttribute("aria-hidden") === "true"
+    return type !== "date" && control.getAttribute("aria-hidden") === "true"
       ? "Choose one from the list."
       : (emptyWords[type] ?? "Fill this in.")
   }

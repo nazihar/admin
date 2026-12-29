@@ -3,6 +3,7 @@ import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
+import { DateInput } from "@/components/date-input"
 import { ResetFilters } from "@/components/empty-state"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { ListCount } from "@/components/list-count"
@@ -13,7 +14,6 @@ import { RowCard } from "@/components/row-card"
 import { StatusBadge } from "@/components/status-badge"
 import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useFilters } from "@/hooks/use-filters"
 import { useKept } from "@/hooks/use-kept"
@@ -193,23 +193,20 @@ export function MemosPage() {
                     onChange={(statuses) => change({ statuses })}
                   />
                   {(["from", "to"] as const).map((end) => (
-                    <label
-                      key={end}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <span className="w-25 sm:w-auto">
+                    <div key={end} className="flex items-center gap-2 text-sm">
+                      <label htmlFor={end} className="w-25 sm:w-auto">
                         {end === "from" ? "Changed from" : "Changed to"}
-                      </span>
-                      <Input
-                        type="date"
+                      </label>
+                      <DateInput
+                        id={end}
                         min={end === "to" ? filters.from : undefined}
-                        className="w-36"
+                        className="w-44"
                         value={filters[end]}
                         onChange={(event) =>
                           change({ [end]: event.target.value })
                         }
                       />
-                    </label>
+                    </div>
                   ))}
                 </>
               )}

@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { CheckField } from "@/components/check-field"
@@ -373,7 +374,7 @@ function HolidayForm() {
             "One of these days is already a holiday."
           )}
         >
-          <Input id="startsOn" name="startsOn" type="date" required />
+          <DateInput id="startsOn" name="startsOn" required />
         </FormField>
         <FormField
           id="endsOn"
@@ -385,7 +386,7 @@ function HolidayForm() {
             "Choose a day up to 13 days after the first."
           )}
         >
-          <Input id="endsOn" name="endsOn" type="date" />
+          <DateInput id="endsOn" name="endsOn" />
         </FormField>
       </FormSection>
       <FormFooter label="Add holiday" {...footerProps} />
@@ -455,10 +456,9 @@ function WorkingWeekForm({ weekend, startsOn }: LeaveSettings) {
           help="Days earned before this are opening balances that HR enters."
           problem={fieldProblem(error, "startsOn", "Enter a date.")}
         >
-          <Input
+          <DateInput
             id="startsOn"
             name="startsOn"
-            type="date"
             defaultValue={startsOn}
             required
           />
