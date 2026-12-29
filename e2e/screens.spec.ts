@@ -131,6 +131,7 @@ for (const path of [
   "/employees/NZ-0008/letters/new",
   "/equipment",
   "/equipment/new",
+  "/equipment/import",
   "/notices",
   "/notices/new",
   "/leave",
@@ -1068,7 +1069,7 @@ test("every kind of request from the top bar, over any page", async ({
     ])
   const drawer = page.getByRole("dialog", { name: "New request" })
   const choose = async (type: string) => {
-    await page.getByRole("button", { name: "New request" }).click()
+    await page.getByRole("button", { name: "Create or request" }).click()
     await expectNoSidewaysScroll(page)
     await page.getByRole("menuitem", { name: type }).click()
   }
@@ -1105,6 +1106,55 @@ test("every kind of request from the top bar, over any page", async ({
   await choose("Change to my details")
   await expect(page).toHaveURL(/\/employees\/NZ-\d+$/)
   await expect(drawer).toHaveCount(0)
+})
+
+test("creating something from the top bar, by role", async ({
+  page,
+  baseURL,
+}) => {
+  const openMenuAs = async (person: number) => {
+    await page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+    await page.goto("/")
+    await page.getByRole("button", { name: "Create or request" }).click()
+  }
+  const items = page
+    .getByRole("group", { name: "Create" })
+    .getByRole("menuitem")
+  const everyone = ["New task", "New memo"]
+
+  await openMenuAs(3)
+  await expect(items).toHaveText(everyone)
+  await openMenuAs(2)
+  await expect(items).toHaveText([...everyone, "Add equipment"])
+  await openMenuAs(1)
+  await expect(items).toHaveText([...everyone, "Add employee", "New notice"])
+  await expectNoSidewaysScroll(page)
+
+  // The last request can still be reached on a phone.
+  const last = page.getByRole("menuitem", { name: "Change to my details" })
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).toBeInViewport()
+
+  await items.filter({ hasText: "New notice" }).click()
+  await expect(page.getByRole("dialog", { name: "New notice" })).toBeVisible()
+  await openMenuAs(1)
+  await items.filter({ hasText: "Add employee" }).click()
+  await expect(page).toHaveURL("/employees/new")
+  await openMenuAs(2)
+  await items.filter({ hasText: "Add equipment" }).click()
+  await expect(
+    page.getByRole("dialog", { name: "New equipment" })
+  ).toBeVisible()
+  await openMenuAs(3)
+  await items.filter({ hasText: "New task" }).click()
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible()
+  await openMenuAs(3)
+  await items.filter({ hasText: "New memo" }).click()
+  await expect(page.getByRole("dialog", { name: "New memo" })).toBeVisible()
 })
 
 test("attendance on the home page, once a device sends punches", async ({
@@ -1262,6 +1312,67 @@ test("importing people from Excel", async ({ page }, testInfo) => {
   await expect(page).toHaveURL("/employees")
   await page.getByLabel("Search employees").fill(`Imported Sample ${first + 1}`)
   await expect(page.getByRole("status")).toHaveText("1 person")
+})
+
+test("importing equipment from Excel, and exporting it", async ({
+  page,
+}, testInfo) => {
+  const mark = testInfo.project.name
+  await page.goto("/equipment")
+  await page.getByRole("link", { name: "Import" }).click()
+  const template = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download template" }).click()
+  const [headers] = await readSheet(
+    await readFile(await (await template).path())
+  )
+
+  const excel = async (holder: string) => ({
+    name: "equipment.xlsx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(
+      await (
+        await makeExcel([
+          {
+            sheet: "Equipment",
+            widths: [],
+            rows: [
+              headers.map(String),
+              headers.map((header) =>
+                header === "Price in taka"
+                  ? 85000
+                  : ({
+                      Name: `Imported laptop ${mark}`,
+                      Type: `Type of ${mark}`,
+                      "Sticker number": `X-${mark}`,
+                      "Given to (employee ID)": holder,
+                    }[String(header)] ?? "")
+              ),
+            ],
+          },
+        ])
+      ).arrayBuffer()
+    ),
+  })
+  await page.getByLabel("Excel file").setInputFiles(await excel("NZ-0777"))
+  await expect(
+    page.getByText("Row 2: Given to (employee ID) is not someone who works")
+  ).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByLabel("Excel file").setInputFiles(await excel("NZ-0003"))
+  await expect(page.getByText(`Type of ${mark}`)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Import 1 item" }).click()
+  await expect(page).toHaveURL("/equipment")
+
+  await page.getByLabel("Search equipment").fill(`X-${mark}`)
+  await expect(page.getByRole("status")).toHaveText("1 item")
+  const file = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Export" }).click()
+  const rows = await readSheet(await readFile(await (await file).path()))
+  expect(rows).toHaveLength(2)
+  expect(rows[1]).toEqual(
+    expect.arrayContaining([85000, "NZ-0003", "Champa Testwala"])
+  )
 })
 
 test("exporting people to Excel", async ({ page }) => {

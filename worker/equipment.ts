@@ -21,6 +21,7 @@ import {
   type EquipmentSummary,
   type HeldEquipment,
 } from "../shared/equipment"
+import type { ExportedEquipment } from "../shared/equipment-file"
 import {
   requireManagesEquipment,
   requireSeesEquipment,
@@ -101,6 +102,7 @@ const withHolders = (db: Database) =>
           and ${equipmentRepairs.endedOn} is null
       )`,
       holder: person,
+      givenOn: equipmentHolders.givenOn,
     })
     .from(equipment)
     .innerJoin(equipmentTypes, eq(equipmentTypes.id, equipment.typeId))
@@ -118,22 +120,43 @@ export async function listEquipment({
   actor,
 }: Context): Promise<EquipmentSummary[]> {
   requireSeesEquipment(actor)
-  const rows = await withHolders(db).orderBy(
+  return (await findAll(db)).map(toSummary)
+}
+
+const findAll = (db: Database) =>
+  withHolders(db).orderBy(
     asc(equipmentTypes.name),
     asc(equipment.name),
     asc(equipment.tag)
   )
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    type: row.type,
-    tag: row.tag,
-    serialNumber: row.serialNumber,
-    status: equipmentStatus(row),
-    holder: row.holder,
-    location: row.location,
+
+type Found = Awaited<ReturnType<typeof findAll>>[number]
+
+const toSummary = (row: Found): EquipmentSummary => ({
+  id: row.id,
+  name: row.name,
+  type: row.type,
+  tag: row.tag,
+  serialNumber: row.serialNumber,
+  status: equipmentStatus(row),
+  holder: row.holder,
+  location: row.location,
+})
+
+/** Everything, with what a file says about it. The caller checks who may know. */
+export const findEquipmentToExport = async (
+  db: Database
+): Promise<ExportedEquipment[]> =>
+  (await findAll(db)).map((row) => ({
+    ...toSummary(row),
+    shared: row.shared,
+    givenOn: row.givenOn,
+    purchasedOn: row.purchasedOn,
+    price: row.price,
+    supplier: row.supplier,
+    warrantyEndsOn: row.warrantyEndsOn,
+    note: row.note,
   }))
-}
 
 export async function getEquipment(
   { db, actor, today }: Context,
@@ -142,7 +165,7 @@ export async function getEquipment(
   requireSeesEquipment(actor)
   const [row] = await withHolders(db).where(eq(equipment.id, id))
   if (!row) throw new Refusal("not_found")
-  const { isInRepair, ...details } = row
+  const { isInRepair, givenOn: _, ...details } = row
   const jobStatus = currentStatuses(db, today)
   return {
     ...details,

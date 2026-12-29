@@ -11,27 +11,27 @@ import { employmentTypeLabels } from "./labels"
 import { recordForms } from "./record-fields"
 import { statuses } from "./status"
 
-type Column = {
+export type ImportColumn = {
   field: string
   header: string
   required?: boolean
-  kind: "text" | "tel" | "date" | "code" | "choice"
+  kind: "text" | "tel" | "date" | "code" | "choice" | "amount"
   /** For the second sheet of the template. */
   help: string
   /** The value to send for each answer, in small letters. */
   choices?: Record<string, string>
 }
 
-const choicesFrom = (entries: [value: string, label: string][]) =>
+export const choicesFrom = (entries: [value: string, label: string][]) =>
   Object.fromEntries(
     entries.map(([value, label]) => [label.toLowerCase(), value])
   )
 const listed = (labels: string[]) => `One of: ${labels.join(", ")}`
 
 const importedStatuses = ["probation", "confirmed", "notice"] as const
-const dateHelp = "A date, such as 31/12/2025 (day first)"
+export const dateHelp = "A date, such as 31/12/2025 (day first)"
 
-const mainColumns: Column[] = [
+const mainColumns: ImportColumn[] = [
   {
     field: "number",
     header: "Employee ID",
@@ -122,7 +122,7 @@ const mainColumns: Column[] = [
 ]
 
 /** The optional columns have the same names as on the record. */
-const recordColumns: Column[] = [
+const recordColumns: ImportColumn[] = [
   ...recordForms.personalContact.fields,
   ...recordForms.personal.fields,
 ]
@@ -144,7 +144,7 @@ export const importColumns = [...mainColumns, ...recordColumns]
 const customPrefix = "custom."
 
 /** HR's own fields come after the usual columns, under their own names. */
-export const columnsWith = (customFields: CustomField[]): Column[] => [
+export const columnsWith = (customFields: CustomField[]): ImportColumn[] => [
   ...importColumns,
   ...customFields
     .filter(({ active }) => active)
@@ -169,54 +169,67 @@ export const plain = (value: unknown) =>
     .replace(/\s+/g, " ")
     .toLowerCase()
 
-type ImportFile = {
-  people: Record<string, unknown>[]
-  /** The row in Excel that each person came from. */
+type FileRows = {
+  /** What stands in each row, by the field of its column. */
+  values: Record<string, unknown>[]
+  /** The row in Excel that each of them came from. */
   rows: number[]
   missingHeaders: string[]
   /** Columns that are not in the template, so they are left out. */
   ignoredHeaders: string[]
 }
 
-/** Turns the first sheet into what the server expects. */
-export function readPeople(
-  sheet: SheetData,
-  known: Column[] = importColumns
-): ImportFile {
+/** Reads the first sheet, without its empty rows and cells. */
+export function readRows(sheet: SheetData, known: ImportColumn[]): FileRows {
   const [headers = [], ...lines] = sheet
   const columns = headers.map((header) =>
     known.find((column) => plain(column.header) === plain(header))
   )
-  const people: ImportFile["people"] = []
+  const values: FileRows["values"] = []
   const rows: number[] = []
 
   lines.forEach((cells, index) => {
     if (cells.every((cell) => plain(cell) === "")) return
-    const person: Record<string, unknown> = {}
-    const custom: Record<string, unknown> = {}
+    const row: Record<string, unknown> = {}
     columns.forEach((column, position) => {
       const cell = cells[position]
       if (!column || cell == null || plain(cell) === "") return
-      const value = readCell(column, cell)
-      if (column.field.startsWith(customPrefix)) {
-        custom[column.field.slice(customPrefix.length)] = value
-      } else person[column.field] = value
+      row[column.field] = readCell(column, cell)
     })
-    if (Object.keys(custom).length > 0) person.custom = custom
-    people.push(person)
+    values.push(row)
     rows.push(index + 2)
   })
 
   return {
-    people,
+    values,
     rows,
-    missingHeaders: importColumns
+    missingHeaders: known
       .filter((column) => column.required && !columns.includes(column))
       .map(({ header }) => header),
     ignoredHeaders: headers
       .filter((header, index) => plain(header) !== "" && !columns[index])
       .map(String),
   }
+}
+
+/** Turns the first sheet into the people that the server expects. */
+export function readPeople(
+  sheet: SheetData,
+  known: ImportColumn[] = importColumns
+) {
+  const { values, ...file } = readRows(sheet, known)
+  const people = values.map((row) => {
+    const person: Record<string, unknown> = {}
+    const custom: Record<string, unknown> = {}
+    for (const [field, value] of Object.entries(row)) {
+      if (field.startsWith(customPrefix)) {
+        custom[field.slice(customPrefix.length)] = value
+      } else person[field] = value
+    }
+    if (Object.keys(custom).length > 0) person.custom = custom
+    return person
+  })
+  return { ...file, people }
 }
 
 /** Takes "NZ-0007" and "7". */
@@ -228,7 +241,7 @@ export function readCode(text: string): number | string {
 }
 
 /** What can't be read is sent as it is, and the server names the problem. */
-function readCell({ kind, choices }: Column, cell: unknown): unknown {
+function readCell({ kind, choices }: ImportColumn, cell: unknown): unknown {
   const text = String(cell).trim()
   switch (kind) {
     case "code":
@@ -244,6 +257,11 @@ function readCell({ kind, choices }: Column, cell: unknown): unknown {
         : readDate(text)
     case "choice":
       return choices?.[plain(text)] ?? text
+    case "amount": {
+      // Such as "85,000".
+      const amount = Number(text.replaceAll(",", ""))
+      return Number.isNaN(amount) ? text : amount
+    }
     case "text":
       return text
   }
@@ -262,17 +280,21 @@ const problemWords: Record<ImportProblem["code"], string> = {
   taken: "is already used by someone else",
   repeated: "is in the file twice",
   unknown: "is not in the file or the employee list",
+  own: "can't be your own",
 }
 
 /** Such as "Row 5: Joining date is missing or not valid. A date, such as …" */
 export function describeProblem(
   problem: ImportProblem,
   rows: number[],
-  known: Column[] = importColumns
+  known: ImportColumn[] = importColumns,
+  /** Where other words fit better. */
+  words: Partial<typeof problemWords> = {}
 ) {
   const column = known.find(({ field }) => field === problem.field)
-  const words = `Row ${rows[problem.row]}: ${column?.header ?? "This row"} ${problemWords[problem.code]}.`
+  const code = words[problem.code] ?? problemWords[problem.code]
+  const sentence = `Row ${rows[problem.row]}: ${column?.header ?? "This row"} ${code}.`
   return problem.code === "invalid" && column?.help
-    ? `${words} ${column.help}.`
-    : words
+    ? `${sentence} ${column.help}.`
+    : sentence
 }

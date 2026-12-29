@@ -26,6 +26,7 @@ const actionWords: Record<ActivityAction, string> = {
   "employees.exported": "Exported employees to Excel",
   "attendance.reported": "Opened the attendance report",
   "leave.exported": "Exported leave balances to Excel",
+  "equipment.exported": "Exported equipment to Excel",
   "request.viewed": "Opened a request",
   "employee.added": "Added the employee",
   "employee.edited": "Changed the record",

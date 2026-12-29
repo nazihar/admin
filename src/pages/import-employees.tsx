@@ -103,7 +103,11 @@ function Import() {
         template="One row for each person. The second sheet explains the columns."
         file="It is checked first. Nobody is added until you choose Import."
         {...steps}
-        onDownload={() => download(() => downloadTemplate(columns))}
+        onDownload={() =>
+          download(() =>
+            downloadTemplate("Employees", columns, "employees-template.xlsx")
+          )
+        }
       />
 
       {checked && (
