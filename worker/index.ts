@@ -24,6 +24,8 @@ export class DeviceInbox extends Inbox {
   }
 }
 
+export { SignInLimit } from "./sign-in-limit"
+
 export default {
   fetch: (request, env, context) =>
     isDeviceCall(request)

@@ -13,11 +13,18 @@
   "placement": { "region": "aws:ap-southeast-1" },
   // 6:10 AM in Dhaka, just after the email service starts a new day.
   "triggers": { "crons": ["10 0 * * *"] },
-  // Punches wait here until they are copied to the database.
+  // Punches wait in the first until they are copied to the database. The second
+  // counts tries to sign in, before the database is asked.
   "durable_objects": {
-    "bindings": [{ "name": "DEVICE_INBOX", "class_name": "DeviceInbox" }],
+    "bindings": [
+      { "name": "DEVICE_INBOX", "class_name": "DeviceInbox" },
+      { "name": "SIGN_IN_LIMIT", "class_name": "SignInLimit" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DeviceInbox"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["DeviceInbox"] },
+    { "tag": "v2", "new_sqlite_classes": ["SignInLimit"] },
+  ],
   // Neon trusts localhost on the test database. Production gets its own address.
   "vars": {
     "APP_ENV": "test",
@@ -30,14 +37,6 @@
     "EMAILS_A_DAY": "10",
     "CODES_A_DAY": "20",
   },
-  // For each internet connection, before the database is asked.
-  "ratelimits": [
-    {
-      "name": "SIGN_IN_LIMIT",
-      "namespace_id": "1001",
-      "simple": { "limit": 60, "period": 60 },
-    },
-  ],
   "env": {
     "production": {
       "name": "admin-production",
@@ -53,15 +52,11 @@
         // Enough to invite 40 people. The rest is always for other emails.
         "CODES_A_DAY": "60",
       },
-      "ratelimits": [
-        {
-          "name": "SIGN_IN_LIMIT",
-          "namespace_id": "1002",
-          "simple": { "limit": 60, "period": 60 },
-        },
-      ],
       "durable_objects": {
-        "bindings": [{ "name": "DEVICE_INBOX", "class_name": "DeviceInbox" }],
+        "bindings": [
+          { "name": "DEVICE_INBOX", "class_name": "DeviceInbox" },
+          { "name": "SIGN_IN_LIMIT", "class_name": "SignInLimit" },
+        ],
       },
     },
   },
