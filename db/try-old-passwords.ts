@@ -25,7 +25,8 @@ try {
   const db = drizzle({ client })
   const auth = neonAuth(
     process.env.TEST_NEON_AUTH_URL ?? "",
-    "https://admin-test.licence-7e7.workers.dev"
+    // As AUTH_ORIGIN of the test site in wrangler.jsonc.
+    "http://localhost:5173"
   )
   try {
     step = "move the password"
