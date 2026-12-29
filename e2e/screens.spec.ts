@@ -2504,6 +2504,38 @@ test("signing in, with a first or forgotten password", async ({ page }) => {
   await expect(page.getByRole("menu")).toContainText("Esha Demo")
 })
 
+test("an admin signs in on a new device with an emailed code", async ({
+  page,
+  context,
+}, testInfo) => {
+  // Only the latest code of a person works, so the two sizes can't share one.
+  test.skip(testInfo.project.name !== "phone")
+  await page.goto("/sign-in")
+  const signIn = async () => {
+    await page.getByLabel("Company email").fill("person6@example.com")
+    await page.getByLabel("Password").fill("made-up password")
+    await page.getByRole("button", { name: "Sign in" }).click()
+  }
+  await signIn()
+  await expect(page.getByText("Check your email")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.getByLabel("Code").fill("111111")
+  await page.getByRole("button", { name: "Sign in" }).click()
+  await expect(page.getByText(/code is wrong/)).toBeVisible()
+  await page.getByLabel("Code").fill("123456")
+  await page.getByRole("button", { name: "Sign in" }).click()
+  await expect(page).toHaveURL("/")
+
+  // The browser writes down both refusals, which are meant to happen.
+  problems = problems.filter((text) => !/status of 4(01|22)/.test(text))
+
+  // Only once on this device.
+  await context.clearCookies({ name: "__Host-session" })
+  await page.goto("/sign-in")
+  await signIn()
+  await expect(page).toHaveURL("/")
+})
+
 test("an admin sees the free limits and backups", async ({ page, context }) => {
   await context.addCookies([
     { name: "sample-person", value: "sample-6", url: "http://localhost:4173" },

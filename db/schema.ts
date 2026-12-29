@@ -706,6 +706,8 @@ export const emails = pgTable(
     button: text().notNull(),
     /** Where the button leads, such as /requests/1. */
     path: text().notNull(),
+    /** Instead of the address of the login. */
+    toAddress: text("to_address"),
     newsKind: text("news_kind").$type<NewsKind>(),
     /** Someone has to act, so it goes first and doesn't wait for a quiet day. */
     mustAct: boolean("must_act").notNull().default(false),
@@ -806,6 +808,29 @@ export const signInTries = pgTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.kind] })]
 )
+
+/** The browsers where someone has signed in before. */
+export const knownDevices = pgTable(
+  "known_devices",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** SHA-256 of the key in the cookie. */
+    keyHash: text("key_hash").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.keyHash] })]
+)
+
+/** The latest code for an admin who signs in on a new device. */
+export const deviceCodes = pgTable("device_codes", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+})
 
 export const userRoles = pgTable(
   "user_roles",

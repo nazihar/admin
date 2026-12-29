@@ -28,7 +28,16 @@
     "EMAIL_FROM": "Nazihar Group test site <no-reply@naziharitsolution.com>",
     // Both sites share 100 free emails a day.
     "EMAILS_A_DAY": "10",
+    "CODES_A_DAY": "20",
   },
+  // For each internet connection, before the database is asked.
+  "ratelimits": [
+    {
+      "name": "SIGN_IN_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 60, "period": 60 },
+    },
+  ],
   "env": {
     "production": {
       "name": "admin-production",
@@ -41,7 +50,16 @@
         "SITE_ADDRESS": "https://admin.naziharitsolution.com",
         "EMAIL_FROM": "Nazihar Group <no-reply@naziharitsolution.com>",
         "EMAILS_A_DAY": "90",
+        // Enough to invite 40 people. The rest is always for other emails.
+        "CODES_A_DAY": "60",
       },
+      "ratelimits": [
+        {
+          "name": "SIGN_IN_LIMIT",
+          "namespace_id": "1002",
+          "simple": { "limit": 60, "period": 60 },
+        },
+      ],
       "durable_objects": {
         "bindings": [{ "name": "DEVICE_INBOX", "class_name": "DeviceInbox" }],
       },

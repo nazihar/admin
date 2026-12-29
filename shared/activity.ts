@@ -84,6 +84,7 @@ export const activityActions = {
   "user.roles_changed": "logins",
   "user.email_changed": "logins",
   "user.password_set": "logins",
+  "user.signed_in": "logins",
   "user.sign_in_blocked": "logins",
   "list.added": "settings",
   "list.changed": "settings",

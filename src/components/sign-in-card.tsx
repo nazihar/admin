@@ -16,6 +16,8 @@ import type { RefusalCode } from "../../shared/refusals"
 const wordsFor: Partial<Record<RefusalCode, string>> = {
   wrong_password: "The email or password is wrong.",
   wrong_code: "This code is wrong or too old. You can ask for a new one.",
+  password_too_short:
+    "You are an admin now, so you need a longer password. Choose one with the link below.",
   too_many_tries: "Too many tries. Wait a while, then try again.",
   invalid: "Check what you typed, then try again.",
 }
@@ -39,8 +41,10 @@ export function SignInCard({
     onSubmit(new FormData(event.currentTarget))
   }
 
+  const isAsking = error instanceof Refused && error.code === "code_needed"
   const problem =
     error &&
+    !isAsking &&
     ((error instanceof Refused && wordsFor[error.code]) ||
       "This didn't work. Check your connection, then try again.")
 

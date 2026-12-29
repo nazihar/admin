@@ -14,7 +14,7 @@ import { roles } from "../shared/users"
 import { requireAdmin, requireHr, type Actor } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
-import { emailInvitations, emailNewAddress } from "./emails"
+import { emailInvitations, emailNewAddress, emailOldAddress } from "./emails"
 import { hasRole } from "./has-role"
 import { explainRefusals, parseInput } from "./input"
 import { tell } from "./news"
@@ -248,6 +248,16 @@ export async function changeLoginEmail(
         details: { userId: user.id },
       })
       await emailNewAddress(tx, today, user.id)
+      // An address that never signed in was probably a mistake.
+      if (user.authUserId) await emailOldAddress(tx, user.id, user.email)
+      const { name } = await nameOfUser(tx, user.id)
+      await tell(tx, today, and(hasRole(tx, "admin"), ne(users.id, user.id)), {
+        kind: "login_moved",
+        by: actor.userId,
+        text: `moved the login of ${name} to another email address`,
+        path: `/users/${id}`,
+        isApart: true,
+      })
     })
   )
 }

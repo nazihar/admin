@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono"
+import { bodyLimit } from "hono/body-limit"
 import { csrf } from "hono/csrf"
 import { HTTPException } from "hono/http-exception"
 import { routePath } from "hono/route"
@@ -38,7 +39,11 @@ import {
   getNewEmployeeOptions,
   listEmployees,
 } from "./employees"
-import { forgetOldEmails, sendWaitingEmails } from "./email-sender"
+import {
+  emailDeviceCode,
+  forgetOldEmails,
+  sendWaitingEmails,
+} from "./email-sender"
 import {
   addEquipment,
   changeEquipment,
@@ -179,11 +184,16 @@ import {
 import {
   forgetSession,
   isTooOld,
+  makeCode as randomCode,
+  readDevice,
   readSession,
+  saveDevice,
   saveSession,
   sendCode,
   setPassword,
   signIn,
+  type SignedInHere,
+  type SignInContext,
 } from "./sign-in"
 import {
   addMemo,
@@ -204,7 +214,13 @@ import {
   startMemoFile,
   takeBackMemo,
 } from "./memo-changes"
-import { answerWord, closeWord, getWordState, openInWord } from "./word-link"
+import {
+  answerWithoutKey,
+  answerWord,
+  closeWord,
+  getWordState,
+  openInWord,
+} from "./word-link"
 import { handOverMemos } from "./memo-handover"
 import {
   addTemplateDraft,
@@ -296,6 +312,12 @@ export type Bindings = {
   SITE_ADDRESS?: string
   /** How many emails this site may send in a day. */
   EMAILS_A_DAY?: string
+  /** How many of all emails can be codes, which anyone can ask for. */
+  CODES_A_DAY?: string
+  /** Counts the tries to sign in from one internet connection. */
+  SIGN_IN_LIMIT?: {
+    limit: (options: { key: string }) => Promise<{ success: boolean }>
+  }
   /** Secrets for the storage of files. See worker/file-store.ts. */
   FILES_ADDRESS?: string
   FILES_KEY_ID?: string
@@ -317,6 +339,10 @@ type Services = {
   /** Instead of the session cookie. For tests and the local app only. */
   identify?: (request: Request) => Promise<Identity | null>
   openDatabase: (env: Bindings) => Promise<OpenDatabase>
+  /** Emails the code for a new device. Tests don't send it. */
+  emailCode?: (env: Bindings, email: string, code: string) => Promise<void>
+  /** Only the local app always makes the same one. */
+  makeCode?: () => string
   /** Instead of Neon's storage. For tests and the local app only. */
   fileStore?: FileStore
 }
@@ -339,6 +365,12 @@ const emailSettings = ({
   ...env
 }: Bindings) =>
   key && from && site ? { key, from, site, most: mostEmails(env) } : null
+
+async function sendDeviceCode(env: Bindings, email: string, code: string) {
+  const settings = emailSettings(env)
+  if (!settings) throw new Error("The settings for emails are missing")
+  await emailDeviceCode(settings, email, code)
+}
 
 /** The test site and the live one share the free emails of a day. */
 const mostEmails = ({ EMAILS_A_DAY: most }: Pick<Bindings, "EMAILS_A_DAY">) =>
@@ -391,6 +423,8 @@ export function createApp({
   connectAuth,
   identify,
   openDatabase,
+  emailCode = sendDeviceCode,
+  makeCode = randomCode,
   fileStore,
 }: Services) {
   const app = new Hono<AppEnv>().basePath("/api")
@@ -414,6 +448,8 @@ export function createApp({
   // key in the address stands for both. See worker/word-link.ts.
   app.all("/word/*", async (c) => {
     const [, key = ""] = c.req.path.split("/word/")
+    const simple = answerWithoutKey(c.req.raw, key)
+    if (simple) return simple
     const { db, close } = await openDatabase(c.env)
     try {
       return await answerWord(c.req.raw, key, {
@@ -431,6 +467,14 @@ export function createApp({
 
   app.use(csrf())
 
+  // Files go straight to the storage, so nothing here is large.
+  app.use(
+    bodyLimit({
+      maxSize: 5 * 1024 * 1024,
+      onError: (c) => c.json({ error: "invalid" } satisfies RefusalBody, 413),
+    })
+  )
+
   app.get("/health", (c) => c.json({ ok: true, environment: c.env.APP_ENV }))
 
   const input = (c: AppContext): Promise<unknown> =>
@@ -445,26 +489,51 @@ export function createApp({
     )
   }
 
+  /**
+   * Before the database is asked. The whole office can be one visitor, so this
+   * only stops programs. Each person has stricter limits in worker/sign-in.ts.
+   */
+  const limitVisitor = async (c: AppContext) => {
+    const key = c.req.header("CF-Connecting-IP")
+    if (!key || !c.env.SIGN_IN_LIMIT) return
+    const { success } = await c.env.SIGN_IN_LIMIT.limit({ key })
+    if (!success) throw new Refusal("too_many_tries")
+  }
+
+  const saveSignIn = (c: AppContext, { token, device }: SignedInHere) => {
+    saveSession(c, token)
+    saveDevice(c, device)
+  }
+
   /** For the few things someone can do before they are signed in. */
   async function signingIn<T>(
     c: AppContext,
-    work: (
-      context: { db: Database; auth: AuthService; today: string },
-      input: unknown
-    ) => Promise<T>
+    work: (context: SignInContext, input: unknown) => Promise<T>
   ): Promise<T> {
+    await limitVisitor(c)
     const body = await input(c)
     const { db, close } = await openDatabase(c.env)
     try {
       const auth = connectAuth(c.env)
-      return await work({ db, auth, today: officeToday() }, body)
+      return await work(
+        {
+          db,
+          auth,
+          today: officeToday(),
+          device: readDevice(c),
+          codesADay: Number(c.env.CODES_A_DAY ?? 60),
+          makeCode,
+          emailCode: (email, code) => emailCode(c.env, email, code),
+        },
+        body
+      )
     } finally {
       await close()
     }
   }
 
   app.post("/sign-in", async (c) => {
-    saveSession(c, await signingIn(c, signIn))
+    saveSignIn(c, await signingIn(c, signIn))
     return c.body(null, 204)
   })
 
@@ -474,7 +543,7 @@ export function createApp({
   })
 
   app.post("/sign-in/password", async (c) => {
-    saveSession(c, await signingIn(c, setPassword))
+    saveSignIn(c, await signingIn(c, setPassword))
     return c.body(null, 204)
   })
 
@@ -488,10 +557,15 @@ export function createApp({
 
   // Photos have their own pass. See worker/photos.ts.
   app.get("/photos/:id", async (c) => {
-    await checkPass(c, c.env.ID_ENCRYPTION_KEY)
+    const userId = await checkPass(c, c.env.ID_ENCRYPTION_KEY)
     const { db, close } = await openDatabase(c.env)
     try {
-      const photo = await readPhoto(db, c.req.param("id"))
+      const photo = await readPhoto(
+        db,
+        officeToday(),
+        userId,
+        c.req.param("id")
+      )
       // A changed photo gets a new address, so a browser asks for each once.
       return c.body(photo, 200, {
         "Content-Type": "image/jpeg",
@@ -567,7 +641,7 @@ export function createApp({
 
   app.get("/photos", async (c) => {
     const photos = await listPhotos(c.var.db, c.var.actor, c.var.today)
-    await savePass(c, c.env.ID_ENCRYPTION_KEY)
+    await savePass(c, c.var.actor, c.env.ID_ENCRYPTION_KEY)
     return c.json(photos)
   })
 

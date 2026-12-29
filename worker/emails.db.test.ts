@@ -73,7 +73,11 @@ const useRealAddresses = () =>
 
 const waiting = () =>
   db
-    .select({ to: users.email, kind: emails.kind, subject: emails.subject })
+    .select({
+      to: sql<string>`coalesce(${emails.toAddress}, ${users.email})`,
+      kind: emails.kind,
+      subject: emails.subject,
+    })
     .from(emails)
     .innerJoin(users, eq(users.id, emails.userId))
     .orderBy(users.email)
@@ -354,7 +358,12 @@ describe("who gets an email", () => {
     const { employeeId } = await actor(4)
     await changeUser(context, employeeId!, { disabled: true })
     await changeLoginEmail(context, employeeId!, { email: address(904) })
-    expect(await waiting()).toEqual([])
+    // Whoever reads the old address hears about it, without the new one.
+    const [toOld, ...others] = await waiting()
+    expect(others).toEqual([])
+    expect(toOld).toMatchObject({ kind: "news" })
+    expect(toOld.to).not.toBe(address(904))
+    await db.delete(emails)
     await changeUser(context, employeeId!, { disabled: false })
     expect(await waiting()).toMatchObject([
       { to: address(904), kind: "invitation" },

@@ -6,6 +6,9 @@ import {
   activityLog,
   emails,
   employees,
+  deviceCodes,
+  knownDevices,
+  news,
   signInTries,
   users,
 } from "../db/schema"
@@ -77,12 +80,23 @@ function addAccount(email: string, password: string) {
   })
 }
 
+/** What admins on a new device got by email. */
+const deviceEmails: { email: string; code: string }[] = []
 const app = createApp({
   connectAuth: () => auth,
+  emailCode: (_, email, code) => {
+    deviceEmails.push({ email, code })
+    return Promise.resolve()
+  },
   openDatabase: () => Promise.resolve({ db, close: () => Promise.resolve() }),
 })
 
-async function send(path: string, body?: unknown, cookie = "") {
+async function send(
+  path: string,
+  body?: unknown,
+  cookie = "",
+  env: object = {}
+) {
   const response = await app.request(
     `https://admin.example/api${path}`,
     {
@@ -90,7 +104,7 @@ async function send(path: string, body?: unknown, cookie = "") {
       headers: { "Content-Type": "application/json", Cookie: cookie },
       body: body === undefined ? undefined : JSON.stringify(body),
     },
-    { APP_ENV: "test" }
+    { APP_ENV: "test", ...env }
   )
   const setCookie = response.headers.get("Set-Cookie") ?? ""
   const text = await response.text()
@@ -99,6 +113,7 @@ async function send(path: string, body?: unknown, cookie = "") {
     error: (text ? (JSON.parse(text) as { error?: string }) : {}).error,
     setCookie,
     cookie: setCookie.split(";")[0],
+    device: /__Host-device=[0-9a-f]+/.exec(setCookie)?.[0] ?? "",
   }
 }
 
@@ -111,8 +126,8 @@ const setPassword = (person: number, changes: object = {}) =>
     password,
     ...changes,
   })
-const signIn = (person: number, changes: object = {}) =>
-  send("/sign-in", { email: emailOf(person), password, ...changes })
+const signIn = (person: number, changes: object = {}, device = "") =>
+  send("/sign-in", { email: emailOf(person), password, ...changes }, device)
 const userOf = async (person: number) => {
   const [user] = await db
     .select()
@@ -126,7 +141,9 @@ const admin = 6
 
 beforeEach(async () => {
   await db.delete(signInTries)
+  await db.delete(emails)
   codes.length = 0
+  deviceEmails.length = 0
 })
 
 it("lets an invited person set a password, sign in and sign out", async () => {
@@ -257,6 +274,12 @@ it("moves a login to a new address, which needs its own code", async () => {
     code: "nothing_changed",
   })
   await change(email)
+  const news = await db
+    .select({ to: emails.toAddress, userId: emails.userId })
+    .from(emails)
+    .where(eq(emails.newsKind, "login_moved"))
+  // Nobody reads the made-up addresses, so none of them gets an email.
+  expect(news).toEqual([])
 
   expect((await send("/me", undefined, cookie)).error).toBe("not_signed_in")
   expect((await signIn(person)).error).toBe("wrong_password")
@@ -354,4 +377,198 @@ it("sends no code to someone who has left", async () => {
   const left = 7
   await send("/sign-in/code", { email: emailOf(left) })
   expect(codes).toEqual([])
+})
+
+const lastLog = async () => {
+  const [log] = await db
+    .select()
+    .from(activityLog)
+    .orderBy(desc(activityLog.id))
+    .limit(1)
+  return log
+}
+/** With a password and a device that knows them. */
+async function ready(person: number) {
+  await db
+    .update(users)
+    .set({ disabledAt: null })
+    .where(eq(users.email, emailOf(person)))
+  const { device } = await setPassword(person)
+  await db.delete(emails)
+  return device
+}
+
+it("accepts 8 characters from everyone who is not an admin", async () => {
+  const eight = { password: "8 letter" }
+  expect((await setPassword(employee, { password: "7 chars" })).error).toBe(
+    "invalid"
+  )
+  await ready(employee)
+  expect((await setPassword(employee, eight)).status).toBe(204)
+  expect((await signIn(employee, eight)).status).toBe(204)
+})
+
+it("never asks others for a code on a new device, and logs it", async () => {
+  const device = await ready(employee)
+  const fresh = await signIn(employee)
+  expect(fresh.status).toBe(204)
+  expect(fresh.device).not.toBe(device)
+  expect(await lastLog()).toMatchObject({
+    action: "user.signed_in",
+    details: { isNewDevice: true },
+  })
+  // The same browser keeps its key.
+  expect((await signIn(employee, {}, device)).device).toBe(device)
+  expect(await lastLog()).toMatchObject({ details: { isNewDevice: false } })
+  expect(deviceEmails).toEqual([])
+})
+
+it("asks an admin for an emailed code on a new device only", async () => {
+  const device = await ready(admin)
+  expect((await signIn(admin, {}, device)).status).toBe(204)
+  expect(deviceEmails).toEqual([])
+
+  const open = sessions.size
+  const asked = await signIn(admin)
+  expect(asked).toMatchObject({ status: 401, error: "code_needed", cookie: "" })
+  expect(sessions.size).toBe(open)
+  expect(deviceEmails).toHaveLength(1)
+  const [{ email, code }] = deviceEmails
+  expect(email).toBe(emailOf(admin))
+  expect(code).toMatch(/^\d{6}$/)
+
+  const other = code === "000000" ? "000001" : "000000"
+  expect((await signIn(admin, { code: other })).error).toBe("wrong_code")
+  // The code is nothing without the password.
+  expect((await signIn(admin, { code, password: "wrong" })).error).toBe(
+    "wrong_password"
+  )
+  const done = await signIn(admin, { code })
+  expect(done.status).toBe(204)
+  expect((await signIn(admin, {}, done.device)).status).toBe(204)
+  // Once, and never for another device.
+  expect((await signIn(admin, { code })).error).toBe("wrong_code")
+})
+
+it("takes no code after 10 minutes, and stops guesses", async () => {
+  await ready(admin)
+  await signIn(admin)
+  const [{ code }] = deviceEmails
+  await db
+    .update(deviceCodes)
+    .set({ sentAt: new Date(Date.now() - 11 * 60 * 1000) })
+  for (let tries = 0; tries < 5; tries++) {
+    expect((await signIn(admin, { code })).error).toBe("wrong_code")
+  }
+  await signIn(admin)
+  const { error } = await signIn(admin, { code: deviceEmails[1].code })
+  expect(error).toBe("too_many_tries")
+})
+
+it("needs a longer password from someone who became an admin", async () => {
+  const short = "ten letters"
+  const device = await ready(admin)
+  accounts.get(emailOf(admin))!.password = short
+  const open = sessions.size
+  const refused = await signIn(admin, { password: short }, device)
+  expect(refused).toMatchObject({ status: 422, error: "password_too_short" })
+  expect(sessions.size).toBe(open)
+})
+
+it("forgets every device with a new password", async () => {
+  const old = await ready(admin)
+  const { device } = await setPassword(admin)
+  expect(device).not.toBe(old)
+  expect((await signIn(admin, {}, old)).error).toBe("code_needed")
+  const { id } = await userOf(admin)
+  expect(await db.$count(knownDevices, eq(knownDevices.userId, id))).toBe(1)
+})
+
+it("lets nobody else pause a login where the person is known", async () => {
+  const device = await ready(employee)
+  for (let tries = 0; tries < 7; tries++) {
+    await signIn(employee, { password: "wrong" })
+  }
+  expect((await signIn(employee)).error).toBe("too_many_tries")
+  expect((await signIn(employee, {}, "__Host-device=made-up")).error).toBe(
+    "too_many_tries"
+  )
+  // A device of a colleague doesn't count either.
+  const other = await ready(admin)
+  expect((await signIn(employee, {}, other)).error).toBe("too_many_tries")
+  expect((await signIn(employee, {}, device)).status).toBe(204)
+  // But there, too, guessing ends.
+  for (let tries = 0; tries < 5; tries++) {
+    await signIn(employee, { password: "wrong" }, device)
+  }
+  expect((await signIn(employee, {}, device)).error).toBe("too_many_tries")
+})
+
+it("limits the codes of a day, for one person and for all", async () => {
+  await ready(employee)
+  const ask = (person: number, env = {}, device = "") =>
+    send("/sign-in/code", { email: emailOf(person) }, device, env)
+  const device = await ready(employee)
+  for (let sent = 0; sent < 8; sent++) {
+    await db.delete(signInTries)
+    expect((await ask(employee)).status).toBe(204)
+  }
+  await db.delete(signInTries)
+  expect((await ask(employee)).error).toBe("too_many_tries")
+  expect((await ask(employee, {}, device)).status).toBe(204)
+  expect((await ask(5, { CODES_A_DAY: "9" })).error).toBe("too_many_tries")
+  expect((await ask(5, { CODES_A_DAY: "10" })).status).toBe(204)
+})
+
+it("stops a visitor with too many tries before anything else", async () => {
+  const asked: string[] = []
+  const SIGN_IN_LIMIT = {
+    limit: ({ key }: { key: string }) => {
+      asked.push(key)
+      return Promise.resolve({ success: false })
+    },
+  }
+  const response = await app.request(
+    "https://admin.example/api/sign-in",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "192.0.2.1",
+      },
+      body: "{}",
+    },
+    { APP_ENV: "test", SIGN_IN_LIMIT }
+  )
+  expect(response.status).toBe(429)
+  expect(asked).toEqual(["192.0.2.1"])
+})
+
+it("tells the old address and the other admins when a login moves", async () => {
+  const person = 5
+  await ready(person)
+  const { id, employeeId } = await userOf(person)
+  const them = eq(users.id, id)
+  await db.update(users).set({ email: "before@office.test" }).where(them)
+  // Someone else who is an admin.
+  const { id: otherAdmin } = await userOf(admin)
+  const actor = {
+    userId: (await userOf(employee)).id,
+    employeeId: null,
+    roles: ["admin" as const],
+  }
+  const context = { db, today: officeToday(), actor }
+  await changeLoginEmail(context, employeeId!, { email: "after@office.test" })
+  const [old] = await db
+    .select()
+    .from(emails)
+    .where(eq(emails.newsKind, "login_moved"))
+  expect(old).toMatchObject({ userId: id, toAddress: "before@office.test" })
+  expect(old.text).not.toContain("after@")
+  const told = await db
+    .select({ userId: news.userId })
+    .from(news)
+    .where(eq(news.kind, "login_moved"))
+  expect(told.map(({ userId }) => userId)).toContain(otherAdmin)
+  expect(told.map(({ userId }) => userId)).not.toContain(id)
 })
