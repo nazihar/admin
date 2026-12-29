@@ -523,10 +523,8 @@ it("limits the codes of a day, for one person and for all", async () => {
 it("stops a visitor with too many tries before anything else", async () => {
   const asked: string[] = []
   const SIGN_IN_LIMIT = {
-    limit: ({ key }: { key: string }) => {
-      asked.push(key)
-      return Promise.resolve({ success: false })
-    },
+    idFromName: (name: string) => asked.push(name),
+    get: () => ({ take: () => Promise.resolve(false) }),
   }
   const response = await app.request(
     "https://admin.example/api/sign-in",

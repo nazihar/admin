@@ -318,7 +318,8 @@ export type Bindings = {
   CODES_A_DAY?: string
   /** Counts the tries to sign in from one internet connection. */
   SIGN_IN_LIMIT?: {
-    limit: (options: { key: string }) => Promise<{ success: boolean }>
+    idFromName(name: string): unknown
+    get(id: unknown): { take: () => Promise<boolean> }
   }
   /** Secrets for the storage of files. See worker/file-store.ts. */
   FILES_ADDRESS?: string
@@ -492,14 +493,21 @@ export function createApp({
   }
 
   /**
-   * Before the database is asked. The whole office can be one visitor, so this
-   * only stops programs. Each person has stricter limits in worker/sign-in.ts.
+   * Before the database is asked. Each person has stricter limits in
+   * worker/sign-in.ts, so people can still sign in if this doesn't answer.
    */
   const limitVisitor = async (c: AppContext) => {
-    const key = c.req.header("CF-Connecting-IP")
-    if (!key || !c.env.SIGN_IN_LIMIT) return
-    const { success } = await c.env.SIGN_IN_LIMIT.limit({ key })
-    if (!success) throw new Refusal("too_many_tries")
+    const connection = c.req.header("CF-Connecting-IP")
+    const limits = c.env.SIGN_IN_LIMIT
+    if (!connection || !limits) return
+    const isAllowed = await limits
+      .get(limits.idFromName(connection))
+      .take()
+      .catch((error: Error) => {
+        console.error("Tries could not be counted", { name: error.name })
+        return true
+      })
+    if (!isAllowed) throw new Refusal("too_many_tries")
   }
 
   const saveSignIn = (c: AppContext, { token, device }: SignedInHere) => {
