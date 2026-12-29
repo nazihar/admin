@@ -11,20 +11,17 @@ export function RequestRowCard({
   to,
   title,
   description,
-  before,
   actions,
 }: {
   request: RequestSummary
   to: string
   title: ReactNode
   description: string
-  before?: ReactNode
   /** Buttons, if anything can be done. */
   actions?: ReactNode
 }) {
   return (
     <RowCard
-      media={before}
       title={title}
       description={description}
       to={to}

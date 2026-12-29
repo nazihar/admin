@@ -28,7 +28,7 @@ const kindItems = Object.entries(correctionLabels).map(([value, label]) => ({
   label,
 }))
 
-/** What changes on a day, and why. For one person or for many. */
+/** What changes on a day, and why. */
 export function CorrectionFields({
   kind,
   onKindChange,
@@ -39,7 +39,6 @@ export function CorrectionFields({
   dayProblem,
   dayInput,
   readers,
-  isOneDay = false,
 }: {
   kind: CorrectionKind
   /** Left out when the kind was chosen before. */
@@ -56,10 +55,8 @@ export function CorrectionFields({
   >
   /** Who can read the reason besides HR. */
   readers: string
-  /** Leaves out the last day, which only work outside the office can have. */
-  isOneDay?: boolean
 }) {
-  const canLast = kind !== "times" && !isOneDay
+  const canLast = kind !== "times"
   const [day, setDay] = useState(dayInput.value ?? dayInput.defaultValue)
   const isToday = day === officeToday()
 

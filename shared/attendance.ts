@@ -69,8 +69,6 @@ export type AttendanceTeam = {
     employee: PersonLink
     department: string
     day: AttendanceDay
-    /** Their own request for this day waits for an answer. */
-    isWaiting: boolean
   }[]
 }
 

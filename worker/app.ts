@@ -85,7 +85,6 @@ import {
 import {
   decideCorrection,
   enterCorrection,
-  enterTeamCorrection,
   requestCorrection,
 } from "./corrections"
 import { getLeaveMonth } from "./leave-calendar"
@@ -917,12 +916,6 @@ export function createApp({
     await bringPunches(c)
     const { db, actor, today } = c.var
     return c.json(await getAttendanceTeam(db, actor, today, c.req.query()))
-  })
-
-  app.post("/attendance/corrections", async (c) => {
-    const { db, actor, today } = c.var
-    await enterTeamCorrection(db, actor, today, await input(c))
-    return c.body(null, 204)
   })
 
   // Not a GET, because opening it is written to the activity log.

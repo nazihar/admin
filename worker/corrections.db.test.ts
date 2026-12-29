@@ -11,12 +11,11 @@ import {
 import { freshDatabase } from "../db/test-database"
 import { addDays } from "../shared/leave-days"
 import { findActor } from "./actor"
-import { getAttendanceMonth, getAttendanceTeam } from "./attendance"
+import { getAttendanceMonth } from "./attendance"
 import { saveAttendanceSetup } from "./attendance-settings"
 import {
   decideCorrection,
   enterCorrection,
-  enterTeamCorrection,
   requestCorrection,
 } from "./corrections"
 import { addPunches } from "./punches"
@@ -108,12 +107,6 @@ it("can leave out the end of today, where the last punch counts", async () => {
     code: "invalid",
     fields: ["endedAt"],
   })
-  await expect(
-    enterTeamCorrection(db, await actor(hr), today, {
-      codes: ["NZ-0003"],
-      correction: { ...times, endedAt: null },
-    })
-  ).rejects.toMatchObject({ code: "invalid", fields: ["endedAt"] })
 
   const id = await send({ ...times, date: today, endedAt: null })
   await approveFully(id)
@@ -300,51 +293,4 @@ it("lets HR correct a day for others at once", async () => {
     })
   }
   await enter(admin, hr)
-})
-
-it("lets HR correct a day for many people at once", async () => {
-  const enter = async (person: number, codes: string[], body: object = times) =>
-    enterTeamCorrection(db, await actor(person), today, {
-      codes,
-      correction: body,
-    })
-  const day = async (code: string) =>
-    (
-      await getAttendanceTeam(db, await actor(hr), today, { date: times.date })
-    ).people.find(({ employee }) => employee.code === code)
-  await enter(hr, ["NZ-0003", "NZ-0006"])
-  for (const code of ["NZ-0003", "NZ-0006"]) {
-    expect(await day(code)).toMatchObject({
-      isWaiting: false,
-      day: { result: "present", firstAt: "09:00" },
-    })
-  }
-  const [saved] = await db.select().from(requests)
-  expect(
-    await getRequest(db, await actor(lead), saved.id, today)
-  ).toMatchObject({ status: "approved", isEntered: true })
-
-  const refused = async (...args: Parameters<typeof enter>) => {
-    const before = await db.$count(requests)
-    const code = await enter(...args).then(
-      () => "accepted",
-      (error: { code: string }) => error.code
-    )
-    // All or nothing.
-    expect(await db.$count(requests)).toBe(before)
-    return code
-  }
-  for (const person of [asker, lead, admin]) {
-    expect(await refused(person, ["NZ-0002"])).toBe("not_allowed")
-  }
-  expect(await refused(hr, ["NZ-0002", "NZ-0001"])).toBe("not_allowed")
-  expect(await refused(hr, ["NZ-0002", "NZ-0999"])).toBe("invalid")
-  expect(await refused(hr, [])).toBe("invalid")
-  for (const date of [addDays(today, 1), "2026-02-19"]) {
-    const home = { kind: "home", date, note: "Sample" }
-    expect(await refused(hr, ["NZ-0002"], home)).toBe("invalid")
-  }
-  await send(times, stranger)
-  expect(await day("NZ-0002")).toMatchObject({ isWaiting: true })
-  expect(await refused(hr, ["NZ-0002", "NZ-0003"])).toBe("already_pending")
 })

@@ -407,6 +407,13 @@
       "when": 1798533308744,
       "tag": "0057_leave_entries_request",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798563481187,
+      "tag": "0058_day_corrected_news",
+      "breakpoints": true
     }
   ]
 }

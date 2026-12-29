@@ -188,7 +188,7 @@ function RequestCard({ request }: { request: OfficeDetails }) {
       )}
 
       <ApproveDialog
-        requests={[request]}
+        request={request}
         isOpen={isApproving}
         onOpenChange={setIsApproving}
         onApprove={() =>

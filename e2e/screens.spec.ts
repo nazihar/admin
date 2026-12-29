@@ -144,7 +144,6 @@ for (const path of [
   "/leave/team/calendar",
   "/away",
   "/attendance/team/import",
-  "/attendance/team/correct",
   "/requests",
   "/requests?new",
   "/requests?new=leave",
@@ -2112,7 +2111,7 @@ test("seeing one's own days, and a manager the team's", async ({
   await expectNoSidewaysScroll(page)
 })
 
-test("answering several requests from the list", async ({
+test("answering requests from the list", async ({
   page,
   baseURL,
 }, testInfo) => {
@@ -2153,16 +2152,16 @@ test("answering several requests from the list", async ({
 
   await signInAs(5)
   await page.goto("/approvals")
-  await page.getByRole("checkbox", { name: `Choose ${one}` }).click()
-  await page.getByRole("checkbox", { name: `Choose ${other}` }).click()
+  await expect(page.getByRole("checkbox")).toHaveCount(0)
   await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: "Approve 2" }).click()
-  await expect(
-    page.getByRole("dialog", { name: "Approve 2 requests?" })
-  ).toContainText("Champa Testwala")
-  await confirmApproval(page)
-  await expect(page.getByRole("button", { name: one })).toHaveCount(0)
-  await expect(page.getByRole("button", { name: other })).toHaveCount(0)
+  for (const request of [one, other]) {
+    await page.getByRole("button", { name: `Approve ${request}` }).click()
+    await expect(
+      page.getByRole("dialog", { name: "Approve this request?" })
+    ).toContainText("Champa Testwala")
+    await confirmApproval(page)
+    await expect(page.getByRole("button", { name: request })).toHaveCount(0)
+  }
 
   await signInAs(1)
   await page.goto("/approvals")
@@ -2346,34 +2345,6 @@ test("HR enters leave and corrects a day for someone", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save correction" }).click()
   await expect(page.getByText(/^Entered on/)).toBeVisible()
-  await expectNoSidewaysScroll(page)
-})
-
-test("HR corrects a day for many people", async ({ page }, testInfo) => {
-  // Each width has its own day, because both share the database.
-  const today = officeToday()
-  let date = addDays(today, testInfo.project.name === "phone" ? -8 : -15)
-  while ([5, 6].includes(new Date(date).getUTCDay())) date = addDays(date, -1)
-
-  await page.goto(`/attendance/team?date=${date}`)
-  await openMore(page)
-  await page.getByRole("link", { name: "Correct this day" }).click()
-  await expectDate(page.getByLabel("Day", { exact: true }), date)
-  await page.getByLabel("Started at").fill("09:00")
-  await page.getByLabel("Finished at").fill("17:30")
-  await page.getByLabel("Reason").fill("The device was off")
-  const everyone = page.getByRole("checkbox", { name: "Everyone in this list" })
-  await everyone.click()
-  if (!(await everyone.isChecked())) await everyone.click()
-  await page.getByRole("checkbox", { name: "Dipu" }).click()
-  await expectNoSidewaysScroll(page)
-  await page.getByRole("button", { name: /^Correct \d+ people$/ }).click()
-
-  await expect(page).toHaveURL(/\/attendance\/team\?date=/)
-  await expect(listRow(page, /9:00 am to 5:30 pm.*Corrected/)).not.toHaveCount(
-    0
-  )
-  await expect(listRow(page, /Dipu.*Corrected/)).toHaveCount(0)
   await expectNoSidewaysScroll(page)
 })
 

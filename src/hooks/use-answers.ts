@@ -1,56 +1,36 @@
 import { useState } from "react"
 
-import { useApproveRequests } from "@/lib/api"
+import { useApproveRequest } from "@/lib/api"
 import type { RequestSummary } from "../../shared/requests"
 
 /** Which details of a record change has to be looked at before the answer. */
-const canAnswerInList = ({ kind }: RequestSummary) => kind !== "profile_change"
+export const canAnswerInList = ({ kind }: RequestSummary) =>
+  kind !== "profile_change"
 
-/** Answers requests from a list: one at a time, or the chosen ones at once. */
-export function useAnswers(requests: RequestSummary[]) {
-  const { mutate, data, isPending, reset } = useApproveRequests()
-  const [chosenIds, setChosenIds] = useState<string[]>([])
+/** Answers requests from a list, one at a time. */
+export function useAnswers() {
+  const { mutate, error, variables, isPending, reset } = useApproveRequest()
   const [refusing, setRefusing] = useState<RequestSummary | null>(null)
   const [isRefusing, setIsRefusing] = useState(false)
-  const [approving, setApproving] = useState<RequestSummary[]>([])
+  const [approving, setApproving] = useState<RequestSummary | null>(null)
   const [isApproving, setIsApproving] = useState(false)
 
-  const quick = requests.filter(canAnswerInList)
-  const chosen = quick.filter(({ id }) => chosenIds.includes(id))
-
   return {
-    /** Those that need no closer look. */
-    quick,
-    chosen,
     isPending,
-    failed: data ?? [],
-    choose: (id: string, isChosen: boolean) =>
-      setChosenIds((earlier) =>
-        isChosen ? [...earlier, id] : earlier.filter((one) => one !== id)
-      ),
-    chooseAll: (isChosen: boolean) =>
-      setChosenIds(isChosen ? quick.map(({ id }) => id) : []),
+    failed: error && variables ? { request: variables, error } : null,
     /** Asks first. */
-    approve: (which: RequestSummary[]) => {
+    approve: (request: RequestSummary) => {
       // Someone closed the question before the last answer was saved.
       if (isPending) return
       reset()
-      setApproving(which)
+      setApproving(request)
       setIsApproving(true)
     },
-    approveNow: () =>
-      mutate(approving, {
-        onSuccess: (failed) => {
-          setIsApproving(false)
-          setChosenIds((earlier) =>
-            earlier.filter(
-              (id) =>
-                failed.some(({ request }) => request.id === id) ||
-                !approving.some((request) => request.id === id)
-            )
-          )
-        },
-      }),
+    approveNow: () => {
+      if (!approving) return
+      // Also closes after a refusal, which the list then shows.
+      mutate(approving, { onSettled: () => setIsApproving(false) })
+    },
     approving,
     isApproving,
     setIsApproving,

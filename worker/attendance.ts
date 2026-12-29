@@ -46,12 +46,7 @@ import type { CorrectionKind } from "../shared/requests"
 import { officeTime, officeTimeZone } from "../shared/today"
 import { requireHr, type Actor } from "./actor"
 import { getAttendanceSettings } from "./attendance-settings"
-import {
-  daysWithin,
-  peopleWaiting,
-  touchesDays,
-  waitingCorrections,
-} from "./corrections"
+import { daysWithin, touchesDays, waitingCorrections } from "./corrections"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { openRecord, type Context } from "./editing"
@@ -372,19 +367,12 @@ export async function getAttendanceTeam(
     .orderBy(asc(employees.number))
   const settings = await getAttendanceSettings(db)
   const days = await findDays(db, people, settings, date, date, today, now)
-  const waiting = await peopleWaiting(
-    db,
-    people.map(({ id }) => id),
-    date
-  )
   return {
     date,
     people: people.flatMap(({ id, code, fullName, department }) => {
       const [day] = days.get(id) ?? []
       const employee = { code, fullName }
-      return day
-        ? [{ employee, department, day, isWaiting: waiting.has(id) }]
-        : []
+      return day ? [{ employee, department, day }] : []
     }),
   }
 }
