@@ -52,6 +52,7 @@ import { exportEquipment, importEquipment } from "./equipment-file"
 import { exportEmployees } from "./export"
 import { getHome } from "./home"
 import { getHomeAttendance } from "./home-attendance"
+import { importHolidays } from "./holiday-import"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
 import { getBalanceSheet, exportBalances, importBalances } from "./leave-import"
@@ -168,6 +169,7 @@ import {
 } from "./office-requests"
 import { tellStartedJobs } from "./record-news"
 import { Refusal } from "./refusal"
+import { exportOfficeRequests, exportRequests } from "./request-export"
 import { tellLateRequests, getRequest, listRequests } from "./request-lists"
 import {
   decideProfileChange,
@@ -872,6 +874,10 @@ export function createApp({
     return c.body(null, 204)
   })
 
+  app.post("/holidays/import", async (c) =>
+    c.json(await importHolidays(c.var.db, c.var.actor, await input(c)))
+  )
+
   app.delete("/holidays/:date", async (c) => {
     await removeHoliday(c.var.db, c.var.actor, c.req.param("date"))
     return c.body(null, 204)
@@ -1067,6 +1073,12 @@ export function createApp({
     await removeLetter(c.var, idOf(c))
     return c.body(null, 204)
   })
+
+  // Not a GET, because every export is written to the activity log. It stands
+  // before the sections below, which have the same kind of address.
+  app.post("/requests/export", async (c) =>
+    c.json(await exportRequests(c.var, await input(c)))
+  )
 
   app.get("/requests", async (c) =>
     c.json(await listRequests(c.var.db, c.var.actor, c.var.today, wantsAll(c)))
@@ -1440,6 +1452,11 @@ export function createApp({
     await changeTaskStep(c.var, idOf(c), stepOf(c))
     return c.body(null, 204)
   })
+
+  // Not a GET, because every export is written to the activity log.
+  app.post("/office-requests/export", async (c) =>
+    c.json(await exportOfficeRequests(c.var, await input(c)))
+  )
 
   app.get("/office-requests", async (c) =>
     c.json(await listOfficeRequests(c.var, wantsAll(c)))

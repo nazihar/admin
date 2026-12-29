@@ -22,6 +22,8 @@ export const activityActions = {
   "attendance.reported": "looked",
   "leave.exported": "looked",
   "equipment.exported": "looked",
+  "requests.exported": "looked",
+  "office_requests.exported": "looked",
   "employee.added": "records",
   "employee.deleted": "records",
   "employee.edited": "records",

@@ -4,6 +4,7 @@ import { Link } from "react-router"
 
 import { DataTable, type Column } from "@/components/data-table"
 import { YearPicker } from "@/components/date-pickers"
+import { ImportLink } from "@/components/import-link"
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
@@ -71,13 +72,16 @@ export function HolidayBar({
         onChange={onChoose}
       />
       {isHr && (
-        <Link
-          to="/settings/leave"
-          className={cn(buttonVariants({ variant: "outline" }))}
-        >
-          <PencilIcon />
-          Change holidays
-        </Link>
+        <>
+          <ImportLink to="/leave/holidays/import" />
+          <Link
+            to="/settings/leave"
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            <PencilIcon />
+            Change holidays
+          </Link>
+        </>
       )}
     </div>
   )
