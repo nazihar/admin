@@ -40,5 +40,8 @@ export default {
     isDeviceCall(request)
       ? answerDevice(request, deviceInbox(env))
       : passOn(request, env, () => app.fetch(request, env, context)),
-  scheduled: (_event, env) => serverOf(env.SERVER, env.VERSION).daily(),
+  scheduled: (_event, { SERVER, VERSION, ...env }) =>
+    SERVER && VERSION
+      ? serverOf(SERVER, VERSION).daily()
+      : runDaily(env, openDatabase),
 } satisfies ExportedHandler<Env>

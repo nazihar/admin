@@ -48,7 +48,6 @@
       // People use only its own address, which passes requests on. See address/.
       "workers_dev": false,
       "preview_urls": false,
-      "version_metadata": { "binding": "VERSION" },
       "vars": {
         "APP_ENV": "production",
         "AUTH_ORIGIN": "https://admin.naziharitsolution.com",
@@ -58,11 +57,12 @@
         // Enough to invite 40 people. The rest is always for other emails.
         "CODES_A_DAY": "60",
       },
+      // Without SERVER, the Worker runs the app itself. The Durable Object is only
+      // on trial at the test site, see docs/releases.md.
       "durable_objects": {
         "bindings": [
           { "name": "DEVICE_INBOX", "class_name": "DeviceInbox" },
           { "name": "SIGN_IN_LIMIT", "class_name": "SignInLimit" },
-          { "name": "SERVER", "class_name": "Server" },
         ],
       },
     },

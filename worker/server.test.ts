@@ -20,6 +20,11 @@ it("passes requests on", async () => {
   expect(await response.text()).toBe("there")
 })
 
+it("answers here on a site without one", async () => {
+  const response = await passOn(request("POST"), {}, here)
+  expect(await response.text()).toBe("here")
+})
+
 it("answers here only what changes nothing", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
   const broken = env(() => Promise.reject(new Error("reset")))

@@ -44,15 +44,16 @@ export const serverOf = <Answering extends Answers>(
 ) => servers.get(servers.idFromName(version.id), { locationHint: "apac-se" })
 
 /**
- * Passes a request on to the Server. If that can't be reached, such as when its
+ * Passes a request on to the Server, on a site that has one. If that can't be reached, such as when its
  * free running time is used up, the request is answered right here. Only when it
  * changes nothing, because a change could already be saved.
  */
 export async function passOn(
   request: Request,
-  { SERVER, VERSION }: { SERVER: Servers; VERSION: { id: string } },
+  { SERVER, VERSION }: { SERVER?: Servers; VERSION?: { id: string } },
   answerHere: () => Response | Promise<Response>
 ): Promise<Response> {
+  if (!SERVER || !VERSION) return answerHere()
   try {
     return await serverOf(SERVER, VERSION).fetch(request)
   } catch (error) {
