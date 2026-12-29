@@ -16,6 +16,7 @@ import { freshDatabase } from "../db/test-database"
 import { officeToday } from "../shared/today"
 import { createApp } from "./app"
 import type { AuthService, SignedIn } from "./auth-service"
+import { Refusal } from "./refusal"
 import { changeLoginEmail } from "./users"
 
 const { db, close } = await freshDatabase()
@@ -82,9 +83,11 @@ function addAccount(email: string, password: string) {
 
 /** What admins on a new device got by email. */
 const deviceEmails: { email: string; code: string }[] = []
+let isEmailDown = false
 const app = createApp({
   connectAuth: () => auth,
   emailCode: (_, email, code) => {
+    if (isEmailDown) return Promise.reject(new Error("down"))
     deviceEmails.push({ email, code })
     return Promise.resolve()
   },
@@ -141,6 +144,7 @@ const admin = 6
 
 beforeEach(async () => {
   await db.delete(signInTries)
+  await db.delete(deviceCodes)
   await db.delete(emails)
   codes.length = 0
   deviceEmails.length = 0
@@ -460,7 +464,7 @@ it("takes no code after 10 minutes, and stops guesses", async () => {
   for (let tries = 0; tries < 5; tries++) {
     expect((await signIn(admin, { code })).error).toBe("wrong_code")
   }
-  await signIn(admin)
+  await signIn(admin, { isNewCode: true })
   const { error } = await signIn(admin, { code: deviceEmails[1].code })
   expect(error).toBe("too_many_tries")
 })
@@ -569,4 +573,42 @@ it("tells the old address and the other admins when a login moves", async () => 
     .where(eq(news.kind, "login_moved"))
   expect(told.map(({ userId }) => userId)).toContain(otherAdmin)
   expect(told.map(({ userId }) => userId)).not.toContain(id)
+})
+
+it("keeps the emailed code when a phone forgot the page meanwhile", async () => {
+  await ready(admin)
+  await signIn(admin)
+  expect((await signIn(admin)).error).toBe("code_needed")
+  expect(deviceEmails).toHaveLength(1)
+  expect((await signIn(admin, { code: deviceEmails[0].code })).status).toBe(204)
+
+  await signIn(admin)
+  await signIn(admin, { isNewCode: true })
+  expect(deviceEmails).toHaveLength(3)
+  const [, old, fresh] = deviceEmails
+  if (old.code !== fresh.code) {
+    expect((await signIn(admin, { code: old.code })).error).toBe("wrong_code")
+  }
+  expect((await signIn(admin, { code: fresh.code })).status).toBe(204)
+})
+
+it("says so when the code could not be emailed", async () => {
+  await ready(admin)
+  isEmailDown = true
+  // Also the second time, when no code is on its way.
+  expect((await signIn(admin)).error).toBe("code_not_sent")
+  expect((await signIn(admin)).error).toBe("code_not_sent")
+  isEmailDown = false
+  expect((await signIn(admin)).error).toBe("code_needed")
+})
+
+it("counts no try that the sign-in service didn't answer", async () => {
+  await ready(employee)
+  const real = auth.signIn
+  auth.signIn = () => Promise.reject(new Refusal("busy"))
+  for (let tries = 0; tries < 8; tries++) {
+    expect((await signIn(employee)).error).toBe("busy")
+  }
+  auth.signIn = real
+  expect((await signIn(employee)).status).toBe(204)
 })

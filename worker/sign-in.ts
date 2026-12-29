@@ -187,6 +187,24 @@ const forgetTries = (db: Database, userId: string, kind: TryKind) =>
     .delete(signInTries)
     .where(and(eq(signInTries.userId, userId), eq(signInTries.kind, kind)))
 
+/** Asks the sign-in service. A try only counts if that gave an answer. */
+async function askAuth<T>(
+  db: Database,
+  userId: string,
+  kind: TryKind,
+  question: () => Promise<T>
+): Promise<T> {
+  try {
+    return await question()
+  } catch (error) {
+    await db
+      .update(signInTries)
+      .set({ count: sql`greatest(${signInTries.count} - 1, 0)` })
+      .where(and(eq(signInTries.userId, userId), eq(signInTries.kind, kind)))
+    throw error
+  }
+}
+
 /** Someone HR or an admin has given a login, and who still works here. */
 async function findLogin({ db, today }: Context, email: string) {
   const statuses = currentStatuses(db, today)
@@ -269,6 +287,8 @@ const signInInput = z.strictObject({
   password: passwordInput,
   /** Only for an admin on a new device, after they got it by email. */
   code: z.string().trim().min(1).max(20).optional(),
+  /** When the last one didn't arrive. */
+  isNewCode: z.boolean().optional(),
 })
 
 export async function signIn(
@@ -276,7 +296,7 @@ export async function signIn(
   input: unknown
 ): Promise<SignedInHere> {
   const { db, auth } = context
-  const { email, password, code } = parseInput(signInInput, input)
+  const { email, password, code, isNewCode } = parseInput(signInInput, input)
   const login = await findLogin(context, email)
   // The same answer for a stranger as for a wrong password.
   if (!login?.authUserId) throw new Refusal("wrong_password")
@@ -284,7 +304,9 @@ export async function signIn(
   const isKnown = await knowsDevice(context, login.id)
   const kind = isKnown ? "known_password" : "password"
   await countTry(context, login.id, kind)
-  const signedIn = await auth.signIn(login.email, password)
+  const signedIn = await askAuth(db, login.id, kind, () =>
+    auth.signIn(login.email, password)
+  )
   if (signedIn?.person.id !== login.authUserId) {
     throw new Refusal("wrong_password")
   }
@@ -296,7 +318,7 @@ export async function signIn(
       if (password.length < shortestPassword.admin) {
         throw new Refusal("password_too_short")
       }
-      if (!isKnown) await proveDevice(context, login, code)
+      if (!isKnown) await proveDevice(context, login, code, isNewCode)
     } catch (error) {
       await auth.signOut(signedIn.token)
       throw error
@@ -324,12 +346,34 @@ export function makeCode(): string {
 async function proveDevice(
   context: Context,
   { id: userId, email }: { id: string; email: string },
-  code: string | undefined
+  code: string | undefined,
+  isNewCode = false
 ): Promise<void> {
   const { db } = context
   if (code === undefined) {
+    // A phone can forget the page while someone looks for the email. The code
+    // that they found then still works.
+    const isOnItsWay = await db.$count(
+      deviceCodes,
+      and(
+        eq(deviceCodes.userId, userId),
+        gt(
+          deviceCodes.sentAt,
+          sql`now() - make_interval(mins => ${codeMinutes / 2})`
+        )
+      )
+    )
+    if (isOnItsWay && !isNewCode) throw new Refusal("code_needed")
     await countTry(context, userId, "device_code_sent")
     const fresh = context.makeCode()
+    try {
+      await context.emailCode(email, fresh)
+    } catch (error) {
+      console.error("A code could not be emailed", {
+        name: (error as Error).name,
+      })
+      throw new Refusal("code_not_sent")
+    }
     const codeHash = await hashOf(`${userId}:${fresh}`)
     await db
       .insert(deviceCodes)
@@ -338,7 +382,6 @@ async function proveDevice(
         target: deviceCodes.userId,
         set: { codeHash, sentAt: sql`now()` },
       })
-    await context.emailCode(email, fresh)
     await countCodeEmail(db, userId)
     throw new Refusal("code_needed")
   }
@@ -418,14 +461,18 @@ export async function setPassword(
   if (!login) throw new Refusal("wrong_code")
 
   const isKnown = await knowsDevice(context, login.id)
-  await countTry(context, login.id, isKnown ? "known_code" : "code")
+  const kind = isKnown ? "known_code" : "code"
+  await countTry(context, login.id, kind)
   if (
     password.length < shortestPassword.admin &&
     (await isAdmin(db, login.id))
   ) {
     throw new Refusal("invalid", ["password"])
   }
-  if (!(await auth.setPassword(login.email, code, password))) {
+  const isSet = await askAuth(db, login.id, kind, () =>
+    auth.setPassword(login.email, code, password)
+  )
+  if (!isSet) {
     throw new Refusal("wrong_code")
   }
 
@@ -457,6 +504,7 @@ export async function setPassword(
       details: { userId: login.id },
     })
     await emailPasswordSet(tx, context.today, login.id)
+    await tx.delete(deviceCodes).where(eq(deviceCodes.userId, login.id))
     await tx.delete(knownDevices).where(eq(knownDevices.userId, login.id))
     return rememberDevice(tx, context.device, login.id)
   })
@@ -477,9 +525,8 @@ export async function confirmPassword(
     .from(users)
     .where(eq(users.id, userId))
   await countTry({ db, today }, userId, "signing")
-  const signedIn = await auth.signIn(
-    login.email,
-    parseInput(passwordInput, password)
+  const signedIn = await askAuth(db, userId, "signing", () =>
+    auth.signIn(login.email, parseInput(passwordInput, password))
   )
   // This was only a question, so it leaves no second session behind.
   if (signedIn) await auth.signOut(signedIn.token)

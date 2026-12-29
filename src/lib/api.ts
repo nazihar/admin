@@ -184,8 +184,12 @@ export function createQueryClient() {
 
 export const useSignIn = () =>
   useSessionChange(
-    (login: { email: string; password: string; code?: string }) =>
-      request<void>("/sign-in", "POST", login)
+    (login: {
+      email: string
+      password: string
+      code?: string
+      isNewCode?: boolean
+    }) => request<void>("/sign-in", "POST", login)
   )
 
 export const useSendCode = () =>

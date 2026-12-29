@@ -12,6 +12,18 @@ import { appName } from "../../shared/brand"
 
 type Login = { email: string; password: string }
 
+const words = {
+  wrong_password:
+    "The email or password is wrong. If you forgot it, choose a new one with the link below.",
+  too_many_tries:
+    "Too many tries, so signing in is paused for a while. To get in now, choose a new password with the link below.",
+}
+const newPasswordLink = (
+  <Link to="/set-password" className={cn(buttonVariants({ variant: "link" }))}>
+    First time here, or forgot your password?
+  </Link>
+)
+
 export function SignInPage() {
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -19,7 +31,7 @@ export function SignInPage() {
   /** An admin on a new device, with what they typed before the code. */
   const [login, setLogin] = useState<Login | null>(null)
 
-  function signIn(values: Login & { code?: string }) {
+  function signIn(values: Login & { code?: string; isNewCode?: boolean }) {
     mutate(values, {
       // Back to the page they were on, if there was one.
       onSuccess: () =>
@@ -44,8 +56,9 @@ export function SignInPage() {
       <SignInCard
         key="code"
         title="Check your email"
-        description={`This device is new for you, and you are an admin. We sent a code to ${login.email}. You need it only once here.`}
+        description={`This device is new for you, and you are an admin. We sent a code to ${login.email}. It works for 10 minutes, and you need it only once here. Look in the spam folder too.`}
         error={error}
+        words={words}
         onSubmit={(values) =>
           signIn({ ...login, code: String(values.get("code")).trim() })
         }
@@ -69,10 +82,11 @@ export function SignInPage() {
           type="button"
           variant="link"
           disabled={isPending}
-          onClick={() => signIn(login)}
+          onClick={() => signIn({ ...login, isNewCode: true })}
         >
           Send a new code
         </Button>
+        {newPasswordLink}
       </SignInCard>
     )
   }
@@ -82,6 +96,7 @@ export function SignInPage() {
       title={`Sign in to ${appName}`}
       description="Use your company email and your password for this tool."
       error={error}
+      words={words}
       onSubmit={handleSubmit}
     >
       <FormField id="email" label="Company email">
@@ -107,12 +122,7 @@ export function SignInPage() {
       <WaitingButton type="submit" isWaiting={isPending}>
         Sign in
       </WaitingButton>
-      <Link
-        to="/set-password"
-        className={cn(buttonVariants({ variant: "link" }))}
-      >
-        First time here, or forgot your password?
-      </Link>
+      {newPasswordLink}
     </SignInCard>
   )
 }
