@@ -26,6 +26,7 @@ import {
   SmallLink,
   type HomeCount,
 } from "@/components/home-parts"
+import { InstallOffer } from "@/components/install-offer"
 import { LoadProblem } from "@/components/load-problem"
 import { NewRequestLink } from "@/components/new-request-link"
 import { PageHeader } from "@/components/page-header"
@@ -80,6 +81,7 @@ export function HomePage() {
           )
         }
       />
+      <InstallOffer />
       <FixToday className="h-11 w-full md:hidden" />
       <HomeCards />
     </>
