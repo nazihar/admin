@@ -9,11 +9,10 @@ Never paste a key or a connection string into a chat, an issue or a pull request
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open **Workers & Pages**. If it asks you to choose a `workers.dev` name, choose one. It becomes part of the test site's address.
 2. Copy the **Account ID** shown there.
 3. Open **Account settings**, **Access management**, **Account API tokens**, then **Create token**.
-4. Name it `github-admin`. Start from scratch with an **Account policy**, and allow only:
-   - **Workers Scripts**: read and write
-   - **Workers KV Storage**: read and write
-   - **Pages**, which may be called **Cloudflare Pages**: read and write. The live site's address needs it
+4. Name it `github-test`. Give it the **Editor** role for **Specified Workers**, and choose only `admin-test`. If you can, also allow **Account Analytics**: read, which shows how many requests were used.
 5. Create the token and copy it. It is shown once.
+
+A key for one Worker can't create that Worker. In an empty account, first publish once with a key that has **Workers Scripts**: read and write for the whole account, then replace it with this one. The live site has its own key, see [releases.md](releases.md#setting-it-up-once).
 
 ## 2. Neon
 
@@ -30,7 +29,7 @@ Add these eleven [repository secrets](https://github.com/nazihar/admin/settings/
 | Name                    | Value                                                        |
 | ----------------------- | ------------------------------------------------------------ |
 | `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account ID                                    |
-| `CLOUDFLARE_API_TOKEN`  | The Cloudflare token                                         |
+| `CLOUDFLARE_API_TOKEN`  | The Cloudflare token `github-test`, never the live site's    |
 | `TEST_DATABASE_URL`     | The `admin-test` connection string                           |
 | `TEST_NEON_AUTH_URL`    | The `admin-test` Auth base URL                               |
 | `TEST_ADMIN_EMAIL`      | Your email address, for the first login                      |

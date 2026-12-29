@@ -4,16 +4,19 @@
 #   backup.sh make [NAME]      copy, encrypt, store, then prove it can be restored
 #   backup.sh restore NAME     put a stored copy into an empty database
 #
+# Without KV_NAME, "make" stores nothing and only proves that it would work.
+#
 # The logs are public: only names, sizes and counts may be printed.
 set -euo pipefail
 umask 077
 
-: "${DATABASE_URL:?}" "${BACKUP_KEY:?}" "${KV_NAME:?}"
-: "${CLOUDFLARE_API_TOKEN:?}" "${CLOUDFLARE_ACCOUNT_ID:?}"
+: "${DATABASE_URL:?}" "${BACKUP_KEY:?}"
+if [ "${1:-}" != make ]; then : "${KV_NAME:?}"; fi
+if [ -n "${KV_NAME:-}" ]; then : "${CLOUDFLARE_API_TOKEN:?}" "${CLOUDFLARE_ACCOUNT_ID:?}"; fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID:-}/storage/kv/namespaces"
 largest=$((25 * 1024 * 1024))
 
 cloudflare() {
@@ -40,9 +43,11 @@ secretly() {
 DATABASE_URL=${DATABASE_URL/-pooler./.}
 export DATABASE_URL
 
-namespace=$(cloudflare "$api?per_page=100" | jq -r --arg name "$KV_NAME" '.result[] | select(.title == $name) | .id')
-if [ -z "$namespace" ]; then
-  namespace=$(cloudflare --json "$(jq -n --arg title "$KV_NAME" '{$title}')" "$api" | jq -r .result.id)
+if [ -n "${KV_NAME:-}" ]; then
+  namespace=$(cloudflare "$api?per_page=100" | jq -r --arg name "$KV_NAME" '.result[] | select(.title == $name) | .id')
+  if [ -z "$namespace" ]; then
+    namespace=$(cloudflare --json "$(jq -n --arg title "$KV_NAME" '{$title}')" "$api" | jq -r .result.id)
+  fi
 fi
 
 store() { # name, days to keep
@@ -53,6 +58,10 @@ store() { # name, days to keep
 
 fetch() { # name
   cloudflare --output "$work/fetched.gpg" "$api/$namespace/values/$1"
+  open_copy
+}
+
+open_copy() {
   secretly --output "$work/fetched" --decrypt "$work/fetched.gpg"
 }
 
@@ -91,11 +100,16 @@ case "${1:-}" in
       echo "::warning::The copy is over 70% of the largest size Cloudflare KV takes."
     fi
 
-    store "$name" 30
-    if [[ $name == daily-*-01 ]]; then store "monthly-${today%-01}" 366; fi
-
-    # What counts is what comes back, so restore the stored copy.
-    fetch "$name"
+    if [ -n "${KV_NAME:-}" ]; then
+      store "$name" 30
+      if [[ $name == daily-*-01 ]]; then store "monthly-${today%-01}" 366; fi
+      # What counts is what comes back, so restore the stored copy.
+      fetch "$name"
+    else
+      mv "$work/copy.gpg" "$work/fetched.gpg"
+      open_copy
+      echo "Nothing was stored."
+    fi
     put_into "$CHECK_DATABASE_URL"
     after=$(ask TARGET_URL "$counts")
     echo "Restored: $after"

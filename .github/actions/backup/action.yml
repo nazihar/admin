@@ -9,8 +9,8 @@ inputs:
     description: The password that the backup key is made from
     required: true
   store:
-    description: The name of the Cloudflare KV store
-    required: true
+    description: The name of the Cloudflare KV store. Without it, the copy is checked and thrown away
+    default: ""
   neon-api-key:
     description: Reads Neon's running time. Can be empty
     default: ""
