@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { readSheet } from "read-excel-file/universal-single-thread"
 
 import { makeExcel } from "../src/lib/excel"
@@ -47,6 +47,30 @@ const listRow = (page: Page, text: string | RegExp) =>
     .locator("tr, [role=listitem]")
     .filter({ hasText: text })
     .filter({ visible: true })
+
+const isPhoneSize = () => test.info().project.name === "phone"
+
+/** The phone's own way to choose a date, or the calendar on a computer. */
+async function setDate(field: Locator, date: string) {
+  if (isPhoneSize()) return field.fill(date)
+  await field.click()
+  const calendar = field.page().locator("[data-slot=calendar]")
+  const [year, month] = date.split("-").map(Number)
+  await calendar.getByLabel("Choose the Year").selectOption(String(year))
+  await calendar.getByLabel("Choose the Month").selectOption(String(month - 1))
+  await calendar
+    .locator(`td[data-day="${date}"]:not([data-outside]) button`)
+    .click()
+  await expect(calendar).toHaveCount(0)
+  await expectDate(field, date)
+}
+
+async function expectDate(field: Locator, date: string | RegExp) {
+  if (isPhoneSize()) return expect(field).toHaveValue(date)
+  await expect(field).toHaveText(
+    typeof date === "string" ? formatDate(date) : date
+  )
+}
 
 async function openSettings(page: Page, part: string) {
   await page.goto("/settings")
@@ -348,7 +372,7 @@ test("adding an employee", async ({ page, baseURL }, testInfo) => {
   await page.getByRole("option", { name: "Contract" }).click()
   await page.getByLabel("Status").click()
   await page.getByRole("option", { name: "On probation" }).click()
-  await page.getByLabel("Joining date").fill("2026-02-01")
+  await setDate(page.getByLabel("Joining date"), "2026-02-01")
   await expect(
     page.getByRole("checkbox", { name: "Give a login" })
   ).toBeChecked()
@@ -407,7 +431,7 @@ test("planning a job change and cancelling it", async ({ page }, testInfo) => {
   await page.goto(`/employees/${code}`)
   await page.getByRole("tab", { name: "Job" }).click()
   await page.getByRole("link", { name: "Change: Job history" }).click()
-  await page.getByLabel("Starts on").fill("2999-01-01")
+  await setDate(page.getByLabel("Starts on"), "2040-01-01")
   await expect(page.getByLabel("Reporting manager")).not.toHaveValue("")
   await page.getByLabel("Department").fill("oper")
   await page.getByRole("option", { name: "Operations" }).click()
@@ -471,11 +495,11 @@ test("background, consent and HR notes", async ({ page }, testInfo) => {
 
   await page.getByRole("tab", { name: "Documents" }).click()
   await page.getByRole("link", { name: "Add: Consent" }).click()
-  await page.getByLabel("Given on").fill("2026-01-04")
+  await setDate(page.getByLabel("Given on"), "2026-01-04")
   await page.getByLabel("What they agreed to").fill("Sample wording")
   await page.getByRole("button", { name: "Save consent" }).click()
   await page.getByRole("link", { name: "Withdraw: Consent" }).click()
-  await page.getByLabel("Withdrawn on").fill("2026-02-01")
+  await setDate(page.getByLabel("Withdrawn on"), "2026-02-01")
   await page.getByRole("button", { name: "Withdraw consent" }).click()
   await expect(page.getByText("withdrawn on 1 February 2026")).toBeVisible()
 
@@ -804,8 +828,8 @@ test("setting up leave", async ({ page, baseURL }, testInfo) => {
   await page.getByRole("link", { name: "Add holiday" }).click()
   await expect(page.getByRole("dialog", { name: "New holiday" })).toBeVisible()
   await page.getByLabel("Name", { exact: true }).fill("Sample feast")
-  await page.getByLabel("First day").fill(`${year}-03-01`)
-  await page.getByLabel("Last day").fill(`${year}-03-02`)
+  await setDate(page.getByLabel("First day"), `${year}-03-01`)
+  await setDate(page.getByLabel("Last day"), `${year}-03-02`)
   await page.getByRole("button", { name: "Add holiday" }).click()
   await expect(page).toHaveURL("/settings/leave")
   await expect(listRow(page, `2 March ${year}`)).toBeVisible()
@@ -902,7 +926,7 @@ test("requesting leave, and the manager deciding", async ({
   await page.getByRole("link", { name: "Request leave" }).click()
   await page.getByLabel("Leave type").click()
   await page.getByRole("option", { name: "Casual leave" }).click()
-  await page.getByLabel("First day").fill(date)
+  await setDate(page.getByLabel("First day"), date)
   await expect(page.getByText("This uses 1 day.")).toBeVisible()
   await page.getByLabel("Part of the day").click()
   await page.getByRole("option", { name: "Morning only" }).click()
@@ -1046,7 +1070,7 @@ test("every kind of request from the top bar, over any page", async ({
     ])
   const drawer = page.getByRole("dialog", { name: "New request" })
   const choose = async (type: string) => {
-    await page.getByRole("button", { name: "New request" }).click()
+    await page.getByRole("button", { name: "Create or request" }).click()
     await expectNoSidewaysScroll(page)
     await page.getByRole("menuitem", { name: type }).click()
   }
@@ -1085,6 +1109,55 @@ test("every kind of request from the top bar, over any page", async ({
   await expect(drawer).toHaveCount(0)
 })
 
+test("creating something from the top bar, by role", async ({
+  page,
+  baseURL,
+}) => {
+  const openMenuAs = async (person: number) => {
+    await page
+      .context()
+      .addCookies([
+        { name: "sample-person", value: `sample-${person}`, url: baseURL },
+      ])
+    await page.goto("/")
+    await page.getByRole("button", { name: "Create or request" }).click()
+  }
+  const items = page
+    .getByRole("group", { name: "Create" })
+    .getByRole("menuitem")
+  const everyone = ["New task", "New memo"]
+
+  await openMenuAs(3)
+  await expect(items).toHaveText(everyone)
+  await openMenuAs(2)
+  await expect(items).toHaveText([...everyone, "Add equipment"])
+  await openMenuAs(1)
+  await expect(items).toHaveText([...everyone, "Add employee", "New notice"])
+  await expectNoSidewaysScroll(page)
+
+  // The last request can still be reached on a phone.
+  const last = page.getByRole("menuitem", { name: "Change to my details" })
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).toBeInViewport()
+
+  await items.filter({ hasText: "New notice" }).click()
+  await expect(page.getByRole("dialog", { name: "New notice" })).toBeVisible()
+  await openMenuAs(1)
+  await items.filter({ hasText: "Add employee" }).click()
+  await expect(page).toHaveURL("/employees/new")
+  await openMenuAs(2)
+  await items.filter({ hasText: "Add equipment" }).click()
+  await expect(
+    page.getByRole("dialog", { name: "New equipment" })
+  ).toBeVisible()
+  await openMenuAs(3)
+  await items.filter({ hasText: "New task" }).click()
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible()
+  await openMenuAs(3)
+  await items.filter({ hasText: "New memo" }).click()
+  await expect(page.getByRole("dialog", { name: "New memo" })).toBeVisible()
+})
+
 test("attendance on the home page, once a device sends punches", async ({
   page,
   baseURL,
@@ -1116,13 +1189,13 @@ test("attendance on the home page, once a device sends punches", async ({
   await expect(urgent).toContainText("Only one punch, at 9:02 am")
   await expectNoSidewaysScroll(page)
   await urgent.getByRole("link", { name: "Ask for a change" }).click()
-  await expect(page.getByLabel("Day", { exact: true })).toHaveValue(missing)
+  await expectDate(page.getByLabel("Day", { exact: true }), missing)
   await page.goto("/")
   await main
     .getByRole("link", { name: "Fix today's attendance" })
     .filter({ visible: true })
     .click()
-  await expect(page.getByLabel("Day", { exact: true })).toHaveValue(today)
+  await expectDate(page.getByLabel("Day", { exact: true }), today)
   await expect(page.getByText("Finished at (optional)")).toBeVisible()
 
   attendance = {
@@ -1450,7 +1523,7 @@ test("an admin switches a login off and on, and gives a role", async ({
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Reset" }).click()
   await expect(listRow(page, "Changed the roles: Admin").first()).toBeVisible()
-  await page.getByLabel("To", { exact: true }).fill("2026-01-01")
+  await setDate(page.getByLabel("To", { exact: true }), "2026-01-01")
   await expect(page.getByText("matches these filters")).toBeVisible()
 })
 
@@ -1626,7 +1699,7 @@ test("setting up shifts", async ({ page }, testInfo) => {
 
   await page.getByRole("link", { name }).click()
   await page.getByRole("dialog").getByRole("link", { name: "Change" }).click()
-  await page.getByLabel("From", { exact: true }).fill("2090-01-01")
+  await setDate(page.getByLabel("From", { exact: true }), "2040-01-01")
   await page.getByLabel("Ends at").fill("16:00")
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save working hours" }).click()
@@ -1639,13 +1712,13 @@ test("setting up shifts", async ({ page }, testInfo) => {
   const code = testInfo.project.name === "phone" ? "NZ-0004" : "NZ-0008"
   await page.goto(`/employees/${code}/edit/attendance`)
   await page.getByLabel("Device number").fill(code.slice(-1))
-  const shift = page.getByRole("combobox", { name: "Shift" })
+  const shift = page.getByRole("combobox", { name: "Shift", exact: true })
   await shift.click()
   await shift.fill(name)
   await page.getByRole("option", { name }).click()
   await page.getByRole("button", { name: "Save changes" }).click()
   await expect(page.getByText("Choose the day the new shift")).toBeVisible()
-  await page.getByLabel("Has this shift from").fill("2026-02-01")
+  await setDate(page.getByLabel("Has this shift from"), "2026-02-01")
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save changes" }).click()
   await expect(page).toHaveURL(`/employees/${code}?tab=job`)
@@ -1656,7 +1729,7 @@ test("setting up shifts", async ({ page }, testInfo) => {
   await page
     .getByRole("checkbox", { name: "Doesn't use the attendance device" })
     .click()
-  await expect(page.getByLabel("Doesn't use it from")).not.toHaveValue("")
+  await expectDate(page.getByLabel("Doesn't use it from"), /\d/)
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save changes" }).click()
   await expect(page.getByText("Doesn't use it from")).toBeVisible()
@@ -1739,7 +1812,7 @@ test("importing punches and matching a number", async ({ page }, testInfo) => {
   const name = isPhone ? "Champa Testwala" : "Esha Demo"
   await page.goto("/attendance/team")
   await page.getByRole("link", { name: "Import" }).click()
-  await page.getByLabel("Leave out punches before").fill("2026-02-01")
+  await setDate(page.getByLabel("Leave out punches before"), "2026-02-01")
   await page.getByLabel("File from the attendance device").setInputFiles({
     name: "attlog.dat",
     mimeType: "text/plain",
@@ -1866,7 +1939,7 @@ test("answering several requests from the list", async ({
     await page.goto("/attendance/change")
     await page.getByLabel("What should change?").click()
     await page.getByRole("option", { name: "Work from home" }).click()
-    await page.getByLabel("First day").fill(day)
+    await setDate(page.getByLabel("First day"), day)
     await page.getByLabel("Reason").fill("Sample repair")
     await page.getByRole("button", { name: "Send request" }).click()
     await expect(page).toHaveURL(/\/requests\/.+/)
@@ -1938,13 +2011,13 @@ test("asking to correct a day, and the manager deciding", async ({
   const finished = page.getByLabel(/^Finished at/)
   await expect(page.getByText("Finished at (optional)")).toBeVisible()
   await expect(finished).not.toHaveAttribute("required")
-  await page.getByLabel("Day", { exact: true }).fill(date)
+  await setDate(page.getByLabel("Day", { exact: true }), date)
   await expect(finished).toHaveAttribute("required")
   await expectNoSidewaysScroll(page)
 
   await page.goto("/attendance")
   await page.getByRole("link", { name: "Ask for a change" }).click()
-  await page.getByLabel("Day", { exact: true }).fill(date)
+  await setDate(page.getByLabel("Day", { exact: true }), date)
   await page.getByLabel("Started at").fill("09:00")
   await page.getByLabel("Finished at").fill("17:30")
   await page.getByLabel("Reason").fill("The device was off")
@@ -1998,8 +2071,8 @@ test("asking for a day at a client's office", async ({
   await page.getByLabel("What should change?").click()
   await page.getByRole("option", { name: "Office visit or field work" }).click()
   await expect(page.getByLabel("Started at")).toHaveCount(0)
-  await page.getByLabel("First day").fill(addDays(officeToday(), 3))
-  await page.getByLabel(/^Last day/).fill(addDays(officeToday(), 5))
+  await setDate(page.getByLabel("First day"), addDays(officeToday(), 3))
+  await setDate(page.getByLabel(/^Last day/), addDays(officeToday(), 5))
   await page.getByLabel("Reason").fill("Meeting at a client's office")
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Send request" }).click()
@@ -2041,8 +2114,8 @@ test("HR enters leave and corrects a day for someone", async ({
   await page.getByRole("link", { name: "Enter leave" }).click()
   await page.getByLabel("Leave type").click()
   await page.getByRole("option", { name: "Casual leave" }).click()
-  await page.getByLabel("First day").fill(date)
-  await page.getByLabel("Last day").fill(addDays(date, 3))
+  await setDate(page.getByLabel("First day"), date)
+  await setDate(page.getByLabel("Last day"), addDays(date, 3))
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Enter leave" }).click()
   await expect(
@@ -2052,7 +2125,7 @@ test("HR enters leave and corrects a day for someone", async ({
   await expect(drawer.getByText(/^Entered on/)).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Came back early" }).click()
-  await page.getByLabel("Last day of leave").fill(date)
+  await setDate(page.getByLabel("Last day of leave"), date)
   await page.getByRole("button", { name: "Shorten leave" }).click()
   // A click on what is behind it is lost while it closes.
   await expect(
@@ -2068,7 +2141,7 @@ test("HR enters leave and corrects a day for someone", async ({
 
   await page.goto(`/employees/${code}/attendance`)
   await page.getByRole("link", { name: "Correct a day" }).click()
-  await page.getByLabel("Day", { exact: true }).fill(addDays(today, -2))
+  await setDate(page.getByLabel("Day", { exact: true }), addDays(today, -2))
   await page.getByLabel("Started at").fill("09:00")
   await page.getByLabel("Finished at").fill("17:30")
   await page.getByLabel("Reason").fill("The device was off")
@@ -2086,7 +2159,7 @@ test("HR corrects a day for many people", async ({ page }, testInfo) => {
 
   await page.goto(`/attendance/team?date=${date}`)
   await page.getByRole("link", { name: "Correct this day" }).click()
-  await expect(page.getByLabel("Day", { exact: true })).toHaveValue(date)
+  await expectDate(page.getByLabel("Day", { exact: true }), date)
   await page.getByLabel("Started at").fill("09:00")
   await page.getByLabel("Finished at").fill("17:30")
   await page.getByLabel("Reason").fill("The device was off")
@@ -2204,7 +2277,10 @@ test("a template of one's own, and a project from it", async ({
   await expect(page.getByText("No results found.")).toBeVisible()
   await form.getByLabel("Template", { exact: true }).fill(name)
   await page.getByRole("option", { name }).click()
-  await form.getByLabel("Ends", { exact: true }).fill(addDays(officeToday(), 9))
+  await setDate(
+    form.getByLabel("Ends", { exact: true }),
+    addDays(officeToday(), 9)
+  )
   await expect(form.getByText("starts with its 1 task.")).toBeVisible()
   await expectNoSidewaysScroll(page)
   await form.getByRole("button", { name: "Start project" }).click()
@@ -2251,7 +2327,7 @@ test("a project for someone who leaves", async ({
   await expect(form.getByLabel("Name", { exact: true })).toHaveValue(
     `Leaving: ${fullName}`
   )
-  await form.getByLabel("Last day").fill(lastDay)
+  await setDate(form.getByLabel("Last day"), lastDay)
   await expectNoSidewaysScroll(page)
   await form.getByRole("button", { name: "Start project" }).click()
   await expect(
@@ -2281,7 +2357,7 @@ test("a project for someone who leaves", async ({
   await page.goto(project)
   await expect(page.getByText(/^1 of \d+ tasks done$/)).toBeVisible()
   await page.getByRole("link", { name: "Change date" }).click()
-  await page.getByLabel("Last day").fill(addDays(lastDay, 1))
+  await setDate(page.getByLabel("Last day"), addDays(lastDay, 1))
   await page.getByRole("button", { name: "Save date" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await page.getByRole("link", { name: "Edit" }).click()
@@ -2369,7 +2445,7 @@ test("giving equipment to someone and taking it back", async ({
   ).toBeVisible()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await page.getByRole("link", { name: "Finish repair" }).click()
-  await page.getByLabel("Came back on").fill(officeToday())
+  await setDate(page.getByLabel("Came back on"), officeToday())
   await page.getByLabel("Cost in taka").fill("125000")
   await page.getByRole("button", { name: "Save repair" }).click()
   await expect(listRow(page, "1,25,000 taka")).toBeVisible()
@@ -2377,7 +2453,7 @@ test("giving equipment to someone and taking it back", async ({
 
   await page.getByRole("link", { name: "Edit" }).click()
   await page.getByLabel("Price in taka").fill("85000")
-  await page.getByLabel("Warranty until").fill(addDays(officeToday(), 10))
+  await setDate(page.getByLabel("Warranty until"), addDays(officeToday(), 10))
   await page.getByRole("combobox", { name: "Condition" }).click()
   await page.getByRole("option", { name: "Not in use" }).click()
   await expectNoSidewaysScroll(page)
@@ -2673,14 +2749,14 @@ test("asking for leave from the home page, also for an absent day", async ({
   const year = Number(officeToday().slice(0, 4)) + 1
   await page.getByRole("combobox", { name: "Leave type" }).click()
   await page.getByRole("option", { name: "Casual leave" }).click()
-  await page.getByLabel("First day").fill(`${year}-01-10`)
+  await setDate(page.getByLabel("First day"), `${year}-01-10`)
   await expect(page.getByText(`left in ${year}.`)).toBeVisible()
 
   const date = addDays(officeToday(), -4)
   await page.goto(`/attendance/change?date=${date}`)
   await expectNoSidewaysScroll(page)
   await page.getByRole("link", { name: "Request leave" }).click()
-  await expect(page.getByLabel("First day")).toHaveValue(date)
+  await expectDate(page.getByLabel("First day"), date)
 })
 
 test("the menu keeps one's own things apart from others'", async ({
@@ -3180,7 +3256,7 @@ test("a task goes to someone, back and forth, until it is checked", async ({
   ).toBeVisible()
   await form.getByRole("combobox", { name: "Responsible" }).fill("Babul")
   await page.getByRole("option", { name: "Babul Example" }).click()
-  await form.getByLabel("Due (optional)").fill(officeToday())
+  await setDate(form.getByLabel("Due (optional)"), officeToday())
   await form.getByRole("combobox", { name: "Followers (optional)" }).fill("Fa")
   await page.getByRole("option", { name: "Farid Specimen" }).click()
   await form.getByLabel("Steps (optional)").fill("Ask for a price\nOrder them")
@@ -3379,7 +3455,7 @@ test("a task that repeats comes back, and the list goes to Excel", async ({
   await page.getByRole("option", { name: "Every week" }).click()
   await form.getByRole("button", { name: "Add task" }).click()
   await expect(page.locator("#dueOn-problem")).toBeVisible()
-  await form.getByLabel("Due", { exact: true }).fill(officeToday())
+  await setDate(form.getByLabel("Due", { exact: true }), officeToday())
   await expectNoSidewaysScroll(page)
   await form.getByRole("button", { name: "Add task" }).click()
   await expect(form).toHaveCount(0)
@@ -3471,7 +3547,7 @@ test("a project shows its tasks as a list, a board and a calendar", async ({
       await task.getByRole("combobox", { name: "Responsible" }).fill(doer)
       await page.getByRole("option", { name: doer }).click()
     }
-    await task.getByLabel("Due (optional)").fill(officeToday())
+    await setDate(task.getByLabel("Due (optional)"), officeToday())
     await expect(
       task.getByRole("combobox", { name: "Project (optional)" })
     ).toHaveValue(name)
@@ -3599,4 +3675,47 @@ test("the day and filters of attendance stay", async ({ page }) => {
   await expect(listRow(page, "Hasan")).toBeVisible()
   await expect(page.getByText("1 person")).toBeVisible()
   await expectNoSidewaysScroll(page)
+})
+
+test("a date is chosen from a calendar on a computer", async ({ page }) => {
+  test.skip(isPhoneSize(), "Phones keep their own way to choose a date")
+  const today = officeToday()
+  await page.goto("/equipment/new")
+  const bought = page.getByLabel("Bought on")
+  const calendar = page.locator("[data-slot=calendar]")
+  await expect(bought).toHaveText("Pick a date")
+
+  await setDate(bought, today)
+  // The keyboard goes back to the field, and the date can be taken away.
+  await expect(bought).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(calendar).toBeVisible()
+  await page.getByRole("button", { name: "Clear", exact: true }).click()
+  await expect(bought).toHaveText("Pick a date")
+  await bought.click()
+  await page.keyboard.press("Escape")
+  await expect(calendar).toHaveCount(0)
+  await expect(page).toHaveURL(/\/equipment\/new$/)
+
+  // A day that doesn't exist, from a broken link, counts as empty.
+  for (const day of ["2026-13-01", "2026-02-31"]) {
+    await page.goto(`/projects/new?date=${day}`)
+    await expect(
+      page.getByRole("combobox", { name: /^(Starts|Ends)/ })
+    ).toHaveText("Pick a date")
+  }
+
+  // A date that is needed says so, until there is one. Days that the field
+  // doesn't allow can't be chosen.
+  await page.goto("/leave/new")
+  const first = page.getByLabel("First day")
+  const last = page.getByLabel("Last day", { exact: true })
+  await page.getByRole("button", { name: "Send request" }).click()
+  await expect(page.locator("#startsOn-problem")).toHaveText("Choose a date.")
+  await setDate(first, addDays(today, 1))
+  await expect(page.locator("#startsOn-problem")).toHaveCount(0)
+  await last.click()
+  await expect(
+    calendar.locator(`td[data-day="${today}"] button`)
+  ).toBeDisabled()
 })

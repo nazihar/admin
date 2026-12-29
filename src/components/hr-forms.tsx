@@ -1,10 +1,10 @@
 import type { FormEvent } from "react"
 
+import { DateInput } from "@/components/date-input"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
 import { FormSection } from "@/components/form-section"
-import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { fieldProblem } from "@/lib/api"
 import { readText, useRecordForm } from "@/lib/record-form"
@@ -36,13 +36,7 @@ export function ConsentForm({ record }: FormProps) {
           label="Given on"
           problem={fieldProblem(error, "givenOn", "Choose today or earlier.")}
         >
-          <Input
-            id="givenOn"
-            name="givenOn"
-            type="date"
-            max={officeToday()}
-            required
-          />
+          <DateInput id="givenOn" name="givenOn" max={officeToday()} required />
         </FormField>
         <div className="sm:col-span-2">
           <FormField
@@ -104,10 +98,9 @@ export function WithdrawConsentForm({ record }: FormProps) {
             "Choose a date from when it was given until today."
           )}
         >
-          <Input
+          <DateInput
             id="withdrawnOn"
             name="withdrawnOn"
-            type="date"
             min={givenOn}
             max={officeToday()}
             required

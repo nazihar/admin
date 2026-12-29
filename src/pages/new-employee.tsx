@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { PageHeader } from "@/components/page-header"
 import { CheckField } from "@/components/check-field"
@@ -242,7 +243,7 @@ function NewEmployeeForm({
           label="Joining date"
           problem={refused("joiningDate", "Enter a date.")}
         >
-          <Input id="joiningDate" name="joiningDate" type="date" required />
+          <DateInput id="joiningDate" name="joiningDate" required />
         </FormField>
       </FormSection>
 

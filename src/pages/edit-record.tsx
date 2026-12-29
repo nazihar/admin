@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { Modal, useLeave } from "@/components/modal"
 import { FormSkeleton, Loading } from "@/components/skeletons"
 import { BackgroundFields, BackgroundForm } from "@/components/background-form"
@@ -421,6 +422,7 @@ function FieldInput({ field, value }: { field: RecordField; value: string }) {
   if (kind === "days") {
     return <Input {...common} type="number" min={0} max={365} step={1} />
   }
+  if (kind === "date") return <DateInput {...common} />
   return <Input {...common} type={kind} />
 }
 
@@ -653,10 +655,9 @@ function StartDateField({
         "Choose a date after they joined."
       )}
     >
-      <Input
+      <DateInput
         id="effectiveFrom"
         name="effectiveFrom"
-        type="date"
         min={record.job.joiningDate}
         required
       />

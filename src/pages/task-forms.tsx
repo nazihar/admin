@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useParams, useSearchParams } from "react-router"
 
 import { CheckField } from "@/components/check-field"
+import { DateInput } from "@/components/date-input"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormFooter } from "@/components/form-footer"
@@ -214,10 +215,9 @@ function TaskFields({
         label={isRepeating ? "Due" : "Due (optional)"}
         problem={fieldProblem(error, "dueOn", "Enter a date.")}
       >
-        <Input
+        <DateInput
           id="dueOn"
           name="dueOn"
-          type="date"
           value={dueOn}
           onChange={(event) => setDueOn(event.target.value)}
           required={isRepeating}

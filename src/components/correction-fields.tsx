@@ -1,5 +1,6 @@
 import { useState, type ComponentProps } from "react"
 
+import { DateInput } from "@/components/date-input"
 import { FormField } from "@/components/form-field"
 import { FormSection } from "@/components/form-section"
 import { Input } from "@/components/ui/input"
@@ -50,7 +51,7 @@ export function CorrectionFields({
   /** Takes the place of the usual words about a wrong day. */
   dayProblem?: string
   dayInput: Pick<
-    ComponentProps<typeof Input>,
+    ComponentProps<typeof DateInput>,
     "defaultValue" | "value" | "onChange"
   >
   /** Who can read the reason besides HR. */
@@ -97,10 +98,9 @@ export function CorrectionFields({
           )
         }
       >
-        <Input
+        <DateInput
           id="date"
           name="date"
-          type="date"
           min={firstDay}
           max={lastDay}
           {...dayInput}
@@ -122,13 +122,7 @@ export function CorrectionFields({
             "Choose a day after the first one, but not too far ahead."
           )}
         >
-          <Input
-            id="endsOn"
-            name="endsOn"
-            type="date"
-            min={firstDay}
-            max={lastDay}
-          />
+          <DateInput id="endsOn" name="endsOn" min={firstDay} max={lastDay} />
         </FormField>
       )}
       {kind === "times" && (

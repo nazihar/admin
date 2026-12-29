@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 
+import { DateInput } from "@/components/date-input"
 import { ResetFilters } from "@/components/empty-state"
 import { SettingsHeader } from "@/components/settings-header"
 import { DataTable, type Column } from "@/components/data-table"
@@ -8,7 +9,6 @@ import { FacetedFilter } from "@/components/faceted-filter"
 import { LoadProblem } from "@/components/load-problem"
 import { PersonName } from "@/components/person"
 import { TableBar } from "@/components/table-bar"
-import { Input } from "@/components/ui/input"
 import { useFilters } from "@/hooks/use-filters"
 import { choices, isDay, text } from "@/lib/address-filters"
 import { activityKindLabels, describeActivity } from "@/lib/activity-words"
@@ -87,18 +87,18 @@ export function ActivityPage() {
           onChange={(kinds) => change({ kinds })}
         />
         {(["from", "to"] as const).map((end) => (
-          <label key={end} className="flex items-center gap-2 text-sm">
-            <span className="w-9 sm:w-auto">
+          <div key={end} className="flex items-center gap-2 text-sm">
+            <label htmlFor={end} className="w-9 sm:w-auto">
               {end === "from" ? "From" : "To"}
-            </span>
-            <Input
-              type="date"
-              className="w-36"
+            </label>
+            <DateInput
+              id={end}
+              className="w-44"
               min={end === "to" ? filters.from : undefined}
               value={filters[end]}
               onChange={(event) => change({ [end]: event.target.value })}
             />
-          </label>
+          </div>
         ))}
       </TableBar>
 
