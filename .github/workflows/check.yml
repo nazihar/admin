@@ -47,9 +47,21 @@ jobs:
             echo "::error::db/schema.ts changed without a migration. Run: npm run db:generate"
             exit 1
           fi
+      - name: Check that the published app has no made-up sign-in
+        run: |
+          npm run build
+          if grep -rq "sample-person" dist; then
+            echo "::error::worker/local.ts must never be published"
+            exit 1
+          fi
 
-  screens:
-    name: Screens on phone and computer
+  screen-tests:
+    name: Screens on a ${{ matrix.size }}
+    strategy:
+      # Both show what is wrong, even if one has failed.
+      fail-fast: false
+      matrix:
+        size: [phone, computer]
     runs-on: ubuntu-latest
     # Installing the browser takes from half a minute to four.
     timeout-minutes: 15
@@ -72,18 +84,23 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --project ${{ matrix.size }}
       # Only made-up people are in it, so it can be in the public log.
       - name: Show what was on the screen when a test failed
         if: failure()
         run: find test-results -name error-context.md -exec cat {} +
-      - name: Check that the published app has no made-up sign-in
-        run: |
-          npm run build
-          if grep -rq "sample-person" dist; then
-            echo "::error::worker/local.ts must never be published"
-            exit 1
-          fi
+
+  # The one that the branch rules and the release ask for.
+  screens:
+    name: Screens on phone and computer
+    if: always()
+    needs: screen-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.screen-tests.result }}
 
   test-site:
     name: Publish to the test site
