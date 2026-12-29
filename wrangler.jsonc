@@ -23,6 +23,8 @@
       { "name": "SERVER", "class_name": "Server" },
     ],
   },
+  // Its id changes each time something is published.
+  "version_metadata": { "binding": "VERSION" },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["DeviceInbox"] },
     { "tag": "v2", "new_sqlite_classes": ["SignInLimit"] },
@@ -46,6 +48,7 @@
       // People use only its own address, which passes requests on. See address/.
       "workers_dev": false,
       "preview_urls": false,
+      "version_metadata": { "binding": "VERSION" },
       "vars": {
         "APP_ENV": "production",
         "AUTH_ORIGIN": "https://admin.naziharitsolution.com",

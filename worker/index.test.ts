@@ -16,6 +16,7 @@ vi.mock("cloudflare:workers", () => ({
 
 const env = {
   APP_ENV: "test",
+  VERSION: { id: "made-up" },
   SERVER: {
     idFromName: (name: string) => name,
     get: () => new Server({} as DurableObjectState, env),

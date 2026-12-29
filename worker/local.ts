@@ -98,6 +98,6 @@ export default {
     const [, fileId] = new URL(request.url).pathname.split(localFilesPath)
     return fileId
       ? answerFile(request, fileId)
-      : passOn(request, env.SERVER, () => app.fetch(request, env, context))
+      : passOn(request, env, () => app.fetch(request, env, context))
   },
 } satisfies ExportedHandler<Env>

@@ -34,23 +34,27 @@ export type Servers<Answering extends Answers = Answers> = {
   get(id: unknown, options: { locationHint: "apac-se" }): Answering
 }
 
-/** Next to the database in Singapore. */
+/**
+ * Next to the database in Singapore. Each published version has its own, so the
+ * one before it can finish what it is doing.
+ */
 export const serverOf = <Answering extends Answers>(
-  servers: Servers<Answering>
-) => servers.get(servers.idFromName("office"), { locationHint: "apac-se" })
+  servers: Servers<Answering>,
+  version: { id: string }
+) => servers.get(servers.idFromName(version.id), { locationHint: "apac-se" })
 
 /**
- * Passes a request on to the Server. If that can't be reached, such as while a
- * new version is published, the request is answered right here. Only when it
+ * Passes a request on to the Server. If that can't be reached, such as when its
+ * free running time is used up, the request is answered right here. Only when it
  * changes nothing, because a change could already be saved.
  */
 export async function passOn(
   request: Request,
-  servers: Servers,
+  { SERVER, VERSION }: { SERVER: Servers; VERSION: { id: string } },
   answerHere: () => Response | Promise<Response>
 ): Promise<Response> {
   try {
-    return await serverOf(servers).fetch(request)
+    return await serverOf(SERVER, VERSION).fetch(request)
   } catch (error) {
     console.error("The server could not be reached", {
       name: (error as Error).name,

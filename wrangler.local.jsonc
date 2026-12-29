@@ -18,6 +18,7 @@
       { "name": "SERVER", "class_name": "Server" },
     ],
   },
+  "version_metadata": { "binding": "VERSION" },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["DeviceInbox", "Server"] },
   ],

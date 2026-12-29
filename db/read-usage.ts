@@ -101,7 +101,9 @@ async function readUsage() {
       readings.cloudflare_requests = await busiestDay()
     })
     await read("Cloudflare's running time", async () => {
-      readings.cloudflare_running = await longestDay()
+      const days = await objectDays()
+      readings.cloudflare_running = days.duration
+      readings.cloudflare_objects = days.requests
     })
     await read("Cloudflare's computing time", async () => {
       const time = await computingTime(env("WORKER"))
@@ -215,19 +217,25 @@ async function busiestDay(): Promise<number> {
   )
 }
 
-/** The longest that Durable Objects ran on one day, for the whole account. */
-async function longestDay(): Promise<number> {
-  const rows = await lastWeek<{
-    sum: { duration: number }
-    dimensions: { date: string }
-  }>(
-    `durableObjectsPeriodicGroups(limit: 1000, filter: { DATES }) {
-      sum { duration } dimensions { date }
-    }`
-  )
-  return busiest(
-    rows.map(({ sum, dimensions: { date } }) => ({ date, used: sum.duration }))
-  )
+/** The busiest days of all Durable Objects, for the whole account. */
+async function objectDays() {
+  const most = async (name: "duration" | "requests", group: string) => {
+    const rows = await lastWeek<{
+      sum: Record<string, number>
+      dimensions: { date: string }
+    }>(
+      `${group}(limit: 1000, filter: { DATES }) {
+        sum { ${name} } dimensions { date }
+      }`
+    )
+    return busiest(
+      rows.map(({ sum, dimensions: { date } }) => ({ date, used: sum[name] }))
+    )
+  }
+  return {
+    duration: await most("duration", "durableObjectsPeriodicGroups"),
+    requests: await most("requests", "durableObjectsInvocationsAdaptiveGroups"),
+  }
 }
 
 /** Milliseconds that 99 in 100 requests to this site stay within. */
