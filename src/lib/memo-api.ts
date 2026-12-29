@@ -116,7 +116,10 @@ export const wordStateQuery = (id: string) =>
 export const useOpenInWord = () =>
   useMutation({
     mutationFn: (id: string) =>
-      request<{ path: string }>(`${pathOf(id)}/in-word`, "POST"),
+      request<{ path: string; readAt: string | null }>(
+        `${pathOf(id)}/in-word`,
+        "POST"
+      ),
   })
 
 export const useCloseWord = () =>

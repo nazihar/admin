@@ -741,13 +741,13 @@ function PrepareForm({
       {currentWord && inWord.isOn && (
         <WordNote word={inWord} current={currentWord} files={files} />
       )}
-      {isTemplate && wordName && !inWord.isOpen && !inWord.savedAt && (
+      {isTemplate && wordName && !inWord.step && !inWord.savedAt && (
         <PagesNote className="text-muted-foreground">
           Write words such as (month) or (amount) where the text changes each
           time.
         </PagesNote>
       )}
-      {sameText && !inWord.isOpen && (
+      {sameText && !inWord.step && (
         <PagesNote className={alertTones.amber}>
           {inWord.isOn
             ? `This is still the text of ${sameText}. Click Edit in Word to change it.`

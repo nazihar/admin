@@ -159,7 +159,9 @@ export type MemoDetails = MemoSummary & {
 
 /** What desktop Word does with the file of a draft. */
 export type WordState = {
-  /** Word has it open. */
+  /** When Word last fetched it, maybe only to show it. */
+  readAt: string | null
+  /** Word has it open, and can change it. */
   isOpen: boolean
   /** When Word last saved it. */
   savedAt: string | null

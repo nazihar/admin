@@ -24,6 +24,7 @@ import { findMemo, type Context, type FoundMemo } from "./memos"
 import { Refusal } from "./refusal"
 import {
   answer,
+  answerSaved,
   describeFile,
   describeFolder,
   describeLock,
@@ -91,7 +92,7 @@ export function nameInAddress(name: string): string {
 export const openInWord = (
   context: WordContext,
   id: string
-): Promise<{ path: string }> =>
+): Promise<{ path: string; readAt: string | null }> =>
   change(context, id, async (tx, found) => {
     const { id: versionId } = requireDraft(found)
     const { secret } = context.files
@@ -130,7 +131,11 @@ export const openInWord = (
       .update(memos)
       .set({ changedAt: new Date() })
       .where(eq(memos.id, id))
-    return { path: `/api/word/${key}/${nameInAddress(word.name)}` }
+    return {
+      path: `/api/word/${key}/${nameInAddress(word.name)}`,
+      // A later one says that Word has it now.
+      readAt: (link?.userId === userId && link.readAt?.toISOString()) || null,
+    }
   })
 
 /** What the page of the draft shows while someone works in Word. */
@@ -147,6 +152,7 @@ async function stateOf(db: Database, versionId: string): Promise<WordState> {
   const [link] = await db
     .select({
       isOpen: sql<boolean>`coalesce(${wordLinks.lockedUntil} > now(), false)`,
+      readAt: wordLinks.readAt,
       savedAt: wordLinks.savedAt,
       fileId: wordLinks.fileId,
     })
@@ -155,6 +161,7 @@ async function stateOf(db: Database, versionId: string): Promise<WordState> {
   const word = link?.fileId ? await wordOf(db, versionId) : undefined
   return {
     isOpen: link?.isOpen ?? false,
+    readAt: link?.readAt?.toISOString() ?? null,
     savedAt: link?.savedAt?.toISOString() ?? null,
     saved:
       word && word.id === link.fileId
@@ -226,8 +233,15 @@ export async function answerWord(
     switch (method) {
       case "HEAD":
         return sendContent(word, null)
-      case "GET":
-        return sendContent(word, await contentOf(storage, word))
+      case "GET": {
+        const content = await contentOf(storage, word)
+        const now = new Date()
+        await db
+          .update(wordLinks)
+          .set({ readAt: now, usedAt: now })
+          .where(linkIs(link))
+        return sendContent(word, content)
+      }
       case "PROPFIND": {
         const { pathname } = new URL(request.url)
         const inFolder = nameInAddress(word.name)
@@ -341,7 +355,7 @@ async function save(
   const saved = { savedAt: now, usedAt: now }
   if (fingerprint === before.fingerprint) {
     await db.update(wordLinks).set(saved).where(linkIs(link))
-    return answer(204)
+    return answerSaved(before)
   }
 
   // If anything fails after this, the nightly cleaning removes the row.
@@ -375,7 +389,7 @@ async function save(
     return replaced.includes(current.fileId ?? "") ? replaced : []
   })
   for (const old of dropped) await removeNow(db, storage, old)
-  return answer(204)
+  return answerSaved({ id, storedAt: now })
 }
 
 /** Instead of a month later. Does nothing if something else has the file. */

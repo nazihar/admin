@@ -76,6 +76,7 @@ it("opens, locks, saves and closes a draft as Word does", async () => {
   // The same address again, or Word would open the file twice.
   expect(await open(id)).toBe(path)
   expect(await stateOf(id)).toEqual({
+    readAt: null,
     isOpen: false,
     savedAt: null,
     saved: null,
@@ -121,6 +122,49 @@ it("opens, locks, saves and closes a draft as Word does", async () => {
   })
   expect(closed.status).toBe(204)
   expect((await stateOf(id)).isOpen).toBe(false)
+})
+
+it("knows when Word has it, and stays the same until someone edits", async () => {
+  const { id } = await prepare()
+  const path = await open(id)
+  const about = async (method: string) => {
+    const { headers } = await ask(path, { method })
+    return [headers.get("ETag"), headers.get("Last-Modified")]
+  }
+  const listed = async () => {
+    const found = await ask(path, { method: "PROPFIND" })
+    const text = await found.text()
+    return ["getetag", "getlastmodified"].map((name) =>
+      new RegExp(`<D:${name}>(.*?)<`).exec(text)![1].replaceAll("&quot;", '"')
+    )
+  }
+  const before = await about("HEAD")
+  expect((await stateOf(id)).readAt).toBeNull()
+  // In Protected View Word only reads it.
+  expect(await about("GET")).toEqual(before)
+  const { readAt, isOpen } = await stateOf(id)
+  expect(readAt).not.toBeNull()
+  expect(isOpen).toBe(false)
+  const again = await send<{ readAt: string }>(
+    writer,
+    "POST",
+    `/memos/${id}/in-word`
+  )
+  expect(again.body.readAt).toBe(readAt)
+
+  // Or Word would say that someone else changed it.
+  await lock(path)
+  expect(await about("HEAD")).toEqual(before)
+  expect(await about("GET")).toEqual(before)
+  expect(await listed()).toEqual(before)
+
+  // After a save, Word knows the file as the server does.
+  for (const body of [newContent(), await read(path)]) {
+    const { headers } = await ask(path, { method: "PUT", body })
+    const after = [headers.get("ETag"), headers.get("Last-Modified")]
+    expect(after[0]).not.toBe(before[0])
+    expect(after).toEqual(await about("HEAD"))
+  }
 })
 
 it("keeps the file from before, and only the last one from Word", async () => {

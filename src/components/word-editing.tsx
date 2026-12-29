@@ -23,7 +23,7 @@ import {
 import { FieldError } from "@/components/ui/field"
 import { useDownloadMemoFile } from "@/hooks/use-download-memo-file"
 import type { MemoFiles } from "@/hooks/use-memo-files"
-import type { WordEditing } from "@/hooks/use-word-editing"
+import type { WordEditing, WordStep } from "@/hooks/use-word-editing"
 import { formatTime } from "@/lib/format"
 import { alertTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
@@ -47,13 +47,13 @@ export function EditInWord({
   return (
     <WaitingButton
       type="button"
-      variant={isMain && !word.isOpen ? "default" : "outline"}
+      variant={isMain && !word.step ? "default" : "outline"}
       waiting="Opening…"
       isWaiting={word.isOpening}
       onClick={word.start}
     >
       <FilePenLineIcon />
-      {word.isOpen ? "Open again" : "Edit in Word"}
+      {word.step ? "Open again" : "Edit in Word"}
     </WaitingButton>
   )
 }
@@ -143,9 +143,17 @@ export const PagesNote = ({
   </div>
 )
 
+const stepWords: Record<WordStep, string> = {
+  waiting:
+    "Waiting for Word. If the browser asks whether to open it, choose Open.",
+  shown:
+    "Word has the document. If it shows a yellow bar, click Enable Editing there before you type.",
+  open: "Open in Word. Press Save there, and the pages here change by themselves.",
+}
+
 /** What Word does with the file right now, and what to do if it doesn't. */
 export function WordNote({
-  word: { isOpen, savedAt, problem },
+  word: { step, savedAt, problem },
   current,
   files,
 }: {
@@ -155,7 +163,7 @@ export function WordNote({
 }) {
   const [needsHelp, setNeedsHelp] = useState(false)
   if (problem) return <FieldError>{problem}</FieldError>
-  if (!isOpen) {
+  if (!step) {
     return (
       savedAt && (
         <PagesNote className={alertTones.green}>
@@ -173,8 +181,10 @@ export function WordNote({
       <PagesNote className={alertTones.blue}>
         <LoaderCircleIcon className="size-4 shrink-0 animate-spin" />
         <span role="status" className="min-w-0 flex-1">
-          Open in Word. Press Save there, and the pages here change by
-          themselves.{savedAt && ` Last saved at ${formatTime(savedAt)}.`}
+          {stepWords[step]}
+          {step === "open" &&
+            savedAt &&
+            ` Last saved at ${formatTime(savedAt)}.`}
         </span>
         <button
           type="button"
@@ -188,6 +198,10 @@ export function WordNote({
       {needsHelp && (
         <div className="flex flex-col gap-3 rounded-lg border border-dashed p-3">
           <p className="font-medium">Word didn't open, or can't save?</p>
+          <p className="text-muted-foreground">
+            If Word shows "View Only", the Microsoft account in Word can't edit
+            on this computer. Then do it this way:
+          </p>
           <ol className="list-decimal pl-5 text-muted-foreground">
             <li>Download the Word file.</li>
             <li>Change it in Word or a similar program, and save it.</li>

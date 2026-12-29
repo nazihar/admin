@@ -1,0 +1,1 @@
+ALTER TABLE "word_links" ADD COLUMN "read_at" timestamp with time zone;

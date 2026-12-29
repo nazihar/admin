@@ -8,8 +8,16 @@ import type { MemoFile } from "../../shared/memos"
 import { officeToday } from "../../shared/today"
 
 const askEvery = 5000
-/** Word says that it has the file within seconds, if it can save it at all. */
-const waitFor = 3 * 60_000
+/** For the browser's question, and for Word to start. */
+const waitForWord = 3 * 60_000
+/** For someone who reads it in Protected View before they click Enable Editing. */
+const waitForEditing = 60 * 60_000
+
+/**
+ * Word starts, then it shows the file, often in Protected View, and then it can
+ * change it.
+ */
+export type WordStep = "waiting" | "shown" | "open"
 
 /**
  * Opens the Word file of a draft in desktop Word, and notices when Word saves
@@ -30,8 +38,13 @@ export function useWordEditing({
   /** Gets what Word saved. Called again if that failed. */
   onSaved: (file: MemoFile) => void
 }) {
-  /** Since someone clicked, until Word opened it and closed it again. */
-  const [startedAt, setStartedAt] = useState<number | null>(null)
+  /**
+   * Since someone clicked, until Word opened it and closed it again. With when
+   * Word had fetched it before that.
+   */
+  const [started, setStarted] = useState<{ readBefore: string | null } | null>(
+    null
+  )
   const [hasOpened, setHasOpened] = useState(false)
   const [isOpening, setIsOpening] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -45,21 +58,34 @@ export function useWordEditing({
     enabled: isOn && memoId !== null,
     refetchOnWindowFocus: "always",
     refetchInterval: ({ state }) =>
-      state.data?.isOpen || startedAt !== null ? askEvery : false,
+      state.data?.isOpen || started ? askEvery : false,
   })
   const isLocked = data?.isOpen ?? false
   if (isLocked !== hasOpened) {
     setHasOpened(isLocked)
     // It was open, and now it is closed.
-    if (!isLocked) setStartedAt(null)
+    if (!isLocked) setStarted(null)
   }
 
-  // Such as on a computer without Word.
+  const isRead = !!data?.readAt && data.readAt !== started?.readBefore
+  const step: WordStep | null = isLocked
+    ? "open"
+    : !started
+      ? null
+      : isRead
+        ? "shown"
+        : "waiting"
+
+  // Such as on a computer without Word. Word never says that it closed a file
+  // that it only showed.
   useEffect(() => {
-    if (startedAt === null || isLocked) return
-    const giveUp = window.setTimeout(() => setStartedAt(null), waitFor)
+    if (!started || isLocked) return
+    const giveUp = window.setTimeout(
+      () => setStarted(null),
+      isRead ? waitForEditing : waitForWord
+    )
     return () => window.clearTimeout(giveUp)
-  }, [startedAt, isLocked])
+  }, [started, isLocked, isRead])
 
   const saved = data?.saved ?? null
   const report = useRef(onSaved)
@@ -75,8 +101,9 @@ export function useWordEditing({
     setProblem(null)
     setIsOpening(true)
     try {
-      const { path } = await open(await prepare())
-      setStartedAt(Date.now())
+      const { path, readAt } = await open(await prepare())
+      // Word may not fetch it again if it already shows it.
+      setStarted((now) => (now && isRead ? { ...now } : { readBefore: readAt }))
       // The browser hands it to Word, and the page stays.
       window.location.href = `ms-word:ofe|u|${window.location.origin}${path}`
     } catch (error) {
@@ -96,7 +123,9 @@ export function useWordEditing({
     start: () => void start(),
     isOpening,
     problem,
-    isOpen: isLocked || startedAt !== null,
+    step,
+    /** Word can have changes that aren't saved yet. */
+    isOpen: isLocked,
     /** Only today, because a time says nothing about another day. */
     savedAt:
       saved && savedAt && officeToday(savedAt) === officeToday()
@@ -108,13 +137,13 @@ export function useWordEditing({
     async stop() {
       if (!memoId) return null
       const last = await close(memoId)
-      setStartedAt(null)
+      setStarted(null)
       await queryClient.cancelQueries(query)
       queryClient.setQueryData(query.queryKey, last)
       return last
     },
     /** Someone chose another file here, so the server lets go of Word too. */
-    forget: () => setStartedAt(null),
+    forget: () => setStarted(null),
   }
 }
 

@@ -874,12 +874,21 @@ test("the page follows what Word saves", async ({ page }, { project }) => {
   const { path } = (await (await opening).json()) as { path: string }
   const word = (method: string, headers = {}, data?: Buffer | string) =>
     page.request.fetch(path, { method, headers, data })
+  await expect(page.getByText(/^Waiting for Word/)).toBeVisible()
+  // First Word only shows it, until someone clicks Enable Editing.
+  expect((await word("GET")).status()).toBe(200)
+  await expect(page.getByText(/click Enable Editing/)).toBeVisible({
+    timeout: 10_000,
+  })
   const locked = await word("LOCK", {}, "<lockinfo/>")
   expect(locked.status()).toBe(200)
   const token = locked.headers()["lock-token"]
-  await expect(page.getByText(/^Open in Word\. Press Save there/)).toBeVisible()
+  await expect(page.getByText(/^Open in Word\. Press Save there/)).toBeVisible({
+    timeout: 10_000,
+  })
   await expect(page.getByRole("button", { name: "Open again" })).toBeVisible()
   await page.getByRole("button", { name: "Not working?" }).click()
+  await expect(page.getByText(/If Word shows "View Only"/)).toBeVisible()
   await expect(
     page.getByRole("button", { name: "Add changed file" })
   ).toBeVisible()
