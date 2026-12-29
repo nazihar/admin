@@ -8,6 +8,9 @@ inputs:
   key:
     description: The password that the backup key is made from
     required: true
+  worker:
+    description: The name of the site's Worker, to read its computing time
+    required: true
   store:
     description: The name of the Cloudflare KV store. Without it, the copy is checked and thrown away
     default: ""
@@ -60,6 +63,7 @@ runs:
       env:
         DATABASE_URL: ${{ inputs.database-url }}
         NEON_API_KEY: ${{ inputs.neon-api-key }}
+        WORKER: ${{ inputs.worker }}
         FILES_PROJECT: ${{ inputs.files-project }}
         FILES_NEON_API_KEY: ${{ inputs.files-neon-api-key }}
         CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}

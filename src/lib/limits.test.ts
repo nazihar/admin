@@ -8,6 +8,9 @@ it("says how much is used", () => {
   expect(usedWords("cloudflare_requests", 1234)).toBe(
     "1,234 of 100,000 requests on the busiest day this week"
   )
+  expect(usedWords("cloudflare_time", 3.21)).toBe(
+    "3.2 of 10 ms for 99 in 100 requests this week"
+  )
 })
 
 it("warns at 70% and 85%", () => {

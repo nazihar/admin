@@ -1,6 +1,12 @@
 import type { FilePlace } from "./files"
 
-export const limitUnits = ["hours", "bytes", "requests", "emails"] as const
+export const limitUnits = [
+  "hours",
+  "bytes",
+  "requests",
+  "emails",
+  "ms",
+] as const
 
 /** What each free plan allows, read from its pages on 25 December 2026. */
 export const freeLimits = {
@@ -14,6 +20,8 @@ export const freeLimits = {
     period: "month",
   },
   cloudflare_requests: { unit: "requests", most: 100_000, period: "day" },
+  // For one request. A few longer ones are fine, so this is about 99 in 100.
+  cloudflare_time: { unit: "ms", most: 10, period: "request" },
   // Also 3,000 a month, which 100 a day hardly passes.
   emails: { unit: "emails", most: 100, period: "day" },
   cloudflare_backups: { unit: "bytes", most: 1024 ** 3, period: null },
@@ -22,7 +30,7 @@ export const freeLimits = {
   {
     unit: (typeof limitUnits)[number]
     most: number
-    period: "month" | "day" | null
+    period: "month" | "day" | "request" | null
   }
 >
 export type LimitName = keyof typeof freeLimits
@@ -44,6 +52,7 @@ export const limitLabels: Record<LimitName, string> = {
   neon_files: "Stored files",
   neon_files_transfer: "Data sent by file storage",
   cloudflare_requests: "Requests to the site",
+  cloudflare_time: "Computing time for each request",
   emails: "Emails sent",
   cloudflare_backups: "Stored backups",
 }
@@ -58,6 +67,7 @@ export const limitConsequences: Record<LimitName, string> = {
   neon_files_transfer:
     "At the limit, nobody can open files until next month. On the test site, the database counts in this too.",
   cloudflare_requests: "At the limit, the tool stops until 6 AM.",
+  cloudflare_time: "Above the limit, some pages can fail to open.",
   emails: "At the limit, emails wait until the next day.",
   cloudflare_backups: "At the limit, new backups fail.",
 }

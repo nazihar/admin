@@ -95,6 +95,11 @@ async function readUsage() {
     await read("Cloudflare's use", async () => {
       readings.cloudflare_requests = await busiestDay()
     })
+    await read("Cloudflare's computing time", async () => {
+      const time = await computingTime(env("WORKER"))
+      // Nobody used a new site yet.
+      if (time !== null) readings.cloudflare_time = time
+    })
 
     for (const [name, used] of Object.entries(readings)) {
       const share = shareUsed(name as LimitName, used)
@@ -140,8 +145,14 @@ async function answerOf(url: string, key: string, body?: unknown) {
   return (await response.json()) as unknown
 }
 
-/** The most requests on one day of the last week, for the whole account. */
-async function busiestDay(): Promise<number> {
+type Invocations = {
+  sum: { requests: number }
+  dimensions: { date: string }
+  quantiles: { cpuTimeP99: number }
+}
+
+/** What Cloudflare counted in the last week. */
+async function lastWeek(fields: string, worker?: string) {
   const day = (daysAgo: number) =>
     new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000)
       .toISOString()
@@ -150,29 +161,23 @@ async function busiestDay(): Promise<number> {
     "https://api.cloudflare.com/client/v4/graphql",
     env("CLOUDFLARE_API_TOKEN"),
     {
-      query: `query ($account: string!, $from: Date!, $to: Date!) {
+      query: `query ($account: string!, $filter: AccountWorkersInvocationsAdaptiveFilter_InputObject!) {
         viewer { accounts(filter: { accountTag: $account }) {
-          workersInvocationsAdaptive(
-            limit: 100, filter: { date_geq: $from, date_leq: $to }
-          ) { sum { requests } dimensions { date } }
+          workersInvocationsAdaptive(limit: 100, filter: $filter) { ${fields} }
         } }
       }`,
       variables: {
         account: env("CLOUDFLARE_ACCOUNT_ID"),
-        from: day(6),
-        to: day(0),
+        filter: {
+          date_geq: day(6),
+          date_leq: day(0),
+          ...(worker && { scriptName: worker }),
+        },
       },
     }
   )) as {
     data?: {
-      viewer: {
-        accounts: {
-          workersInvocationsAdaptive: {
-            sum: { requests: number }
-            dimensions: { date: string }
-          }[]
-        }[]
-      }
+      viewer: { accounts: { workersInvocationsAdaptive: Invocations[] }[] }
     }
     errors?: { message: string }[]
   }
@@ -180,14 +185,25 @@ async function busiestDay(): Promise<number> {
     const account = env("CLOUDFLARE_ACCOUNT_ID")
     throw new Error(errors?.[0]?.message.replaceAll(account, "") ?? "no answer")
   }
+  return data.viewer.accounts.flatMap((one) => one.workersInvocationsAdaptive)
+}
+
+/** The most requests on one day, for the whole account. */
+async function busiestDay(): Promise<number> {
   const days = new Map<string, number>()
-  for (const { workersInvocationsAdaptive: rows } of data.viewer.accounts) {
-    for (const { sum, dimensions } of rows) {
-      const requests = days.get(dimensions.date) ?? 0
-      days.set(dimensions.date, requests + sum.requests)
-    }
+  const rows = await lastWeek("sum { requests } dimensions { date }")
+  for (const { sum, dimensions } of rows) {
+    const requests = days.get(dimensions.date) ?? 0
+    days.set(dimensions.date, requests + sum.requests)
   }
   return Math.max(0, ...days.values())
+}
+
+/** Milliseconds that 99 in 100 requests to this site stay within. */
+async function computingTime(worker: string): Promise<number | null> {
+  const [week] = await lastWeek("quantiles { cpuTimeP99 }", worker)
+  // Cloudflare answers in microseconds.
+  return week ? week.quantiles.cpuTimeP99 / 1000 : null
 }
 
 readUsage().catch((error: unknown) => {

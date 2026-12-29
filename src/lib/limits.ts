@@ -5,7 +5,11 @@ import {
   type LimitName,
 } from "../../shared/limits"
 
-const periodWords = { month: "this month", day: "on the busiest day this week" }
+const periodWords = {
+  month: "this month",
+  day: "on the busiest day this week",
+  request: "for 99 in 100 requests this week",
+}
 
 const count = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 })
 

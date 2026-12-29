@@ -49,6 +49,7 @@ jobs:
           files-key-id: ${{ secrets.TEST_FILES_KEY_ID }}
           files-key: ${{ secrets.TEST_FILES_KEY }}
           files-project: shared
+          worker: admin-test
           files-neon-api-key: ${{ secrets.TEST_NEON_API_KEY }}
           neon-api-key: ${{ secrets.TEST_NEON_API_KEY }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -77,6 +78,7 @@ jobs:
           database-url: ${{ secrets.DATABASE_URL }}
           key: ${{ secrets.ID_KEY }}
           store: admin-production-backups
+          worker: admin-production
           files-address: ${{ secrets.FILES_ADDRESS }}
           files-key-id: ${{ secrets.FILES_KEY_ID }}
           files-key: ${{ secrets.FILES_KEY }}
