@@ -48,7 +48,9 @@ export function DateInput({
   const [own, setOwn] = useState(defaultValue)
   const [isOpen, setIsOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const date = value ?? own
+  const given = value ?? own
+  // An address that someone changed can hold a day that doesn't exist.
+  const date = toDate(toDay(given)) === given ? given : ""
 
   const shared = {
     name,

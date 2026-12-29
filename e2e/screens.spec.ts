@@ -3514,6 +3514,14 @@ test("a date is chosen from a calendar on a computer", async ({ page }) => {
   await expect(calendar).toHaveCount(0)
   await expect(page).toHaveURL(/\/equipment\/new$/)
 
+  // A day that doesn't exist, from a broken link, counts as empty.
+  for (const day of ["2026-13-01", "2026-02-31"]) {
+    await page.goto(`/projects/new?date=${day}`)
+    await expect(
+      page.getByRole("combobox", { name: /^(Starts|Ends)/ })
+    ).toHaveText("Pick a date")
+  }
+
   // A date that is needed says so, until there is one. Days that the field
   // doesn't allow can't be chosen.
   await page.goto("/leave/new")
