@@ -7,8 +7,11 @@ export type ImportProblem = {
   /** Position in the list that was sent, from 0. */
   row: number
   field: string
-  /** "taken" is in use already, and "repeated" is twice in the file. */
-  code: "invalid" | "taken" | "repeated" | "unknown"
+  /**
+   * "taken" is in use already, "repeated" is twice in the file, and "own" is
+   * about the person importing, who can't change that.
+   */
+  code: "invalid" | "taken" | "repeated" | "unknown" | "own"
 }
 
 export type ImportResult = {
