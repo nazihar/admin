@@ -1,9 +1,11 @@
 import type { ReactNode } from "react"
 import { CalendarDaysIcon, Columns3Icon, ListIcon } from "lucide-react"
-import { useSearchParams } from "react-router"
+import { useLocation, useSearchParams } from "react-router"
 
 import { ExportButton } from "@/components/export-button"
+import { useLeave } from "@/components/modal"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useIsPhone } from "@/hooks/use-is-phone"
 import { download, makeExcel } from "@/lib/excel"
 import { taskSheet } from "@/lib/task-file"
 import { sortTasks } from "@/lib/task-words"
@@ -44,6 +46,59 @@ export function ExportTasks({
   )
 }
 
+function useTaskView() {
+  const [address, setAddress] = useSearchParams()
+  const view = viewIn(address)
+
+  function addressOf(next: TaskView) {
+    const changed = new URLSearchParams(address)
+    if (next === choices[0]) changed.delete("view")
+    else changed.set("view", next)
+    return changed
+  }
+  const change = (next: TaskView) =>
+    setAddress(addressOf(next), { replace: true })
+
+  return { view, change, addressOf }
+}
+
+const ViewTabs = ({ className }: { className?: string }) => (
+  <TabsList aria-label="View" className={className}>
+    {choices.map((one) => {
+      const { label, icon: Icon } = views[one]
+      return (
+        <TabsTrigger key={one} value={one}>
+          <Icon />
+          {label}
+        </TabsTrigger>
+      )
+    })}
+  </TabsList>
+)
+
+/** Among the page's rarer buttons on a phone, instead of above the tasks. */
+export function ChooseViewOnPhone() {
+  const isPhone = useIsPhone()
+  const { view, addressOf } = useTaskView()
+  const { pathname } = useLocation()
+  const leave = useLeave()
+
+  // It closes the drawer that it is in.
+  function change(next: TaskView) {
+    const changed = addressOf(next)
+    changed.delete("more")
+    leave(changed.size > 0 ? `${pathname}?${changed}` : pathname)
+  }
+
+  return (
+    isPhone && (
+      <Tabs value={view} onValueChange={change}>
+        <ViewTabs className="h-11! w-full" />
+      </Tabs>
+    )
+  )
+}
+
 /**
  * The same tasks in more than one way. The one that is open is in the address,
  * so it stays behind a task and after it.
@@ -56,32 +111,12 @@ export function TaskViews({
   bar: (view: TaskView, choice: ReactNode) => ReactNode
   children: (view: TaskView) => ReactNode
 }) {
-  const [address, setAddress] = useSearchParams()
-  const view = viewIn(address)
-
-  function change(next: TaskView) {
-    const changed = new URLSearchParams(address)
-    if (next === choices[0]) changed.delete("view")
-    else changed.set("view", next)
-    setAddress(changed, { replace: true })
-  }
+  const isPhone = useIsPhone()
+  const { view, change } = useTaskView()
 
   return (
     <Tabs value={view} onValueChange={change} className="gap-4">
-      {bar(
-        view,
-        <TabsList aria-label="View">
-          {choices.map((one) => {
-            const { label, icon: Icon } = views[one]
-            return (
-              <TabsTrigger key={one} value={one}>
-                <Icon />
-                {label}
-              </TabsTrigger>
-            )
-          })}
-        </TabsList>
-      )}
+      {bar(view, !isPhone && <ViewTabs />)}
       <TabsContent value={view} className="flex flex-col gap-4">
         {children(view)}
       </TabsContent>

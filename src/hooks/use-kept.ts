@@ -6,6 +6,8 @@ import {
   useSearchParams,
 } from "react-router"
 
+import { noteWritten } from "@/hooks/use-page-drawer"
+
 /**
  * Something that a page remembers in its address, such as the filters of its
  * list, so going back, reloading or a sent link still has it. A change takes
@@ -24,13 +26,13 @@ export function useKept<T>(
 
   // A link to the same page, such as in the menu, starts with its own address.
   // What the page writes, and a drawer that closes, only replace the address.
-  const { key, pathname } = useLocation()
+  const { key, pathname, state } = useLocation()
   const isOpen = useResolvedPath("").pathname === pathname
   const isReplaced = useNavigationType() === "REPLACE"
   const [seen, setSeen] = useState(key)
   if (key !== seen && isOpen) {
     setSeen(key)
-    if (!isReplaced) setValue(read(address))
+    if (!isReplaced || state?.isChosenInDrawer) setValue(read(address))
   }
 
   const wanted = Object.entries(write(value))
@@ -48,6 +50,7 @@ export function useKept<T>(
       },
       { replace: true }
     )
+    noteWritten()
   })
 
   return [value, setValue]

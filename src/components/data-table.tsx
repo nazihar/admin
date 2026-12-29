@@ -4,7 +4,7 @@ import { Link } from "react-router"
 import { EmptyState, type EmptyWords } from "@/components/empty-state"
 import { Loading } from "@/components/skeletons"
 import { WaitingButton } from "@/components/waiting-button"
-import { ItemGroup } from "@/components/ui/item"
+import { RowList } from "@/components/row-list"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -88,11 +88,11 @@ export function DataTable<T>({
 
   return (
     <>
-      <ItemGroup aria-label={label} className={cn("gap-2", onPhone)}>
+      <RowList aria-label={label} className={onPhone}>
         {shown.map((row) => (
           <Fragment key={keyOf(row)}>{card(row)}</Fragment>
         ))}
-      </ItemGroup>
+      </RowList>
 
       <div className={cn(box, onComputer)}>
         <Table aria-label={label}>
@@ -162,9 +162,18 @@ export function TableSkeleton({ columns }: { columns: Title[] }) {
 
   return (
     <Loading>
-      <div className={cn("flex flex-col gap-2", onPhone)}>
+      <div
+        className={cn(
+          "flex flex-col divide-y overflow-hidden rounded-xl border",
+          onPhone
+        )}
+      >
         {rows.map((row) => (
-          <Skeleton key={row} className="h-15 rounded-lg" />
+          <div key={row} className="flex flex-col gap-2 px-4 py-3">
+            <Skeleton className="h-4 w-3/5" />
+            <Skeleton className="h-3.5 w-2/5" />
+            <Skeleton className="h-5 w-16 rounded-full" />
+          </div>
         ))}
       </div>
       <div className={cn(box, onComputer)}>

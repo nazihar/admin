@@ -46,7 +46,7 @@ export function NoticesPage() {
             <ListCount count={notices?.length} one="notice" many="notices" />
           )
         }
-        actions={
+        main={
           isHr && (
             <Link to="/notices/new" className={cn(buttonVariants())}>
               <PlusIcon />

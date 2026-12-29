@@ -44,14 +44,14 @@ export function NotificationTray() {
           <Button
             variant="outline"
             size="icon"
-            className="relative"
+            className="relative max-md:size-10"
             aria-label={
               unread > 0 ? `Notifications, ${unread} new` : "Notifications"
             }
           />
         }
       >
-        <BellIcon />
+        <BellIcon className="max-md:size-5" />
         {unread > 0 && (
           <Badge className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 text-[0.625rem]">
             {unread > mostCounted ? `${mostCounted}+` : unread}

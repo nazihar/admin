@@ -1,5 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
 import { DownloadIcon } from "lucide-react"
+
+import { useCloseMoreAfter } from "@/hooks/use-close-more"
 import { WaitingButton } from "@/components/waiting-button"
 
 /** Saves a list as an Excel file. It looks the same on every page. */
@@ -12,6 +14,7 @@ export function ExportButton({
   disabled?: boolean
 }) {
   const { mutate, error, isPending } = useMutation({ mutationFn: save })
+  useCloseMoreAfter(isPending || error !== null)
 
   return (
     <>

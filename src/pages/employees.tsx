@@ -112,11 +112,16 @@ function EmployeeList({
                 <DownloadIcon />
                 Export
               </Link>
-              <Link to="/employees/new" className={cn(buttonVariants())}>
-                <UserPlusIcon />
-                Add employee
-              </Link>
             </>
+          )
+        }
+        mainOnPhone="plus"
+        main={
+          isHr && (
+            <Link to="/employees/new" className={cn(buttonVariants())}>
+              <UserPlusIcon />
+              Add employee
+            </Link>
           )
         }
       />

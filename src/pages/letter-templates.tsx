@@ -37,7 +37,7 @@ export function LetterTemplatesPage() {
             />
           )
         }
-        actions={
+        main={
           !error && (
             <Link to="/settings/letters/new" className={cn(buttonVariants())}>
               <PlusIcon />

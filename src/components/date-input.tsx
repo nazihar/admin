@@ -10,7 +10,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { useMediaQuery } from "@/hooks/use-media-query"
+import { useIsPhone } from "@/hooks/use-is-phone"
 import { toDate, toDay } from "@/lib/calendar-days"
 import { formatDate } from "@/lib/format"
 import { officeToday } from "../../shared/today"
@@ -44,7 +44,7 @@ export function DateInput({
   className?: string
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void
 }) {
-  const isPhone = useMediaQuery("(max-width: 767px)")
+  const isPhone = useIsPhone()
   const [own, setOwn] = useState(defaultValue)
   const [isOpen, setIsOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null)

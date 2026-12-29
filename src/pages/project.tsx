@@ -25,7 +25,12 @@ import { TableSection } from "@/components/table-section"
 import { TaskBoard } from "@/components/task-board"
 import { TaskCalendar } from "@/components/task-calendar"
 import { TaskFilterBar, tasksInView, TaskTable } from "@/components/task-list"
-import { ExportTasks, TaskViews, type TaskView } from "@/components/task-views"
+import {
+  ChooseViewOnPhone,
+  ExportTasks,
+  TaskViews,
+  type TaskView,
+} from "@/components/task-views"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useFilters } from "@/hooks/use-filters"
@@ -54,21 +59,25 @@ export function ProjectPage() {
       <PageHeader
         parents={[{ to: "/projects", label: "Projects" }]}
         page={project?.name ?? "Project"}
+        kind="Project"
         badge={project && <ProjectStatusBadges project={project} />}
         actions={
           project && (
             <>
+              <ChooseViewOnPhone />
               <ExportTasks
                 tasksIn={(view) => tasksInView(project.tasks, filters, view)}
               />
               {project.isOwner && <OwnerButtons project={project} />}
-              {project.canAddTasks && (
-                <Link to={newTask()} className={cn(buttonVariants())}>
-                  <PlusIcon />
-                  New task
-                </Link>
-              )}
             </>
+          )
+        }
+        main={
+          project?.canAddTasks && (
+            <Link to={newTask()} className={cn(buttonVariants())}>
+              <PlusIcon />
+              New task
+            </Link>
           )
         }
         isLoading={!project && !error}

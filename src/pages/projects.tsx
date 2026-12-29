@@ -92,7 +92,7 @@ export function ProjectsPage() {
             />
           )
         }
-        actions={
+        main={
           <Link to="/projects/new" className={cn(buttonVariants())}>
             <PlusIcon />
             New project

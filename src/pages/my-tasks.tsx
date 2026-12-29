@@ -1,15 +1,21 @@
 import { PlusIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 
+import { PageTabs } from "@/components/page-tabs"
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
 import { TaskFilterBar, tasksInView, TaskTable } from "@/components/task-list"
 import { TaskBoard } from "@/components/task-board"
 import { TaskCalendar } from "@/components/task-calendar"
-import { ExportTasks, TaskViews } from "@/components/task-views"
+import {
+  ChooseViewOnPhone,
+  ExportTasks,
+  TaskViews,
+} from "@/components/task-views"
 import { buttonVariants } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
+import { useIsPhone } from "@/hooks/use-is-phone"
 import { useOlder } from "@/hooks/use-older"
 import { useFilters } from "@/hooks/use-filters"
 import { useTasksPlace } from "@/hooks/use-tasks-place"
@@ -43,6 +49,7 @@ const names = Object.keys(lists) as (keyof TaskLists)[]
 
 /** What someone has to do, and what they wait for from others. */
 export function MyTasksPage() {
+  const isPhone = useIsPhone()
   const [address, setAddress] = useSearchParams()
   const list = names.find((name) => name === address.get("list")) ?? "mine"
   const { filters: kept, change } = useFilters(taskRules)
@@ -71,22 +78,29 @@ export function MyTasksPage() {
       <PageHeader
         page="My tasks"
         about={
-          <ListCount
-            count={openCount("mine")}
-            one="open task for you"
-            many="open tasks for you"
-          />
+          // On a phone the tabs say it.
+          !isPhone && (
+            <ListCount
+              count={openCount("mine")}
+              one="open task for you"
+              many="open tasks for you"
+            />
+          )
         }
         actions={
           <>
+            <ChooseViewOnPhone />
             <ExportTasks
               tasksIn={(view) => tasksInView(tasks, filters, view)}
             />
-            <Link to={newTask()} className={cn(buttonVariants())}>
-              <PlusIcon />
-              New task
-            </Link>
           </>
+        }
+        mainOnPhone="plus"
+        main={
+          <Link to={newTask()} className={cn(buttonVariants())}>
+            <PlusIcon />
+            New task
+          </Link>
         }
       />
       {error ? (
@@ -102,7 +116,7 @@ export function MyTasksPage() {
           }}
           className="gap-4"
         >
-          <TabsList>
+          <PageTabs>
             {names.map((name) => (
               <TabsTrigger key={name} value={name}>
                 {lists[name].label}
@@ -113,7 +127,7 @@ export function MyTasksPage() {
                 )}
               </TabsTrigger>
             ))}
-          </TabsList>
+          </PageTabs>
           <TabsContent value={list} className="flex flex-col gap-4">
             <TaskViews
               bar={(view, choice) => (

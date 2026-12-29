@@ -213,7 +213,7 @@ export function PagesCard({
         {tabs}
         {header}
         {(hint || problem) && (
-          <div className="sticky top-12 z-10 -mx-4 flex flex-col gap-2 bg-card px-4 py-1">
+          <div className="sticky top-14 z-10 -mx-4 flex flex-col gap-2 bg-card px-4 py-1 md:top-12">
             {hint && (
               <p
                 role="status"

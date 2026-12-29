@@ -41,7 +41,24 @@ export function EquipmentPage() {
         page={equipment?.name ?? "Details"}
         about={equipment?.type}
         badge={equipment && <StatusBadge status={equipment.status} />}
-        actions={equipment && canManage && <Actions equipment={equipment} />}
+        kind="Equipment"
+        actions={
+          equipment &&
+          canManage && (
+            <Link
+              to={`/equipment/${equipment.id}/edit`}
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              <PencilIcon />
+              Edit
+            </Link>
+          )
+        }
+        main={
+          equipment &&
+          canManage &&
+          hasSteps(equipment) && <Steps equipment={equipment} />
+        }
         isLoading={!equipment && !error}
       />
       {error ? (
@@ -141,19 +158,19 @@ function PastHolders({
   )
 }
 
-function Actions({ equipment }: { equipment: EquipmentDetails }) {
+/** Whether anything can be done with it now, besides editing. */
+const hasSteps = ({ status, state, holder, repairs }: EquipmentDetails) =>
+  state === "in_use" ||
+  status === "available" ||
+  holder !== null ||
+  repairs.some(({ endedOn }) => endedOn === null)
+
+function Steps({ equipment }: { equipment: EquipmentDetails }) {
   const { id, status, state, holder, repairs } = equipment
   const openRepair = repairs.find(({ endedOn }) => endedOn === null)
 
   return (
     <>
-      <Link
-        to={`/equipment/${id}/edit`}
-        className={cn(buttonVariants({ variant: "outline" }))}
-      >
-        <PencilIcon />
-        Edit
-      </Link>
       {openRepair ? (
         <Link
           to={`/equipment/${id}/repairs/${openRepair.id}`}

@@ -70,16 +70,17 @@ export function HomePage() {
       <PageHeader
         page="Home"
         about={<OwnDay />}
-        actions={
+        mainOnPhone="plus"
+        main={
           me?.employee && (
             <>
-              <FixToday className="hidden sm:inline-flex" />
+              <FixToday className="hidden md:inline-flex" />
               <NewRequestLink />
             </>
           )
         }
       />
-      <FixToday className="w-full sm:hidden" />
+      <FixToday className="h-11 w-full md:hidden" />
       <HomeCards />
     </>
   )

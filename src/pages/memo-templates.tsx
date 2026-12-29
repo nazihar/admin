@@ -79,7 +79,7 @@ export function MemoTemplatesPage() {
             />
           )
         }
-        actions={!error && newTemplate}
+        main={!error && newTemplate}
       />
       {error ? (
         <LoadProblem error={error} retry={refetch} />

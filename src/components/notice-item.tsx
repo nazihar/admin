@@ -1,15 +1,8 @@
 import { MegaphoneIcon } from "lucide-react"
-import { Link } from "react-router"
 
+import { RowCard } from "@/components/row-card"
 import { StatusBadge } from "@/components/status-badge"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item"
+import { ItemMedia } from "@/components/ui/item"
 import { formatDay } from "@/lib/format"
 import type { Status } from "@/lib/status"
 import type { NoticeSummary } from "../../shared/notices"
@@ -26,27 +19,20 @@ export function NoticeItem({
   withStatus?: boolean
 }) {
   return (
-    <div role="listitem">
-      <Item
-        variant="outline"
-        size="sm"
-        render={<Link to={`/notices/${notice.id}`} />}
-      >
+    <RowCard
+      media={
         <ItemMedia variant="icon">
           <MegaphoneIcon />
         </ItemMedia>
-        <ItemContent className="min-w-0">
-          <ItemTitle className="line-clamp-none break-words">
-            {notice.title}
-          </ItemTitle>
-          <ItemDescription>{formatDay(notice.writtenAt)}</ItemDescription>
-        </ItemContent>
-        {(withStatus || notice.isNew) && (
-          <ItemActions>
-            <StatusBadge status={noticeStatus(notice)} />
-          </ItemActions>
-        )}
-      </Item>
-    </div>
+      }
+      title={notice.title}
+      description={formatDay(notice.writtenAt)}
+      to={`/notices/${notice.id}`}
+      badge={
+        (withStatus || notice.isNew) && (
+          <StatusBadge status={noticeStatus(notice)} />
+        )
+      }
+    />
   )
 }

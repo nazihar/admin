@@ -147,6 +147,15 @@ export const isMainStep = (
 export const hasMainStep = (task: Pick<TaskSummary, StepField>) =>
   stepsFor(task).some((step) => isMainStep(step, task))
 
+/** Cancelling is rare, so on a phone it is not beside the other steps. */
+export const isRareStep = ({ status }: Step) => status === "cancelled"
+
+export const hasRareStep = (task: Pick<TaskSummary, StepField>) =>
+  stepsFor(task).some(isRareStep)
+
+export const hasUsualStep = (task: Pick<TaskSummary, StepField>) =>
+  stepsFor(task).some((step) => !isRareStep(step))
+
 /** The step to any status that a board lets this person choose. */
 export function stepTo(
   task: Pick<TaskSummary, StepField>,

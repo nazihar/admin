@@ -436,7 +436,15 @@ test("a memo goes from its writer to everyone who signs it", async ({
   await expect(
     page.getByRole("tab", { name: "Waiting for me" })
   ).toHaveAttribute("aria-selected", "true")
-  await page.getByRole("link", { name: "New memo" }).first().click()
+  if (isPhone) {
+    await page.getByRole("link", { name: "Create or request" }).click()
+    await page
+      .getByRole("dialog", { name: "New", exact: true })
+      .getByRole("link", { name: "New memo" })
+      .click()
+  } else {
+    await page.getByRole("link", { name: "New memo" }).first().click()
+  }
   await page.getByRole("button", { name: /^Blank/ }).click()
   await expect(page.getByText("Start with your Word file")).toBeVisible()
   await page.getByRole("button", { name: "Sign and publish" }).click()
@@ -450,6 +458,17 @@ test("a memo goes from its writer to everyone who signs it", async ({
     .getByLabel("PDF from Word")
     .setInputFiles(await makePdf(browser, "We need two printers."))
   await expect(page.getByRole("group", { name: "Page 1 of 2" })).toBeVisible()
+  if (isPhone) {
+    // The draft has its own address by now, and the page stays as it is.
+    await expect(page).toHaveURL(/\/memos\/[^/]+\/prepare$/)
+    const field = await page.getByLabel("Subject").elementHandle()
+    await page.getByRole("link", { name: "More for this page" }).click()
+    await page.getByRole("button", { name: "Delete draft" }).click()
+    await page.getByRole("button", { name: "Go back" }).click()
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    await expect(page).toHaveURL(/\/memos\/[^/]+\/prepare$/)
+    expect(await field!.evaluate((element) => element.isConnected)).toBe(true)
+  }
   await page
     .getByLabel("Attachments")
     .first()
@@ -669,8 +688,13 @@ test("saves a drawn signature, then one from a photo", async ({
     { name: "sample-person", value: `sample-${person}`, url: baseURL },
   ])
   await page.goto("/employees")
-  await page.getByRole("button", { name: "Your account" }).click()
-  await page.getByRole("menuitem", { name: "My signature" }).click()
+  if (project.name === "phone") {
+    await page.getByRole("link", { name: "Menu" }).click()
+    await page.getByRole("link", { name: "My signature" }).click()
+  } else {
+    await page.getByRole("button", { name: "Your account" }).click()
+    await page.getByRole("menuitem", { name: "My signature" }).click()
+  }
   const drawer = page.getByRole("dialog", { name: "My signature" })
   await drawer.getByRole("button", { name: "Save signature" }).click()
   await expect(drawer.getByText("Add your signature first.")).toBeVisible()
@@ -812,11 +836,19 @@ test("a template fills in new memos, and so does an earlier memo", async ({
   ])
   const writer = await context.newPage()
   await writer.goto("/memos?list=mine")
-  await writer.getByRole("link", { name: "New memo" }).first().click()
+  await writer.getByRole("link", { name: "Create or request" }).click()
+  await writer
+    .getByRole("dialog", { name: "New", exact: true })
+    .getByRole("link", { name: "New memo" })
+    .click()
   await expect(writer.getByRole("dialog", { name: "New memo" })).toBeVisible()
   await writer.keyboard.press("Escape")
   await expect(writer).toHaveURL(/\/memos\?list=mine$/)
-  await writer.getByRole("link", { name: "New memo" }).first().click()
+  await writer.getByRole("link", { name: "Create or request" }).click()
+  await writer
+    .getByRole("dialog", { name: "New", exact: true })
+    .getByRole("link", { name: "New memo" })
+    .click()
   await writer.getByRole("button", { name: /^From a template/ }).click()
   await writer.getByLabel("Search templates").fill("babul")
   await fits(writer)
@@ -837,6 +869,7 @@ test("a template fills in new memos, and so does an earlier memo", async ({
   await sign(writer, "Sign and publish", "Sign and publish")
   await expect(writer.getByText(/^Published\. Babul/)).toBeVisible()
 
+  await writer.getByRole("link", { name: "More for this page" }).click()
   await writer.getByRole("button", { name: "Use again" }).click()
   await expect(writer.getByText(/^From your memo NZ\/MEMO/)).toBeVisible()
   await expect(writer.getByLabel("Subject")).toHaveValue(
@@ -844,12 +877,28 @@ test("a template fills in new memos, and so does an earlier memo", async ({
   )
   await fits(writer)
 
+  // Going back leads to the memo, and not to the drawer.
+  await writer.goBack()
+  await expect(writer.getByRole("heading", { level: 1 })).toHaveText(
+    "Internet bill for May"
+  )
+  await expect(writer.getByRole("dialog")).toHaveCount(0)
+  const address = writer.url()
+
   // It is also in the list to start from.
   await writer.goto("/memos/start")
   await writer.getByRole("button", { name: /^From a previous memo/ }).click()
   await expect(
     writer.getByRole("button", { name: /^Internet bill for May/ })
   ).toHaveCount(1)
+
+  // The drawer closes, although its button goes away with the change.
+  await writer.goto(address)
+  await writer.getByRole("link", { name: "More for this page" }).click()
+  await writer.getByRole("button", { name: "Cancel memo" }).click()
+  await writer.getByRole("button", { name: "Cancel the memo" }).click()
+  await expect(writer.getByText("Cancelled").first()).toBeVisible()
+  await expect(writer.getByRole("dialog")).toHaveCount(0)
 
   await admin.getByRole("link", { name: "Monthly internet bill" }).click()
   await admin.getByRole("button", { name: "Delete template" }).click()

@@ -4,11 +4,17 @@ import { Link } from "react-router"
 import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
+import { RowList } from "@/components/row-list"
 import { PersonItem } from "@/components/person-item"
 import { TaskBoard } from "@/components/task-board"
 import { TaskFilterBar, tasksInView, TaskTable } from "@/components/task-list"
 import { TaskCalendar } from "@/components/task-calendar"
-import { ExportTasks, TaskViews, type TaskView } from "@/components/task-views"
+import {
+  ChooseViewOnPhone,
+  ExportTasks,
+  TaskViews,
+  type TaskView,
+} from "@/components/task-views"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useOlder } from "@/hooks/use-older"
@@ -75,12 +81,16 @@ export function TeamTasksPage() {
         }
         actions={
           <>
+            <ChooseViewOnPhone />
             <ExportTasks tasksIn={tasksIn} />
-            <Link to={newTask()} className={cn(buttonVariants())}>
-              <PlusIcon />
-              New task
-            </Link>
           </>
+        }
+        mainOnPhone="plus"
+        main={
+          <Link to={newTask()} className={cn(buttonVariants())}>
+            <PlusIcon />
+            New task
+          </Link>
         }
       />
       <TaskViews
@@ -124,19 +134,18 @@ export function TeamTasksPage() {
           <CardHeader className="border-b">
             <CardTitle>Without an open task</CardTitle>
           </CardHeader>
-          <CardContent
-            role="list"
-            className="grid gap-2 @2xl:grid-cols-2 @4xl:grid-cols-3"
-          >
-            {free.map(({ code, fullName }) => (
-              <PersonItem
-                key={code}
-                name={fullName}
-                code={code}
-                to={newTask(code)}
-                description="Give a task"
-              />
-            ))}
+          <CardContent>
+            <RowList className="md:grid @2xl:grid-cols-2 @4xl:grid-cols-3">
+              {free.map(({ code, fullName }) => (
+                <PersonItem
+                  key={code}
+                  name={fullName}
+                  code={code}
+                  to={newTask(code)}
+                  description="Give a task"
+                />
+              ))}
+            </RowList>
           </CardContent>
         </Card>
       )}

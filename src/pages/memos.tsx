@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query"
 import { PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { PageTabs } from "@/components/page-tabs"
 import { DataTable, type Column } from "@/components/data-table"
-import { DateInput } from "@/components/date-input"
+import { DateFilter } from "@/components/date-filter"
 import { ResetFilters } from "@/components/empty-state"
 import { FacetedFilter } from "@/components/faceted-filter"
 import { ListCount } from "@/components/list-count"
@@ -14,7 +15,8 @@ import { RowCard } from "@/components/row-card"
 import { StatusBadge } from "@/components/status-badge"
 import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
+import { useIsPhone } from "@/hooks/use-is-phone"
 import { useFilters } from "@/hooks/use-filters"
 import { useKept } from "@/hooks/use-kept"
 import { emptyOf } from "@/lib/address-filters"
@@ -99,6 +101,7 @@ const newMemo = (size?: "sm") => (
 
 /** Memos that someone wrote, signs or gets a copy of. */
 export function MemosPage() {
+  const isPhone = useIsPhone()
   const [asked, setAsked] = useKept<ListName | null>(
     (address) => names.find((name) => name === address.get("list")) ?? null,
     (list) => ({ list })
@@ -122,7 +125,9 @@ export function MemosPage() {
       <PageHeader
         page="Memos"
         about={
-          !error && (
+          // On a phone the tabs say it.
+          !error &&
+          !isPhone && (
             <ListCount
               count={inList("waiting")?.length}
               one="memo waits for you"
@@ -130,7 +135,8 @@ export function MemosPage() {
             />
           )
         }
-        actions={newMemo()}
+        mainOnPhone="plus"
+        main={newMemo()}
       />
       {error ? (
         <LoadProblem error={error} retry={refetch} />
@@ -140,9 +146,9 @@ export function MemosPage() {
           onValueChange={(name: ListName) => setAsked(name)}
           className="gap-4"
         >
-          <TabsList className="max-w-full">
+          <PageTabs>
             {names.map((name) => (
-              <TabsTrigger key={name} value={name} className="max-sm:text-xs">
+              <TabsTrigger key={name} value={name}>
                 {lists[name].label}
                 {name === "waiting" && !!inList(name)?.length && (
                   <span className="text-xs text-muted-foreground tabular-nums">
@@ -151,7 +157,7 @@ export function MemosPage() {
                 )}
               </TabsTrigger>
             ))}
-          </TabsList>
+          </PageTabs>
           <TabsContent value={list} className="flex flex-col gap-4">
             <TableBar
               search={{
@@ -192,20 +198,13 @@ export function MemosPage() {
                     onChange={(statuses) => change({ statuses })}
                   />
                   {(["from", "to"] as const).map((end) => (
-                    <div key={end} className="flex items-center gap-2 text-sm">
-                      <label htmlFor={end} className="w-25 sm:w-auto">
-                        {end === "from" ? "Changed from" : "Changed to"}
-                      </label>
-                      <DateInput
-                        id={end}
-                        min={end === "to" ? filters.from : undefined}
-                        className="w-44"
-                        value={filters[end]}
-                        onChange={(event) =>
-                          change({ [end]: event.target.value })
-                        }
-                      />
-                    </div>
+                    <DateFilter
+                      key={end}
+                      title={end === "from" ? "Changed from" : "Changed to"}
+                      min={end === "to" ? filters.from : undefined}
+                      value={filters[end]}
+                      onChange={(day) => change({ [end]: day })}
+                    />
                   ))}
                 </>
               )}

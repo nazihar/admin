@@ -106,7 +106,7 @@ export function CompanyListsPage() {
       <SettingsHeader
         page="Company lists"
         about="Switching one off hides it from new choices. Records that use it keep it."
-        actions={
+        main={
           !error && (
             <Button onClick={() => setNaming("new")}>
               <PlusIcon />
@@ -281,12 +281,8 @@ function Entries({
         card={(entry) => (
           <RowCard
             title={entry.name}
-            badge={
-              <>
-                {statusOf(entry)}
-                {menuOf(entry)}
-              </>
-            }
+            badge={statusOf(entry)}
+            buttons={menuOf(entry)}
           />
         )}
         empty={

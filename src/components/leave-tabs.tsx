@@ -1,7 +1,8 @@
+import { PageTabs } from "@/components/page-tabs"
 import { HolidayBar, Holidays } from "@/components/holidays"
 import { EmptyState } from "@/components/empty-state"
 import { LeaveBalances, LeaveHistory } from "@/components/leave-balances"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
 import { useKept } from "@/hooks/use-kept"
 
 const labels = {
@@ -36,13 +37,13 @@ export function LeaveTabs({
   return (
     <Tabs value={tab} onValueChange={setTab} className="gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <TabsList>
+        <PageTabs>
           {names.map((name) => (
             <TabsTrigger key={name} value={name}>
               {labels[name]}
             </TabsTrigger>
           ))}
-        </TabsList>
+        </PageTabs>
         {tab === "holidays" && <HolidayBar chosen={year} onChoose={setYear} />}
       </div>
       <TabsContent value={tab} className="flex flex-col gap-4">

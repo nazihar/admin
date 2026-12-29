@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { Link, Navigate, Outlet, useLocation } from "react-router"
 
+import { RowList } from "@/components/row-list"
 import { PageHeader } from "@/components/page-header"
 import { LoadProblem } from "@/components/load-problem"
 import {
@@ -22,7 +23,6 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
@@ -213,7 +213,7 @@ export function SettingsPage() {
       {groups.map(({ label, parts }) => (
         <div key={label} className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">{label}</p>
-          <ItemGroup className="gap-2">
+          <RowList>
             {parts.map(({ to, title, icon: Icon, about }) => (
               <div role="listitem" key={to}>
                 <Item
@@ -234,7 +234,7 @@ export function SettingsPage() {
                 </Item>
               </div>
             ))}
-          </ItemGroup>
+          </RowList>
         </div>
       ))}
     </nav>

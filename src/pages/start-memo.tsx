@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { RowList } from "@/components/row-list"
 import { ChooseMemo, ChooseTemplate } from "@/components/choose-start"
 import { Modal, useLeave } from "@/components/modal"
 import { Button } from "@/components/ui/button"
@@ -17,7 +18,6 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
@@ -61,7 +61,7 @@ export function StartMemoPage() {
 function Ways({ onChoose }: { onChoose: (from: From) => void }) {
   const leave = useLeave()
   return (
-    <ItemGroup className="gap-3">
+    <RowList className="md:gap-3">
       <Way
         icon={LayoutTemplateIcon}
         title="From a template"
@@ -80,7 +80,7 @@ function Ways({ onChoose }: { onChoose: (from: From) => void }) {
         about="Add your own Word file and choose who signs."
         onClick={() => leave("/memos/new")}
       />
-    </ItemGroup>
+    </RowList>
   )
 }
 

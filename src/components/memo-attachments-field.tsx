@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { PaperclipIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
+import { RowList } from "@/components/row-list"
 import { FilePicker } from "@/components/file-picker"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
@@ -9,7 +10,6 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
@@ -98,7 +98,7 @@ export function MemoAttachmentsField({
       </div>
       {problem && <FieldError>{problem}</FieldError>}
       {rows.length > 0 && (
-        <ItemGroup aria-label="Attachments" className="gap-2">
+        <RowList aria-label="Attachments">
           {rows.map(({ key, about, file }) => (
             <div key={key} role="listitem">
               <Item variant="outline" size="sm">
@@ -125,7 +125,7 @@ export function MemoAttachmentsField({
               </Item>
             </div>
           ))}
-        </ItemGroup>
+        </RowList>
       )}
     </div>
   )

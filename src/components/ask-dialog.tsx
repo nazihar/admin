@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useCloseMoreAfter } from "@/hooks/use-close-more"
 import { buttonTones, type Tone } from "@/lib/status"
 
 /** Asks once more before something that can't be undone or that others notice. */
@@ -41,6 +42,8 @@ export function AskDialog({
   isPending: boolean
   onYes: () => void
 }) {
+  useCloseMoreAfter(isOpen)
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
       <DialogContent>

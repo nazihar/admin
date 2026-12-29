@@ -9,10 +9,12 @@ import {
 import { EllipsisIcon } from "lucide-react"
 import { Link } from "react-router"
 
+import { PageTabs } from "@/components/page-tabs"
+import { RowList } from "@/components/row-list"
 import { EmptyState } from "@/components/empty-state"
 import { Loading } from "@/components/skeletons"
 import { MoveDialog } from "@/components/task-actions"
-import { OtherPerson, type Other } from "@/components/task-list"
+import { OtherPerson, TaskCard, type Other } from "@/components/task-list"
 import { dueWords, TaskTitle } from "@/components/task-parts"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
@@ -27,13 +29,12 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemTitle,
 } from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
 import { useKept } from "@/hooks/use-kept"
-import { useMediaQuery } from "@/hooks/use-media-query"
+import { useIsPhone } from "@/hooks/use-is-phone"
 import { statuses, taskStatus } from "@/lib/status"
 import { useMoveTask, useOpenMoves } from "@/lib/task-api"
 import { stepTo } from "@/lib/task-steps"
@@ -61,7 +62,7 @@ type BoardProps = {
  * one status at a time.
  */
 export function TaskBoard({ tasks, other, linkTo }: BoardProps) {
-  const isPhone = useMediaQuery("(max-width: 767px)")
+  const isPhone = useIsPhone()
   const [error, setError] = useState<Error | null>(null)
   const { mutate } = useMoveTask(setError)
   const openMoves = useOpenMoves()
@@ -231,12 +232,9 @@ function Cards({
   const shown = status === "done" ? tasks.slice(0, mostDone) : tasks
   return (
     <>
-      <ItemGroup
-        aria-label={statuses[taskStatus[status]].label}
-        className="gap-2"
-      >
+      <RowList aria-label={statuses[taskStatus[status]].label}>
         {shown.map(children)}
-      </ItemGroup>
+      </RowList>
       {tasks.length > shown.length && (
         <p className="text-xs text-muted-foreground">
           The last {mostDone}. The list has all of them.
@@ -310,41 +308,45 @@ function BoardCard({
       </ItemContent>
       {task.moves.length > 0 && (
         <ItemActions className="relative z-10">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={`Move: ${task.title}`}
-                />
-              }
-            >
-              <EllipsisIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              {task.moves.map((status) => {
-                const { icon: Icon } = stepTo(task, status)
-                return (
-                  <DropdownMenuItem
-                    key={status}
-                    variant={status === "cancelled" ? "destructive" : "default"}
-                    onClick={() => move(task, status)}
-                  >
-                    <Icon />
-                    {status === "cancelled"
-                      ? "Cancel task"
-                      : statuses[taskStatus[status]].label}
-                  </DropdownMenuItem>
-                )
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <MoveMenu task={task} move={move} />
         </ItemActions>
       )}
     </Item>
   )
 }
+
+const MoveMenu = ({ task, move }: { task: TaskSummary; move: Move }) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger
+      render={
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label={`Move: ${task.title}`}
+        />
+      }
+    >
+      <EllipsisIcon />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-44">
+      {task.moves.map((status) => {
+        const { icon: Icon } = stepTo(task, status)
+        return (
+          <DropdownMenuItem
+            key={status}
+            variant={status === "cancelled" ? "destructive" : "default"}
+            onClick={() => move(task, status)}
+          >
+            <Icon />
+            {status === "cancelled"
+              ? "Cancel task"
+              : statuses[taskStatus[status]].label}
+          </DropdownMenuItem>
+        )
+      })}
+    </DropdownMenuContent>
+  </DropdownMenu>
+)
 
 function OneColumn({ tasksIn, other, linkTo, move }: PartProps) {
   const [status, setStatus] = useKept(
@@ -356,25 +358,27 @@ function OneColumn({ tasksIn, other, linkTo, move }: PartProps) {
 
   return (
     <Tabs value={status} onValueChange={setStatus} className="gap-3">
-      <TabsList aria-label="Status" className="w-full">
+      <PageTabs aria-label="Status" className="w-full">
         {columns.map((one) => (
           <TabsTrigger key={one} value={one}>
             {statuses[taskStatus[one]].label}
           </TabsTrigger>
         ))}
-      </TabsList>
+      </PageTabs>
       <TabsContent value={status} className="flex flex-col gap-2">
         {tasks.length === 0 ? (
           <EmptyState title="No tasks here" />
         ) : (
           <Cards status={status} tasks={tasks}>
             {(task) => (
-              <BoardCard
+              <TaskCard
                 key={task.id}
                 task={task}
                 other={other}
                 to={linkTo(task)}
-                move={move}
+                buttons={
+                  task.moves.length > 0 && <MoveMenu task={task} move={move} />
+                }
               />
             )}
           </Cards>

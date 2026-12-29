@@ -1,8 +1,8 @@
 import { Link } from "react-router"
 
+import { RowList } from "@/components/row-list"
 import { FileItem } from "@/components/file-item"
 import { StatusBadge } from "@/components/status-badge"
-import { ItemGroup } from "@/components/ui/item"
 import { documentKindLabels } from "@/lib/labels"
 import type { EmployeeDocument } from "../../shared/documents"
 
@@ -14,7 +14,7 @@ export function DocumentItems({
   documents: EmployeeDocument[]
 }) {
   return (
-    <ItemGroup className="gap-2">
+    <RowList>
       {documents.map((document) => (
         <FileItem
           key={document.id}
@@ -24,6 +24,6 @@ export function DocumentItems({
           render={<Link to={`/employees/${code}/documents/${document.id}`} />}
         />
       ))}
-    </ItemGroup>
+    </RowList>
   )
 }

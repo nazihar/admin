@@ -38,6 +38,7 @@ import {
   taskProblem,
   taskRepeatLabels,
 } from "@/lib/task-words"
+import { hasRareStep, hasUsualStep } from "@/lib/task-steps"
 import { cn } from "@/lib/utils"
 import type { TaskDetails } from "../../shared/tasks"
 
@@ -51,6 +52,7 @@ export function TaskDetailsPage() {
 function TaskPage({ id }: { id: string }) {
   const { data: task, error, refetch } = useQuery(taskQuery(id))
   const { mutate } = useChangeTask(id)
+  const { pathOf } = useTasksPlace()
   const isNews = !!task?.news
   // Not a comment that is still being sent.
   const lastEvent = task?.events.findLast(isSaved)?.id
@@ -65,7 +67,32 @@ function TaskPage({ id }: { id: string }) {
       <PageHeader
         parents={useParents(task)}
         page={task?.title ?? "Task"}
-        actions={task && <Buttons task={task} />}
+        kind="Task"
+        actions={
+          (task?.canEdit || (task && hasRareStep(task))) && (
+            <>
+              {task.canEdit && (
+                <Link
+                  to={pathOf(task.id, "edit")}
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  <PencilIcon />
+                  Edit
+                </Link>
+              )}
+              <TaskSteps task={task} which="rare" />
+            </>
+          )
+        }
+        main={
+          task &&
+          (task.canTake || hasUsualStep(task)) && (
+            <>
+              {task.canTake && <TakeButton task={task} />}
+              <TaskSteps task={task} which="usual" />
+            </>
+          )
+        }
         isLoading={!task && !error}
       />
       {error ? (
@@ -119,25 +146,6 @@ function useParents(task: TaskDetails | undefined): Parent[] {
     { to: "/projects", label: "Projects" },
     { to: list, label: task?.project?.name ?? "Project" },
   ]
-}
-
-function Buttons({ task }: { task: TaskDetails }) {
-  const { pathOf } = useTasksPlace()
-  return (
-    <>
-      {task.canEdit && (
-        <Link
-          to={pathOf(task.id, "edit")}
-          className={cn(buttonVariants({ variant: "outline" }))}
-        >
-          <PencilIcon />
-          Edit
-        </Link>
-      )}
-      {task.canTake && <TakeButton task={task} />}
-      <TaskSteps task={task} />
-    </>
-  )
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {

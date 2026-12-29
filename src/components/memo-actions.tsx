@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react"
 import { CopyPlusIcon, PenLineIcon, Undo2Icon } from "lucide-react"
-import { Link, useNavigate } from "react-router"
+import { Link } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
 import { FormField } from "@/components/form-field"
+import { useLeave } from "@/components/modal"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { WaitingButton } from "@/components/waiting-button"
@@ -38,26 +39,35 @@ export function AnswerMemo({ memo }: { memo: MemoDetails }) {
 
 /** What the initiator can do with a memo that was published. */
 export function OwnMemoActions({ memo }: { memo: MemoDetails }) {
-  const { id, status, canPrepare, canTakeBack, canCancel } = memo
-  const hasDraft = canPrepare && status !== "draft"
+  const { id, canTakeBack, canCancel } = memo
 
   return (
     <>
       {canUseAgain(memo) && <UseAgain id={id} />}
       {canCancel && <CancelMemo id={id} />}
       {canTakeBack && <TakeBack id={id} />}
-      {hasDraft && (
-        <Link to={pathToMemo(id, "prepare")} className={buttonVariants()}>
-          Prepare version {memo.versions[0].version}
-        </Link>
-      )}
     </>
   )
 }
 
+/** Whether there is anything among them. */
+export const hasOwnMemoActions = (memo: MemoDetails) =>
+  canUseAgain(memo) || memo.canCancel || memo.canTakeBack
+
+/** Goes on with a version that isn't sent yet. */
+export const PrepareVersion = ({ memo }: { memo: MemoDetails }) =>
+  hasNextVersion(memo) && (
+    <Link to={pathToMemo(memo.id, "prepare")} className={buttonVariants()}>
+      Prepare version {memo.versions[0].version}
+    </Link>
+  )
+
+export const hasNextVersion = ({ canPrepare, status }: MemoDetails) =>
+  canPrepare && status !== "draft"
+
 /** Opens a new memo that is filled in from this one. */
 function UseAgain({ id }: { id: string }) {
-  const navigate = useNavigate()
+  const leave = useLeave()
   const { mutate, isPending, error } = useStartMemo()
   return (
     <>
@@ -68,7 +78,7 @@ function UseAgain({ id }: { id: string }) {
         onClick={() =>
           mutate(
             { from: "memo", id },
-            { onSuccess: ({ id }) => navigate(pathToMemo(id, "prepare")) }
+            { onSuccess: ({ id }) => leave(pathToMemo(id, "prepare")) }
           )
         }
       >

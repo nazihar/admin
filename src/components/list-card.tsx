@@ -1,5 +1,6 @@
 import { Children, type ReactNode } from "react"
 
+import { RowList } from "@/components/row-list"
 import {
   Card,
   CardAction,
@@ -8,7 +9,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { EmptyState } from "@/components/empty-state"
-import { ItemGroup } from "@/components/ui/item"
 
 /** A titled list of items, or a sentence when there are none. */
 export function ListCard({
@@ -40,7 +40,7 @@ export function ListCard({
         {isEmpty ? (
           <EmptyState title={empty} action={action} />
         ) : (
-          <ItemGroup className="gap-2">{children}</ItemGroup>
+          <RowList>{children}</RowList>
         )}
       </CardContent>
     </Card>

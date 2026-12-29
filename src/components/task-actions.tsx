@@ -6,6 +6,7 @@ import {
 } from "react"
 import { HandIcon, Undo2Icon } from "lucide-react"
 
+import { useCloseMoreAfter } from "@/hooks/use-close-more"
 import { AskDialog } from "@/components/ask-dialog"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
@@ -24,6 +25,7 @@ import { buttonTones, statuses } from "@/lib/status"
 import { useChangeTask, useFailedMove, type TaskChange } from "@/lib/task-api"
 import {
   isMainStep,
+  isRareStep,
   stepsFor,
   stepTo,
   type Step,
@@ -36,23 +38,26 @@ import {
   type TaskSummary,
 } from "../../shared/tasks"
 
-/** Everything this person can do with a task, on its page. */
+/** What this person can do with a task. */
 export function TaskSteps({
   task,
-  onlyMain = false,
+  which,
 }: {
   task: Pick<TaskSummary, StepField | "id" | "title">
-  /** In a list, only the step that finishes their part. */
-  onlyMain?: boolean
+  /** In a list, only the step that finishes their part, which is the main one. */
+  which: "main" | "usual" | "rare"
 }) {
-  const all = stepsFor(task)
-  const steps = onlyMain ? all.filter((step) => isMainStep(step, task)) : all
+  const steps = stepsFor(task).filter((step) =>
+    which === "main"
+      ? isMainStep(step, task)
+      : isRareStep(step) === (which === "rare")
+  )
   return steps.map((step) => (
     <StepButton
       key={step.label}
       task={task}
       step={step}
-      size={onlyMain ? "sm" : undefined}
+      size={which === "main" ? "sm" : undefined}
     />
   ))
 }
@@ -163,6 +168,7 @@ function ButtonWithMessage({
   isWaiting?: boolean
 } & ComponentProps<typeof Button>) {
   const [isOpen, setIsOpen] = useState(false)
+  useCloseMoreAfter(isOpen || isWaiting)
 
   return (
     <>

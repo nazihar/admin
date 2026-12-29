@@ -59,7 +59,8 @@ export function RequestsPage() {
             <ListCount count={shown?.length} one="request" many="requests" />
           )
         }
-        actions={<NewRequestLink />}
+        mainOnPhone="plus"
+        main={<NewRequestLink />}
       />
       {error ? (
         <LoadProblem error={error} retry={refetch} />

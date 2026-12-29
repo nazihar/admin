@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Navigate, useParams } from "react-router"
 
+import { RowList } from "@/components/row-list"
 import { EmptyState } from "@/components/empty-state"
 import {
   ExpectedItem,
@@ -11,7 +12,6 @@ import {
 import { LoadProblem } from "@/components/load-problem"
 import { Modal } from "@/components/modal"
 import { ListSkeleton, Loading } from "@/components/skeletons"
-import { ItemGroup } from "@/components/ui/item"
 import { WarrantyItem } from "@/components/warranty-item"
 import { homeQuery, useIsHr } from "@/lib/api"
 import { homeLists, type HomeList } from "@/lib/home-lists"
@@ -93,5 +93,5 @@ function Rows({ rows }: { rows: ReactNode[] | undefined }) {
     )
   }
   if (rows.length === 0) return <EmptyState title="Nothing here now" />
-  return <ItemGroup className="gap-2">{rows}</ItemGroup>
+  return <RowList>{rows}</RowList>
 }

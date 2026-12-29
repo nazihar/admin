@@ -9,6 +9,7 @@ import { ListCount } from "@/components/list-count"
 import { LoadProblem } from "@/components/load-problem"
 import { RowCard } from "@/components/row-card"
 import { buttonVariants } from "@/components/ui/button"
+import { useIsPhone } from "@/hooks/use-is-phone"
 import { holidaysQuery, useIsHr } from "@/lib/api"
 import { formatDays, formatLeave, weekdays } from "@/lib/format"
 import { joinHolidays, yearToShow, type HolidayPeriod } from "@/lib/holidays"
@@ -53,12 +54,27 @@ function useHolidays(chosen: number | null) {
   }
 }
 
+/** What HR can do there. A phone has these behind the page's "…". */
+export const HolidayButtons = () => (
+  <>
+    <ImportLink to="/leave/holidays/import" />
+    <Link
+      to="/settings/leave"
+      className={cn(buttonVariants({ variant: "outline" }))}
+    >
+      <PencilIcon />
+      Change holidays
+    </Link>
+  </>
+)
+
 /** Beside the tabs: the year, and for HR the way to change its holidays. */
 export function HolidayBar({
   chosen,
   onChoose,
 }: Chosen & { onChoose: (year: number) => void }) {
   const isHr = useIsHr()
+  const isPhone = useIsPhone()
   const { error, shown, year, years } = useHolidays(chosen)
   if (error) return null
 
@@ -71,18 +87,7 @@ export function HolidayBar({
         last={Math.max(...years)}
         onChange={onChoose}
       />
-      {isHr && (
-        <>
-          <ImportLink to="/leave/holidays/import" />
-          <Link
-            to="/settings/leave"
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            <PencilIcon />
-            Change holidays
-          </Link>
-        </>
-      )}
+      {isHr && !isPhone && <HolidayButtons />}
     </div>
   )
 }
