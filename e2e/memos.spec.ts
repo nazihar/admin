@@ -915,6 +915,16 @@ test("the page follows what Word saves", async ({ page }, { project }) => {
   })
   await expect(page.getByRole("button", { name: "Edit in Word" })).toBeVisible()
 
+  // Opened and closed in Word before the page asks again.
+  await page.getByRole("button", { name: "Edit in Word" }).click()
+  await expect(page.getByText(/^Waiting for Word/)).toBeVisible()
+  await word("GET")
+  const short = await word("LOCK", {}, "<lockinfo/>")
+  await word("UNLOCK", { "Lock-Token": short.headers()["lock-token"] })
+  await expect(page.getByText(/^Saved from Word at/)).toBeVisible({
+    timeout: 10_000,
+  })
+
   // What Word saves while the page is closed gets its pages at the next visit.
   await page.goto("/memos?list=mine")
   expect((await word("PUT", {}, before)).status()).toBe(204)

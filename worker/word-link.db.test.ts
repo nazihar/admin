@@ -77,6 +77,7 @@ it("opens, locks, saves and closes a draft as Word does", async () => {
   expect(await open(id)).toBe(path)
   expect(await stateOf(id)).toEqual({
     readAt: null,
+    closedAt: null,
     isOpen: false,
     savedAt: null,
     saved: null,
@@ -121,7 +122,10 @@ it("opens, locks, saves and closes a draft as Word does", async () => {
     headers: { "Lock-Token": token },
   })
   expect(closed.status).toBe(204)
-  expect((await stateOf(id)).isOpen).toBe(false)
+  expect(await stateOf(id)).toMatchObject({
+    isOpen: false,
+    closedAt: expect.any(String),
+  })
 })
 
 it("knows when Word has it, and stays the same until someone edits", async () => {
@@ -145,12 +149,12 @@ it("knows when Word has it, and stays the same until someone edits", async () =>
   const { readAt, isOpen } = await stateOf(id)
   expect(readAt).not.toBeNull()
   expect(isOpen).toBe(false)
-  const again = await send<{ readAt: string }>(
+  const again = await send<{ state: WordState }>(
     writer,
     "POST",
     `/memos/${id}/in-word`
   )
-  expect(again.body.readAt).toBe(readAt)
+  expect(again.body.state.readAt).toBe(readAt)
 
   // Or Word would say that someone else changed it.
   await lock(path)

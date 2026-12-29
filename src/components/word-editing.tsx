@@ -145,7 +145,7 @@ export const PagesNote = ({
 
 const stepWords: Record<WordStep, string> = {
   waiting:
-    "Waiting for Word. If the browser asks whether to open it, choose Open.",
+    "Waiting for Word. If the browser asks, choose Open. If Word shows a yellow bar, click Enable Editing there.",
   shown:
     "Word has the document. If it shows a yellow bar, click Enable Editing there before you type.",
   open: "Open in Word. Press Save there, and the pages here change by themselves.",

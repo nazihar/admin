@@ -92,7 +92,7 @@ export function nameInAddress(name: string): string {
 export const openInWord = (
   context: WordContext,
   id: string
-): Promise<{ path: string; readAt: string | null }> =>
+): Promise<{ path: string; state: WordState }> =>
   change(context, id, async (tx, found) => {
     const { id: versionId } = requireDraft(found)
     const { secret } = context.files
@@ -133,8 +133,8 @@ export const openInWord = (
       .where(eq(memos.id, id))
     return {
       path: `/api/word/${key}/${nameInAddress(word.name)}`,
-      // A later one says that Word has it now.
-      readAt: (link?.userId === userId && link.readAt?.toISOString()) || null,
+      // What changes after this, Word did.
+      state: await stateOf(tx, versionId),
     }
   })
 
@@ -153,6 +153,7 @@ async function stateOf(db: Database, versionId: string): Promise<WordState> {
     .select({
       isOpen: sql<boolean>`coalesce(${wordLinks.lockedUntil} > now(), false)`,
       readAt: wordLinks.readAt,
+      closedAt: wordLinks.closedAt,
       savedAt: wordLinks.savedAt,
       fileId: wordLinks.fileId,
     })
@@ -162,6 +163,7 @@ async function stateOf(db: Database, versionId: string): Promise<WordState> {
   return {
     isOpen: link?.isOpen ?? false,
     readAt: link?.readAt?.toISOString() ?? null,
+    closedAt: link?.closedAt?.toISOString() ?? null,
     savedAt: link?.savedAt?.toISOString() ?? null,
     saved:
       word && word.id === link.fileId
@@ -326,7 +328,7 @@ async function unlock(
   if (token !== link.lockToken) return answer(409)
   await db
     .update(wordLinks)
-    .set({ lockToken: null, lockedUntil: null })
+    .set({ lockToken: null, lockedUntil: null, closedAt: new Date() })
     .where(linkIs(link))
   return answer(204)
 }

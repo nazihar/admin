@@ -1,5 +1,5 @@
 {
-  "id": "c68595f3-2861-4613-b611-0b3656fc8e47",
+  "id": "dccc7a95-c47a-45ed-998c-ac764cae3281",
   "prevId": "90315c51-332a-4037-bdca-816f9ff9dca1",
   "version": "7",
   "dialect": "postgresql",
@@ -7597,6 +7597,12 @@
         },
         "read_at": {
           "name": "read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

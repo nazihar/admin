@@ -161,6 +161,8 @@ export type MemoDetails = MemoSummary & {
 export type WordState = {
   /** When Word last fetched it, maybe only to show it. */
   readAt: string | null
+  /** When Word last closed it, after it could change it. */
+  closedAt: string | null
   /** Word has it open, and can change it. */
   isOpen: boolean
   /** When Word last saved it. */

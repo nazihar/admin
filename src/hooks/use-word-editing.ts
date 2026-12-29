@@ -4,14 +4,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Refused } from "@/lib/api"
 import { useCloseWord, useOpenInWord, wordStateQuery } from "@/lib/memo-api"
 import { refusalWords } from "@/lib/refusal-words"
-import type { MemoFile } from "../../shared/memos"
+import type { MemoFile, WordState } from "../../shared/memos"
 import { officeToday } from "../../shared/today"
 
 const askEvery = 5000
 /** For the browser's question, and for Word to start. */
 const waitForWord = 3 * 60_000
-/** For someone who reads it in Protected View before they click Enable Editing. */
-const waitForEditing = 60 * 60_000
+/**
+ * For someone who reads it in Protected View before they click Enable Editing.
+ * After that, the page still notices it when someone comes back to it.
+ */
+const waitForEditing = 15 * 60_000
 
 /**
  * Word starts, then it shows the file, often in Protected View, and then it can
@@ -38,13 +41,8 @@ export function useWordEditing({
   /** Gets what Word saved. Called again if that failed. */
   onSaved: (file: MemoFile) => void
 }) {
-  /**
-   * Since someone clicked, until Word opened it and closed it again. With when
-   * Word had fetched it before that.
-   */
-  const [started, setStarted] = useState<{ readBefore: string | null } | null>(
-    null
-  )
+  /** Since someone clicked, with what the server knew then. */
+  const [started, setStarted] = useState<WordState | null>(null)
   const [hasOpened, setHasOpened] = useState(false)
   const [isOpening, setIsOpening] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -66,8 +64,12 @@ export function useWordEditing({
     // It was open, and now it is closed.
     if (!isLocked) setStarted(null)
   }
+  // Or all of that happened while nobody looked at this page.
+  if (started && !isLocked && data && data.closedAt !== started.closedAt) {
+    setStarted(null)
+  }
 
-  const isRead = !!data?.readAt && data.readAt !== started?.readBefore
+  const isRead = !!data?.readAt && data.readAt !== started?.readAt
   const step: WordStep | null = isLocked
     ? "open"
     : !started
@@ -101,9 +103,15 @@ export function useWordEditing({
     setProblem(null)
     setIsOpening(true)
     try {
-      const { path, readAt } = await open(await prepare())
-      // Word may not fetch it again if it already shows it.
-      setStarted((now) => (now && isRead ? { ...now } : { readBefore: readAt }))
+      const id = await prepare()
+      const { path, state } = await open(id)
+      const { queryKey } = wordStateQuery(id)
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, state)
+      // Word doesn't fetch it again while it still shows it.
+      setStarted((now) =>
+        now?.closedAt === state.closedAt ? { ...now } : state
+      )
       // The browser hands it to Word, and the page stays.
       window.location.href = `ms-word:ofe|u|${window.location.origin}${path}`
     } catch (error) {
