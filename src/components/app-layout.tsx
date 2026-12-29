@@ -77,7 +77,7 @@ function AppMenu({ groups }: { groups: MenuGroup[] }) {
                     <SidebarMenuItem key={to}>
                       <SidebarMenuButton
                         isActive={to === openLink}
-                        tooltip={name}
+                        tooltip={name ?? label}
                         render={
                           <Link
                             to={to}

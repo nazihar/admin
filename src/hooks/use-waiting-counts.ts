@@ -41,9 +41,9 @@ export function useWaitingCounts(
   }
 }
 
-/** The name of a link for screen readers, with what waits behind it. */
+/** For screen readers, on a link with something waiting behind it. */
 export const nameWithCount = (label: string, count = 0) =>
-  count > 0 ? `${label}, ${count} waiting` : label
+  count > 0 ? `${label}, ${count} waiting` : undefined
 
 /** Keeps a large number as narrow as its badge. */
 export const shortCount = (count: number) => (count > 99 ? "99+" : count)
