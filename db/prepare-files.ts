@@ -48,10 +48,9 @@ async function prepareFiles() {
     })
   )
 
-  // As large as the largest file that people can add.
-  const file = crypto.getRandomValues(new Uint8Array(65_536))
-  const content = new Uint8Array(10 * 1024 * 1024)
-  for (let at = 0; at < content.length; at += file.length) content.set(file, at)
+  // Small, because this runs at every publish, and what Neon sends counts
+  // towards the free limit that the database shares.
+  const content = crypto.getRandomValues(new Uint8Array(64 * 1024))
 
   const store = neonFiles(settings)
   const id = `check-${randomUUID()}`
@@ -67,7 +66,7 @@ async function prepareFiles() {
     let started = Date.now()
     const uploaded = await put(address, content)
     must("upload a file", uploaded)
-    console.log(`Uploading 10 MB took ${Date.now() - started} ms.`)
+    console.log(`Uploading 64 KB took ${Date.now() - started} ms.`)
     check(
       "the site may read the answer",
       uploaded.headers.get("Access-Control-Allow-Origin") === site
