@@ -42,7 +42,7 @@ export function neonAuth(url: string, origin: string): AuthService {
     // sign in at the same moment can meet this. It passes within seconds.
     const seconds = Number(response.headers.get("X-Retry-After"))
     if (!retry || !(seconds > 0 && seconds <= mostSecondsToWait)) {
-      throw new Refusal("too_many_tries")
+      throw new Refusal("busy")
     }
     await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
     return call(path, { body, token }, false)

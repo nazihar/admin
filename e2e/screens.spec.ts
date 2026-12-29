@@ -2666,6 +2666,10 @@ test("an admin signs in on a new device with an emailed code", async ({
   }
   await signIn()
   await expect(page.getByText("Check your email")).toBeVisible()
+  // A phone can forget the page while someone reads the email.
+  await page.reload()
+  await signIn()
+  await expect(page.getByText("Check your email")).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByLabel("Code").fill("111111")
   await page.getByRole("button", { name: "Sign in" }).click()

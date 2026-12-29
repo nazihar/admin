@@ -113,6 +113,9 @@ export function memoProblem(error: Error | null): string | null {
     if (error.code === "too_many_tries") {
       return "Too many wrong tries. Wait 15 minutes, then try again."
     }
+    if (error.code === "busy") {
+      return "The password couldn't be checked just now. Try again in a minute."
+    }
   }
   return refusalWords(error)
 }

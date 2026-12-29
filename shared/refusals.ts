@@ -26,6 +26,10 @@ export const refusalStatus = {
   /** An admin on a new device, who just got an email. */
   code_needed: 401,
   password_too_short: 422,
+  /** The code could not be emailed, so nobody should wait for it. */
+  code_not_sent: 422,
+  /** The sign-in service takes no more for some seconds. Nobody typed wrong. */
+  busy: 429,
   too_many_tries: 429,
 } as const
 export type RefusalCode = keyof typeof refusalStatus
