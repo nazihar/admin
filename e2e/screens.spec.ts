@@ -3437,6 +3437,59 @@ test("managers see their own team's leave", async ({ page, baseURL }) => {
   )
 })
 
+test("the tool can be added to a home screen", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" })
+  await page.goto("/")
+  const color = page.locator('meta[name="theme-color"]')
+  await expect(color).toHaveAttribute("content", "#0a0a0a")
+  await page.emulateMedia({ colorScheme: "light" })
+  await expect(color).toHaveAttribute("content", "#ffffff")
+
+  const found = await page.request.get("/manifest.webmanifest")
+  expect(found.headers()["content-type"]).toContain("manifest")
+  const { icons } = (await found.json()) as { icons: { src: string }[] }
+  for (const { src } of icons) {
+    const icon = await page.request.get(src)
+    expect(icon.headers()["content-type"]).toBe("image/png")
+  }
+  // The browser itself finds nothing that is in the way.
+  const browser = await page.context().newCDPSession(page)
+  const { errors } = await browser.send("Page.getAppManifest")
+  expect(errors).toEqual([])
+})
+
+test("the sidebar shows how many wait, as the bar of a phone does", async ({
+  page,
+  baseURL,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: "sample-person", value: "sample-3", url: baseURL }])
+  // Made up here, because other tests change what really waits.
+  let waiting = 3
+  await page.route("**/api/tasks/waiting", (route) =>
+    route.fulfill({ json: Array.from({ length: waiting }, () => ({})) })
+  )
+  await page.clock.install()
+  await page.goto("/employees")
+  const link = page.getByRole("link", { name: /tasks, 3 waiting$/i })
+  await expect(link).toBeVisible()
+  if (isPhoneSize()) return
+  const badge = page.locator('[data-sidebar="menu-badge"]')
+  await expect(badge).toHaveText("3")
+  // Another page asks again, once it is a minute old.
+  waiting = 4
+  await page.clock.fastForward("02:00")
+  await page.getByRole("link", { name: "Projects" }).click()
+  await expect(badge).toHaveText("4")
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click()
+  await expect(badge).toBeHidden()
+  await page.getByRole("link", { name: "My tasks" }).hover()
+  await expect(
+    page.locator('[data-slot="tooltip-content"]', { hasText: "4 waiting" })
+  ).toBeVisible()
+})
+
 test("the minimized sidebar shows icons, also after reloading", async ({
   page,
 }, testInfo) => {

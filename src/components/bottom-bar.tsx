@@ -1,15 +1,17 @@
-import { useQuery } from "@tanstack/react-query"
 import { MenuIcon, PlusIcon, type LucideIcon } from "lucide-react"
 import { Link, useLocation } from "react-router"
 
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { usePageDrawer } from "@/hooks/use-page-drawer"
-import { requestsQuery } from "@/lib/api"
+import {
+  nameWithCount,
+  shortCount,
+  useWaitingCounts,
+} from "@/hooks/use-waiting-counts"
 import { createItemsFor } from "@/lib/create-items"
 import { barLinksOf, openLinkOf, type MenuGroup } from "@/lib/menu"
 import { requestTypesFor } from "@/lib/request-types"
-import { waitingTasksQuery } from "@/lib/task-api"
 import { cn } from "@/lib/utils"
 import type { Me } from "../../shared/employees"
 
@@ -21,8 +23,7 @@ export function BottomBar({ me, groups }: { me: Me; groups: MenuGroup[] }) {
   const { pathname } = useLocation()
   const { path: pathToMenu, value: menu } = usePageDrawer("menu")
   const { path: pathToPlus } = usePageDrawer("create")
-  const { data: requests } = useQuery(requestsQuery)
-  const { data: tasks } = useQuery(waitingTasksQuery)
+  const counts = useWaitingCounts(groups)
 
   const hasPlus =
     createItemsFor(me).length > 0 || requestTypesFor(me).length > 0
@@ -30,10 +31,6 @@ export function BottomBar({ me, groups }: { me: Me; groups: MenuGroup[] }) {
   const open = openLinkOf(groups, pathname)
   // Any other page of the menu.
   const isInMenu = open !== undefined && !links.some(({ to }) => to === open)
-  const counts: Record<string, number | undefined> = {
-    "/tasks": tasks?.length,
-    "/approvals": requests?.toDecide.length,
-  }
   const place = ({ to, label, icon }: (typeof links)[number]) => (
     <Place
       key={to}
@@ -90,7 +87,7 @@ function Place({
   return (
     <Link
       to={to}
-      aria-label={count > 0 ? `${label}, ${count} waiting` : label}
+      aria-label={nameWithCount(label, count)}
       aria-current={isOpen ? "page" : undefined}
       className={cn(
         "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
@@ -106,7 +103,7 @@ function Place({
         <Icon className="size-5" />
         {count > 0 && (
           <Badge className="absolute -top-1 right-1.5 h-4 min-w-4 px-1 text-[0.625rem]">
-            {count > 99 ? "99+" : count}
+            {shortCount(count)}
           </Badge>
         )}
       </span>

@@ -16,6 +16,11 @@ type ThemeProviderState = {
 }
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
+/** `--background` in src/index.css, in a form that every phone knows. */
+const barColors: Record<ResolvedTheme, string> = {
+  light: "#ffffff",
+  dark: "#0a0a0a",
+}
 const THEME_VALUES: Theme[] = ["dark", "light", "system"]
 
 const ThemeProviderContext = React.createContext<
@@ -92,6 +97,10 @@ export function ThemeProvider({
 
       root.classList.remove("light", "dark")
       root.classList.add(resolvedTheme)
+      // The bar of a phone with the time, as part of the page below it.
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", barColors[resolvedTheme])
 
       if (restoreTransitions) {
         restoreTransitions()
