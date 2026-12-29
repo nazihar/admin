@@ -8,6 +8,13 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 
+# The names of these change with their content, so browsers use the ones they
+# have at once and only then ask for changes. Not "immutable": for a file that
+# isn't there, Cloudflare answers with the page itself under the same rule, and
+# a browser that kept that would never open the tool again.
+/assets/*
+  Cache-Control: public, max-age=0, stale-while-revalidate=31536000
+
 # LibreOffice runs in a worker of its own, which needs shared memory (the two
 # rules above) and builds some of its code itself. Only its worker may do that,
 # and nothing in it can reach our server or any other: it gets what it needs
