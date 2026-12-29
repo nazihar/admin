@@ -432,6 +432,10 @@ test("a memo goes from its writer to everyone who signs it", async ({
   // So people add the PDF themselves, also where the converter could do it.
   await page.route("**/converter/**", (route) => route.abort())
   await page.goto("/memos")
+  await expect(page.getByText("Nothing waits for you")).toBeVisible()
+  await expect(
+    page.getByRole("tab", { name: "Waiting for me" })
+  ).toHaveAttribute("aria-selected", "true")
   await page.getByRole("link", { name: "New memo" }).first().click()
   await page.getByRole("button", { name: /^Blank/ }).click()
   await expect(page.getByText("Start with your Word file")).toBeVisible()
