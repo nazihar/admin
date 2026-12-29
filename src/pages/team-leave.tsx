@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
-import { CalendarDaysIcon, UploadIcon } from "lucide-react"
+import { CalendarDaysIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { ResetFilters } from "@/components/empty-state"
 import { DataTable } from "@/components/data-table"
+import { ImportLink } from "@/components/import-link"
 import { ListCount } from "@/components/list-count"
 import { PageHeader } from "@/components/page-header"
 import { FacetedFilter } from "@/components/faceted-filter"
@@ -15,7 +16,7 @@ import { TableBar } from "@/components/table-bar"
 import { buttonVariants } from "@/components/ui/button"
 import { useFilters } from "@/hooks/use-filters"
 import { choices, text } from "@/lib/address-filters"
-import { balanceSheetQuery, useIsHr } from "@/lib/api"
+import { balanceSheetQuery, exportBalances, useIsHr } from "@/lib/api"
 import { findEmployees } from "@/lib/find-employees"
 import { downloadBalances } from "@/lib/leave-file"
 import { cn } from "@/lib/utils"
@@ -79,16 +80,14 @@ function Balances({ sheet: loaded }: { sheet: LeaveBalanceSheet | undefined }) {
           <>
             {isHr && (
               <>
-                <Link
-                  to="/settings/leave/balances"
-                  className={cn(buttonVariants({ variant: "outline" }))}
-                >
-                  <UploadIcon />
-                  Import
-                </Link>
+                <ImportLink to="/leave/team/import" />
                 <ExportButton
-                  disabled={!loaded}
-                  save={() => downloadBalances(sheet)}
+                  disabled={people.length === 0}
+                  save={async () =>
+                    downloadBalances(
+                      await exportBalances(people.map(({ number }) => number))
+                    )
+                  }
                 />
               </>
             )}

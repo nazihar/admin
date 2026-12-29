@@ -53,7 +53,7 @@ import { getHome } from "./home"
 import { getHomeAttendance } from "./home-attendance"
 import { importEmployees } from "./import"
 import { parseInput } from "./input"
-import { getBalanceSheet, importBalances } from "./leave-import"
+import { getBalanceSheet, exportBalances, importBalances } from "./leave-import"
 import {
   connectionOf,
   deviceInbox,
@@ -1533,6 +1533,12 @@ export function createApp({
   app.post("/leave-balances", async (c) => {
     const { db, actor, today } = c.var
     return c.json(await importBalances(db, actor, today, await input(c)))
+  })
+
+  // Not a GET, because every export is written to the activity log.
+  app.post("/leave-balances/export", async (c) => {
+    const { db, actor, today } = c.var
+    return c.json(await exportBalances(db, actor, today, await input(c)))
   })
 
   app.get("/leave-calendar", async (c) => {
