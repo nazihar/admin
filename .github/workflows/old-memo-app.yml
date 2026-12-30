@@ -1,30 +1,46 @@
 name: Old memo app
 
-# Moves made-up memos of the old memo app to the test site, to try the move.
+# Moves the people, signatures and memos of the old memo app here.
 # See docs/old-memo-app.md.
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: What to do. The real memos also wait for the owner's approval.
+        type: choice
+        options:
+          - Try it with made-up memos on the test site
+          - Check the real memos, without a change
+          - Move the real memos to the live site
+  # Tries a change with a made-up server. Pull requests from forks get no keys.
+  pull_request:
+    paths:
+      - scripts/old-server/**
+      - db/run-old-memo-app.ts
+      - db/make-old-memo-app.ts
+      - .github/workflows/old-memo-app.yml
 
 permissions:
   contents: read
 
-concurrency:
-  # Not while the site is being published.
-  group: test-site
-
 jobs:
   try:
-    name: Move made-up memos to the test site
-    if: github.ref == 'refs/heads/master'
+    name: Try it with a made-up server
+    if: startsWith(inputs.what, 'Try') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services:
+    concurrency:
+      # Not while the site is being published.
+      group: test-site
+    services: &postgres
       postgres:
         image: postgres:18
         env:
           POSTGRES_PASSWORD: local-only
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      OLD_DATABASE_URL: postgres://postgres:local-only@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,11 +50,104 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx tsx db/try-old-memo-app.ts
+      - name: Make the server, and fetch its copy
+        run: |
+          OLD_SERVER=$(scripts/old-server/made-up-server.sh "$RUNNER_TEMP/server")
+          export OLD_SERVER
+          scripts/old-server/fetch-copy.sh "$RUNNER_TEMP/copy"
+      - name: The key can do nothing else, and can be taken away
+        run: |
+          MEMO_FOLDER="$RUNNER_TEMP/server" OLD_SERVER_ADDRESS=localhost sh scripts/old-server/set-up.sh 2> /dev/null | base64 --decode | tail -n +5 > "$RUNNER_TEMP/key"
+          chmod 600 "$RUNNER_TEMP/key"
+          enter() { ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new localhost "$@"; }
+          enter "echo opened" 2> /dev/null > "$RUNNER_TEMP/answer"
+          if [ "$(tar -tf "$RUNNER_TEMP/answer" | head -n 1)" != database.dump ]; then
+            echo "::error::The key does something else"
+            exit 1
+          fi
+          sh scripts/old-server/set-up.sh remove
+          if enter true 2> /dev/null; then
+            echo "::error::The key still works"
+            exit 1
+          fi
+      - run: npx tsx db/run-old-memo-app.ts
         env:
-          OLD_DATABASE_URL: postgres://postgres:local-only@localhost:5432/postgres
-          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          ONLY_CHECK: ${{ github.event_name == 'pull_request' }}
+          OLD_FILES: ${{ runner.temp }}/copy/files
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
           ID_ENCRYPTION_KEY: ${{ secrets.TEST_ID_KEY }}
           FILES_ADDRESS: ${{ secrets.TEST_FILES_ADDRESS }}
           FILES_KEY_ID: ${{ secrets.TEST_FILES_KEY_ID }}
           FILES_KEY: ${{ secrets.TEST_FILES_KEY }}
+
+  guard:
+    name: The live site must ask for the owner's approval
+    if: github.event_name == 'workflow_dispatch' && !startsWith(inputs.what, 'Try')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - run: |
+          if [ "$GITHUB_REF" != refs/heads/master ]; then
+            echo "::error::Choose the master branch."
+            exit 1
+          fi
+          rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" --jq '[.protection_rules[].type] | join(" ")') || rules=""
+          if [[ " $rules " != *" required_reviewers "* ]]; then
+            echo "::error::The live site isn't set up yet. See docs/releases.md."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  real:
+    name: ${{ inputs.what }}
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: production
+    services: *postgres
+    env:
+      # Holds both the copy of the old app and, before it, the check of the backup.
+      LOCAL_URL: postgres://postgres:local-only@localhost:5432
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Copy the live database before anything changes
+        if: startsWith(inputs.what, 'Move')
+        run: scripts/backup.sh make "before-old-memos-$GITHUB_RUN_NUMBER"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_KEY: ${{ secrets.ID_KEY }}
+          KV_NAME: admin-production-backups
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CHECK_DATABASE_URL: postgres://postgres:local-only@localhost:5432/postgres
+      - name: Fetch the copy from the old server
+        run: |
+          docker run --rm --network host postgres:18 psql "$LOCAL_URL/postgres" -qc "create database old_memo_app"
+          scripts/old-server/fetch-copy.sh "$RUNNER_TEMP/copy"
+        env:
+          OLD_SERVER: ${{ secrets.OLD_SERVER }}
+          OLD_DATABASE_URL: postgres://postgres:local-only@localhost:5432/old_memo_app
+      - run: npx tsx db/run-old-memo-app.ts
+        env:
+          ONLY_CHECK: ${{ !startsWith(inputs.what, 'Move') }}
+          OLD_DATABASE_URL: postgres://postgres:local-only@localhost:5432/old_memo_app
+          OLD_FILES: ${{ runner.temp }}/copy/files
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_AUTH_URL: ${{ secrets.NEON_AUTH_URL }}
+          AUTH_ORIGIN: https://admin.naziharitsolution.com
+          ID_ENCRYPTION_KEY: ${{ secrets.ID_KEY }}
+          FILES_ADDRESS: ${{ secrets.FILES_ADDRESS }}
+          FILES_KEY_ID: ${{ secrets.FILES_KEY_ID }}
+          FILES_KEY: ${{ secrets.FILES_KEY }}

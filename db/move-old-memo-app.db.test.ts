@@ -25,6 +25,7 @@ import {
 } from "../worker/memo-test-app"
 import {
   boxOf,
+  checkOldApp,
   movePasswords,
   moveOldApp,
   type Moved,
@@ -137,6 +138,16 @@ it("moves nothing if a signed PDF was changed", async () => {
   )
   expect(await db.$count(memos)).toBe(0)
   await writeFile(path, before!)
+})
+
+it("can check everything without a change", async () => {
+  expect(await checkOldApp(db, files, old)).toMatchObject({
+    signatures: 3,
+    memos: 7,
+  })
+  expect(await db.$count(memos)).toBe(0)
+  expect(await db.$count(signatures)).toBe(0)
+  expect(stored.size).toBe(0)
 })
 
 it("moves everything once, without telling anyone", async () => {
