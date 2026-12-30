@@ -50,6 +50,13 @@ it("doesn't count a place on a page that is gone", () => {
   ])
 })
 
+it("needs no places where nobody signs in the app", () => {
+  const signers = [{ ...own, box: null }, signer({ box: null })]
+  expect(words({ kind: "approve", signers })).toEqual([])
+  expect(words({ kind: "paper", signers })).toEqual([])
+  expect(words({ kind: "sign", signers })).toHaveLength(2)
+})
+
 it("asks for someone else instead of who can't sign", () => {
   expect(
     words({ signers: [own, signer({ isGone: true, box: null })] })

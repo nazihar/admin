@@ -14,15 +14,18 @@ const memoTab = "memo"
 /** The memo and what is attached to it, which open in the same place. */
 export function DocumentTabs({
   files,
+  paper = [],
   opened,
   onOpen,
 }: {
   files: MemoFile[]
+  /** What people signed on paper. */
+  paper?: MemoFile[]
   /** Empty for the memo itself. */
   opened: string | null
   onOpen: (id: string | null) => void
 }) {
-  if (files.length === 0) return null
+  if (files.length + paper.length === 0) return null
   return (
     <Tabs
       value={opened ?? memoTab}
@@ -42,6 +45,12 @@ export function DocumentTabs({
           <TabsTrigger value={memoTab} className="px-2.5">
             Memo
           </TabsTrigger>
+          {paper.map(({ id, name, type }, index) => (
+            <TabsTrigger key={id} value={id} className="px-2.5" title={name}>
+              <FileIcon type={type} />
+              {paper.length > 1 ? `Signed paper ${index + 1}` : "Signed paper"}
+            </TabsTrigger>
+          ))}
           {files.map(({ id, name, type }) => (
             <TabsTrigger key={id} value={id} className="px-2.5" title={name}>
               <FileIcon type={type} />

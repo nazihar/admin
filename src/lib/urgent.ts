@@ -244,10 +244,12 @@ function urgentMemo(memo: MemoSummary, today: string): UrgentRow[] {
       kind: "memo",
       title: memo.subject,
       about: memo.isMyTurn
-        ? `Memo from ${memo.initiator.fullName}, needs your signature`
+        ? `Memo from ${memo.initiator.fullName}, needs your ${memo.kind === "sign" ? "signature" : "approval"}`
         : memo.needsOther
-          ? "Your memo needs someone else to sign it"
-          : "Your memo was returned to you",
+          ? `Your memo needs someone else to ${memo.kind === "sign" ? "sign" : "approve"} it`
+          : memo.status === "paper"
+            ? "Your memo waits for the signed paper"
+            : "Your memo was returned to you",
       why: `Waiting ${formatDays(waited)}`,
       tone: "amber",
       order: -waited,

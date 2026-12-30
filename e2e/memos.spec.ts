@@ -557,7 +557,7 @@ test("a memo goes from its writer to everyone who signs it", async ({
   ).toBeVisible()
   await other
     .getByRole("group", { name: "Waiting for you" })
-    .getByRole("link", { name: /^Memos to sign or change/ })
+    .getByRole("link", { name: /^Memos that need you/ })
     .click()
   await other
     .getByRole("link", { name: new RegExp(subject) })
@@ -658,6 +658,117 @@ test("a memo goes from its writer to everyone who signs it", async ({
   const hr = await openAs(browser, baseURL!, 1)
   await hr.goto(address)
   await expect(hr.getByText("Not found")).toBeVisible()
+})
+
+test("a memo is approved without a signature, or signed on paper", async ({
+  browser,
+  baseURL,
+}, { project }) => {
+  test.setTimeout(90_000)
+  const isPhone = project.name === "phone"
+  const [writer, approver] = isPhone ? [5, 1] : [1, 5]
+  const name = isPhone ? "Ayesha Sample" : "Esha Demo"
+  const page = await openAs(browser, baseURL!, writer)
+  const other = await openAs(browser, baseURL!, approver)
+  await page.route("**/converter/**", (route) => route.abort())
+  const pdf = await makePdf(browser, "Keep this for the audit.")
+  const fits = (page: Page) =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+
+  /** From the empty page to the published memo. Gives its address. */
+  async function publish(subject: string, kind: string) {
+    await page.goto("/memos/new")
+    await page.getByLabel("Word file").setInputFiles(madeUpMemo)
+    await page.getByLabel("Subject").fill(subject)
+    await page.getByLabel("PDF from Word").setInputFiles(pdf)
+    await expect(page.getByRole("group", { name: "Page 1 of 2" })).toBeVisible()
+    await page.getByLabel("How it is approved").click()
+    await page.getByRole("option", { name: kind }).click()
+    await page.getByRole("button", { name: "Add approver" }).click()
+    await page.getByLabel("Approver", { exact: true }).fill(name.slice(0, 5))
+    await page.getByRole("option", { name: new RegExp(name) }).click()
+    await page.getByRole("button", { name: "Add", exact: true }).click()
+    await expect(page.getByText("Ready to publish")).toBeVisible()
+    expect(await fits(page)).toBe(true)
+    await page.getByRole("button", { name: "Publish", exact: true }).click()
+    const drawer = page.getByRole("dialog", { name: "Publish" })
+    await expect(drawer.getByText("Gets an email at once")).toBeVisible()
+    await expect(drawer.getByLabel("Your password")).toBeHidden()
+    await drawer.getByRole("button", { name: "Publish" }).click()
+    await expect(
+      page.getByText(/^Published\. .* answers next\.$/)
+    ).toBeVisible()
+    return new URL(page.url()).pathname
+  }
+
+  async function approve(address: string) {
+    await other.goto(address)
+    await other
+      .getByRole("button", { name: "Approve" })
+      .filter({ visible: true })
+      .click()
+    const question = other.getByRole("dialog", { name: "Approve this memo?" })
+    await expect(question.getByText(/You are the last one/)).toBeVisible()
+    await question.getByRole("button", { name: "Approve" }).click()
+    await expect(question).toBeHidden()
+  }
+
+  await approve(await publish(`Tea on the ${project.name}`, "Approve only"))
+  await expect(
+    other.getByText(/^Approved\. The memo is approved/)
+  ).toBeVisible()
+
+  const address = await publish(
+    `Audit papers on the ${project.name}`,
+    "Sign on paper"
+  )
+  await approve(address)
+  await expect(
+    other.getByText(/^Approved\. .* collects the signatures\.$/)
+  ).toBeVisible()
+  await other.goto(address)
+  await expect(
+    other.getByText(/now collects the signatures on paper, also yours/)
+  ).toBeVisible()
+
+  await page.goto(address)
+  await expect(page.getByText("Waiting for signed paper")).toBeVisible()
+  await page.getByRole("button", { name: "Print", exact: true }).click()
+  const printed = page.getByRole("dialog", { name: /^NZ-MEMO-/ })
+  await expect(printed.getByText(/^To sign on paper/)).toBeVisible()
+  await page.keyboard.press("Escape")
+  expect(await fits(page)).toBe(true)
+  await page.getByRole("link", { name: "Add signed paper" }).click()
+  const drawer = page.getByRole("dialog", { name: "Add signed paper" })
+  await drawer.getByRole("button", { name: "Add signed paper" }).click()
+  await expect(drawer.getByText("Add the scan or photos first.")).toBeVisible()
+  await drawer.getByLabel("Signed paper", { exact: true }).setInputFiles([
+    { name: "Notes.docx", mimeType: "", buffer: await readFile(madeUpMemo) },
+    { name: "Broken.pdf", mimeType: "", buffer: Buffer.from("made up") },
+    { ...pdf, name: "Scan.pdf" },
+  ])
+  await expect(
+    drawer.getByText(/Notes\.docx isn't a PDF or photo\./)
+  ).toBeVisible()
+  await expect(drawer.getByText(/Broken\.pdf can't be opened\./)).toBeVisible()
+  await expect(drawer.getByText("Scan.pdf")).toBeVisible()
+  await drawer.getByLabel(/^Where the paper is kept/).fill("Made-up shelf")
+  await drawer.getByRole("button", { name: "Add signed paper" }).click()
+  await expect(page.getByText(/^Signed paper added\./)).toBeVisible()
+
+  await other.goto(address)
+  await other.getByRole("tab", { name: "Signed paper" }).click()
+  await expect(other.getByRole("group", { name: "Page 1 of 2" })).toContainText(
+    "Keep this for the audit."
+  )
+  if (!isPhone) await other.getByRole("tab", { name: "Details" }).click()
+  await expect(other.getByText("Made-up shelf")).toBeVisible()
+  await expect(
+    other.getByRole("link", { name: "Change signed paper" })
+  ).toBeHidden()
+  expect(await fits(other)).toBe(true)
 })
 
 /** A made-up signature on gray paper, as someone would photograph it. */

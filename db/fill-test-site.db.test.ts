@@ -21,7 +21,7 @@ import {
   addTasks,
   fillTestSite,
 } from "./fill-test-site"
-import { addMemos, addMemoTemplate } from "./sample-memos"
+import { addMemos, addMemosOfOtherKinds, addMemoTemplate } from "./sample-memos"
 import { addSampleData, addSamplePunches, sampleSignIn } from "./sample-data"
 import { emails, employees, notices, punches, requests, users } from "./schema"
 import { freshDatabase } from "./test-database"
@@ -208,24 +208,37 @@ it("gives the owner memos to sign, to change and to read", async () => {
     expect(await addMemos(db, today, null)).toBe(false)
     expect(await addMemos(db, today, storage)).toBe(true)
     expect(await addMemos(db, today, storage)).toBe(false)
+    expect(await addMemosOfOtherKinds(db, today, storage)).toBe(true)
+    expect(await addMemosOfOtherKinds(db, today, storage)).toBe(false)
     expect(await addMemoTemplate(db, storage)).toBe(true)
     expect(await addMemoTemplate(db, storage)).toBe(false)
   } finally {
     vi.unstubAllGlobals()
   }
-  // Three documents, the owner's Word file, and the two of the template.
-  expect(sent.size).toBe(6)
+  // Five documents, the owner's Word file, and the two of the template.
+  expect(sent.size).toBe(8)
 
   const context = { db, actor: await owner(), today }
   const all = await listMemos(context)
   expect(all.map(({ status }) => status).sort()).toEqual([
     "approved",
+    "paper",
     "returned",
+    "waiting",
     "waiting",
   ])
   const waiting = await listWaitingMemos(context)
-  const toSign = waiting.find(({ isMyTurn }) => isMyTurn)!
+  const toSign = waiting.find(
+    ({ isMyTurn, kind }) => isMyTurn && kind === "sign"
+  )!
   expect(toSign.subject).toBe("Twelve chairs for the training room")
+  const toApprove = waiting.find(({ kind }) => kind === "approve")
+  expect(toApprove).toMatchObject({ isMyTurn: true })
+  const onPaper = all.find(({ kind }) => kind === "paper")!
+  expect(await getMemo(context, onPaper.id)).toMatchObject({
+    canAddPaper: true,
+    versions: [{ steps: [{ box: null }, { box: null }, { box: null }] }],
+  })
   const returned = all.find(({ status }) => status === "returned")!
   expect(await getMemo(context, returned.id)).toMatchObject({
     isMine: true,

@@ -156,10 +156,13 @@ export function WordNote({
   word: { step, savedAt, problem },
   current,
   files,
+  hasBoxes,
 }: {
   word: WordEditing
   current: CurrentWord
   files: MemoFiles
+  /** Whether people sign on the pages in the app. */
+  hasBoxes: boolean
 }) {
   const [needsHelp, setNeedsHelp] = useState(false)
   if (problem) return <FieldError>{problem}</FieldError>
@@ -169,8 +172,8 @@ export function WordNote({
         <PagesNote className={alertTones.green}>
           <CheckIcon className="size-4 shrink-0" />
           <span role="status">
-            Saved from Word at {formatTime(savedAt)}. Check the signature boxes
-            below.
+            Saved from Word at {formatTime(savedAt)}. Check the{" "}
+            {hasBoxes ? "signature boxes" : "pages"} below.
           </span>
         </PagesNote>
       )

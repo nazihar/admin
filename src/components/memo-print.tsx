@@ -13,12 +13,25 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { memoFileQuery, memoSignaturesQuery } from "@/lib/memo-api"
-import { printMemo, printName, warningFor } from "@/lib/memo-print"
+import {
+  printMemo,
+  printName,
+  isReadyForPaper,
+  warningFor,
+} from "@/lib/memo-print"
 import { pathToMemo } from "@/lib/memo-words"
 import type { MemoDetails, MemoVersion } from "../../shared/memos"
 
 /** The version on the screen as a PDF, with the signatures in it. */
-export function MemoPrint(props: { memo: MemoDetails; version: MemoVersion }) {
+export function MemoPrint({
+  label,
+  ...props
+}: {
+  memo: MemoDetails
+  version: MemoVersion
+  /** On the button. Without it, there is only a picture. */
+  label?: string
+}) {
   const [isOpen, setIsOpen] = useState(false)
   if (!props.version.pdf) return null
 
@@ -26,11 +39,12 @@ export function MemoPrint(props: { memo: MemoDetails; version: MemoVersion }) {
     <>
       <Button
         variant="outline"
-        size="icon"
-        aria-label="Print or download"
+        size={label ? "default" : "icon"}
+        aria-label={label ?? "Print or download"}
         onClick={() => setIsOpen(true)}
       >
         <PrinterIcon />
+        {label}
       </Button>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent>
@@ -39,6 +53,20 @@ export function MemoPrint(props: { memo: MemoDetails; version: MemoVersion }) {
       </Dialog>
     </>
   )
+}
+
+function aboutPrint(version: MemoVersion) {
+  const warning = warningFor(version)
+  if (warning) return `Every page says "${warning}".`
+  if (isReadyForPaper(version)) {
+    return "To sign on paper. Every page has the number and version, so the scan can be matched later."
+  }
+  return {
+    sign: "With all signatures, and a last page that lists who signed.",
+    approve: "With a last page that lists who approved it, and when.",
+    paper:
+      "Without the signatures. They are on the signed paper, beside the memo.",
+  }[version.kind]
 }
 
 function Printed({
@@ -78,11 +106,7 @@ function Printed({
     <>
       <DialogHeader>
         <DialogTitle className="pr-6 break-all">{name}</DialogTitle>
-        <DialogDescription>
-          {version.outcome === "approved"
-            ? "With all signatures, and a last page that lists who signed."
-            : `Every page says "${warningFor(version)}".`}
-        </DialogDescription>
+        <DialogDescription>{aboutPrint(version)}</DialogDescription>
       </DialogHeader>
       {error ? (
         <LoadProblem error={error} retry={refetch} />

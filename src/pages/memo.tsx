@@ -35,6 +35,7 @@ import {
   OwnMemoActions,
 } from "@/components/memo-actions"
 import { goToOwnPlace, MemoDocument } from "@/components/memo-document"
+import { PaperCard, PaperNote } from "@/components/memo-paper"
 import { MemoPrint } from "@/components/memo-print"
 import { Modal, useLeave } from "@/components/modal"
 import { PageHeader } from "@/components/page-header"
@@ -166,7 +167,11 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
   const isAsked = isWide && drawer.value !== null
   const isClosed = isWide && isHidden && !isAsked
   const side = useRoomBelow()
-  const { file, open: openFile, place } = useOpenedFile(version.attachments)
+  const {
+    file,
+    open: openFile,
+    place,
+  } = useOpenedFile([...(version.paper?.files ?? []), ...version.attachments])
   const hasPanel = isWide && memo.canReview && !isClosed
   const done = doneWords(memo, address.get("done"))
 
@@ -233,6 +238,12 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
 
   const details = (
     <>
+      {version.paper && (
+        <PaperCard
+          paper={version.paper}
+          changePath={memo.canAddPaper ? pathToMemo(memo.id, "paper") : null}
+        />
+      )}
       <StepsCard
         memo={memo}
         version={version}
@@ -243,7 +254,8 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
     </>
   )
   const count = (marks ?? []).filter((mark) => !mark.resolved).length
-  const signsHere = memo.isMyTurn && version === published[0]
+  const signsHere =
+    version.kind === "sign" && memo.isMyTurn && version === published[0]
 
   return (
     <>
@@ -273,6 +285,9 @@ function MemoContent({ memo }: { memo: MemoDetails }) {
           )
         }
       />
+      {memo.status === "paper" && !done && (
+        <PaperNote memo={memo} version={published[0]} />
+      )}
       {done && (
         <Alert role="status" className={alertTones.green}>
           <CircleCheckIcon />
@@ -633,6 +648,7 @@ function DocumentPart({
       <div ref={place} className="-mb-3" />
       <div className="flex flex-col gap-2 lg:sticky lg:top-12 lg:z-10 lg:-my-2 lg:bg-background lg:py-2">
         <DocumentTabs
+          paper={version.paper?.files}
           files={version.attachments}
           opened={file?.id ?? null}
           onOpen={(id) => {
@@ -715,7 +731,7 @@ const stepStatus: Record<MemoStepStatus, Status | null> = {
   later: null,
 }
 
-/** Who signs this version, in their order. */
+/** Who signs or approves this version, in their order. */
 function StepsCard({
   memo,
   version,
@@ -725,16 +741,24 @@ function StepsCard({
   version: MemoVersion
   isLatest: boolean
 }) {
+  const isSigned = version.kind === "sign"
+  const title = isSigned ? "Signatures" : "Approvals"
   return (
-    <Card role="group" aria-label="Signatures">
+    <Card role="group" aria-label={title}>
       <CardHeader className="border-b">
-        <CardTitle>Signatures</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
         <ol className="flex flex-col gap-4 text-sm">
           {version.steps.map((step) => {
             const { id, person, role, answeredAt, reason, position } = step
-            const status = stepStatus[step.status]
+            const status =
+              isSigned || step.status !== "signed"
+                ? stepStatus[step.status]
+                : // Whoever wrote it only published it.
+                  position > 0
+                  ? "approved"
+                  : null
             const canReplace =
               memo.canReplace &&
               isLatest &&
@@ -758,19 +782,19 @@ function StepsCard({
                 )}
                 {step.isGone && (
                   <span className="text-xs text-destructive">
-                    Can't sign anymore
+                    Can't {isSigned ? "sign" : "approve"} anymore
                   </span>
                 )}
                 {canReplace && (
                   <Link
                     to={pathToMemo(memo.id, "replace", id)}
-                    aria-label={`Someone else signs instead of ${person.fullName}`}
+                    aria-label={`Someone else ${isSigned ? "signs" : "approves"} instead of ${person.fullName}`}
                     className={cn(
                       buttonVariants({ variant: "outline", size: "sm" }),
                       "self-start"
                     )}
                   >
-                    Someone else signs
+                    Someone else {isSigned ? "signs" : "approves"}
                   </Link>
                 )}
               </li>

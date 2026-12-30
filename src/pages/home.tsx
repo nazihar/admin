@@ -156,7 +156,7 @@ function HomeCards() {
     },
     {
       icon: FileSignatureIcon,
-      label: "Memos to sign or change",
+      label: "Memos that need you",
       count: memos.data.filter(needsMe).length,
       to: "/memos",
     },

@@ -13,7 +13,7 @@ export function MemoSigners({
 }) {
   return (
     <ol
-      aria-label="Who signs"
+      aria-label="Everyone, in their order"
       className="flex flex-col divide-y rounded-lg border px-3 text-sm"
     >
       {steps.map((step, index) => (

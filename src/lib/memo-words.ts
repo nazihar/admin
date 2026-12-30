@@ -7,7 +7,8 @@ export const pathToMemo = (id: string, ...parts: string[]) =>
   ["/memos", id, ...parts].join("/")
 
 /** What this person just did, which the memo then says above its pages. */
-export type MemoDone = "published" | "signed" | "returned"
+export type MemoDone =
+  "published" | "signed" | "approved" | "returned" | "paper_added"
 export const pathAfter = (id: string, done: MemoDone) =>
   `${pathToMemo(id)}?done=${done}`
 
@@ -23,9 +24,20 @@ export function doneWords(memo: MemoDetails, done: string | null) {
   if (done === "returned") {
     return `Returned. ${writer} got an email and prepares version ${(latest?.version ?? 0) + 1}.`
   }
-  const start = done === "published" ? "Published" : "Signed"
-  return next
-    ? `${start}. ${next.person.fullName} got an email and signs next.`
+  if (done === "paper_added") {
+    return "Signed paper added. The memo is approved, and everyone in it got an email."
+  }
+  const start = {
+    published: "Published",
+    signed: "Signed",
+    approved: "Approved",
+  }[done as "published" | "signed" | "approved"]
+  if (next) {
+    const verb = latest?.kind === "sign" ? "signs" : "answers"
+    return `${start}. ${next.person.fullName} got an email and ${verb} next.`
+  }
+  return memo.status === "paper"
+    ? `${start}. ${writer} got an email, prints it and collects the signatures.`
     : `${start}. The memo is approved, and ${writer} got an email.`
 }
 
@@ -39,6 +51,13 @@ export const canUseAgain = ({
   status,
 }: Pick<MemoSummary, "isMine" | "status">) => isMine && status !== "draft"
 
+/** What people read and answer now. The next version comes only later. */
+export const latestOf = ({ versions }: MemoDetails) =>
+  versions.find(({ publishedAt }) => publishedAt !== null)
+
+export const openWords = (count: number) =>
+  count === 1 ? "1 comment is still open" : `${count} comments are still open`
+
 /** Such as "NZ/MEMO/2026/0001, version 2". */
 export const numberWithVersion = ({
   number,
@@ -48,19 +67,30 @@ export const numberWithVersion = ({
     .filter(Boolean)
     .join(", ")
 
+/** It came back, or waits for the signed paper. */
+export const isLeftToWriter = ({
+  isMine,
+  status,
+}: Pick<MemoSummary, "isMine" | "status">) =>
+  isMine && (status === "returned" || status === "paper")
+
 /** Something that this person has to do, and nobody else. */
 export const needsMe = ({
   isMyTurn,
   needsOther,
   isMine,
   status,
-}: MemoSummary) => isMyTurn || needsOther || (isMine && status === "returned")
+}: MemoSummary) => isMyTurn || needsOther || isLeftToWriter({ isMine, status })
 
 /** Why a memo is on the home page. */
 export function whyMemoWaits(memo: MemoSummary): string {
-  if (memo.isMyTurn) return "Waiting for your signature"
-  if (memo.needsOther) return "Choose someone else to sign"
+  if (memo.isMyTurn)
+    return `Waiting for your ${memo.kind === "sign" ? "signature" : "approval"}`
+  if (memo.needsOther) {
+    return `Choose someone else to ${memo.kind === "sign" ? "sign" : "approve"}`
+  }
   if (memo.isMine && memo.status === "returned") return "Returned to you"
+  if (memo.isMine && memo.status === "paper") return "Waiting for signed paper"
   if (memo.status === "approved") {
     return memo.isMine ? "Approved" : "Sent to you"
   }
