@@ -130,16 +130,19 @@ export async function moveOldApp(
     const move = new Move(tx, context, old, people, moved)
     const before = new Set(await movedMemos(tx))
     await move.ownSignatures()
+    // All of them, so that nobody has to look for one after the other.
+    const problems: string[] = []
     for (const [index, memo] of old.memos.entries()) {
       try {
         await move.memo(memo, before)
       } catch (error) {
         if (!(error instanceof CannotMove)) throw error
-        throw new CannotMove(
+        problems.push(
           `Memo ${index + 1} of ${old.memos.length}, from the oldest: ${error.message}`
         )
       }
     }
+    if (problems.length > 0) throw new CannotMove(problems.join(" "))
   })
   return moved
 }
@@ -406,9 +409,14 @@ class Move {
     }
 
     const document = await this.old.read(old.file)
-    // Someone never opened the empty document of a draft.
-    if (!document && publishedAt) {
-      throw new CannotMove("Its document is missing.")
+    // Someone never opened the empty document of a draft, or sent only what
+    // they attached to it. The old app then has no file, and its PDF has all.
+    if (!document && publishedAt && !old.wasNeverSaved) {
+      throw new CannotMove(
+        old.wasNeverSaved === null
+          ? "Its document is missing, and may never have been saved."
+          : "Its document is missing."
+      )
     }
     const end = old.file.split(".").at(-1)!
     if (end !== "docx" && goesOn) {

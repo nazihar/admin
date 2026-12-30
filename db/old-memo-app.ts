@@ -47,6 +47,8 @@ export type OldAttachment = {
 export type OldVersion = {
   id: string
   file: string
+  /** Nobody ever wrote in its empty page. Null if the old app doesn't say. */
+  wasNeverSaved: boolean | null
   comment: string | null
   publishedAt: Date | null
   approvedAt: Date | null
@@ -108,6 +110,7 @@ export async function readOldApp(
     Omit<OldVersion, "steps" | "attachments"> & { memoId: string }
   >(`
     select id, memo_id as "memoId", file, comment,
+      source_etag like 'seed|%' as "wasNeverSaved",
       published_at as "publishedAt", approved_at as "approvedAt",
       returned_at as "returnedAt", archived_at as "archivedAt",
       archive_comment as "archiveComment", creator_signature_slots as places,
