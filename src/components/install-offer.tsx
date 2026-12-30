@@ -1,4 +1,4 @@
-import { SmartphoneIcon, XIcon } from "lucide-react"
+import { MonitorSmartphoneIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -26,7 +26,7 @@ export function InstallOffer() {
       className="flex-nowrap"
     >
       <ItemMedia variant="icon">
-        <SmartphoneIcon />
+        <MonitorSmartphoneIcon />
       </ItemMedia>
       <ItemContent className="min-w-0">
         <ItemTitle>Install the app</ItemTitle>

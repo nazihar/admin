@@ -3328,13 +3328,15 @@ test("people choose their own notifications, over any page", async ({
   await expect(drawer).toHaveCount(0)
   await expect(page).toHaveURL("/employees")
 
-  if (isPhoneSize()) {
-    await openMenu(page)
-    await page.getByRole("link", { name: "Notification settings" }).click()
-  } else {
-    await page.getByRole("button", { name: "Your account" }).click()
-    await page.getByRole("menuitem", { name: "Notifications" }).click()
-  }
+  // The page with all of them leads there too.
+  await page.goto("/notifications")
+  await openMore(page)
+  await page
+    .getByRole("main")
+    .or(page.getByRole("dialog"))
+    .getByRole("link", { name: "Settings", exact: true })
+    .last()
+    .click()
   await expect(followed).not.toBeChecked()
 
   // The settings for the whole company are for admins only.
@@ -3429,7 +3431,7 @@ test("the tool can be added to a home screen", async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test("a phone offers to install the tool until someone closes it", async ({
+test("the tool can be installed, and a phone offers it until someone closes that", async ({
   page,
 }) => {
   // What Chrome does by itself after a while.
@@ -3447,9 +3449,22 @@ test("a phone offers to install the tool until someone closes it", async ({
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1 })).toBeAttached()
   await expect(card).toHaveCount(0)
-  expect(await offer()).toBe(isPhoneSize())
+  const account = page.getByRole("button", { name: "Your account" })
+  const option = page.getByRole("menuitem", { name: "Install the app" })
+  if (!isPhoneSize()) {
+    await account.click()
+    await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible()
+    await expect(option).toHaveCount(0)
+    await page.keyboard.press("Escape")
+  }
+  expect(await offer()).toBe(true)
   if (!isPhoneSize()) {
     await expect(card).toHaveCount(0)
+    await account.click()
+    await option.click()
+    await expect(page.locator("body")).toHaveAttribute("data-asked", "yes")
+    await account.click()
+    await expect(option).toHaveCount(0)
     return
   }
   await expect(card).toBeVisible()

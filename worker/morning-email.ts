@@ -262,7 +262,7 @@ function emailOf(lines: Line[]) {
   const texts = lines.map(({ text }) => `${text}.`)
   if (!lines.every(({ isFixed }) => isFixed)) {
     texts.push(
-      "You can switch off this morning email in the tool, under Notification settings."
+      "You can switch off this morning email in the tool: press the bell, then Settings."
     )
   }
   return {

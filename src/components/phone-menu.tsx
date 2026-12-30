@@ -1,11 +1,10 @@
 import {
-  BellIcon,
   ChevronRightIcon,
   LogOutIcon,
   MonitorIcon,
+  MonitorSmartphoneIcon,
   MoonIcon,
   SignatureIcon,
-  SmartphoneIcon,
   SunIcon,
 } from "lucide-react"
 import { Link, useNavigate } from "react-router"
@@ -37,7 +36,6 @@ import type { Me } from "../../shared/employees"
 export function PhoneMenu({ me, groups }: { me: Me; groups: MenuGroup[] }) {
   const { value, page, onClosed } = usePhoneDrawer("menu")
   const { path: pathToSignature } = usePageDrawer("signature")
-  const { path: pathToNotifications } = usePageDrawer("notifications")
   const { theme, setTheme } = useTheme()
   const { install } = useInstall()
   const navigate = useNavigate()
@@ -54,8 +52,8 @@ export function PhoneMenu({ me, groups }: { me: Me; groups: MenuGroup[] }) {
         ))}
       <LinkTiles
         label="This app"
-        links={[
-          ...(me.employee
+        links={
+          me.employee
             ? [
                 {
                   to: pathToSignature,
@@ -63,13 +61,8 @@ export function PhoneMenu({ me, groups }: { me: Me; groups: MenuGroup[] }) {
                   icon: SignatureIcon,
                 },
               ]
-            : []),
-          {
-            to: pathToNotifications,
-            label: "Notification settings",
-            icon: BellIcon,
-          },
-        ]}
+            : []
+        }
       >
         {install && (
           <Button
@@ -77,7 +70,7 @@ export function PhoneMenu({ me, groups }: { me: Me; groups: MenuGroup[] }) {
             className="h-11"
             onClick={() => void install()}
           >
-            <SmartphoneIcon />
+            <MonitorSmartphoneIcon />
             Install the app
           </Button>
         )}
