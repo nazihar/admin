@@ -62,7 +62,25 @@ export type Moved = {
   attachmentsLeftOut: number
 }
 
-const movedAction = "old_memo.moved"
+export const movedAction = "old_memo.moved"
+/** Only on the test site, see db/old-memo-trial.ts. */
+export const removedAction = "old_memo.removed"
+
+/**
+ * The new IDs of all memos that an earlier run moved, also of those that their
+ * writer has deleted here since then.
+ */
+export async function movedMemos(db: Database): Promise<string[]> {
+  const id = sql<string>`${activityLog.details} ->> 'id'`
+  const isMoved = eq(activityLog.action, movedAction)
+  const rows = await db
+    .select({ id })
+    .from(activityLog)
+    .where(inArray(activityLog.action, [movedAction, removedAction]))
+    .groupBy(id)
+    .having(sql`count(*) filter (where ${isMoved}) * 2 > count(*)`)
+  return rows.map((row) => row.id)
+}
 
 type Person = { employeeId: string; userId: string }
 /** By the ID of the old app. */
@@ -110,10 +128,11 @@ export async function moveOldApp(
   await db.transaction(async (tx) => {
     const people = await findPeople(tx, old, moved)
     const move = new Move(tx, context, old, people, moved)
+    const before = new Set(await movedMemos(tx))
     await move.ownSignatures()
     for (const [index, memo] of old.memos.entries()) {
       try {
-        await move.memo(memo)
+        await move.memo(memo, before)
       } catch (error) {
         if (!(error instanceof CannotMove)) throw error
         throw new CannotMove(
@@ -126,24 +145,29 @@ export async function moveOldApp(
 }
 
 /** Not a draft that was put away before anyone else saw it. */
-const wasNeeded = ({ status, versions }: OldMemo) =>
+export const wasNeeded = ({ status, versions }: OldMemo) =>
   status !== "archived" || versions.some(({ publishedAt }) => publishedAt)
 
-/** Whoever a memo or a signature belongs to needs a record here. */
+/** Whoever a memo or a signature belongs to, by the ID of the old app. */
+export const neededPeople = (old: OldApp) =>
+  new Set([
+    ...old.people.filter(({ signature }) => signature).map(({ id }) => id),
+    ...old.memos.filter(wasNeeded).flatMap(peopleOf),
+  ])
+
+/** Its writer, and everyone who was asked to sign one of its versions. */
+export const peopleOf = ({ createdBy, versions }: OldMemo) => [
+  createdBy,
+  ...versions.flatMap(({ steps }) => steps.map(({ userId }) => userId)),
+]
+
+/** All of them need a record here. */
 async function findPeople(
   tx: Database,
   old: OldApp,
   moved: Moved
 ): Promise<People> {
-  const needed = new Set([
-    ...old.people.filter(({ signature }) => signature).map(({ id }) => id),
-    ...old.memos
-      .filter(wasNeeded)
-      .flatMap(({ createdBy, versions }) => [
-        createdBy,
-        ...versions.flatMap(({ steps }) => steps.map(({ userId }) => userId)),
-      ]),
-  ])
+  const needed = neededPeople(old)
   const records = await tx
     .select({
       id: employees.id,
@@ -241,14 +265,9 @@ class Move {
     }
   }
 
-  async memo(old: OldMemo) {
+  async memo(old: OldMemo, before: Set<string>) {
     const id = newIdOf("memo", old.id)
-    // Its writer can have deleted it here since then.
-    const wasMoved = and(
-      eq(activityLog.action, movedAction),
-      sql`${activityLog.details} ->> 'id' = ${id}`
-    )
-    if ((await this.tx.$count(activityLog, wasMoved)) > 0) {
+    if (before.has(id)) {
       this.moved.memosBefore++
       return
     }
@@ -325,11 +344,8 @@ class Move {
   }
 
   /** So that old memos aren't shown to anyone as news. */
-  private async markSeen(memoId: string, { createdBy, versions }: OldMemo) {
-    const ids = new Set([
-      createdBy,
-      ...versions.flatMap(({ steps }) => steps.map(({ userId }) => userId)),
-    ])
+  private async markSeen(memoId: string, old: OldMemo) {
+    const ids = new Set(peopleOf(old))
     await this.tx.insert(memoViews).values(
       [...ids].map((id) => ({
         memoId,

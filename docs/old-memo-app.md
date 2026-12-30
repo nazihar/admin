@@ -2,7 +2,7 @@
 
 The company used another app for memos (`nazihar/memo`) before this one. Its people, signatures and memos move here once, after the live site is released. `db/old-memo-app.ts` reads its database and files, and `db/move-old-memo-app.ts` writes them here.
 
-Real memos and signatures never go to the test site, into this repository or into a log.
+Real memos and signatures never go into this repository or into a log. They go to the test site only for the owner's trial below, and are removed again.
 
 ## What moves
 
@@ -36,6 +36,22 @@ Admins need 14 characters here. An admin with a shorter one is asked for a new o
 ## Trying it
 
 Open [Old memo app](https://github.com/nazihar/admin/actions/workflows/old-memo-app.yml), choose **Run workflow** and **Try it with made-up memos on the test site**. It makes a server like the old one, fetches a copy from it in the same way, and moves its memos to the test site. All of them start with "Old memo".
+
+## A trial with the real memos
+
+The owner wants to see the real memos on the test site before the live site gets them (30 December 2026).
+
+- Everyone from the old app gets a record there with their name, an address that doesn't exist, and a login that is switched off. Nobody can sign in with it or gets an email. No password moves.
+- The owner signs in with their usual test login. It shows the memos that they are part of, as on the live site. The login belongs to a made-up person, so that name stands in the place of theirs.
+- A memo that still waits says that the next person can't sign, because of their switched-off login.
+
+1. Make the key with `set-up.sh`, as in step 2 below, but save the line as the [repository secret](https://github.com/nazihar/admin/settings/secrets/actions) `OLD_SERVER`. If the owner has another address in the old app than on the test site, save it as `OLD_APP_EMAIL`.
+2. Run [Old memo app, trial](https://github.com/nazihar/admin/actions/workflows/old-memo-trial.yml) with **Check the real memos, without a change**, then with **Move the real memos to the test site**.
+3. Look at the memos, and try things with them. Don't save one as a template, because the activity log keeps the name of a template for good.
+4. Run it with **Remove them from the test site**. This also removes every memo, template of a memo, signature and file that anyone added or changed there since the move, because they can have a part of a real one. Emails that were sent stay in their mailbox, and Neon can bring back a database for some hours. A real file that someone added to a task, for example, has to be removed there by hand.
+5. Unless the real move follows soon, take the key away on the old server as in step 7 below. Always delete the repository secrets `OLD_SERVER` and `OLD_APP_EMAIL`. The one for the real move belongs in the environment `production`, where every use needs the owner's approval.
+
+**Rehearse with made-up memos, and remove them** does all of it without the old server. It stops if the real ones are there, and also removes the memos of **Try it with made-up memos on the test site**.
 
 ## The real move
 

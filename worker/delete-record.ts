@@ -78,7 +78,7 @@ const history = [
 ]
 
 /** What HR typed in, which goes with the record. */
-const details = [
+export const details = [
   personalContacts,
   emergencyContacts,
   employeePhotos,
