@@ -124,9 +124,37 @@ it("moves nothing if the document of a sent memo is missing", async () => {
       ? Promise.resolve(null)
       : old.read(key)
   await expect(moveOldApp(db, files, { ...old, read })).rejects.toThrow(
-    "Memo 2 of 8, from the oldest: Its document is missing."
+    "Memo 2 of 8, from the oldest: Its document is missing"
   )
   expect(await db.$count(memos)).toBe(0)
+})
+
+it("takes a sent memo whose own page stayed empty", async () => {
+  const empty = {
+    ...old,
+    read: (key: string) =>
+      key.startsWith("memoVersions/unsigned")
+        ? Promise.resolve(null)
+        : old.read(key),
+    memos: old.memos.map((memo) => ({
+      ...memo,
+      versions: memo.versions.map((version) => ({
+        ...version,
+        wasNeverSaved: memo.id === "unsigned",
+      })),
+    })),
+  }
+  expect(await checkOldApp(db, files, empty)).toMatchObject({ memos: 7 })
+})
+
+it("names every memo that something is wrong with", async () => {
+  const read = (key: string) =>
+    /^memoVersions\/(unsigned|waiting)/.test(key)
+      ? Promise.resolve(null)
+      : old.read(key)
+  await expect(checkOldApp(db, files, { ...old, read })).rejects.toThrow(
+    "Memo 2 of 8, from the oldest: Its document is missing, and may never have been saved. Memo 3 of 8, from the oldest: Its document is missing, and may never have been saved."
+  )
 })
 
 it("moves nothing if a signed PDF was changed", async () => {
