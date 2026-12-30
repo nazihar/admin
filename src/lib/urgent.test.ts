@@ -64,6 +64,7 @@ const memo = (values: Partial<MemoSummary>): MemoSummary => ({
   number: "NZ/MEMO/2026/0001",
   subject: "New chairs",
   status: "waiting",
+  kind: "sign",
   version: 1,
   initiator: karim,
   waitsFor: sara,

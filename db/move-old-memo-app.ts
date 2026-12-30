@@ -307,6 +307,7 @@ class Move {
           id: newIdOf("version", latest!.id),
           version: published.length,
           subject,
+          kind: "sign",
         }
       )
     }

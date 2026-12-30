@@ -8,10 +8,22 @@ export const memoStatuses = [
   "waiting",
   "returned",
   "taken_back",
+  /** Everyone approved it, and now it is signed on paper. */
+  "paper",
   "approved",
   "cancelled",
 ] as const
 export type MemoStatus = (typeof memoStatuses)[number]
+
+export const memoKinds = [
+  /** Everyone puts their signature on the pages. */
+  "sign",
+  /** Everyone only presses a button. */
+  "approve",
+  /** The same, and after that everyone signs the printed memo. */
+  "paper",
+] as const
+export type MemoKind = (typeof memoKinds)[number]
 
 /** While its initiator prepares the first or the next version. */
 export const isInPreparation = (status: MemoStatus) =>
@@ -20,6 +32,7 @@ export const isInPreparation = (status: MemoStatus) =>
 export const longestSubject = 200
 export const longestRole = 60
 export const longestNote = 1000
+export const longestPlace = 100
 export const longestMemoComment = 2000
 export const mostApprovers = 15
 export const mostCopied = 50
@@ -51,17 +64,19 @@ export type MemoSummary = {
   number: string | null
   subject: string
   status: MemoStatus
+  /** Of what is published, or signed until then. */
+  kind: MemoKind
   version: number
   initiator: PersonLink
-  /** Whose signature comes next. */
+  /** Whose answer comes next. */
   waitsFor: PersonLink | null
   /** When it was last published, or changed before that. */
   at: string
   isMine: boolean
-  /** It is this person's turn to sign or return it. */
+  /** It is this person's turn to sign, approve or return it. */
   isMyTurn: boolean
   isApprover: boolean
-  /** Its initiator has to choose someone else for the next signature. */
+  /** Its initiator has to choose someone else for the next answer. */
   needsOther: boolean
   /** Something happened that this person hasn't seen. */
   hasNews: boolean
@@ -92,6 +107,15 @@ export type MemoFile = Pick<AttachedFile, "id" | "name" | "type" | "size">
 
 export type MemoOutcome = "returned" | "taken_back" | "approved" | "cancelled"
 
+export type SignedPaper = {
+  /** A scan, or a photo of each page. */
+  files: MemoFile[]
+  /** Where the paper itself is kept. */
+  place: string | null
+  by: UserName
+  at: string
+}
+
 export type MemoVersion = {
   id: string
   version: number
@@ -101,6 +125,9 @@ export type MemoVersion = {
   /** Empty while it is being prepared. */
   publishedAt: string | null
   outcome: MemoOutcome | null
+  kind: MemoKind
+  /** What people signed on paper. */
+  paper: SignedPaper | null
   /** Only for the initiator. */
   word: MemoFile | null
   pdf: MemoFile | null
@@ -112,9 +139,12 @@ export const memoEventKinds = [
   "published",
   "opened",
   "signed",
+  "approved",
   "returned",
   "taken_back",
   "cancelled",
+  "paper_added",
+  "paper_changed",
   "replaced",
   "handed_over",
 ] as const
@@ -145,6 +175,8 @@ export type MemoDetails = MemoSummary & {
   /** Choose someone else for a signature that is still open. */
   canReplace: boolean
   canChangeCopied: boolean
+  /** Add what people signed on paper, or change it later. */
+  canAddPaper: boolean
   /** See the marks of others. */
   canReview: boolean
   /** Add marks and answer them. */
@@ -209,6 +241,7 @@ export type LastSigners = {
 
 /** What the initiator fills in, besides the files. */
 export type MemoDraft = {
+  kind: MemoKind
   /** Can wait until it is published. */
   subject: string
   note: string | null

@@ -149,6 +149,7 @@ const draftFor = (
 ): MemoDraft => ({
   subject: "Two sample printers",
   note: null,
+  kind: "sign",
   role: "Prepared by",
   box: box(),
   approvers: approvers.map((person) => ({

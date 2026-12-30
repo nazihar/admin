@@ -27,6 +27,8 @@ const versionWith = (changes: Partial<MemoVersion>): MemoVersion => ({
   note: null,
   publishedAt: "2026-12-27T05:00:00.000Z",
   outcome: "approved",
+  kind: "sign",
+  paper: null,
   word: null,
   pdf: null,
   attachments: [],

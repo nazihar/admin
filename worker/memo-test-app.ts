@@ -92,6 +92,7 @@ export const draftFor = (
 ): MemoDraft => ({
   subject: "Office rent for (month)",
   note: null,
+  kind: "sign",
   role: "Prepared by",
   box,
   approvers: approvers.map((person) => ({

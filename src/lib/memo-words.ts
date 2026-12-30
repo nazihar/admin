@@ -80,14 +80,20 @@ export function describeMemoEvent({
       return `Opened version ${version}`
     case "signed":
       return `Signed version ${version}`
+    case "approved":
+      return `Approved version ${version}`
     case "returned":
       return `Returned version ${version}`
     case "taken_back":
       return `Took version ${version} back`
     case "cancelled":
       return "Cancelled the memo"
+    case "paper_added":
+      return "Added the signed paper"
+    case "paper_changed":
+      return "Changed the signed paper"
     case "replaced":
-      return `Asked ${to?.fullName} to sign instead of ${from?.fullName}`
+      return `Asked ${to?.fullName} instead of ${from?.fullName}`
     case "handed_over":
       return `Left, so the memo went to ${to?.fullName}`
   }

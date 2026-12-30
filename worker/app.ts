@@ -203,6 +203,7 @@ import {
   deleteMemoDraft,
   finishMemoFile,
   markMemoSeen,
+  approveMemo,
   memoFileKinds,
   openMemoFile,
   publishMemo,
@@ -223,6 +224,7 @@ import {
   openInWord,
 } from "./word-link"
 import { handOverMemos } from "./memo-handover"
+import { finishPaperFile, savePaper, startPaperFile } from "./memo-paper"
 import {
   addTemplateDraft,
   listMemoTemplates,
@@ -1342,6 +1344,22 @@ export function createApp({
     return c.body(null, 204)
   })
 
+  app.post("/memos/:id/approve", async (c) => {
+    await approveMemo(c.var, idOf(c), await input(c))
+    sendEmails(c)
+    return c.body(null, 204)
+  })
+
+  app.put("/memos/:id/paper", async (c) => {
+    await savePaper(c.var, idOf(c), await input(c))
+    sendEmails(c)
+    return c.body(null, 204)
+  })
+
+  app.post("/memos/:id/paper", async (c) =>
+    c.json(await startPaperFile(withFiles(c), idOf(c), await input(c)), 201)
+  )
+
   app.post("/memos/:id/return", async (c) => {
     await returnMemo(c.var, idOf(c), await input(c))
     sendEmails(c)
@@ -1381,6 +1399,11 @@ export function createApp({
   app.post("/memos/:id/files/:file/open", async (c) =>
     c.json(await openMemoFile(withFiles(c), idOf(c), otherIdOf(c, "file")))
   )
+
+  app.post("/memos/:id/paper/:file/finish", async (c) => {
+    await finishPaperFile(withFiles(c), idOf(c), otherIdOf(c, "file"))
+    return c.body(null, 204)
+  })
 
   for (const kind of memoFileKinds) {
     app.post(`/memos/:id/${kind}`, async (c) =>

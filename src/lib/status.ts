@@ -50,6 +50,7 @@ export const statuses = {
   pending: { label: "Waiting", tone: "amber" },
   waitingManager: { label: "Waiting for manager", tone: "amber" },
   accepted: { label: "Accepted", tone: "green" },
+  waitingPaper: { label: "Waiting for signed paper", tone: "cyan" },
   waitingHr: { label: "Waiting for HR", tone: "amber" },
   approved: { label: "Approved", tone: "green" },
   refused: { label: "Refused", tone: "red" },
@@ -141,6 +142,7 @@ export const memoStatus: Record<MemoStatus, Status> = {
   waiting: "pending",
   returned: "returned",
   taken_back: "takenBack",
+  paper: "waitingPaper",
   approved: "approved",
   cancelled: "cancelled",
 }

@@ -37,6 +37,7 @@ import {
   type MemoStep,
   type MemoSummary,
   type MemoVersion,
+  type SignedPaper,
 } from "../shared/memos"
 import type { Actor } from "./actor"
 import { currentStatuses } from "./current"
@@ -74,6 +75,12 @@ export type FoundMemo = {
   isApprover: boolean
   canReview: boolean
 }
+
+/** Also once it is approved, such as when a page is missing in the scan. */
+export const canAddPaper = ({ memo, latest, isInitiator }: FoundMemo) =>
+  isInitiator &&
+  latest?.kind === "paper" &&
+  (memo.status === "paper" || memo.status === "approved")
 
 /** Refuses with "not found", so nobody learns what they can't see. */
 export async function findMemo(
@@ -270,7 +277,8 @@ const newsFor = (actor: Actor, reviews: ReturnType<typeof isInReview>) => {
         and ${memoEvents.userId} <> ${actor.userId}
         and ${memoEvents.at} > ${seenAt}
         and (${memoEvents.kind} in ('returned', 'handed_over')
-          or (${memoEvents.kind} = 'signed' and ${memos.status} = 'approved'))
+          or (${memoEvents.kind} in ('signed', 'approved')
+            and ${memos.status} in ('paper', 'approved')))
     ))
     or (not ${reviews} and ${seenAt} = '-infinity')
     or (${reviews} and ${memos.status} in ('waiting', 'returned', 'taken_back')
@@ -340,6 +348,7 @@ export async function listMemos({
       subject: memos.subject,
       status: memos.status,
       version: latest.version,
+      kind: latest.kind,
       initiatorId: memos.initiatorId,
       initiator: { code: initiator.code, fullName: initiator.fullName },
       nextId: next.employeeId,
@@ -381,8 +390,18 @@ export async function listMemos({
     )
     .orderBy(desc(memos.changedAt))
   return rows.map(
-    ({ initiatorId, nextId, isNextGone, waitsFor, version, at, ...memo }) => ({
+    ({
+      initiatorId,
+      nextId,
+      isNextGone,
+      waitsFor,
+      kind,
+      version,
+      at,
+      ...memo
+    }) => ({
       ...memo,
+      kind: kind ?? "sign",
       version: version ?? 1,
       at: at.toISOString(),
       waitsFor,
@@ -399,7 +418,10 @@ export async function listWaitingMemos(
 ): Promise<MemoSummary[]> {
   return (await listMemos(context)).filter(
     ({ isMyTurn, needsOther, hasNews, isMine, status }) =>
-      isMyTurn || needsOther || hasNews || (isMine && status === "returned")
+      isMyTurn ||
+      needsOther ||
+      hasNews ||
+      (isMine && (status === "returned" || status === "paper"))
   )
 }
 
@@ -502,6 +524,22 @@ export async function getMemo(
         who.isGone,
     }
   }
+  const paperNames = await db
+    .select({ id: memoVersions.id, by: userName(employees) })
+    .from(memoVersions)
+    .innerJoin(users, eq(users.id, memoVersions.paperAddedBy))
+    .leftJoin(employees, eq(employees.id, users.employeeId))
+    .where(eq(memoVersions.memoId, id))
+  const paperOf = (
+    { id: versionId, paperAddedAt, paperPlace }: VersionRow,
+    files: MemoFile[]
+  ): SignedPaper | null =>
+    paperAddedAt && {
+      files,
+      place: paperPlace,
+      by: paperNames.find((one) => one.id === versionId)!.by,
+      at: paperAddedAt.toISOString(),
+    }
   const versionOf = (version: VersionRow): MemoVersion => {
     const filesOf = (kind: string): MemoFile[] =>
       versionFiles
@@ -514,6 +552,8 @@ export async function getMemo(
       note: version.note,
       publishedAt: version.publishedAt?.toISOString() ?? null,
       outcome: version.outcome,
+      kind: version.kind,
+      paper: paperOf(version, filesOf("paper")),
       word: isInitiator ? (filesOf("word").at(-1) ?? null) : null,
       pdf: filesOf("pdf").at(-1) ?? null,
       attachments: filesOf("attachment"),
@@ -540,6 +580,7 @@ export async function getMemo(
   }
   const versionNumbers = new Map(versions.map((one) => [one.id, one.version]))
   const isOpen = memo.status === "waiting" || isInPreparation(memo.status)
+  const isOnPaper = memo.status === "paper"
   const answered = steps.some(
     ({ versionId, position, signedAt }) =>
       versionId === latest?.id && position > 0 && signedAt !== null
@@ -549,6 +590,7 @@ export async function getMemo(
     number: memo.number,
     subject: memo.subject,
     status: memo.status,
+    kind: (latest ?? draft)?.kind ?? "sign",
     version: latest?.version ?? 1,
     initiator: link(person(memo.initiatorId)),
     waitsFor: next ? link(person(next.employeeId)) : null,
@@ -568,10 +610,13 @@ export async function getMemo(
         : [{ ...event, from, to, version, at: at.toISOString() }]
     }),
     canPrepare: isInitiator && draft !== undefined,
-    canTakeBack: isInitiator && memo.status === "waiting" && !answered,
-    canCancel: isInitiator && isOpen && memo.status !== "draft",
+    canTakeBack:
+      isInitiator && (isOnPaper || (memo.status === "waiting" && !answered)),
+    canCancel:
+      isInitiator && (isOnPaper || (isOpen && memo.status !== "draft")),
     canReplace: isInitiator && memo.status === "waiting",
     canChangeCopied: isInitiator && memo.status !== "cancelled",
+    canAddPaper: canAddPaper(found),
     canReview,
     canMark: (isInitiator || isApprover) && isOpen && memo.status !== "draft",
     readAt: readAt.toISOString(),

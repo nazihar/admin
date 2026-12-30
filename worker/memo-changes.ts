@@ -6,8 +6,10 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   ne,
   notInArray,
+  or,
   sql,
 } from "drizzle-orm"
 import { z } from "zod"
@@ -36,6 +38,7 @@ import {
 } from "../shared/files"
 import {
   isInPreparation,
+  memoKinds,
   longestNote,
   longestRole,
   longestSubject,
@@ -45,6 +48,7 @@ import {
   smallestBox,
   type MemoDraft,
   type MemoEventKind,
+  type MemoKind,
 } from "../shared/memos"
 import { longestPassword } from "../shared/passwords"
 import type { AuthService } from "./auth-service"
@@ -67,6 +71,7 @@ import {
   memoPath,
   tellMemoAnswer,
   tellMemoCopied,
+  tellMemoPaper,
   tellMemoSigned,
   tellMemoTurn,
   tellMemoWithdrawn,
@@ -107,6 +112,7 @@ const noteInput = z
 const codeInput = z.string().min(1).max(20)
 
 const draftInput = z.strictObject({
+  kind: z.enum(memoKinds).default("sign"),
   // Only publishing needs one.
   subject: z.string().trim().max(longestSubject),
   note: noteInput,
@@ -248,8 +254,11 @@ async function fillIn(
     initiatorId: string
     isTemplate: boolean
   },
-  { subject, note, role, box, approvers, copied }: MemoDraft
+  { kind, subject, note, role, box, approvers, copied }: MemoDraft
 ) {
+  // Nobody signs on the pages of the other kinds.
+  const placeOf = (place: MemoDraft["box"]) =>
+    (kind === "sign" ? place : null) ?? noBox
   const { versionId, initiatorId } = memo
   const before = await tx
     .select({ id: employees.id, code: employees.code })
@@ -277,7 +286,7 @@ async function fillIn(
   }
   await tx
     .update(memoVersions)
-    .set({ subject, note })
+    .set({ kind, subject, note })
     .where(eq(memoVersions.id, versionId))
   await tx.delete(memoSteps).where(eq(memoSteps.versionId, versionId))
   await tx.insert(memoSteps).values([
@@ -286,14 +295,14 @@ async function fillIn(
       position: 0,
       employeeId: initiatorId,
       role,
-      ...(box ?? noBox),
+      ...placeOf(box),
     },
     ...approvers.map((approver, index) => ({
       versionId,
       position: index + 1,
       employeeId: signers.get(approver.person)!,
       role: approver.role,
-      ...(approver.box ?? noBox),
+      ...placeOf(approver.box),
     })),
   ])
   await saveCopies(tx, today, memo.id, copied)
@@ -491,8 +500,44 @@ export const removeMemoAttachment = (
     await dropFile(tx, versionId, fileId)
   })
 
+const isOlder = (at: typeof files.createdAt, hours: number) =>
+  lt(at, new Date(Date.now() - hours * 60 * 60 * 1000))
+
+/**
+ * What someone started to add as signed on paper, and didn't finish. Pages can
+ * come over several days, so those that arrived wait longer.
+ */
+export async function dropNewPaper(
+  tx: Database,
+  versionId: string,
+  { onlyGivenUp = false } = {}
+) {
+  const rows = await tx
+    .select({ id: files.id })
+    .from(memoFiles)
+    .innerJoin(files, eq(files.id, memoFiles.fileId))
+    .where(
+      and(
+        eq(memoFiles.versionId, versionId),
+        eq(memoFiles.kind, "new_paper"),
+        onlyGivenUp
+          ? or(
+              and(isNull(files.storedAt), isOlder(files.createdAt, 1)),
+              isOlder(files.createdAt, 7 * 24)
+            )
+          : undefined
+      )
+    )
+    .orderBy(asc(files.id))
+  for (const { id } of rows) await dropFile(tx, versionId, id)
+}
+
 /** The file itself only goes when no other version has it. */
-async function dropFile(tx: Database, versionId: string, fileId: string) {
+export async function dropFile(
+  tx: Database,
+  versionId: string,
+  fileId: string
+) {
   await tx
     .delete(memoFiles)
     .where(
@@ -546,7 +591,11 @@ export async function openMemoFile(
       )
     )
     .limit(1)
-  if (!file || (file.kind === "word" && !isInitiator)) {
+  if (
+    !file ||
+    file.kind === "new_paper" ||
+    (file.kind === "word" && !isInitiator)
+  ) {
     throw new Refusal("not_found")
   }
   return openFile(context.db, context.files, fileId)
@@ -580,10 +629,11 @@ async function dropVersion(tx: Database, versionId: string) {
 }
 
 const publishInput = z.strictObject({
-  password: z.string().min(1).max(longestPassword),
+  /** Only when it takes a signature. */
+  password: z.string().min(1).max(longestPassword).optional(),
 })
 
-/** The initiator's own signature publishes a version. */
+/** Publishes a version, with the initiator's own signature if it needs any. */
 export async function publishMemo(
   context: WithAuth,
   id: string,
@@ -591,14 +641,23 @@ export async function publishMemo(
 ): Promise<void> {
   const { password } = parseInput(publishInput, input)
   // Before the password, so that a memo that isn't ready costs no try.
-  await checkDraft(context.db, context, await findMemo(context, id))
-  await confirmPassword(context, context.actor, password)
+  const { draft: before } = await checkDraft(
+    context.db,
+    context,
+    await findMemo(context, id)
+  )
+  if (before.kind === "sign") {
+    if (!password) throw new Refusal("invalid", ["password"])
+    await confirmPassword(context, context.actor, password)
+  }
   await change(context, id, async (tx, found) => {
     const { draft, fingerprint, signature, first } = await checkDraft(
       tx,
       context,
       found
     )
+    // It needs a password now, which nobody checked.
+    if (draft.kind !== before.kind) throw new Refusal("already_decided")
     const { memo } = found
     const now = new Date()
     const number = memo.number ?? (await nextNumber(tx, context.today))
@@ -619,7 +678,7 @@ export async function publishMemo(
       .update(memoSteps)
       .set({
         signedAt: now,
-        signatureId: signature.id,
+        signatureId: signature?.id,
         signedFingerprint: fingerprint,
       })
       .where(and(eq(memoSteps.versionId, draft.id), eq(memoSteps.position, 0)))
@@ -653,6 +712,7 @@ export async function publishMemo(
         initiator: await nameOf(tx, memo.initiatorId),
         subject: draft.subject,
       },
+      draft.kind,
       first.employeeId
     )
   })
@@ -669,9 +729,12 @@ async function checkDraft(tx: Database, context: Context, found: FoundMemo) {
     found,
     draft
   )
-  const signature = await currentSignature(tx, found.memo.initiatorId)
-  if (!signature) missing.push("signature")
-  if (!pdf || !signature || missing.length > 0) {
+  const signature =
+    draft.kind === "sign"
+      ? await currentSignature(tx, found.memo.initiatorId)
+      : null
+  if (draft.kind === "sign" && !signature) missing.push("signature")
+  if (!pdf || missing.length > 0) {
     throw new Refusal("invalid", missing)
   }
   return {
@@ -687,7 +750,13 @@ export async function checkContent(
   tx: Database,
   { today }: Context,
   found: FoundMemo,
-  draft: { id: string; subject: string; version: number; note: string | null }
+  draft: {
+    id: string
+    kind: MemoKind
+    subject: string
+    version: number
+    note: string | null
+  }
 ) {
   const missing: string[] = []
   if (!draft.subject) missing.push("subject")
@@ -707,6 +776,7 @@ export async function checkContent(
   if (!pdf) missing.push("pdf")
   if (draft.version > 1 && !draft.note) missing.push("note")
   if (
+    draft.kind === "sign" &&
     pdf &&
     steps.some(({ page }) => page === null || page > (pdf.pages ?? 0))
   ) {
@@ -771,7 +841,9 @@ export async function signMemo(
   input: unknown
 ): Promise<void> {
   const { version, password } = parseInput(signInput, input)
-  requireTurn(await findMemo(context, id), context, version)
+  const found = await findMemo(context, id)
+  requireTurn(found, context, version)
+  if (found.latest?.kind !== "sign") throw new Refusal("not_allowed")
   const own = await currentSignature(context.db, context.actor.employeeId!)
   if (!own) throw new Refusal("invalid", ["signature"])
   await confirmPassword(context, context.actor, password)
@@ -781,45 +853,89 @@ export async function signMemo(
     // It may have changed while the password was checked.
     const signature = await currentSignature(tx, step.employeeId)
     if (!signature) throw new Refusal("invalid", ["signature"])
-    const [pdf] = await tx
-      .select({ fingerprint: files.fingerprint })
-      .from(memoFiles)
-      .innerJoin(files, eq(files.id, memoFiles.fileId))
-      .where(and(eq(memoFiles.versionId, version), eq(memoFiles.kind, "pdf")))
-    const now = new Date()
-    await tx
-      .update(memoSteps)
-      .set({
-        signedAt: now,
-        signatureId: signature.id,
-        signedFingerprint: pdf.fingerprint,
-      })
-      .where(eq(memoSteps.id, step.id))
-    await write(tx, context, { memoId: id, versionId: version, kind: "signed" })
-
-    const { memo, steps } = found
-    const following = steps.find(
-      ({ versionId, position }) =>
-        versionId === version && position === step.position + 1
-    )
-    if (following) {
-      await tx.update(memos).set({ changedAt: now }).where(eq(memos.id, id))
-      await tellMemoTurn(
-        tx,
-        context.today,
-        { ...memo, initiator: await nameOf(tx, memo.initiatorId) },
-        following.employeeId
-      )
-      await tellMemoSigned(tx, context.today, memo, context.actor)
-    } else {
-      await end(tx, id, version, "approved")
-      await tellMemoAnswer(tx, context.today, memo, "approved", context.actor)
-      await tellMemoCopied(tx, context.today, memo)
-    }
+    await answerStep(tx, context, found, step, signature.id)
   })
 }
 
-async function end(
+const approveInput = z.strictObject({ version: z.uuid() })
+
+/** For a memo that nobody signs in the app. */
+export const approveMemo = (
+  context: Context,
+  id: string,
+  input: unknown
+): Promise<void> =>
+  change(context, id, async (tx, found) => {
+    const { version } = parseInput(approveInput, input)
+    const step = requireTurn(found, context, version)
+    if (found.latest?.kind === "sign") throw new Refusal("not_allowed")
+    await answerStep(tx, context, found, step, null)
+  })
+
+/** Then it is the next one's turn, or the memo goes on after the last. */
+async function answerStep(
+  tx: Database,
+  context: Context,
+  { memo, steps, latest }: FoundMemo,
+  step: FoundMemo["steps"][number],
+  signatureId: string | null
+) {
+  const { id } = memo
+  const { id: version, kind } = latest!
+  const [pdf] = await tx
+    .select({ fingerprint: files.fingerprint })
+    .from(memoFiles)
+    .innerJoin(files, eq(files.id, memoFiles.fileId))
+    .where(and(eq(memoFiles.versionId, version), eq(memoFiles.kind, "pdf")))
+  const now = new Date()
+  await tx
+    .update(memoSteps)
+    .set({
+      signedAt: now,
+      signatureId,
+      signedFingerprint: pdf.fingerprint,
+    })
+    .where(eq(memoSteps.id, step.id))
+  await write(tx, context, {
+    memoId: id,
+    versionId: version,
+    kind: kind === "sign" ? "signed" : "approved",
+  })
+
+  const following = steps.find(
+    ({ versionId, position }) =>
+      versionId === version && position === step.position + 1
+  )
+  if (following) {
+    await tx.update(memos).set({ changedAt: now }).where(eq(memos.id, id))
+    await tellMemoTurn(
+      tx,
+      context.today,
+      { ...memo, initiator: await nameOf(tx, memo.initiatorId) },
+      kind,
+      following.employeeId
+    )
+    await tellMemoSigned(tx, context.today, memo, kind, context.actor)
+  } else if (kind === "paper") {
+    await tx
+      .update(memos)
+      .set({ status: "paper", changedAt: now })
+      .where(eq(memos.id, id))
+    await tellMemoPaper(tx, context.today, memo, context.actor)
+  } else {
+    await end(tx, id, version, "approved")
+    await tellMemoAnswer(
+      tx,
+      context.today,
+      memo,
+      kind === "sign" ? "signed" : "approved",
+      context.actor
+    )
+    await tellMemoCopied(tx, context.today, memo)
+  }
+}
+
+export async function end(
   tx: Database,
   id: string,
   versionId: string,
@@ -889,12 +1005,30 @@ const hasOpenComment = async (
     )
   )) > 0
 
-/** Until the first approver has answered. */
+/** Whoever has to do something with it now. */
+const concernedBy = ({ memo, latest, steps, next }: FoundMemo): string[] =>
+  memo.status === "paper"
+    ? steps
+        .filter(
+          ({ versionId, position }) => versionId === latest?.id && position > 0
+        )
+        .map(({ employeeId }) => employeeId)
+    : next
+      ? [next.employeeId]
+      : []
+
+/**
+ * Until the first approver has answered. And while it is signed on paper,
+ * such as when someone finds a mistake in what was printed.
+ */
 export const takeBackMemo = (context: Context, id: string): Promise<void> =>
   change(context, id, async (tx, found) => {
     const { memo, latest, next, isInitiator } = found
     if (!isInitiator) throw new Refusal("not_allowed")
-    if (memo.status !== "waiting" || !latest || next?.position !== 1) {
+    const isWithdrawable =
+      memo.status === "paper" ||
+      (memo.status === "waiting" && next?.position === 1)
+    if (!latest || !isWithdrawable) {
       throw new Refusal("already_decided")
     }
     await end(tx, id, latest.id, "taken_back")
@@ -909,8 +1043,9 @@ export const takeBackMemo = (context: Context, id: string): Promise<void> =>
       memo,
       "taken_back",
       context.actor,
-      next.employeeId
+      concernedBy(found)
     )
+    await dropNewPaper(tx, latest.id)
     await startNextVersion(tx, found.memo, found.latest!)
   })
 
@@ -918,12 +1053,12 @@ export const takeBackMemo = (context: Context, id: string): Promise<void> =>
 export async function startNextVersion(
   tx: Database,
   memo: { id: string; initiatorId: string },
-  latest: { id: string; version: number; subject: string }
+  latest: { id: string; version: number; subject: string; kind: MemoKind }
 ) {
-  const { id: from, version, subject } = latest
+  const { id: from, version, subject, kind } = latest
   const [{ id: to }] = await tx
     .insert(memoVersions)
-    .values({ memoId: memo.id, version: version + 1, subject })
+    .values({ memoId: memo.id, version: version + 1, subject, kind })
     .returning({ id: memoVersions.id })
   const steps = await tx
     .select({
@@ -956,7 +1091,12 @@ export async function startNextVersion(
   const kept = await tx
     .select()
     .from(memoFiles)
-    .where(eq(memoFiles.versionId, from))
+    .where(
+      and(
+        eq(memoFiles.versionId, from),
+        notInArray(memoFiles.kind, ["paper", "new_paper"])
+      )
+    )
   await tx
     .insert(memoFiles)
     .values(kept.map((file) => ({ ...file, versionId: to })))
@@ -970,32 +1110,33 @@ export const cancelMemo = (
   id: string,
   input: unknown
 ): Promise<void> =>
-  change(
-    context,
-    id,
-    async (tx, { memo, latest, draft, next, isInitiator }) => {
-      if (!isInitiator) throw new Refusal("not_allowed")
-      const isOpen = memo.status === "waiting" || isInPreparation(memo.status)
-      if (!isOpen || !latest) throw new Refusal("already_decided")
-      const { reason } = parseInput(cancelInput, input)
-      if (draft) await dropVersion(tx, draft.id)
-      await end(tx, id, latest.id, "cancelled")
-      await write(tx, context, {
-        memoId: id,
-        versionId: latest.id,
-        kind: "cancelled",
-        message: reason,
-      })
-      await tellMemoWithdrawn(
-        tx,
-        context.today,
-        memo,
-        "cancelled",
-        context.actor,
-        next?.employeeId
-      )
-    }
-  )
+  change(context, id, async (tx, found) => {
+    const { memo, latest, draft, isInitiator } = found
+    if (!isInitiator) throw new Refusal("not_allowed")
+    const isOpen =
+      memo.status === "waiting" ||
+      memo.status === "paper" ||
+      isInPreparation(memo.status)
+    if (!isOpen || !latest) throw new Refusal("already_decided")
+    const { reason } = parseInput(cancelInput, input)
+    if (draft) await dropVersion(tx, draft.id)
+    await dropNewPaper(tx, latest.id)
+    await end(tx, id, latest.id, "cancelled")
+    await write(tx, context, {
+      memoId: id,
+      versionId: latest.id,
+      kind: "cancelled",
+      message: reason,
+    })
+    await tellMemoWithdrawn(
+      tx,
+      context.today,
+      memo,
+      "cancelled",
+      context.actor,
+      concernedBy(found)
+    )
+  })
 
 const replaceInput = z.strictObject({
   step: z.uuid(),
@@ -1040,6 +1181,7 @@ export const replaceApprover = (
         tx,
         context.today,
         { ...memo, initiator: await nameOf(tx, memo.initiatorId) },
+        latest!.kind,
         toId
       )
     }

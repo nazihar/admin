@@ -33,7 +33,9 @@ export async function handOverMemos(
     const open = await tx
       .select()
       .from(memos)
-      .where(inArray(memos.status, ["waiting", "returned", "taken_back"]))
+      .where(
+        inArray(memos.status, ["waiting", "paper", "returned", "taken_back"])
+      )
       .for("update")
     if (open.length === 0) return
 
@@ -78,7 +80,10 @@ export async function handOverMemos(
         continue
       }
 
-      // Nobody decides about a memo that they also sign.
+      // Nothing changes anymore in a version that is published.
+      const isPublished = memo.status === "waiting" || memo.status === "paper"
+      // Nobody decides about a memo that they also sign. One that is signed on
+      // paper is decided already.
       let heir = heirOf(memo.initiatorId)
       while (
         heir &&
@@ -90,7 +95,7 @@ export async function handOverMemos(
       }
       if (!heir || !initiator.userId) continue
 
-      if (memo.status !== "waiting") {
+      if (!isPublished) {
         await tx
           .delete(memoSteps)
           .where(

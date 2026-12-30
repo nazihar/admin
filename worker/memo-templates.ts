@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm"
+import { and, asc, eq, isNull, notInArray, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -16,7 +16,7 @@ import {
   memoVersions,
   users,
 } from "../db/schema"
-import type { MemoBox, MemoTemplates } from "../shared/memos"
+import type { MemoBox, MemoKind, MemoTemplates } from "../shared/memos"
 import { requireAdmin } from "./actor"
 import { currentStatuses } from "./current"
 import type { Database } from "./database"
@@ -40,6 +40,7 @@ import { Refusal } from "./refusal"
 
 type Box = Record<keyof MemoBox, number | null>
 type Content = {
+  kind: MemoKind
   subject: string
   own: { role: string } & Box
   /** Everyone who signs after the writer, in their order. */
@@ -72,6 +73,7 @@ async function contentOfTemplate(tx: Database, id: string): Promise<Content> {
     .from(memoTemplateCopies)
     .where(eq(memoTemplateCopies.templateId, id))
   return {
+    kind: template.kind,
     subject: template.subject,
     own: template,
     steps,
@@ -85,7 +87,7 @@ async function contentOfTemplate(tx: Database, id: string): Promise<Content> {
 
 async function contentOfVersion(
   tx: Database,
-  version: { id: string; memoId: string; subject: string }
+  version: { id: string; memoId: string; subject: string; kind: MemoKind }
 ): Promise<Content> {
   const [own, ...steps] = await tx
     .select()
@@ -97,6 +99,7 @@ async function contentOfVersion(
     .from(memoCopies)
     .where(eq(memoCopies.memoId, version.memoId))
   return {
+    kind: version.kind,
     subject: version.subject,
     own,
     steps,
@@ -109,7 +112,13 @@ async function contentOfVersion(
       })
       .from(memoFiles)
       .innerJoin(files, eq(files.id, memoFiles.fileId))
-      .where(and(eq(memoFiles.versionId, version.id), isThere)),
+      .where(
+        and(
+          eq(memoFiles.versionId, version.id),
+          notInArray(memoFiles.kind, ["paper", "new_paper"]),
+          isThere
+        )
+      ),
   }
 }
 
@@ -117,7 +126,7 @@ async function contentOfVersion(
 async function startDraft(
   tx: Database,
   { actor, today }: Context,
-  { subject, own, steps, copied, files: from }: Content,
+  { kind, subject, own, steps, copied, files: from }: Content,
   about: Pick<
     typeof memos.$inferInsert,
     "isTemplate" | "templateId" | "earlierId"
@@ -143,7 +152,7 @@ async function startDraft(
     .returning({ id: memos.id })
   const [{ versionId }] = await tx
     .insert(memoVersions)
-    .values({ memoId: id, version: 1, subject })
+    .values({ memoId: id, version: 1, subject, kind })
     .returning({ versionId: memoVersions.id })
   const others = about.isTemplate
     ? steps
@@ -401,12 +410,13 @@ export async function saveMemoTemplate(
     const { missing } = await checkContent(tx, context, found, draft)
     if (missing.length > 0) throw new Refusal("invalid", missing)
 
-    const { subject, own, steps, copied, files } = await contentOfVersion(
+    const { kind, subject, own, steps, copied, files } = await contentOfVersion(
       tx,
       draft
     )
     const values = {
       ...boxOf(own),
+      kind,
       subject,
       role: own.role,
       changedBy: actor.userId,
