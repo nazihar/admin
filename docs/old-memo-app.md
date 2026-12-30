@@ -42,7 +42,7 @@ Open [Old memo app](https://github.com/nazihar/admin/actions/workflows/old-memo-
 The owner wants to see the real memos on the test site before the live site gets them (30 December 2026).
 
 - Everyone from the old app gets a record there with their name, an address that doesn't exist, and a login that is switched off. Nobody can sign in with it or gets an email. No password moves.
-- The owner signs in with their usual test login. It shows the memos that they are part of, as on the live site. The login belongs to a made-up person, so that name stands in the place of theirs.
+- The owner signs in with their usual test login. It shows the memos that they are part of, as on the live site. If their old address isn't in any memo, one box gives them a copy of every approved memo, and another lets them take the place of whoever is part of the most memos. The login belongs to a made-up person, so that name stands in the place of theirs.
 - A memo that still waits says that the next person can't sign, because of their switched-off login.
 
 1. Make the key with `set-up.sh`, as in step 2 below, but save the line as the [repository secret](https://github.com/nazihar/admin/settings/secrets/actions) `OLD_SERVER`. If the owner has another address in the old app than on the test site, save it as `OLD_APP_EMAIL`.
