@@ -26,8 +26,6 @@ type WithFiles = Context & { files: Files }
 
 const fileTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"]
 
-/** Long enough for a slow connection. What is older was given up. */
-const longestSending = 60 * 60 * 1000
 const mostStarted = 3 * mostAttached
 
 function requirePaper(found: FoundMemo) {
@@ -44,9 +42,7 @@ export const startPaperFile = (
     const { id: versionId } = requirePaper(found)
     const file = parseInput(newFile, input)
     if (!fileTypes.includes(file.type)) throw new Refusal("invalid", ["file"])
-    await dropNewPaper(tx, versionId, {
-      startedBefore: new Date(Date.now() - longestSending),
-    })
+    await dropNewPaper(tx, versionId, { onlyGivenUp: true })
     const started = (await filesOf(tx, versionId)).filter(
       ({ kind }) => kind === "new_paper"
     )

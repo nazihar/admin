@@ -1,7 +1,14 @@
-import { eq } from "drizzle-orm"
+import { and, eq, inArray, isNull } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
 
-import { emails, employees, news, statusHistory, users } from "../db/schema"
+import {
+  emails,
+  employees,
+  files,
+  news,
+  statusHistory,
+  users,
+} from "../db/schema"
 import { encryptedSize } from "../shared/files"
 import type { Upload } from "../shared/files"
 import type {
@@ -232,6 +239,28 @@ it("is approved once the signed paper is there", async () => {
   const { readAt } = await read(writer, id)
   await send(writer, "POST", `/memos/${id}/seen`, { until: readAt })
   expect(await isWaiting(writer, id)).toBe(false)
+})
+
+it("keeps pages that come over several days, but not what was given up", async () => {
+  const id = await publishApproved()
+  const page = await scan(id)
+  const unsent = (await start(writer, id)).body.id
+  const old = await scan(id)
+  const startedAgo = (file: string, days: number) =>
+    db
+      .update(files)
+      .set({ createdAt: new Date(Date.now() - days * 24 * 60 * 60 * 1000) })
+      .where(eq(files.id, file))
+  await startedAgo(page, 2)
+  await startedAgo(unsent, 2)
+  await startedAgo(old, 8)
+  const last = await scan(id)
+  const left = await db
+    .select({ id: files.id })
+    .from(files)
+    .where(and(inArray(files.id, [page, unsent, old]), isNull(files.removedAt)))
+  expect(left).toEqual([{ id: page }])
+  expect(await save(writer, id, [page, last])).toBe(204)
 })
 
 it("lets the writer change a wrong scan", async () => {

@@ -9,6 +9,7 @@ import {
   lt,
   ne,
   notInArray,
+  or,
   sql,
 } from "drizzle-orm"
 import { z } from "zod"
@@ -499,11 +500,17 @@ export const removeMemoAttachment = (
     await dropFile(tx, versionId, fileId)
   })
 
-/** What someone started to add as signed on paper, and didn't finish. */
+const isOlder = (at: typeof files.createdAt, hours: number) =>
+  lt(at, new Date(Date.now() - hours * 60 * 60 * 1000))
+
+/**
+ * What someone started to add as signed on paper, and didn't finish. Pages can
+ * come over several days, so those that arrived wait longer.
+ */
 export async function dropNewPaper(
   tx: Database,
   versionId: string,
-  { startedBefore }: { startedBefore?: Date } = {}
+  { onlyGivenUp = false } = {}
 ) {
   const rows = await tx
     .select({ id: files.id })
@@ -513,7 +520,12 @@ export async function dropNewPaper(
       and(
         eq(memoFiles.versionId, versionId),
         eq(memoFiles.kind, "new_paper"),
-        startedBefore && lt(files.createdAt, startedBefore)
+        onlyGivenUp
+          ? or(
+              and(isNull(files.storedAt), isOlder(files.createdAt, 1)),
+              isOlder(files.createdAt, 7 * 24)
+            )
+          : undefined
       )
     )
     .orderBy(asc(files.id))
