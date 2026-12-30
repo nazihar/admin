@@ -7,7 +7,7 @@ export type Signer = {
   /** Their employee ID. */
   person: string
   name: string
-  role: string
+  designation: string | null
   box: MemoBox | null
   isOwn: boolean
   /** They left, or can't sign in anymore. */

@@ -46,7 +46,6 @@ import {
 type Step = {
   /** The employee number of one of the first made-up people. 0: the owner. */
   who: number
-  role: string
   /** When they signed, in days from today. */
   signed?: number
   returned?: { day: number; reason: string }
@@ -90,9 +89,9 @@ const sampleMemos: SampleMemo[] = [
     pdf: "memo-training.pdf",
     status: "approved",
     steps: [
-      { who: 6, role: "Prepared by", signed: -9 },
-      { who: 5, role: "Recommended by", signed: -8 },
-      { who: 8, role: "Approved by", signed: -6 },
+      { who: 6, signed: -9 },
+      { who: 5, signed: -8 },
+      { who: 8, signed: -6 },
     ],
     boxes: aboveLines,
     copied: [0],
@@ -104,16 +103,15 @@ const sampleMemos: SampleMemo[] = [
     word: "../../e2e/made-up-memo.docx",
     status: "returned",
     steps: [
-      { who: 0, role: "Prepared by", signed: -4 },
+      { who: 0, signed: -4 },
       {
         who: 8,
-        role: "Checked by",
         returned: {
           day: -3,
           reason: "Please add how long the guarantee is, then I can sign.",
         },
       },
-      { who: 5, role: "Approved by" },
+      { who: 5 },
     ],
     boxes: boxes([0.12, 0.405, 0.69], { y: 0.8, width: 0.2, height: 0.09 }),
     marks: [
@@ -137,11 +135,7 @@ const sampleMemos: SampleMemo[] = [
     subject: "Twelve chairs for the training room",
     pdf: "memo-chairs.pdf",
     status: "waiting",
-    steps: [
-      { who: 6, role: "Prepared by", signed: -1 },
-      { who: 5, role: "Checked by", signed: 0 },
-      { who: 0, role: "Approved by" },
-    ],
+    steps: [{ who: 6, signed: -1 }, { who: 5, signed: 0 }, { who: 0 }],
     boxes: aboveLines,
     marks: [
       {
@@ -164,11 +158,7 @@ const memosOfOtherKinds: SampleMemo[] = [
     pdf: "memo-chairs.pdf",
     kind: "approve",
     status: "waiting",
-    steps: [
-      { who: 6, role: "Prepared by", signed: -1 },
-      { who: 8, role: "Checked by", signed: 0 },
-      { who: 0, role: "Approved by" },
-    ],
+    steps: [{ who: 6, signed: -1 }, { who: 8, signed: 0 }, { who: 0 }],
     marks: [],
   },
   {
@@ -177,9 +167,9 @@ const memosOfOtherKinds: SampleMemo[] = [
     kind: "paper",
     status: "paper",
     steps: [
-      { who: 0, role: "Prepared by", signed: -2 },
-      { who: 5, role: "Checked by", signed: -1 },
-      { who: 8, role: "Approved by", signed: 0 },
+      { who: 0, signed: -2 },
+      { who: 5, signed: -1 },
+      { who: 8, signed: 0 },
     ],
     marks: [],
   },
@@ -248,18 +238,14 @@ export async function addMemoTemplate(
     const { userId } = people(0)
     const [{ templateId }] = await tx
       .insert(memoTemplates)
-      .values({ ...own, subject, role: "Prepared by", changedBy: userId })
+      .values({ ...own, subject, changedBy: userId })
       .returning({ templateId: memoTemplates.id })
     await tx.insert(memoTemplateSteps).values(
-      [
-        { who: 8, role: "Checked by" },
-        { who: 5, role: "Approved by" },
-      ].map(({ who, role }, index) => ({
+      [{ who: 8 }, { who: 5 }].map(({ who }, index) => ({
         ...others[index],
         templateId,
         position: index + 1,
         employeeId: people(who).id,
-        role,
       }))
     )
     for (const [kind, sample] of [
@@ -379,13 +365,12 @@ async function addMemo(
   const signedFingerprint = await addTo("pdf", memo.pdf)
   if (memo.word) await addTo("word", memo.word)
 
-  for (const [position, { who, role, signed, returned }] of steps.entries()) {
+  for (const [position, { who, signed, returned }] of steps.entries()) {
     const { id, userId } = people(who)
     await tx.insert(memoSteps).values({
       versionId,
       position,
       employeeId: id,
-      role,
       ...memo.boxes?.[position],
       ...(signed !== undefined && {
         signedAt: answers[position],

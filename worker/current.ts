@@ -5,12 +5,12 @@ import type { Database } from "./database"
 
 // The entry in force on a day: the latest one that has started. Someone who
 // joins in the future has only later entries, so their first one is used.
-const nearest = (
+export const nearest = (
   column: typeof jobHistory.effectiveFrom | typeof statusHistory.effectiveFrom,
-  today: string
+  day: string | SQL
 ): SQL[] => [
-  desc(sql`${column} <= ${today}::date`),
-  sql`abs(${column} - ${today}::date)`,
+  desc(sql`${column} <= ${day}::date`),
+  sql`abs(${column} - ${day}::date)`,
 ]
 
 export function currentJobs(db: Database, today: string) {

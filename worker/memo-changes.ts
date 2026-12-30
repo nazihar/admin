@@ -40,7 +40,6 @@ import {
   isInPreparation,
   memoKinds,
   longestNote,
-  longestRole,
   longestSubject,
   memoNumber,
   mostApprovers,
@@ -102,7 +101,6 @@ const boxInput = z
   .refine(({ x, width }) => x + width <= 1.001, { path: ["x"] })
   .refine(({ y, height }) => y + height <= 1.001, { path: ["y"] })
 
-const roleInput = z.string().trim().min(1).max(longestRole)
 const noteInput = z
   .string()
   .trim()
@@ -116,13 +114,11 @@ const draftInput = z.strictObject({
   // Only publishing needs one.
   subject: z.string().trim().max(longestSubject),
   note: noteInput,
-  role: roleInput,
   box: boxInput.nullable(),
   approvers: z
     .array(
       z.strictObject({
         person: codeInput,
-        role: roleInput,
         box: boxInput.nullable(),
       })
     )
@@ -254,7 +250,7 @@ async function fillIn(
     initiatorId: string
     isTemplate: boolean
   },
-  { kind, subject, note, role, box, approvers, copied }: MemoDraft
+  { kind, subject, note, box, approvers, copied }: MemoDraft
 ) {
   // Nobody signs on the pages of the other kinds.
   const placeOf = (place: MemoDraft["box"]) =>
@@ -294,14 +290,12 @@ async function fillIn(
       versionId,
       position: 0,
       employeeId: initiatorId,
-      role,
       ...placeOf(box),
     },
     ...approvers.map((approver, index) => ({
       versionId,
       position: index + 1,
       employeeId: signers.get(approver.person)!,
-      role: approver.role,
       ...placeOf(approver.box),
     })),
   ])

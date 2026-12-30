@@ -1,7 +1,7 @@
 import type { PDFDocument, PDFFont, PDFPage } from "@cantoo/pdf-lib"
 
 import { formatDay, formatMoment } from "@/lib/format"
-import { numberWithVersion } from "@/lib/memo-words"
+import { numberWithVersion, signerWords } from "@/lib/memo-words"
 import {
   dateShare,
   type MemoDetails,
@@ -317,7 +317,8 @@ async function addApprovals(
   y -= 20
 
   const insteadOf = replacements(memo.events, version)
-  for (const { person, role, answeredAt, position } of version.steps) {
+  for (const step of version.steps) {
+    const { person, answeredAt, position } = step
     if (y - rowHeight < margin) {
       page = document.addPage([width, height])
       drawFooter(writer, page, name, link, width)
@@ -344,7 +345,7 @@ async function addApprovals(
       replaced ? `${person.code}, instead of ${replaced}` : person.code,
       { x: margin, y: y - 33, size: 9, isMuted: true, room: room * 0.52 }
     )
-    await write(writer, page, role, {
+    await write(writer, page, signerWords(step), {
       x: middle,
       y: y - 18,
       size: 11,

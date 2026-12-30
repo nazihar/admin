@@ -3,6 +3,7 @@ import {
   asc,
   desc,
   eq,
+  gt,
   inArray,
   isNotNull,
   isNull,
@@ -13,8 +14,10 @@ import {
 import { alias } from "drizzle-orm/pg-core"
 
 import {
+  designations,
   employees,
   files,
+  jobHistory,
   memoCopies,
   memoEvents,
   memoFiles,
@@ -30,7 +33,6 @@ import {
 import type { PersonLink } from "../shared/employees"
 import {
   isInPreparation,
-  type LastSigners,
   type MemoDetails,
   type MemoFile,
   type MemoPerson,
@@ -39,8 +41,9 @@ import {
   type MemoVersion,
   type SignedPaper,
 } from "../shared/memos"
+import { officeTimeZone } from "../shared/today"
 import type { Actor } from "./actor"
-import { currentStatuses } from "./current"
+import { currentStatuses, nearest } from "./current"
 import type { Database } from "./database"
 import { isThere } from "./files"
 import { Refusal } from "./refusal"
@@ -196,6 +199,33 @@ async function findPeople(
   return new Map(people.map((person) => [person.id, person]))
 }
 
+/**
+ * Designations by step. Whoever has answered keeps the one from that day, so
+ * an old memo prints the same after a promotion.
+ */
+async function findTitles(
+  db: Database,
+  today: string,
+  steps: string[]
+): Promise<Map<string, string>> {
+  const day = sql`coalesce(
+    (coalesce(${memoSteps.signedAt}, ${memoSteps.returnedAt})
+      at time zone ${officeTimeZone})::date,
+    ${today}::date
+  )`
+  const titles = await db
+    .selectDistinctOn([memoSteps.id], {
+      id: memoSteps.id,
+      name: designations.name,
+    })
+    .from(memoSteps)
+    .innerJoin(jobHistory, eq(jobHistory.employeeId, memoSteps.employeeId))
+    .innerJoin(designations, eq(designations.id, jobHistory.designationId))
+    .where(inArray(memoSteps.id, steps))
+    .orderBy(memoSteps.id, ...nearest(jobHistory.effectiveFrom, day))
+  return new Map(titles.map(({ id, name }) => [id, name]))
+}
+
 const link = ({ code, fullName }: PersonLink): PersonLink => ({
   code,
   fullName,
@@ -229,9 +259,7 @@ export async function listMemoPeople(
 }
 
 /** For "same people as last time", without those who can't sign anymore. */
-export async function getLastSigners(
-  context: Context
-): Promise<LastSigners | null> {
+export async function getLastSigners(context: Context): Promise<string[]> {
   const { db, actor } = context
   if (!actor.employeeId) throw new Refusal("not_allowed")
   const [last] = await db
@@ -246,16 +274,15 @@ export async function getLastSigners(
     )
     .orderBy(desc(memoVersions.publishedAt))
     .limit(1)
-  if (!last) return null
-  const [own, ...others] = await db
-    .select({ person: employees.code, role: memoSteps.role })
+  if (!last) return []
+  const approvers = await db
+    .select({ code: employees.code })
     .from(memoSteps)
     .innerJoin(employees, eq(employees.id, memoSteps.employeeId))
-    .where(eq(memoSteps.versionId, last.id))
+    .where(and(eq(memoSteps.versionId, last.id), gt(memoSteps.position, 0)))
     .orderBy(asc(memoSteps.position))
   const able = new Set((await listMemoPeople(context)).map(({ code }) => code))
-  const approvers = others.filter(({ person }) => able.has(person))
-  return approvers.length > 0 ? { role: own.role, approvers } : null
+  return approvers.map(({ code }) => code).filter((code) => able.has(code))
 }
 
 /**
@@ -494,6 +521,11 @@ export async function getMemo(
     ...(next ? [next.employeeId] : []),
   ])
   const person = (personId: string) => people.get(personId)!
+  const titles = await findTitles(
+    db,
+    today,
+    steps.map((step) => step.id)
+  )
 
   const stepOf = (step: StepRow): MemoStep => {
     const { page, x, y, width, height, signedAt, returnedAt } = step
@@ -503,7 +535,7 @@ export async function getMemo(
       id: step.id,
       position: step.position,
       person: link(who),
-      role: step.role,
+      designation: titles.get(step.id) ?? null,
       box:
         page === null
           ? null

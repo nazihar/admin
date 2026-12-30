@@ -196,7 +196,6 @@ async function findPeople(
 
 type Signing = {
   userId: string
-  role: string
   box: MemoBox | null
   signedAt: Date | null
   returnedAt: Date | null
@@ -451,7 +450,6 @@ class Move {
     const own: Signing = {
       ...open,
       userId: memo.createdBy,
-      role: "Prepared by",
       signedAt: old.publishedAt,
       signatureId: await this.snapshot(memo.createdBy, old, old.publishedAt),
     }
@@ -463,7 +461,6 @@ class Move {
       const hasReturned = step.status === "returned"
       others.push({
         userId: step.userId,
-        role: "Approved by",
         box: null,
         signedAt: hasSigned ? step.changedAt : null,
         returnedAt: hasReturned ? step.changedAt : null,

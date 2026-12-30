@@ -54,7 +54,7 @@ export function SignatureBoxes({
               onClick={(event) => place(event, page)}
             />
           )}
-          {signers.map(({ key, name, role, box }) =>
+          {signers.map(({ key, name, designation, box }) =>
             box?.page === page ? (
               <MovableBox
                 key={key}
@@ -70,9 +70,11 @@ export function SignatureBoxes({
                 <span className="truncate px-1 text-[clamp(0.5rem,9cqw,0.875rem)] leading-tight font-medium">
                   {name}
                 </span>
-                <span className="truncate px-1 text-[clamp(0.5rem,8cqw,0.75rem)] leading-tight">
-                  {role}
-                </span>
+                {designation && (
+                  <span className="truncate px-1 text-[clamp(0.5rem,8cqw,0.75rem)] leading-tight">
+                    {designation}
+                  </span>
+                )}
               </MovableBox>
             ) : null
           )}
