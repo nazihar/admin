@@ -1142,10 +1142,17 @@ test("the page follows what Word saves", async ({ page }, { project }) => {
   await page.unroute(noFiles)
   // The browser reports what this test itself stopped.
   problems = problems.filter((one) => !one.includes("net::ERR_FAILED"))
+  const loaded = page.waitForResponse(
+    (answer) => /\/pdf\/[^/]+\/finish$/.test(answer.url()),
+    { timeout: 60_000 }
+  )
   await page.getByRole("button", { name: "Try again" }).click()
   await expect(page.getByText("Ready to sign and publish")).toBeVisible({
     timeout: 60_000,
   })
+  // These pages are saved a moment later. If Word saves before that, the server
+  // refuses them, and the page makes new ones.
+  expect((await loaded).status()).toBe(204)
 
   // The page asks before it goes on without Word. What Word saved a moment
   // before that still gets here, although Word can't save anymore.

@@ -1608,8 +1608,6 @@ export const memoTemplates = pgTable(
     /** Also its name in the list. */
     subject: text().notNull(),
     kind: memoKindEnum().notNull().default("sign"),
-    /** Not used anymore. It goes in the next database change. */
-    role: text().notNull().default(""),
     /** Where whoever writes a memo from it signs. */
     ...boxColumns(),
     changedBy: uuid("changed_by")
@@ -1789,8 +1787,6 @@ export const memoSteps = pgTable(
       .references(() => memoVersions.id, { onDelete: "cascade" }),
     position: integer().notNull(),
     employeeId: employeeId(),
-    /** Not used anymore. It goes in the next database change. */
-    role: text().notNull().default(""),
     ...boxColumns(),
     signedAt: timestamp("signed_at", { withTimezone: true }),
     returnedAt: timestamp("returned_at", { withTimezone: true }),
@@ -1846,8 +1842,6 @@ export const memoTemplateSteps = pgTable(
       .references(() => memoTemplates.id, { onDelete: "cascade" }),
     position: integer().notNull(),
     employeeId: employeeId(),
-    /** Not used anymore. It goes in the next database change. */
-    role: text().notNull().default(""),
     ...boxColumns(),
   },
   (table) => [
