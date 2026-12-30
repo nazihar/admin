@@ -68,6 +68,31 @@ type Person = { employeeId: string; userId: string }
 /** By the ID of the old app. */
 type People = Map<string, Person>
 
+/** Ends a check, so that the database forgets all of it. */
+class OnlyChecked extends Error {}
+
+/** Everything that could stop the move, and what would come. Changes nothing. */
+export async function checkOldApp(
+  db: Database,
+  { store, secret }: Files,
+  old: OldApp
+): Promise<Moved> {
+  let moved: Moved | undefined
+  const context = {
+    store: { ...store, write: () => Promise.resolve() },
+    secret,
+  }
+  try {
+    await db.transaction(async (tx) => {
+      moved = await moveOldApp(tx, context, old)
+      throw new OnlyChecked()
+    })
+  } catch (error) {
+    if (!(error instanceof OnlyChecked)) throw error
+  }
+  return moved!
+}
+
 /** Either everything comes, or nothing. */
 export async function moveOldApp(
   db: Database,

@@ -396,7 +396,9 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
   resolving.lose()
   await expect(comment.getByRole("alert")).toBeVisible()
   await resolving.reconnect()
-  await comment.getByRole("button", { name: "Mark 1 as done" }).click()
+  await untilSaved(writer, "/resolve", () =>
+    comment.getByRole("button", { name: "Mark 1 as done" }).click()
+  )
   await expect(comment).toBeHidden()
 
   // It is in the other list then, which a phone shows in a drawer.
@@ -404,7 +406,10 @@ async function review(approver: Page, writer: Page, isPhone: boolean) {
     await writer.getByRole("link", { name: "Comments, 0 open" }).click()
   }
   await writer.getByRole("button", { name: "Done 1" }).click()
-  await comment.getByRole("button", { name: "Open 1 again" }).click()
+  // The approver's page asks for it soon after this.
+  await untilSaved(writer, "/resolve", () =>
+    comment.getByRole("button", { name: "Open 1 again" }).click()
+  )
   await expect(writer.getByRole("button", { name: "Done 0" })).toBeVisible()
   // What the approver keeps to themselves stays with them.
   await expect(writer.getByText("Only me")).toHaveCount(0)

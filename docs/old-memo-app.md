@@ -35,13 +35,37 @@ Admins need 14 characters here. An admin with a shorter one is asked for a new o
 
 ## Trying it
 
-[Old memo app](https://github.com/nazihar/admin/actions/workflows/old-memo-app.yml) makes a copy of the old app with made-up memos, and moves them to the test site. All of them start with "Old memo".
+Open [Old memo app](https://github.com/nazihar/admin/actions/workflows/old-memo-app.yml), choose **Run workflow** and **Try it with made-up memos on the test site**. It makes a server like the old one, fetches a copy from it in the same way, and moves its memos to the test site. All of them start with "Old memo".
 
 ## The real move
 
-Still to build: fetching the database and the files from the old server, in a job that the owner approves.
+Before:
 
 1. Release the live site, and add everyone from the old app under **Employees**, with the same email address.
-2. Finish memos that are nearly done in the old app, and ask people to stop using it.
-3. Run the move. Look at some memos and signatures here.
-4. Let the old address forward to this app. Keep the old server and its `backups` folder until everyone has worked here for some weeks.
+2. Log in to the old server with SSH, as the user who runs docker there, and run:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/nazihar/admin/master/scripts/old-server/set-up.sh | sh
+   ```
+
+   It makes a key that can only fetch a copy of the memos, and prints one long line. Save that line as the secret `OLD_SERVER` in the [environment](https://github.com/nazihar/admin/settings/environments) `production`, and nowhere else. The server has to accept SSH from anywhere, because GitHub's addresses change.
+
+3. Run [Old memo app](https://github.com/nazihar/admin/actions/workflows/old-memo-app.yml) with **Check the real memos, without a change**, and approve it. It says what would come, or what is in the way. The log is public, so it has only counts.
+
+On the day:
+
+4. Finish memos that are nearly done in the old app, and ask people to stop using it.
+5. Run it with **Move the real memos to the live site**, and approve it. It first makes a backup of the live site. It doesn't change the old app.
+6. Look at some memos and signatures here.
+
+After:
+
+7. Take the key away again on the old server, and delete the secret:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/nazihar/admin/master/scripts/old-server/set-up.sh | sh -s remove
+   ```
+
+8. Let the old address forward to this app. Keep the old server and its `backups` folder until everyone has worked here for some weeks.
+
+None of this code is part of the app: nobody who uses it loads it. It stays in the repository after the move, for reference (the owner's decision, 30 December 2026).
