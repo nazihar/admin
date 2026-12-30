@@ -30,7 +30,6 @@ export const isInPreparation = (status: MemoStatus) =>
   status === "draft" || status === "returned" || status === "taken_back"
 
 export const longestSubject = 200
-export const longestRole = 60
 export const longestNote = 1000
 export const longestPlace = 100
 export const longestMemoComment = 2000
@@ -39,15 +38,6 @@ export const mostCopied = 50
 export const mostMarks = 500
 export const mostRects = 200
 export const mostPoints = 2000
-
-/** The usual words above a signature. People can write others. */
-export const memoRoles = [
-  "Prepared by",
-  "Checked by",
-  "Reviewed by",
-  "Recommended by",
-  "Approved by",
-]
 
 /** In shares of the page's width and height, so 0 to 1. */
 export type Spot = { x: number; y: number }
@@ -91,7 +81,8 @@ export type MemoStep = {
   /** 0 is the initiator. */
   position: number
   person: PersonLink
-  role: string
+  /** When they answered, or now. */
+  designation: string | null
   box: MemoBox | null
   status: MemoStepStatus
   answeredAt: string | null
@@ -232,13 +223,6 @@ export type MemoStart = { from: "template" | "memo"; id: string }
 /** Someone who can be asked to sign. */
 export type MemoPerson = PersonLink & { awayUntil: string | null }
 
-/** Who signed the last memo that someone published, to ask them again. */
-export type LastSigners = {
-  /** The initiator's own. */
-  role: string
-  approvers: { person: string; role: string }[]
-}
-
 /** What the initiator fills in, besides the files. */
 export type MemoDraft = {
   kind: MemoKind
@@ -246,9 +230,8 @@ export type MemoDraft = {
   subject: string
   note: string | null
   /** The initiator's own. */
-  role: string
   box: MemoBox | null
-  approvers: { person: string; role: string; box: MemoBox | null }[]
+  approvers: { person: string; box: MemoBox | null }[]
   /** Employee IDs of the people who get it once it is approved. */
   copied: string[]
 }

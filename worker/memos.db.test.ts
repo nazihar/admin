@@ -1,12 +1,14 @@
-import { and, desc, eq, isNull, like, sql } from "drizzle-orm"
+import { and, desc, eq, isNotNull, isNull, like, sql } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn, testIdentify } from "../db/sample-data"
 
 import {
+  designations,
   emails,
   employees,
   files,
+  jobHistory,
   memoMarks,
   memos,
   memoSteps,
@@ -21,7 +23,6 @@ import type { Me } from "../shared/employees"
 import { encryptedSize, type Upload } from "../shared/files"
 import { addDays } from "../shared/leave-days"
 import type {
-  LastSigners,
   MemoDetails,
   MemoDraft,
   MemoMark,
@@ -150,11 +151,9 @@ const draftFor = (
   subject: "Two sample printers",
   note: null,
   kind: "sign",
-  role: "Prepared by",
   box: box(),
   approvers: approvers.map((person) => ({
     person: code(person),
-    role: "Approved by",
     box: box(),
   })),
   copied: [],
@@ -719,25 +718,71 @@ it("goes back without a reason only if a comment says it", async () => {
   expect((await send(first, "PUT", path, { text: "Other" })).status).toBe(409)
 })
 
+it("keeps the designation that someone had when they signed", async () => {
+  const [{ id: person }] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.code, code(first)))
+  const [job] = await db
+    .select()
+    .from(jobHistory)
+    .where(eq(jobHistory.employeeId, person))
+    .orderBy(desc(jobHistory.effectiveFrom))
+    .limit(1)
+  const [before] = await db
+    .select()
+    .from(designations)
+    .where(eq(designations.id, job.designationId))
+  const signed = await publishNew([first, second])
+  await signAs(first, signed)
+  // In the office it was already the next day.
+  await db
+    .update(memoSteps)
+    .set({ signedAt: new Date(`${addDays(today, -2)}T19:00:00Z`) })
+    .where(and(eq(memoSteps.employeeId, person), isNotNull(memoSteps.signedAt)))
+  const waiting = await publishNew([first])
+  const [next] = await db
+    .insert(designations)
+    .values({ name: "Made-up promotion" })
+    .returning()
+  const titleIn = async (id: string) =>
+    (await read(writer, id)).versions[0].steps[1].designation
+  const promote = (effectiveFrom: string) =>
+    db
+      .insert(jobHistory)
+      .values({
+        ...job,
+        id: undefined,
+        createdAt: undefined,
+        effectiveFrom,
+        designationId: next.id,
+      })
+      .returning({ id: jobHistory.id })
+  const remove = (id: string) =>
+    db.delete(jobHistory).where(eq(jobHistory.id, id))
+
+  const [late] = await promote(today)
+  expect(await titleIn(signed)).toBe(before.name)
+  expect(await titleIn(waiting)).toBe(next.name)
+  await remove(late.id)
+  const [early] = await promote(addDays(today, -1))
+  expect(await titleIn(signed)).toBe(next.name)
+  await remove(early.id)
+})
+
 it("offers the people who signed the last memo", async () => {
   const last = async (person: number) =>
-    (await send<LastSigners | null>(person, "GET", "/memos/last-signers")).body
-  expect(await last(other)).toBeNull()
+    (await send<string[]>(person, "GET", "/memos/last-signers")).body
+  expect(await last(other)).toEqual([])
   await publishNew([second, first])
   // One that was never published doesn't count.
   await prepare([manager])
-  expect(await last(writer)).toEqual({
-    role: "Prepared by",
-    approvers: [second, first].map((person) => ({
-      person: code(person),
-      role: "Approved by",
-    })),
-  })
+  expect(await last(writer)).toEqual([second, first].map(code))
   const login = like(users.email, `person${second}@%`)
   await db.update(users).set({ disabledAt: new Date() }).where(login)
-  const { approvers } = (await last(writer))!
+  const able = await last(writer)
   await db.update(users).set({ disabledAt: null }).where(login)
-  expect(approvers).toMatchObject([{ person: code(first) }])
+  expect(able).toEqual([code(first)])
 })
 
 it("lets everyone in the review answer, until it is approved", async () => {

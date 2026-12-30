@@ -23,17 +23,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { FieldError } from "@/components/ui/field"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { isPlaced, type Signer } from "@/lib/memo-draft"
-import { awayWords } from "@/lib/memo-words"
+import { awayWords, signerWords } from "@/lib/memo-words"
 import { cn } from "@/lib/utils"
-import { memoRoles, mostApprovers, type MemoPerson } from "../../shared/memos"
+import { mostApprovers, type MemoPerson } from "../../shared/memos"
 
 /**
  * Everyone who signs, in their order. The initiator comes first. Each row says
@@ -62,8 +55,8 @@ export function MemoSignersField({
   active: string | null
   /** Such as "Click the page". */
   placeWords: string
-  onAdd: (person: string, role: string) => void
-  onChange: (key: string, person: string, role: string) => void
+  onAdd: (person: string) => void
+  onChange: (key: string, person: string) => void
   onMove: (key: string, by: 1 | -1) => void
   onRemove: (key: string) => void
   onPlace: (key: string) => void
@@ -87,19 +80,19 @@ export function MemoSignersField({
     <div className="flex min-w-0 flex-col gap-3">
       <ol aria-label="Who signs" className="flex flex-col divide-y">
         {signers.map((signer, index) => {
-          const { key, person, name, role, isOwn, isGone } = signer
+          const { key, person, name, isOwn, isGone } = signer
           const away = people.find(({ code }) => code === person)?.awayUntil
+          const words = signerWords({ ...signer, position: index })
           const isThere = pages !== null && isPlaced(signer, pages)
           if (open === key) {
             return (
               <li key={key} className="py-3">
                 <SignerForm
-                  people={isOwn ? null : others(person)}
+                  people={others(person)}
                   person={isGone ? null : person}
-                  role={role}
                   send="Save"
-                  onSend={(next, role) => {
-                    onChange(key, isOwn ? person : next, role)
+                  onSend={(next) => {
+                    onChange(key, next)
                     close()
                   }}
                   onClose={close}
@@ -125,9 +118,9 @@ export function MemoSignersField({
                 <span className="break-words">
                   {isOwn && isTemplate ? "Whoever writes the memo" : name}
                 </span>
-                <span className="text-xs text-muted-foreground">
-                  {isOwn && !isTemplate ? `You · ${role}` : role}
-                </span>
+                {words && !(isOwn && isTemplate) && (
+                  <span className="text-xs text-muted-foreground">{words}</span>
+                )}
                 {away && (
                   <span className="text-xs text-muted-foreground">
                     {awayWords(away)}. The memo waits until then.
@@ -159,57 +152,57 @@ export function MemoSignersField({
                   </button>
                 )
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-sm"
-                      aria-label={`Change ${name}`}
-                    />
-                  }
-                >
-                  <EllipsisIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuItem onClick={() => setOpen(key)}>
-                    <PencilIcon />
-                    {!isOwn
-                      ? "Change person or role"
-                      : isTemplate
-                        ? "Change role"
-                        : "Change your role"}
-                  </DropdownMenuItem>
-                  {index > 1 && (
-                    <DropdownMenuItem onClick={() => onMove(key, -1)}>
-                      <ArrowUpIcon />
-                      Move up
-                    </DropdownMenuItem>
-                  )}
-                  {!isOwn && index < count && (
-                    <DropdownMenuItem onClick={() => onMove(key, 1)}>
-                      <ArrowDownIcon />
-                      Move down
-                    </DropdownMenuItem>
-                  )}
-                  {isThere && (
-                    <DropdownMenuItem onClick={() => onPlace(key)}>
-                      <MapPinIcon />
-                      Place again
-                    </DropdownMenuItem>
-                  )}
-                  {!isOwn && (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => onRemove(key)}
-                    >
-                      <Trash2Icon />
-                      Remove
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {(!isOwn || isThere) && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
+                        aria-label={`Change ${name}`}
+                      />
+                    }
+                  >
+                    <EllipsisIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    {!isOwn && (
+                      <DropdownMenuItem onClick={() => setOpen(key)}>
+                        <PencilIcon />
+                        Change person
+                      </DropdownMenuItem>
+                    )}
+                    {index > 1 && (
+                      <DropdownMenuItem onClick={() => onMove(key, -1)}>
+                        <ArrowUpIcon />
+                        Move up
+                      </DropdownMenuItem>
+                    )}
+                    {!isOwn && index < count && (
+                      <DropdownMenuItem onClick={() => onMove(key, 1)}>
+                        <ArrowDownIcon />
+                        Move down
+                      </DropdownMenuItem>
+                    )}
+                    {isThere && (
+                      <DropdownMenuItem onClick={() => onPlace(key)}>
+                        <MapPinIcon />
+                        Place again
+                      </DropdownMenuItem>
+                    )}
+                    {!isOwn && (
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => onRemove(key)}
+                      >
+                        <Trash2Icon />
+                        Remove
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </li>
           )
         })}
@@ -219,10 +212,9 @@ export function MemoSignersField({
           <SignerForm
             people={others()}
             person={null}
-            role="Approved by"
             send="Add"
-            onSend={(person, role) => {
-              onAdd(person, role)
+            onSend={(person) => {
+              onAdd(person)
               close()
             }}
             onClose={close}
@@ -252,70 +244,46 @@ export function MemoSignersField({
   )
 }
 
-/** Chooses one person and what they sign as. */
+/** Chooses one person. */
 function SignerForm({
   people,
   person: before,
-  role: roleBefore,
   send,
   onSend,
   onClose,
 }: {
-  /** Left out for the initiator, who only changes the role. */
-  people: MemoPerson[] | null
+  people: MemoPerson[]
   person: string | null
-  role: string
   send: string
-  onSend: (person: string, role: string) => void
+  onSend: (person: string) => void
   onClose: () => void
 }) {
   const [person, setPerson] = useState(before)
-  const [role, setRole] = useState(roleBefore)
   const [isMissing, setIsMissing] = useState(false)
-  const away = people?.find(({ code }) => code === person)?.awayUntil
+  const away = people.find(({ code }) => code === person)?.awayUntil
 
   return (
     <div role="group" aria-label={`${send} who signs`} className="grid gap-3">
-      {people && (
-        <FormField
+      <FormField
+        id="signer"
+        label="Approver"
+        help={
+          away ? `${awayWords(away)}. The memo waits until then.` : undefined
+        }
+        problem={isMissing && !person ? "Choose someone." : null}
+      >
+        <SearchSelect
           id="signer"
-          label="Approver"
-          help={
-            away ? `${awayWords(away)}. The memo waits until then.` : undefined
-          }
-          problem={isMissing && !person ? "Choose someone." : null}
-        >
-          <SearchSelect
-            id="signer"
-            placeholder="Search employees"
-            people
-            options={people.map(({ code, fullName }) => ({
-              value: code,
-              label: fullName,
-              detail: code,
-            }))}
-            defaultValue={before}
-            onChange={setPerson}
-          />
-        </FormField>
-      )}
-      <FormField id="signer-role" label="Role">
-        <Select
-          items={memoRoles.map((one) => ({ value: one, label: one }))}
-          value={role}
-          onValueChange={(next) => next && setRole(next)}
-        >
-          <SelectTrigger id="signer-role" className="w-full">
-            <SelectValue placeholder="Choose one" />
-          </SelectTrigger>
-          <SelectContent>
-            {memoRoles.map((one) => (
-              <SelectItem key={one} value={one}>
-                {one}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          placeholder="Search employees"
+          people
+          options={people.map(({ code, fullName }) => ({
+            value: code,
+            label: fullName,
+            detail: code,
+          }))}
+          defaultValue={before}
+          onChange={setPerson}
+        />
       </FormField>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
@@ -323,10 +291,7 @@ function SignerForm({
         </Button>
         <Button
           type="button"
-          onClick={() => {
-            if (people && !person) setIsMissing(true)
-            else onSend(person ?? "", role)
-          }}
+          onClick={() => (person ? onSend(person) : setIsMissing(true))}
         >
           {send}
         </Button>

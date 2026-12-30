@@ -13,7 +13,6 @@ import type { ReadyPdf } from "@/lib/memo-files"
 import { isLeftToWriter } from "@/lib/memo-words"
 import { nextNumber, withChange, type MarkChange } from "@/lib/memo-review"
 import type {
-  LastSigners,
   MemoDetails,
   MemoDraft,
   MemoFile,
@@ -65,7 +64,7 @@ export const memoQuery = (id: string) =>
 /** For "Same people as last time". Empty before the first memo. */
 export const lastSignersQuery = queryOptions({
   queryKey: ["memos", "last-signers"],
-  queryFn: () => request<LastSigners | null>("/memos/last-signers"),
+  queryFn: () => request<string[]>("/memos/last-signers"),
 })
 
 /** Everyone who can be asked to sign. */

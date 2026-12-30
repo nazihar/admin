@@ -28,7 +28,12 @@ import type { ReadyFile } from "@/lib/files"
 import { formatMoment } from "@/lib/format"
 import type { useSavePaper } from "@/lib/memo-api"
 import { prepareScan } from "@/lib/memo-files"
-import { memoProblem, pathAfter, pathToMemo } from "@/lib/memo-words"
+import {
+  memoProblem,
+  pathAfter,
+  pathToMemo,
+  signerWords,
+} from "@/lib/memo-words"
 import { alertTones, buttonTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import { mostAttached } from "../../shared/files"
@@ -224,7 +229,7 @@ export function PaperForm({
       </div>
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">Check that everyone signed</h3>
-        <MemoSigners steps={steps}>{({ role }) => role}</MemoSigners>
+        <MemoSigners steps={steps}>{signerWords}</MemoSigners>
       </div>
       <FormField
         id="place"

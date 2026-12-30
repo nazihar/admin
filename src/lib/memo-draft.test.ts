@@ -7,7 +7,7 @@ const signer = (changes: Partial<Signer>): Signer => ({
   key: "1",
   person: "NZ-0002",
   name: "Babul Example",
-  role: "Approved by",
+  designation: "Accounts Officer",
   box,
   isOwn: false,
   isGone: false,

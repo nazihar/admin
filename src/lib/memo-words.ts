@@ -1,7 +1,12 @@
 import { Refused } from "@/lib/api"
 import { formatDate, formatDay } from "@/lib/format"
 import { refusalWords } from "@/lib/refusal-words"
-import type { MemoDetails, MemoEvent, MemoSummary } from "../../shared/memos"
+import type {
+  MemoDetails,
+  MemoEvent,
+  MemoStep,
+  MemoSummary,
+} from "../../shared/memos"
 
 export const pathToMemo = (id: string, ...parts: string[]) =>
   ["/memos", id, ...parts].join("/")
@@ -131,6 +136,13 @@ export function describeMemoEvent({
 
 export const awayWords = (until: string) =>
   `On leave until ${formatDate(until)}`
+
+/** Beside someone's name. The memo itself says why each one signs. */
+export const signerWords = ({
+  position,
+  designation,
+}: Pick<MemoStep, "position" | "designation">) =>
+  [position === 0 && "Writer", designation].filter(Boolean).join(" · ")
 
 /** For a list: when something last happened. */
 export const memoDay = ({ at }: MemoSummary) => formatDay(at)
