@@ -1058,7 +1058,6 @@ export async function startNextVersion(
     .select({
       position: memoSteps.position,
       employeeId: memoSteps.employeeId,
-      role: memoSteps.role,
       page: memoSteps.page,
       x: memoSteps.x,
       y: memoSteps.y,

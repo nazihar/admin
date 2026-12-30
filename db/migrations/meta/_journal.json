@@ -435,6 +435,13 @@
       "when": 1798607418281,
       "tag": "0061_memo_roles_unused",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798608139750,
+      "tag": "0062_drop_memo_roles",
+      "breakpoints": true
     }
   ]
 }
