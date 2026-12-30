@@ -93,11 +93,9 @@ export const draftFor = (
   subject: "Office rent for (month)",
   note: null,
   kind: "sign",
-  role: "Prepared by",
   box,
   approvers: approvers.map((person) => ({
     person: code(person),
-    role: "Approved by",
     box,
   })),
   copied: [],

@@ -186,17 +186,16 @@ it("keeps an approved memo as it was signed", async () => {
   })
   const [version] = memo.versions
   expect(
-    version.steps.map(({ person, role, box, status, answeredAt }) => [
+    version.steps.map(({ person, box, status, answeredAt }) => [
       person.code,
-      role,
       box,
       status,
       answeredAt,
     ])
   ).toEqual([
-    [code(writer), "Prepared by", null, "signed", "2026-11-02T05:00:00.000Z"],
-    [code(first), "Approved by", null, "signed", "2026-11-03T04:00:00.000Z"],
-    [code(second), "Approved by", null, "signed", "2026-11-04T04:00:00.000Z"],
+    [code(writer), null, "signed", "2026-11-02T05:00:00.000Z"],
+    [code(first), null, "signed", "2026-11-03T04:00:00.000Z"],
+    [code(second), null, "signed", "2026-11-04T04:00:00.000Z"],
   ])
   expect(memo.events.map(({ kind, message }) => [kind, message])).toEqual([
     ["published", null],

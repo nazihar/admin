@@ -432,6 +432,7 @@ test("a memo goes from its writer to everyone who signs it", async ({
   const [writer, approver] = isPhone ? [3, 2] : [4, 8]
   const names = { 2: "Babul Example", 8: "Hasan Dummyname-Longsurname" }
   const name = names[approver as 2 | 8]
+  const titles = { 2: "Accountant", 8: "Regional Sales Manager" }
 
   const page = await openAs(browser, baseURL!, writer)
   // So people add the PDF themselves, also where the converter could do it.
@@ -517,6 +518,10 @@ test("a memo goes from its writer to everyone who signs it", async ({
   await expect(page.getByText(/^Still missing: a place for/)).toBeVisible()
   await clickAt(0.7)
   await expect(page.getByLabel(`Where ${name} signs`)).toBeVisible()
+  // Beside each name is the designation from their record.
+  const signers = page.getByRole("list", { name: "Who signs" })
+  await expect(signers.getByText(/^Writer · \w/)).toBeVisible()
+  await expect(signers.getByText(titles[approver as 2 | 8])).toBeVisible()
   await expect(page.getByText("Ready to sign and publish")).toBeVisible()
   expect(
     await page.evaluate(
@@ -1115,12 +1120,10 @@ test("the page follows what Word saves", async ({ page }, { project }) => {
     data: {
       subject: "Changed in Word",
       note: null,
-      role: "Prepared by",
       box,
       approvers: [
         {
           person: people[0].code,
-          role: "Approved by",
           box: { ...box, x: 0.6 },
         },
       ],

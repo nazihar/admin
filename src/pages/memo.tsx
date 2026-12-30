@@ -83,6 +83,7 @@ import {
   doneWords,
   numberWithVersion,
   pathToMemo,
+  signerWords,
 } from "@/lib/memo-words"
 import { alertTones, badgeTones, memoStatus, type Status } from "@/lib/status"
 import { cn } from "@/lib/utils"
@@ -751,7 +752,8 @@ function StepsCard({
       <CardContent>
         <ol className="flex flex-col gap-4 text-sm">
           {version.steps.map((step) => {
-            const { id, person, role, answeredAt, reason, position } = step
+            const { id, person, answeredAt, reason, position } = step
+            const words = signerWords(step)
             const status =
               isSigned || step.status !== "signed"
                 ? stepStatus[step.status]
@@ -770,10 +772,14 @@ function StepsCard({
                   <PersonName name={person.fullName} code={person.code} />
                   {status && <StatusBadge status={status} />}
                 </div>
-                <span className="text-xs text-muted-foreground">
-                  {role}
-                  {answeredAt && `, ${formatMoment(answeredAt)}`}
-                </span>
+                {words && (
+                  <span className="text-xs text-muted-foreground">{words}</span>
+                )}
+                {answeredAt && (
+                  <span className="text-xs text-muted-foreground">
+                    {formatMoment(answeredAt)}
+                  </span>
+                )}
                 {reason && <LinkedText text={reason} />}
                 {step.awayUntil && (
                   <span className="text-xs text-muted-foreground">

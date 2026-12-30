@@ -267,9 +267,7 @@ type FormProps = {
   template?: TemplateUse
 }
 
-type Approver = Pick<Signer, "key" | "person" | "role" | "box">
-
-const firstRole = "Prepared by"
+type Approver = Pick<Signer, "key" | "person" | "box">
 
 function PrepareForm({
   memo: current,
@@ -301,13 +299,11 @@ function PrepareForm({
   /** The last subject that came from a file, which another file can change. */
   const [fromFile, setFromFile] = useState<string | null>(null)
   const [note, setNote] = useState(version?.note ?? "")
-  const [role, setRole] = useState(ownStep?.role ?? firstRole)
   const [box, setBox] = useState(ownStep?.box ?? null)
   const [approvers, setApprovers] = useState<Approver[]>(() =>
-    steps.map(({ id, person, role, box }) => ({
+    steps.map(({ id, person, box }) => ({
       key: id,
       person: person.code,
-      role,
       box,
     }))
   )
@@ -437,13 +433,15 @@ function PrepareForm({
   const wordName = word?.about.name ?? version?.word?.name ?? null
 
   const known = [...people, ...steps.map((step) => step.person)]
+  const designationOf = (person: string) =>
+    everyone.find(({ code }) => code === person)?.designation ?? null
   const signers: Signer[] = [
     {
       key: "own",
       // Whoever writes a memo from a template signs it, not who made it.
       person: isTemplate ? "" : own.code,
       name: isTemplate ? "The writer" : own.fullName,
-      role,
+      designation: isTemplate ? null : designationOf(own.code),
       box,
       isOwn: true,
       isGone: false,
@@ -452,6 +450,7 @@ function PrepareForm({
       ...one,
       name:
         known.find(({ code }) => code === one.person)?.fullName ?? one.person,
+      designation: designationOf(one.person),
       isOwn: false,
       isGone: !people.some(({ code }) => code === one.person),
     })),
@@ -499,7 +498,6 @@ function PrepareForm({
   /** There is nothing to save as long as someone only looks at the page. */
   const isEmpty =
     !subject.trim() &&
-    role === firstRole &&
     kind === "sign" &&
     approvers.length + copied.length + added.length === 0 &&
     !word &&
@@ -512,10 +510,9 @@ function PrepareForm({
       kind,
       subject: subject.trim(),
       note: note.trim() || null,
-      role,
       box,
-      approvers: signers.flatMap(({ isOwn, person, role, box }) =>
-        isOwn ? [] : [{ person, role, box }]
+      approvers: signers.flatMap(({ isOwn, person, box }) =>
+        isOwn ? [] : [{ person, box }]
       ),
       copied: copied.map(({ code }) => code),
     }
@@ -907,28 +904,23 @@ function PrepareForm({
         placeWords={placeWords}
         problem={problemOf("signers")}
         isTemplate={isTemplate}
-        onAdd={(person, role) => {
+        onAdd={(person) => {
           change(() =>
             setApprovers((all) => [
               ...all,
-              { key: crypto.randomUUID(), person, role, box: null },
+              { key: crypto.randomUUID(), person, box: null },
             ])
           )
           if (!pdf || !hasBoxes) return
           setView("new")
           if (!isWide) goToPart("pages")
         }}
-        onChange={(key, person, role) =>
-          change(() => {
-            if (key === "own") setRole(role)
-            else {
-              setApprovers((all) =>
-                all.map((one) =>
-                  one.key === key ? { ...one, person, role } : one
-                )
-              )
-            }
-          })
+        onChange={(key, person) =>
+          change(() =>
+            setApprovers((all) =>
+              all.map((one) => (one.key === key ? { ...one, person } : one))
+            )
+          )
         }
         onMove={(key, by) =>
           change(() =>
@@ -948,14 +940,12 @@ function PrepareForm({
         }
         onPlace={choosePlace}
         onRepeat={
-          approvers.length === 0 && !isTemplate && lastSigners.data
+          approvers.length === 0 && !isTemplate && lastSigners.data?.length
             ? () =>
                 change(() => {
-                  const { role, approvers } = lastSigners.data!
-                  setRole(role)
                   setApprovers(
-                    approvers.map((one) => ({
-                      ...one,
+                    lastSigners.data!.map((person) => ({
+                      person,
                       key: crypto.randomUUID(),
                       box: null,
                     }))

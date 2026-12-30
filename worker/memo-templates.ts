@@ -42,9 +42,9 @@ type Box = Record<keyof MemoBox, number | null>
 type Content = {
   kind: MemoKind
   subject: string
-  own: { role: string } & Box
+  own: Box
   /** Everyone who signs after the writer, in their order. */
-  steps: ({ employeeId: string; role: string } & Box)[]
+  steps: ({ employeeId: string } & Box)[]
   copied: string[]
   files: { fileId: string; kind: FileKind; pages: number | null }[]
 }
@@ -158,13 +158,12 @@ async function startDraft(
     ? steps
     : steps.filter((step) => step.employeeId !== employeeId)
   await tx.insert(memoSteps).values([
-    { ...boxOf(own), versionId, position: 0, employeeId, role: own.role },
+    { ...boxOf(own), versionId, position: 0, employeeId },
     ...others.map((step, index) => ({
       ...boxOf(step),
       versionId,
       position: index + 1,
       employeeId: step.employeeId,
-      role: step.role,
     })),
   ])
   const here = await stillWorking(tx, copied, today)
@@ -418,7 +417,6 @@ export async function saveMemoTemplate(
       ...boxOf(own),
       kind,
       subject,
-      role: own.role,
       changedBy: actor.userId,
       // Later than any draft that was made from it before, even at once.
       changedAt: sql`clock_timestamp()`,
@@ -446,7 +444,6 @@ export async function saveMemoTemplate(
         templateId,
         position: index + 1,
         employeeId: step.employeeId,
-        role: step.role,
       }))
     )
     if (copied.length > 0) {
