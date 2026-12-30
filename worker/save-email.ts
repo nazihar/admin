@@ -78,7 +78,12 @@ const answers: NewsKind[] = [
   "change_answered",
   "office_answered",
 ]
-const memoAnswers: NewsKind[] = ["memo_returned", "memo_approved"]
+const memoAnswers: NewsKind[] = [
+  "memo_returned",
+  "memo_approved",
+  "memo_paper",
+  "memo_complete",
+]
 
 /** For a query on users, whether they want an email of its own about this. */
 export function wantsEmail(kind: NewsKind, path: string): SQL | undefined {

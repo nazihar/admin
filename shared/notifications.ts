@@ -368,7 +368,7 @@ export const newsKinds = {
 
   memo_turn: {
     area: "memos",
-    what: "It's your turn to sign",
+    what: "It's your turn to sign or approve",
     who: "The next approver",
     email: "at_once",
     isFixed: true,
@@ -387,9 +387,23 @@ export const newsKinds = {
     email: "at_once",
     many: "of your memos were approved",
   },
+  memo_paper: {
+    area: "memos",
+    what: "Memo ready to be signed on paper",
+    who: "The writer",
+    email: "at_once",
+    many: "of your memos can be signed on paper",
+  },
+  memo_complete: {
+    area: "memos",
+    what: "Signed paper added to a memo",
+    who: "Everyone who approved it",
+    email: "at_once",
+    many: "memos that you approved are complete",
+  },
   memo_moved: {
     area: "memos",
-    what: "An approver can't sign anymore, or a memo is yours because its writer left",
+    what: "An approver can't answer anymore, or a memo is yours because its writer left",
     who: "The writer, or the new owner",
     email: "morning",
     many: "memos need you to decide",
@@ -410,10 +424,10 @@ export const newsKinds = {
   },
   memo_signed: {
     area: "memos",
-    what: "Someone signed, and others still have to",
+    what: "Someone signed or approved, and others still have to",
     who: "The writer",
     email: "never",
-    many: "of your memos have a new signature",
+    many: "of your memos have a new signature or approval",
   },
   memo_copy: {
     area: "memos",
@@ -424,10 +438,10 @@ export const newsKinds = {
   },
   memo_withdrawn: {
     area: "memos",
-    what: "Memo taken back or cancelled while it was your turn",
-    who: "That approver",
+    what: "Memo taken back or cancelled",
+    who: "Whoever had to answer, or approved it",
     email: "never",
-    many: "memos don't need your signature anymore",
+    many: "memos were taken back or cancelled",
   },
 
   still_waiting: {

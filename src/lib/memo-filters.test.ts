@@ -17,6 +17,7 @@ const memo = (changes: Partial<MemoSummary>): MemoSummary => ({
   number: "NZ/MEMO/2026/0001",
   subject: "Two printers",
   status: "waiting",
+  kind: "sign",
   version: 1,
   initiator: babul,
   waitsFor: ayesha,

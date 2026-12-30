@@ -1,6 +1,7 @@
 import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm"
 
 import { memoCopies, memoSteps, users } from "../db/schema"
+import type { MemoKind, MemoStatus } from "../shared/memos"
 import type { Actor } from "./actor"
 import type { Database } from "./database"
 import { nameOfActor } from "./emails"
@@ -28,22 +29,24 @@ const tellAbout = (
 
 const isEmployee = (id: string) => eq(users.employeeId, id)
 
-/** For whoever signs next. Nobody else has to anymore. */
+/** For whoever signs or approves next. Nobody else has to anymore. */
 export async function tellMemoTurn(
   db: Database,
   today: string,
   memo: Memo & { initiator: string },
+  kind: MemoKind,
   employeeId: string
 ): Promise<void> {
   await settle(db, [memoPath(memo.id)])
+  const verb = kind === "sign" ? "sign" : "approve"
   await tellAbout(db, today, memo, isEmployee(employeeId), {
     kind: "memo_turn",
     by: await userOf(db, memo.initiatorId),
-    text: "asks you to sign a memo",
+    text: `asks you to ${verb} a memo`,
     status: "pending",
     email: {
-      subject: `A memo from ${memo.initiator} is waiting for your signature`,
-      text: `${memo.initiator} asks you to read a memo, and to sign or return it.`,
+      subject: `A memo from ${memo.initiator} is waiting for your ${kind === "sign" ? "signature" : "approval"}`,
+      text: `${memo.initiator} asks you to read a memo, and to ${verb} or return it.`,
       button: "Open the memo",
     },
   })
@@ -54,7 +57,8 @@ export async function tellMemoAnswer(
   db: Database,
   today: string,
   memo: Memo,
-  answer: "returned" | "approved",
+  /** "signed" and "approved" are the last answer, so it is approved. */
+  answer: "returned" | "signed" | "approved",
   actor: Actor
 ): Promise<void> {
   await settle(db, [memoPath(memo.id)])
@@ -65,8 +69,8 @@ export async function tellMemoAnswer(
     text:
       answer === "returned"
         ? "returned your memo"
-        : "signed your memo as the last one",
-    status: answer,
+        : `${answer} your memo as the last one`,
+    status: answer === "returned" ? answer : "approved",
     email: {
       button: "Open the memo",
       ...(answer === "returned"
@@ -76,23 +80,71 @@ export async function tellMemoAnswer(
           }
         : {
             subject: "Your memo is approved",
-            text: `${name} signed your memo as the last one, so it is approved now.`,
+            text: `${name} ${answer} your memo as the last one, so it is approved now.`,
           }),
     },
   })
 }
 
-/** For the initiator, while others still have to sign. */
+/** For the initiator, who collects the signatures now. */
+export async function tellMemoPaper(
+  db: Database,
+  today: string,
+  memo: Memo,
+  actor: Actor
+): Promise<void> {
+  await settle(db, [memoPath(memo.id)])
+  const name = await nameOfActor(db, actor)
+  await tellAbout(db, today, memo, isEmployee(memo.initiatorId), {
+    kind: "memo_paper",
+    by: actor.userId,
+    text: "approved your memo, so it can be signed on paper now",
+    email: {
+      subject: "Your memo is ready to be signed on paper",
+      text: `${name} approved your memo as the last one. Print it, let everyone sign, and then add the scan.`,
+      button: "Open the memo",
+    },
+  })
+}
+
+/** For everyone who approved it, once the signed paper is there. */
+export async function tellMemoComplete(
+  db: Database,
+  today: string,
+  memo: Memo,
+  versionId: string,
+  actor: Actor
+): Promise<void> {
+  await settle(db, [memoPath(memo.id)])
+  const approvers = db
+    .select({ id: memoSteps.employeeId })
+    .from(memoSteps)
+    .where(eq(memoSteps.versionId, versionId))
+  await tellAbout(db, today, memo, inArray(users.employeeId, approvers), {
+    kind: "memo_complete",
+    by: actor.userId,
+    text: "added the signed paper of a memo",
+    status: "approved",
+    email: {
+      subject: "A memo that you approved is complete",
+      text: `${await nameOfActor(db, actor)} added the paper that everyone signed, so the memo is approved now.`,
+      button: "Open the memo",
+    },
+  })
+}
+
+/** For the initiator, while others still have to sign or approve. */
 export const tellMemoSigned = (
   db: Database,
   today: string,
   memo: Memo,
+  kind: MemoKind,
   actor: Actor
 ) =>
   tellAbout(db, today, memo, isEmployee(memo.initiatorId), {
     kind: "memo_signed",
     by: actor.userId,
-    text: "signed your memo",
+    text: kind === "sign" ? "signed your memo" : "approved your memo",
   })
 
 /** For people with a copy, who see a memo once it is approved. */
@@ -128,26 +180,28 @@ export const tellMemoCopied = async (
 export async function tellMemoWithdrawn(
   db: Database,
   today: string,
-  memo: Memo,
+  memo: Memo & { status: MemoStatus },
   outcome: "taken_back" | "cancelled",
   actor: Actor,
-  employeeId: string | undefined
+  /** The one it waited for. Or, on paper, all who approved it. */
+  employeeIds: string[]
 ): Promise<void> {
   await settle(db, [memoPath(memo.id)])
-  if (!employeeId) return
-  await tellAbout(db, today, memo, isEmployee(employeeId), {
+  if (employeeIds.length === 0) return
+  const what =
+    memo.status === "paper"
+      ? "a memo that you approved"
+      : "a memo that waited for you"
+  await tellAbout(db, today, memo, inArray(users.employeeId, employeeIds), {
     kind: "memo_withdrawn",
     by: actor.userId,
-    text:
-      outcome === "cancelled"
-        ? "cancelled a memo that you had to sign"
-        : "took back a memo that you had to sign",
+    text: outcome === "cancelled" ? `cancelled ${what}` : `took back ${what}`,
     ...(outcome === "cancelled" && { status: outcome }),
   })
 }
 
 export const stuckText = (gone: string) =>
-  `${gone} can't sign your memo anymore`
+  `${gone} can't answer your memo anymore`
 
 /** For the initiator, when someone they asked can't sign anymore. */
 export async function tellMemoStuck(

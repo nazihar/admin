@@ -27,6 +27,7 @@ import { documentKinds } from "../shared/documents"
 import type { FileType } from "../shared/files"
 import {
   memoEventKinds,
+  memoKinds,
   memoStatuses,
   type MemoMarkShape,
 } from "../shared/memos"
@@ -1593,6 +1594,8 @@ const isWholeBox = (
   sql`num_nulls(${table.page}, ${table.x}, ${table.y}, ${table.width}, ${table.height}) in (0, 5)`
 
 export const memoStatusEnum = pgEnum("memo_status", memoStatuses)
+/** How people approve it. */
+export const memoKindEnum = pgEnum("memo_kind", memoKinds)
 
 /**
  * Memos to start new ones from. Admins make them, in a draft that is hidden
@@ -1604,6 +1607,7 @@ export const memoTemplates = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     /** Also its name in the list. */
     subject: text().notNull(),
+    kind: memoKindEnum().notNull().default("sign"),
     /** Of whoever writes a memo from it, and where they sign. */
     role: text().notNull(),
     ...boxColumns(),
@@ -1687,12 +1691,22 @@ export const memoVersions = pgTable(
     note: text(),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     outcome: memoOutcomeEnum(),
+    kind: memoKindEnum().notNull().default("sign"),
+    /** Who added what was signed on paper, when, and where the paper is. */
+    paperAddedBy: uuid("paper_added_by").references(() => users.id),
+    paperAddedAt: timestamp("paper_added_at", { withTimezone: true }),
+    paperPlace: text("paper_place"),
   },
   (table) => [
     unique("memo_versions_key").on(table.memoId, table.version),
     check(
       "memo_versions_outcome",
       sql`${table.outcome} is null or ${table.publishedAt} is not null`
+    ),
+    check(
+      "memo_versions_paper",
+      sql`(${table.paperAddedAt} is null) = (${table.paperAddedBy} is null)
+        and (${table.paperPlace} is null or ${table.paperAddedAt} is not null)`
     ),
   ]
 )
@@ -1701,6 +1715,10 @@ export const memoFileKindEnum = pgEnum("memo_file_kind", [
   "word",
   "pdf",
   "attachment",
+  /** Signed on paper. */
+  "paper",
+  /** The same, until its initiator says that it is complete. */
+  "new_paper",
 ])
 
 /** Versions share the files that stayed the same, and so do memos and templates. */
@@ -1788,7 +1806,7 @@ export const memoSteps = pgTable(
     index("memo_steps_person_idx").on(table.employeeId),
     check("memo_steps_box", isWholeBox(table)),
     // Only someone without a place on the pages can sign without a picture.
-    // In the old memo app people could approve like that.
+    // That is how people approve a memo that nobody signs in the app.
     check(
       "memo_steps_signed",
       sql`(${table.signedAt} is null) = (${table.signedFingerprint} is null)

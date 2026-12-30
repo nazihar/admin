@@ -492,6 +492,7 @@ function PrepareForm({
     if (!id.current && isEmpty) return
     const isNew = (file: ReadyFile) => !sent.current.has(file)
     const draft: MemoDraft = {
+      kind: "sign",
       subject: subject.trim(),
       note: note.trim() || null,
       role,

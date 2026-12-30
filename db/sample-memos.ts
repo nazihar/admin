@@ -390,7 +390,7 @@ async function addMemo(
     await startNextVersion(
       tx,
       { id: memoId, initiatorId: initiator.id },
-      { id: versionId, version: 1, subject }
+      { id: versionId, version: 1, subject, kind: "sign" }
     )
   }
 }
