@@ -729,7 +729,9 @@ export function boxOf(
 export async function movePasswords(
   db: Database,
   auth: Pick<AuthService, "createAccount">,
-  old: OldApp
+  old: OldApp,
+  /** Where Neon keeps the accounts: beside the rest, except in a trial. */
+  accounts: Database = db
 ): Promise<{ moved: number; failed: number }> {
   const result = { moved: 0, failed: 0 }
   const emails = old.people.map(({ email }) => email.toLowerCase())
@@ -754,7 +756,7 @@ export async function movePasswords(
       continue
     }
     try {
-      const authUserId = await movePassword(db, auth, { email, name, hash })
+      const authUserId = await movePassword(accounts, auth, { email, name, hash })
       await db.update(users).set({ authUserId }).where(eq(users.id, id))
       result.moved++
     } catch {

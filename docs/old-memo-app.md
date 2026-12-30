@@ -29,7 +29,7 @@ It moves everything or nothing, and can run again. What someone deleted here sin
 
 ## Passwords
 
-Both apps keep passwords in the same way, so the hash can move and people sign in with the password they know. Neon doesn't promise this. [Old passwords](https://github.com/nazihar/admin/actions/workflows/old-passwords.yml) tries it on the test site with a made-up account, and worked on 30 December 2026. Run it again shortly before the real move. If it ever fails, people set a password once with an emailed code, under **First time here, or forgot your password?**
+Both apps keep passwords in the same way, so the hash can move and people sign in with the password they know. Neon doesn't promise this. [Old passwords](https://github.com/nazihar/admin/actions/workflows/old-passwords.yml) tries it on the test site with a made-up account, and worked on 30 December 2026. It also moves made-up people, signs in as them, and signs a memo that was waiting and a new one with their old password and moved signature. Run it again shortly before the real move. If it ever fails, people set a password once with an emailed code, under **First time here, or forgot your password?**
 
 Admins need 14 characters here. An admin with a shorter one is asked for a new one.
 
