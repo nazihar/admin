@@ -44,6 +44,7 @@ import {
   MemoCopiesPage,
   PublishMemoPage,
   ReplaceApproverPage,
+  PaperMemoPage,
   ReturnMemoPage,
   SignMemoPage,
 } from "@/pages/memo-forms"
@@ -261,6 +262,7 @@ export function App() {
               }
             >
               <Route path="sign" element={<SignMemoPage />} />
+              <Route path="paper" element={<PaperMemoPage />} />
               <Route path="return" element={<ReturnMemoPage />} />
               <Route path="replace/:step" element={<ReplaceApproverPage />} />
               <Route path="copies" element={<MemoCopiesPage />} />

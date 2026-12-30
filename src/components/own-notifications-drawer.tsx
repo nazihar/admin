@@ -89,8 +89,8 @@ function OwnNotificationsForm({
       <FormSection title="Always on">
         <p className="text-sm text-muted-foreground">
           You always get emails about your login, and when someone needs you: a
-          request to answer, a memo to sign, an urgent task, or something that
-          waited too long for you.
+          request to answer, a memo to sign or approve, an urgent task, or
+          something that waited too long for you.
         </p>
       </FormSection>
       <FormFooter

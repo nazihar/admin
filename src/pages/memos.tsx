@@ -37,19 +37,19 @@ const lists = {
     label: "Waiting for me",
     has: needsMe,
     title: "Nothing waits for you",
-    help: "Memos that need your signature, and your own that came back, appear here.",
+    help: "Memos that you have to sign or approve, and your own that need you, appear here.",
   },
   mine: {
     label: "My memos",
     has: ({ isMine }: MemoSummary) => isMine,
     title: "No memos yet",
-    help: "Write a memo in Word, and send it from one signature to the next.",
+    help: "Write a memo in Word, and send it from one person to the next.",
   },
   shared: {
     label: "Shared with me",
     has: ({ isMine }: MemoSummary) => !isMine,
     title: "Nothing shared with you",
-    help: "Memos of others that you sign or get a copy of appear here.",
+    help: "Memos of others that you sign, approve or get a copy of appear here.",
   },
 }
 type ListName = keyof typeof lists
@@ -79,7 +79,7 @@ const columns: Column<MemoSummary>[] = [
     ),
   },
   {
-    title: "Signs next",
+    title: "Answers next",
     isShort: true,
     from: "medium",
     cell: ({ waitsFor }) =>

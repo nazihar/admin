@@ -11,7 +11,8 @@ import {
 } from "../../shared/memos"
 
 // The PDF of a memo as people print it: its pages with the signatures, and
-// once it is approved a last page that lists who signed. It is made in the
+// once it is approved a last page that lists who signed or approved it. What is
+// signed on paper has neither, because the paper itself says it. It is made in the
 // browser each time. The file on the server never changes.
 
 type Library = typeof import("@cantoo/pdf-lib")
@@ -24,8 +25,18 @@ const outcomes: Record<MemoOutcome, string | null> = {
 }
 
 /** What every page says until the memo is approved. */
-export const warningFor = ({ outcome }: MemoVersion): string | null =>
-  outcome === null ? "Not approved yet" : outcomes[outcome]
+export const warningFor = (version: MemoVersion): string | null =>
+  version.outcome !== null
+    ? outcomes[version.outcome]
+    : isReadyForPaper(version)
+      ? null
+      : "Not approved yet"
+
+/** Everyone approved it, and now they sign what is printed. */
+export const isReadyForPaper = ({ kind, outcome, steps }: MemoVersion) =>
+  kind === "paper" &&
+  outcome === null &&
+  steps.every(({ status }) => status === "signed")
 
 export async function printMemo({
   memo,
@@ -81,7 +92,7 @@ export async function printMemo({
     drawFooter(writer, page, name, link, width)
     page.pushOperators(library.popGraphicsState())
   }
-  if (version.outcome === "approved") {
+  if (version.outcome === "approved" && version.kind !== "paper") {
     await addApprovals(writer, memo, version, name, link)
   }
   document.setTitle(name)
@@ -270,7 +281,7 @@ const replacements = (events: MemoEvent[], { version }: MemoVersion) =>
     )
   )
 
-/** The last page: everyone who signed, and when. */
+/** The last page: everyone who signed or approved it, and when. */
 async function addApprovals(
   writer: Writer,
   memo: MemoDetails,
@@ -306,7 +317,7 @@ async function addApprovals(
   y -= 20
 
   const insteadOf = replacements(memo.events, version)
-  for (const { person, role, answeredAt } of version.steps) {
+  for (const { person, role, answeredAt, position } of version.steps) {
     if (y - rowHeight < margin) {
       page = document.addPage([width, height])
       drawFooter(writer, page, name, link, width)
@@ -342,7 +353,9 @@ async function addApprovals(
     await write(
       writer,
       page,
-      answeredAt ? `Signed ${formatMoment(answeredAt)}` : "",
+      answeredAt
+        ? `${version.kind === "sign" ? "Signed" : position === 0 ? "Published" : "Approved"} ${formatMoment(answeredAt)}`
+        : "",
       { x: middle, y: y - 33, size: 9, isMuted: true, room: room * 0.45 }
     )
     y -= rowHeight

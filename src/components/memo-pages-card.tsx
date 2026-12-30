@@ -137,8 +137,7 @@ export function WordDrop({
         </EmptyMedia>
         <EmptyTitle>Drop your Word file here</EmptyTitle>
         <EmptyDescription>
-          Its pages appear here, and you place the signatures on them. A .docx
-          file, up to 10 MB.
+          Its pages appear here. A .docx file, up to 10 MB.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

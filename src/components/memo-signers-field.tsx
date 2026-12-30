@@ -135,7 +135,7 @@ export function MemoSignersField({
                 )}
                 {isGone && (
                   <span className="text-xs text-destructive">
-                    Can't sign anymore. Choose someone else.
+                    Can't answer anymore. Choose someone else.
                   </span>
                 )}
               </div>

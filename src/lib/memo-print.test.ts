@@ -76,6 +76,28 @@ it("says on every page that a memo isn't approved", () => {
   )
 })
 
+it("prints what is signed on paper without a warning or a list", async () => {
+  const steps = [step(0, { box: null }), step(1, { box: null })]
+  const ready = versionWith({ kind: "paper", outcome: null, steps })
+  expect(warningFor(ready)).toBeNull()
+  expect((await print(ready)).getPageCount()).toBe(2)
+  const complete = versionWith({ kind: "paper", steps })
+  expect((await print(complete)).getPageCount()).toBe(2)
+  const [own, next] = steps
+  const early = versionWith({
+    kind: "paper",
+    outcome: null,
+    steps: [own, { ...next, status: "waiting", answeredAt: null }],
+  })
+  expect(warningFor(early)).toBe("Not approved yet")
+})
+
+it("lists who approved without a signature", async () => {
+  const steps = [step(0, { box: null }), step(1, { box: null })]
+  const approved = versionWith({ kind: "approve", steps })
+  expect((await print(approved)).getPageCount()).toBe(3)
+})
+
 it("refuses to leave out a signature", async () => {
   await expect(
     printMemo({

@@ -5,6 +5,7 @@ import { useParams } from "react-router"
 import { Form } from "@/components/form"
 import { FormField } from "@/components/form-field"
 import { FormButtons } from "@/components/form-footer"
+import { PaperForm } from "@/components/memo-paper"
 import { MemoSigners } from "@/components/memo-signers"
 import { MarkNumber } from "@/components/review-entry"
 import { LoadProblem } from "@/components/load-problem"
@@ -23,9 +24,17 @@ import {
   memoQuery,
   useChangeMemo,
   useChangeMemoCopies,
+  useSavePaper,
 } from "@/lib/memo-api"
 import { countOpen, markNames } from "@/lib/memo-review"
-import { awayWords, memoProblem, pathAfter, pathToMemo } from "@/lib/memo-words"
+import {
+  awayWords,
+  latestOf,
+  memoProblem,
+  openWords,
+  pathAfter,
+  pathToMemo,
+} from "@/lib/memo-words"
 import { alertTones, buttonTones } from "@/lib/status"
 import { longestNote, type MemoDetails } from "../../shared/memos"
 
@@ -75,10 +84,15 @@ export function PublishMemoPage() {
   const { id = "" } = useParams()
   const backTo = pathToMemo(id, "prepare")
   const change = useChangeMemo(id)
+  const memo = useQuery(memoQuery(id)).data
 
   return (
     <MemoDrawer
-      title="Sign and publish"
+      title={
+        !memo || memo.versions[0].kind === "sign"
+          ? "Sign and publish"
+          : "Publish"
+      }
       parent={backTo}
       isAllowed={({ canPrepare }) => canPrepare}
       change={change}
@@ -90,15 +104,12 @@ export function PublishMemoPage() {
 
 type Change = ReturnType<typeof useChangeMemo>
 
-const openWords = (count: number) =>
-  count === 1 ? "1 comment is still open" : `${count} comments are still open`
-
 const missingWords: Record<string, string> = {
   subject: "the subject",
   word: "the Word file",
   pdf: "the PDF",
   note: "what changed",
-  approvers: "approvers who can sign",
+  approvers: "approvers who can answer",
   boxes: "a place for every signature",
 }
 
@@ -122,42 +133,79 @@ function PublishForm({
       ? error.fields.flatMap((field) => missingWords[field] ?? [])
       : []
 
+  const { steps, kind } = memo.versions[0]
+  const isSigned = kind === "sign"
+  const publish = (password?: string) =>
+    mutate(
+      { type: "publish", password },
+      { onSuccess: () => leave(pathAfter(memo.id, "published")) }
+    )
+  const problem = missing.length > 0 ? null : error
+  const about = (
+    <>
+      <MemoSigners steps={steps}>
+        {({ awayUntil }, index) =>
+          [
+            index === 0
+              ? `You ${isSigned ? "sign" : "publish it"} now`
+              : index === 1
+                ? "Gets an email at once"
+                : `After ${steps[index - 1].person.fullName}`,
+            awayUntil && awayWords(awayUntil).toLowerCase(),
+          ]
+            .filter(Boolean)
+            .join(", ")
+        }
+      </MemoSigners>
+      <p className="text-sm text-muted-foreground">
+        {kind === "approve" && "Everyone presses Approve, and nobody signs. "}
+        {kind === "paper" &&
+          "Once everyone approved it, you get an email. Then you print it, everyone signs on paper, and you add the scan. "}
+        After this nobody can change the memo. An approver can still return it
+        to you.
+        {open > 0 &&
+          ` ${openWords(open)} from the last version, which is no problem.`}
+      </p>
+    </>
+  )
+
   return (
     <>
-      <SignForm
-        label="Sign and publish"
-        error={missing.length > 0 ? null : error}
-        isPending={isPending}
-        onSign={(password) =>
-          mutate(
-            { type: "publish", password },
-            { onSuccess: () => leave(pathAfter(memo.id, "published")) }
-          )
-        }
-        onChange={() => error && reset()}
-        cancelTo={backTo}
-      >
-        <MemoSigners steps={memo.versions[0].steps}>
-          {({ awayUntil }, index) =>
-            [
-              index === 0
-                ? "You sign now"
-                : index === 1
-                  ? "Gets an email at once"
-                  : `After ${memo.versions[0].steps[index - 1].person.fullName}`,
-              awayUntil && awayWords(awayUntil).toLowerCase(),
-            ]
-              .filter(Boolean)
-              .join(", ")
-          }
-        </MemoSigners>
-        <p className="text-sm text-muted-foreground">
-          After this nobody can change the memo. An approver can still return it
-          to you.
-          {open > 0 &&
-            ` ${openWords(open)} from the last version, which is no problem.`}
-        </p>
-      </SignForm>
+      {isSigned ? (
+        <SignForm
+          label="Sign and publish"
+          error={problem}
+          isPending={isPending}
+          onSign={publish}
+          onChange={() => error && reset()}
+          cancelTo={backTo}
+        >
+          {about}
+        </SignForm>
+      ) : (
+        <Form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            publish()
+          }}
+        >
+          {about}
+          <FormButtons
+            problem={memoProblem(problem)}
+            cancelTo={backTo}
+            cancelLabel="Back to the memo"
+          >
+            <WaitingButton
+              type="submit"
+              className={buttonTones.green}
+              isWaiting={isPending}
+            >
+              Publish
+            </WaitingButton>
+          </FormButtons>
+        </Form>
+      )}
       {missing.length > 0 && (
         <p role="alert" className="text-sm text-destructive">
           Still missing: {missing.join(", ")}. Go back and add it.
@@ -167,9 +215,6 @@ function PublishForm({
   )
 }
 
-const latestOf = ({ versions }: MemoDetails) =>
-  versions.find(({ publishedAt }) => publishedAt !== null)
-
 export function SignMemoPage() {
   const { id = "" } = useParams()
   const change = useChangeMemo(id)
@@ -178,7 +223,7 @@ export function SignMemoPage() {
     <MemoDrawer
       title="Sign this memo"
       parent={pathToMemo(id)}
-      isAllowed={({ isMyTurn }) => isMyTurn}
+      isAllowed={({ isMyTurn, kind }) => isMyTurn && kind === "sign"}
       change={change}
     >
       {(memo) => <SignMemo memo={memo} change={change} />}
@@ -369,10 +414,11 @@ function ReturnForm({
 export function ReplaceApproverPage() {
   const { id = "", step: stepId } = useParams()
   const change = useChangeMemo(id)
+  const isSigned = useQuery(memoQuery(id)).data?.kind === "sign"
 
   return (
     <MemoDrawer
-      title="Someone else signs"
+      title={isSigned ? "Someone else signs" : "Someone else approves"}
       parent={pathToMemo(id)}
       isAllowed={({ canReplace }) => canReplace}
       change={change}
@@ -395,6 +441,7 @@ function ReplaceForm({
 }) {
   const leave = useLeave()
   const backTo = pathToMemo(memo.id)
+  const isSigned = memo.kind === "sign"
   const people = useQuery(memoPeopleQuery)
   const steps = latestOf(memo)?.steps ?? []
   const [step] = useState(steps.find((one) => one.id === stepId))
@@ -429,12 +476,14 @@ function ReplaceForm({
       onChange={() => error && reset()}
     >
       <p className="text-sm text-muted-foreground">
-        They sign with their own signature in the place of{" "}
+        {isSigned
+          ? "They sign with their own signature in the place of"
+          : "They approve the memo in the place of"}{" "}
         {step.person.fullName}, who can't open the memo anymore then.
       </p>
       <FormField
         id="person"
-        label="Who signs instead"
+        label={isSigned ? "Who signs instead" : "Who approves instead"}
         help={chosen?.awayUntil ? awayWords(chosen.awayUntil) : undefined}
         problem={fieldProblem(
           error,
@@ -465,7 +514,7 @@ function ReplaceForm({
       <FormField id="reason" label="Reason" help="It is part of the history.">
         <Textarea
           id="reason"
-          placeholder="Why someone else needs to sign"
+          placeholder={`Why someone else needs to ${isSigned ? "sign" : "approve"}`}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           maxLength={longestNote}
@@ -474,10 +523,31 @@ function ReplaceForm({
       </FormField>
       <FormButtons problem={memoProblem(error)} cancelTo={backTo}>
         <WaitingButton type="submit" isWaiting={isPending}>
-          Change who signs
+          {isSigned ? "Change who signs" : "Change who approves"}
         </WaitingButton>
       </FormButtons>
     </Form>
+  )
+}
+
+export function PaperMemoPage() {
+  const { id = "" } = useParams()
+  const change = useSavePaper(id)
+  const isThere = !!useQuery(memoQuery(id)).data?.versions[0].paper
+
+  return (
+    <MemoDrawer
+      title={
+        isThere && !change.isPending && !change.isSuccess
+          ? "Change signed paper"
+          : "Add signed paper"
+      }
+      parent={pathToMemo(id)}
+      isAllowed={({ canAddPaper }) => canAddPaper}
+      change={change}
+    >
+      {(memo) => <PaperForm memo={memo} change={change} />}
+    </MemoDrawer>
   )
 }
 

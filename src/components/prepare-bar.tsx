@@ -18,7 +18,10 @@ export function PrepareBar({
   onSaveDraft,
   onPublish,
   isTemplate = false,
+  publishLabel,
 }: {
+  /** On the main button of a memo. */
+  publishLabel: string
   /** What is still missing, or what happens now. */
   words: string
   isReady: boolean
@@ -78,7 +81,7 @@ export function PrepareBar({
           {isTemplate ? "Cancel" : "Save draft"}
         </Button>
         <Button type="button" disabled={isGoing} onClick={onPublish}>
-          {isTemplate ? "Save template" : "Sign and publish"}
+          {isTemplate ? "Save template" : publishLabel}
         </Button>
       </div>
     </div>

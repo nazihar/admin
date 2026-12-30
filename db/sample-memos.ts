@@ -1,13 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { and, eq, isNull, sql } from "drizzle-orm"
+import { and, eq, isNull, ne, sql } from "drizzle-orm"
 
 import { encryptFile, fingerprintOf } from "../shared/file-encryption"
 import { typeOfName } from "../shared/files"
 import {
   memoNumber,
   type MemoBox,
+  type MemoKind,
   type MemoMarkShape,
   type MemoStatus,
 } from "../shared/memos"
@@ -37,8 +38,9 @@ import {
   users,
 } from "./schema"
 
-// Three made-up memos for the test site: one that waits for the owner's
+// Made-up memos for the test site: one that waits for the owner's
 // signature, one of the owner's own that came back, and one that is approved.
+// Then one that the owner only approves, and one of theirs to sign on paper.
 // Their files are in db/samples. The signatures are only scribbles.
 
 type Step = {
@@ -61,11 +63,13 @@ type SampleMemo = {
   subject: string
   pdf: string
   word?: string
-  status: Extract<MemoStatus, "waiting" | "returned" | "approved">
+  status: Extract<MemoStatus, "waiting" | "returned" | "paper" | "approved">
+  /** Without it, people sign in the app. */
+  kind?: MemoKind
   /** The first is the initiator. */
   steps: Step[]
-  /** From the left, one for each step. */
-  boxes: MemoBox[]
+  /** From the left, one for each step. Only for signatures in the app. */
+  boxes?: MemoBox[]
   copied?: number[]
   marks: Mark[]
 }
@@ -153,6 +157,34 @@ const sampleMemos: SampleMemo[] = [
   },
 ]
 
+/** Added later than the others, so they have a run of their own. */
+const memosOfOtherKinds: SampleMemo[] = [
+  {
+    subject: "Drinking water for the second floor",
+    pdf: "memo-chairs.pdf",
+    kind: "approve",
+    status: "waiting",
+    steps: [
+      { who: 6, role: "Prepared by", signed: -1 },
+      { who: 8, role: "Checked by", signed: 0 },
+      { who: 0, role: "Approved by" },
+    ],
+    marks: [],
+  },
+  {
+    subject: "Fire safety plan for the audit",
+    pdf: "memo-training.pdf",
+    kind: "paper",
+    status: "paper",
+    steps: [
+      { who: 0, role: "Prepared by", signed: -2 },
+      { who: 5, role: "Checked by", signed: -1 },
+      { who: 8, role: "Approved by", signed: 0 },
+    ],
+    marks: [],
+  },
+]
+
 /** Runs once. Returns false if there are memos, or no place for their files. */
 export async function addMemos(
   db: Database,
@@ -160,12 +192,32 @@ export async function addMemos(
   storage: Files | null
 ): Promise<boolean> {
   if (!storage || (await db.$count(memoNumbers)) > 0) return false
+  return addAll(db, today, storage, sampleMemos)
+}
+
+/** Also runs once, because nobody can remove a memo that was published. */
+export async function addMemosOfOtherKinds(
+  db: Database,
+  today: string,
+  storage: Files | null
+): Promise<boolean> {
+  const there = await db.$count(memoVersions, ne(memoVersions.kind, "sign"))
+  if (!storage || there > 0) return false
+  return addAll(db, today, storage, memosOfOtherKinds)
+}
+
+async function addAll(
+  db: Database,
+  today: string,
+  storage: Files,
+  all: SampleMemo[]
+): Promise<boolean> {
   const people = await findPeople(db)
   if (!people) return false
 
   await db.transaction(async (tx) => {
     // The log is only read, so what is long ago can come later in it.
-    for (const memo of sampleMemos) {
+    for (const memo of all) {
       await addMemo(tx, storage, people, today, memo)
     }
   })
@@ -270,7 +322,7 @@ async function addMemo(
   today: string,
   memo: SampleMemo
 ) {
-  const { steps, status, subject } = memo
+  const { steps, status, subject, kind = "sign" } = memo
   const initiator = people(steps[0].who)
   const publishedAt = momentOn(today, steps[0].signed!, 0)
   const answers = steps.map(({ signed, returned }, index) => {
@@ -305,8 +357,9 @@ async function addMemo(
       memoId,
       version: 1,
       subject,
+      kind,
       publishedAt,
-      outcome: status === "waiting" ? null : status,
+      outcome: status === "waiting" || status === "paper" ? null : status,
     })
     .returning({ versionId: memoVersions.id })
 
@@ -333,10 +386,11 @@ async function addMemo(
       position,
       employeeId: id,
       role,
-      ...memo.boxes[position],
+      ...memo.boxes?.[position],
       ...(signed !== undefined && {
         signedAt: answers[position],
-        signatureId: await signatureOf(tx, storage, id, position),
+        signatureId:
+          kind === "sign" ? await signatureOf(tx, storage, id, position) : null,
         signedFingerprint,
       }),
       ...(returned && {
@@ -349,7 +403,13 @@ async function addMemo(
       memoId,
       versionId,
       userId,
-      kind: returned ? "returned" : position === 0 ? "published" : "signed",
+      kind: returned
+        ? "returned"
+        : position === 0
+          ? "published"
+          : kind === "sign"
+            ? "signed"
+            : "approved",
       message: returned?.reason,
       at: answers[position]!,
     })
@@ -390,7 +450,7 @@ async function addMemo(
     await startNextVersion(
       tx,
       { id: memoId, initiatorId: initiator.id },
-      { id: versionId, version: 1, subject, kind: "sign" }
+      { id: versionId, version: 1, subject, kind }
     )
   }
 }

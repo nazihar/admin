@@ -1,4 +1,4 @@
-import { longestSubject, type MemoBox } from "../../shared/memos"
+import { longestSubject, type MemoBox, type MemoKind } from "../../shared/memos"
 
 /** Someone who signs, as the page shows them while the memo is prepared. */
 export type Signer = {
@@ -24,6 +24,7 @@ export type Missing = { part: DraftPart; words: string }
 
 /** What a memo still needs before it can be published, in the page's order. */
 export function missingIn({
+  kind = "sign",
   hasWord,
   pages,
   subject,
@@ -31,6 +32,8 @@ export function missingIn({
   signers,
   isTemplate = false,
 }: {
+  /** Only signatures in the app need a place on the pages. */
+  kind?: MemoKind
   hasWord: boolean
   /** How many the PDF has, or null without one. */
   pages: number | null
@@ -53,7 +56,7 @@ export function missingIn({
       missing.push({ part: "signers", words: `someone else for ${name}` })
     }
   }
-  if (pages !== null) {
+  if (pages !== null && kind === "sign") {
     const open = signers.filter((one) => !one.isGone && !isPlaced(one, pages))
     for (const { isOwn, name } of open) {
       missing.push({

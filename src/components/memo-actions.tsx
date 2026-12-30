@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react"
-import { CopyPlusIcon, PenLineIcon, Undo2Icon } from "lucide-react"
-import { Link } from "react-router"
+import { CheckIcon, CopyPlusIcon, PenLineIcon, Undo2Icon } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { Link, useNavigate } from "react-router"
 
 import { AskDialog } from "@/components/ask-dialog"
 import { FormField } from "@/components/form-field"
@@ -8,8 +9,17 @@ import { useLeave } from "@/components/modal"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { WaitingButton } from "@/components/waiting-button"
-import { useChangeMemo, useStartMemo } from "@/lib/memo-api"
-import { canUseAgain, memoProblem, pathToMemo } from "@/lib/memo-words"
+import { memoMarksQuery, useChangeMemo, useStartMemo } from "@/lib/memo-api"
+import { countOpen } from "@/lib/memo-review"
+import {
+  canUseAgain,
+  latestOf,
+  memoProblem,
+  numberWithVersion,
+  openWords,
+  pathAfter,
+  pathToMemo,
+} from "@/lib/memo-words"
 import { buttonTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
 import { longestNote, type MemoDetails } from "../../shared/memos"
@@ -26,13 +36,95 @@ export function AnswerMemo({ memo }: { memo: MemoDetails }) {
         <Undo2Icon />
         Return
       </Link>
-      <Link
-        to={pathToMemo(memo.id, "sign")}
-        className={cn(buttonVariants(), buttonTones.green)}
+      {memo.kind !== "sign" ? (
+        <ApproveMemo memo={memo} />
+      ) : (
+        <Link
+          to={pathToMemo(memo.id, "sign")}
+          className={cn(buttonVariants(), buttonTones.green)}
+        >
+          <PenLineIcon />
+          Sign
+        </Link>
+      )}
+    </>
+  )
+}
+
+/** The same question as for a request. It needs no signature or password. */
+function ApproveMemo({ memo }: { memo: MemoDetails }) {
+  const navigate = useNavigate()
+  const [isAsking, setIsAsking] = useState(false)
+  const { mutateAsync, error, isPending, reset } = useChangeMemo(memo.id)
+  const open = countOpen(useQuery(memoMarksQuery(memo.id)).data)
+  // What they read stays what they approve, also if the memo changes meanwhile.
+  const [version, setVersion] = useState(latestOf(memo))
+  if (!version) return null
+  const { steps, kind, subject } = version
+  const next = steps[steps.findIndex(({ status }) => status === "waiting") + 1]
+  const writer = memo.initiator.fullName
+
+  async function approve() {
+    try {
+      await mutateAsync({ type: "approve", version: version!.id })
+      // They can have gone on to something else meanwhile.
+      if (window.location.pathname !== pathToMemo(memo.id)) return
+      void navigate(pathAfter(memo.id, "approved"), { replace: true })
+    } catch {
+      // The question says why.
+    }
+  }
+
+  return (
+    <>
+      <Button
+        className={buttonTones.green}
+        onClick={() => {
+          setVersion(latestOf(memo))
+          setIsAsking(true)
+        }}
       >
-        <PenLineIcon />
-        Sign
-      </Link>
+        <CheckIcon />
+        Approve
+      </Button>
+      <AskDialog
+        isOpen={isAsking}
+        close={() => {
+          setIsAsking(false)
+          reset()
+        }}
+        title="Approve this memo?"
+        details={
+          <div className="text-sm">
+            <div className="font-medium break-words">{subject}</div>
+            <div className="text-muted-foreground">
+              {numberWithVersion(memo)}, from {writer}
+            </div>
+            {open > 0 && (
+              <div className="mt-2">
+                {openWords(open)}. You can approve anyway.
+              </div>
+            )}
+          </div>
+        }
+        yes={
+          <>
+            <CheckIcon />
+            Approve
+          </>
+        }
+        tone="green"
+        problem={memoProblem(error)}
+        isPending={isPending}
+        onYes={() => void approve()}
+      >
+        {next
+          ? `${next.person.fullName} gets an email and answers next.`
+          : kind === "paper"
+            ? `You are the last one. ${writer} then prints it, and everyone signs on paper.`
+            : "You are the last one, so the memo is approved then."}{" "}
+        You can't change your answer afterwards.
+      </AskDialog>
     </>
   )
 }
@@ -151,8 +243,8 @@ const TakeBack = ({ id }: { id: string }) => (
     tone="violet"
     change={{ type: "take-back" }}
   >
-    Nobody can sign it anymore. You can then prepare the next version and
-    publish that one.
+    Nobody can sign or approve it anymore. You can then prepare the next version
+    and publish that one.
   </Ask>
 )
 
@@ -177,8 +269,8 @@ function CancelMemo({ id }: { id: string }) {
       }
       change={{ type: "cancel", reason: reason.trim() || null }}
     >
-      Nobody can sign it anymore. It stays in the list with its number and
-      history.
+      Nobody can sign or approve it anymore. It stays in the list with its
+      number and history.
     </Ask>
   )
 }

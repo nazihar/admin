@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import {
   queryOptions,
   useMutation,
@@ -9,11 +10,13 @@ import { untilLeftIsSaved } from "@/hooks/use-autosave"
 import { putBack, showAtOnce } from "@/lib/at-once"
 import { readFile, sendFile, type ReadyFile } from "@/lib/files"
 import type { ReadyPdf } from "@/lib/memo-files"
+import { isLeftToWriter } from "@/lib/memo-words"
 import { nextNumber, withChange, type MarkChange } from "@/lib/memo-review"
 import type {
   LastSigners,
   MemoDetails,
   MemoDraft,
+  MemoFile,
   MemoMark,
   MemoPerson,
   MemoStart,
@@ -277,7 +280,9 @@ export function useSaveMemo() {
 }
 
 export type MemoStepChange =
-  | { type: "publish"; password: string }
+  /** The password only if it takes a signature. */
+  | { type: "publish"; password?: string }
+  | { type: "approve"; version: string }
   | { type: "sign"; version: string; password: string }
   | { type: "return"; version: string; reason: string | null }
   | { type: "take-back" }
@@ -314,7 +319,7 @@ export function useSeeMemo(id: string) {
         memo.id !== id ||
         memo.isMyTurn ||
         memo.needsOther ||
-        (memo.isMine && memo.status === "returned")
+        isLeftToWriter(memo)
       const undo = (now: MemoSummary[], before: MemoSummary[]) =>
         putBack(now, before, id)
       return [
@@ -333,6 +338,39 @@ export function useSeeMemo(id: string) {
         reloadAfter(queryClient, error, { ...memosQuery, exact: true }),
         reloadAfter(queryClient, error, waitingMemosQuery),
       ]),
+  })
+}
+
+/**
+ * What people signed on paper: files that are there already, and new ones that
+ * are sent first. After a failure, those that arrived aren't sent again.
+ */
+export function useSavePaper(id: string) {
+  const queryClient = useQueryClient()
+  const sent = useRef(new Map<ReadyFile, string>())
+  return useMutation({
+    mutationFn: async ({
+      files,
+      place,
+    }: {
+      files: (MemoFile | ReadyFile)[]
+      place: string | null
+    }) => {
+      const path = `${pathOf(id)}/paper`
+      const ids: string[] = []
+      for (const file of files) {
+        if ("id" in file) {
+          ids.push(file.id)
+          continue
+        }
+        const fileId =
+          sent.current.get(file) ?? (await sendFile(path, file, file.about))
+        sent.current.set(file, fileId)
+        ids.push(fileId)
+      }
+      await request<void>(path, "PUT", { files: ids, place })
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["memos"] }),
   })
 }
 

@@ -86,6 +86,14 @@ import {
   type DraftPart,
   type Signer,
 } from "@/lib/memo-draft"
+import { memoKindWords } from "@/lib/memo-kinds"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { memoProblem, pathAfter, pathToMemo } from "@/lib/memo-words"
 import { alertTones } from "@/lib/status"
 import { cn } from "@/lib/utils"
@@ -93,7 +101,9 @@ import type { EmployeeSummary, PersonLink } from "../../shared/employees"
 import {
   longestNote,
   longestSubject,
+  memoKinds,
   type MemoDetails,
+  type MemoKind,
   type MemoDraft,
   type MemoFile,
   type MemoPerson,
@@ -301,6 +311,9 @@ function PrepareForm({
       box,
     }))
   )
+  const [kind, setKind] = useState<MemoKind>(version?.kind ?? "sign")
+  /** Whether people sign on the pages here. */
+  const hasBoxes = kind === "sign"
   const [copied, setCopied] = useState(memo?.copied ?? [])
   const [added, setAdded] = useState<ReadyFile[]>([])
   const [removed, setRemoved] = useState<string[]>([])
@@ -444,10 +457,13 @@ function PrepareForm({
     })),
   ]
   const firstOpen = signers.find(
-    (one) => !one.isGone && pages !== null && !isPlaced(one, pages)
+    (one) => hasBoxes && !one.isGone && pages !== null && !isPlaced(one, pages)
   )
-  const active = signers.find(({ key }) => key === chosen) ?? firstOpen ?? null
+  const active = hasBoxes
+    ? (signers.find(({ key }) => key === chosen) ?? firstOpen ?? null)
+    : null
   const missing = missingIn({
+    kind,
     hasWord: wordName !== null,
     // While it opens, it isn't missing.
     pages: pages ?? (hasPdf ? Infinity : null),
@@ -484,6 +500,7 @@ function PrepareForm({
   const isEmpty =
     !subject.trim() &&
     role === firstRole &&
+    kind === "sign" &&
     approvers.length + copied.length + added.length === 0 &&
     !word &&
     !ownPdf
@@ -492,7 +509,7 @@ function PrepareForm({
     if (!id.current && isEmpty) return
     const isNew = (file: ReadyFile) => !sent.current.has(file)
     const draft: MemoDraft = {
-      kind: version?.kind ?? "sign",
+      kind,
       subject: subject.trim(),
       note: note.trim() || null,
       role,
@@ -678,7 +695,9 @@ function PrepareForm({
     : isReady
       ? isTemplate
         ? "Ready to save"
-        : "Ready to sign and publish"
+        : hasBoxes
+          ? "Ready to sign and publish"
+          : "Ready to publish"
       : isComplete && inWord.isOpen
         ? "Save and close it in Word first"
         : isComplete
@@ -699,13 +718,17 @@ function PrepareForm({
     ? isWaiting
       ? "You can fill in the rest meanwhile"
       : null
-    : active
-      ? `${isTouch ? "Tap" : "Click"} the place where ${active.isOwn && !isTemplate ? "you sign" : isTemplate && active.isOwn ? "the writer signs" : `${active.name} signs`}`
-      : isNewFile
-        ? "Check that the signature boxes are still in the right place"
-        : isTemplate || sameText
-          ? null // Their own line stands there.
-          : "Drag a box to move it, or its corner to change its size"
+    : !hasBoxes
+      ? kind === "paper"
+        ? "People sign on the printed page, so it needs room for the signatures"
+        : "Nobody signs on the page"
+      : active
+        ? `${isTouch ? "Tap" : "Click"} the place where ${active.isOwn && !isTemplate ? "you sign" : isTemplate && active.isOwn ? "the writer signs" : `${active.name} signs`}`
+        : isNewFile
+          ? "Check that the signature boxes are still in the right place"
+          : isTemplate || sameText
+            ? null // Their own line stands there.
+            : "Drag a box to move it, or its corner to change its size"
 
   const wordFile = word ? { id: "", ...word.about } : (version?.word ?? null)
   const currentWord = wordFile && {
@@ -741,7 +764,12 @@ function PrepareForm({
   const pageParts = (
     <>
       {currentWord && inWord.isOn && (
-        <WordNote word={inWord} current={currentWord} files={files} />
+        <WordNote
+          hasBoxes={hasBoxes}
+          word={inWord}
+          current={currentWord}
+          files={files}
+        />
       )}
       {isTemplate && wordName && !inWord.step && !inWord.savedAt && (
         <PagesNote className="text-muted-foreground">
@@ -768,7 +796,7 @@ function PrepareForm({
       ) : pdf ? (
         <SignatureBoxes
           pdf={pdf}
-          signers={signers}
+          signers={hasBoxes ? signers : []}
           active={active?.key ?? null}
           onPlace={(key, next, isClick) => {
             if (isClick) setChosen(null)
@@ -834,13 +862,47 @@ function PrepareForm({
       </FormField>
     </Part>
   )
+  const kindHelp = (one: MemoKind) => {
+    const { help, templateHelp = help } = memoKindWords[one]
+    return isTemplate ? templateHelp : help
+  }
+  const kindPart = (
+    <Part>
+      <FormField id="kind" label="How it is approved" help={kindHelp(kind)}>
+        <Select
+          items={memoKinds.map((value) => ({
+            value,
+            label: memoKindWords[value].label,
+          }))}
+          value={kind}
+          onValueChange={(next) => next && change(() => setKind(next))}
+        >
+          <SelectTrigger id="kind" className="w-full">
+            <SelectValue placeholder="Choose one" />
+          </SelectTrigger>
+          <SelectContent>
+            {memoKinds.map((value) => (
+              <SelectItem key={value} value={value}>
+                <span className="flex flex-col gap-0.5 py-0.5 whitespace-normal">
+                  <span>{memoKindWords[value].label}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {kindHelp(value)}
+                  </span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormField>
+    </Part>
+  )
   const signersPart = (
     <Part part="signers">
-      <h2 className="font-medium">Who signs, in this order</h2>
+      <h2 className="font-medium">{memoKindWords[kind].people}</h2>
       <MemoSignersField
         signers={signers}
         people={people}
-        pages={pdf ? pages : null}
+        pages={pdf && hasBoxes ? pages : null}
         active={active?.key ?? null}
         placeWords={placeWords}
         problem={problemOf("signers")}
@@ -852,7 +914,7 @@ function PrepareForm({
               { key: crypto.randomUUID(), person, role, box: null },
             ])
           )
-          if (!pdf) return
+          if (!pdf || !hasBoxes) return
           setView("new")
           if (!isWide) goToPart("pages")
         }}
@@ -929,7 +991,7 @@ function PrepareForm({
       <FormField
         id="copied"
         label="Copied to"
-        help="Optional. They get the memo once everyone has signed."
+        help="Optional. They get the memo once it is approved."
       >
         <PeopleSelect
           id="copied"
@@ -968,9 +1030,10 @@ function PrepareForm({
   const keptParts = (
     [
       ["subject", "Subject", subject, subjectPart],
+      ["kind", "How it is approved", memoKindWords[kind].label, kindPart],
       [
         "signers",
-        "Who signs",
+        hasBoxes ? "Who signs" : "Who approves",
         signers.map(({ isOwn, name }) => (isOwn ? "You" : name)).join(", "),
         signersPart,
       ],
@@ -1345,6 +1408,7 @@ function PrepareForm({
             ) : (
               <>
                 {subjectPart}
+                {kindPart}
                 {signersPart}
                 {attachmentsPart}
                 {copiedPart}
@@ -1362,6 +1426,7 @@ function PrepareForm({
         <div inert={isSending} className="flex min-w-0 flex-col gap-4">
           {filesPart}
           {subjectPart}
+          {kindPart}
           {signersPart}
           {pagesPart && pagesPlace}
           {attachmentsPart}
@@ -1375,6 +1440,7 @@ function PrepareForm({
         savedAt={autosave.savedAt}
         problem={memoProblem(autosave.error ?? saveTemplate.error)}
         isTemplate={isTemplate}
+        publishLabel={hasBoxes ? "Sign and publish" : "Publish"}
         isGoing={isGoing}
         onSaveDraft={() => (isTemplate ? leaveTemplate() : void saveDraft())}
         onPublish={() => void publish()}
