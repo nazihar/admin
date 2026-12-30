@@ -54,7 +54,12 @@ try {
       db,
       context,
       old,
-      { email, oldEmail },
+      {
+        email,
+        oldEmail,
+        readsAll: process.env.READS_ALL === "true",
+        standsIn: process.env.STANDS_IN === "true",
+      },
       { onlyCheck, isMadeUp }
     )
     console.log(onlyCheck ? "Nothing was changed. This would come:" : "Moved:")

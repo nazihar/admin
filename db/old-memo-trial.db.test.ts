@@ -220,6 +220,49 @@ it("shows the owner their memos, and removes all of it again", async () => {
   expect(await db.$count(memos, eq(memos.id, own))).toBe(1)
 })
 
+it("lets an owner who is in no memo read the approved ones", async () => {
+  const listed = async () =>
+    (await send<MemoSummary[]>(writer, "GET", "/memos")).body.filter(
+      ({ subject }) => subject.startsWith("Old memo")
+    )
+  const stranger = { email: owner.email, oldEmail: "stranger@old.example" }
+  const options = { onlyCheck: false }
+
+  await tryOldApp(db, context, old, stranger, options)
+  expect(await listed()).toEqual([])
+  await removeTrial(db, context)
+
+  const reader = { ...stranger, readsAll: true }
+  expect(await tryOldApp(db, context, old, reader, options)).toMatchObject({
+    people: 4,
+    memosOfTheOwner: 0,
+    copiesForTheOwner: 2,
+  })
+  const memosToRead = await listed()
+  expect(memosToRead.map(({ status }) => status)).toEqual([
+    "approved",
+    "approved",
+  ])
+  const { status, body } = await send<MemoDetails>(
+    writer,
+    "GET",
+    `/memos/${memosToRead[0].id}`
+  )
+  expect(status).toBe(200)
+  expect(body.isMyTurn).toBe(false)
+  await removeTrial(db, context)
+  expect(await listed()).toEqual([])
+
+  const standIn = { ...reader, standsIn: true }
+  expect(await tryOldApp(db, context, old, standIn, options)).toMatchObject({
+    people: 3,
+    memosOfTheOwner: 7,
+    copiesForTheOwner: 0,
+  })
+  expect(await listed()).toHaveLength(7)
+  await removeTrial(db, context)
+})
+
 it("can come and go again, also after made-up memos were moved", async () => {
   expect(await start()).toMatchObject({ memos: 7, memosBefore: 0 })
   await removeTrial(db, context)

@@ -28,7 +28,7 @@ import {
   wasNeeded,
   type Moved,
 } from "./move-old-memo-app"
-import type { OldApp } from "./old-memo-app"
+import { newIdOf, type OldApp } from "./old-memo-app"
 import {
   activityLog,
   attachedFiles,
@@ -39,6 +39,7 @@ import {
   employees,
   files,
   jobHistory,
+  memoCopies,
   memoEvents,
   memoFiles,
   memoMarks,
@@ -77,6 +78,8 @@ const sinceWhen = "2026-01-04"
 export type Trial = Moved & {
   people: number
   memosOfTheOwner: number
+  /** Others, which they can only read. */
+  copiesForTheOwner: number
   /** Besides the owner. They see the names, but not the memos. */
   othersWhoCanSignIn: number
 }
@@ -96,6 +99,10 @@ export type Owner = {
   email: string
   /** Theirs in the old app. */
   oldEmail: string
+  /** Gets a copy of every approved memo that they aren't part of. */
+  readsAll?: boolean
+  /** Takes the place of whoever is part of the most memos. */
+  standsIn?: boolean
 }
 
 class OnlyChecked extends Error {}
@@ -164,9 +171,9 @@ async function start(
     .innerJoin(employees, eq(employees.id, users.employeeId))
     .where(sql`lower(${users.email}) = lower(${owner.email.trim()})`)
   if (!login) throw new CannotMove("The owner has no login on the test site.")
-  const ownerThere = old.people.find(({ email }) =>
-    isSame(email, owner.oldEmail)
-  )
+  const ownerThere = owner.standsIn
+    ? busiestOf(old)
+    : old.people.find(({ email }) => isSame(email, owner.oldEmail))
   if (!ownerThere) {
     throw new CannotMove(
       "The owner's address isn't in the old app. Save the one from there as the secret OLD_APP_EMAIL."
@@ -196,6 +203,9 @@ async function start(
       passwordHash: null,
     })),
   })
+  const copies = owner.readsAll
+    ? await addCopies(tx, old, ownerThere.id, login.employeeId)
+    : 0
   const added = (await signaturesOfOwner()).filter((id) => !before.has(id))
   await tx
     .insert(activityLog)
@@ -206,6 +216,7 @@ async function start(
     memosOfTheOwner: old.memos.filter(
       (memo) => wasNeeded(memo) && peopleOf(memo).includes(ownerThere.id)
     ).length,
+    copiesForTheOwner: copies,
     othersWhoCanSignIn: await tx.$count(
       users,
       and(
@@ -216,6 +227,36 @@ async function start(
     ),
     ...moved,
   }
+}
+
+function busiestOf(old: OldApp) {
+  const all = old.memos
+    .filter(wasNeeded)
+    .flatMap((memo) => [...new Set(peopleOf(memo))])
+  const countOf = (id: string) => all.filter((one) => one === id).length
+  return old.people.toSorted((a, b) => countOf(b.id) - countOf(a.id)).at(0)
+}
+
+/** Nobody but the writer and those who sign sees a memo before it is approved. */
+async function addCopies(
+  tx: Database,
+  old: OldApp,
+  ownerThere: string,
+  employeeId: string
+) {
+  const others = old.memos
+    .filter((memo) => !peopleOf(memo).includes(ownerThere))
+    .map(({ id }) => newIdOf("memo", id))
+  const approved = await tx
+    .select({ memoId: memos.id })
+    .from(memos)
+    .where(and(inArray(memos.id, others), eq(memos.status, "approved")))
+  if (approved.length > 0) {
+    await tx
+      .insert(memoCopies)
+      .values(approved.map(({ memoId }) => ({ memoId, employeeId })))
+  }
+  return approved.length
 }
 
 async function addPeople(
