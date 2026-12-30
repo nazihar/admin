@@ -1,8 +1,8 @@
 import { Fragment } from "react"
 import {
-  BellIcon,
   LogOutIcon,
   MonitorIcon,
+  MonitorSmartphoneIcon,
   MoonIcon,
   PlusIcon,
   SignatureIcon,
@@ -30,6 +30,7 @@ import { useNewRequest } from "@/hooks/use-new-request"
 import { usePageDrawer } from "@/hooks/use-page-drawer"
 import { useSignOut } from "@/lib/api"
 import { createItemsFor } from "@/lib/create-items"
+import { useInstall } from "@/lib/install"
 import { requestTypesFor } from "@/lib/request-types"
 import type { Me } from "../../shared/employees"
 
@@ -126,8 +127,8 @@ function UserMenu({ me }: { me: Me }) {
   const name = me.employee?.fullName ?? me.email
   const navigate = useNavigate()
   const { mutate: signOut } = useSignOut()
+  const { install } = useInstall()
   const { path: pathToSignature } = usePageDrawer("signature")
-  const { path: pathToNotifications } = usePageDrawer("notifications")
 
   return (
     <DropdownMenu>
@@ -171,10 +172,12 @@ function UserMenu({ me }: { me: Me }) {
               My signature
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem render={<Link to={pathToNotifications} />}>
-            <BellIcon />
-            Notifications
-          </DropdownMenuItem>
+          {install && (
+            <DropdownMenuItem onClick={() => void install()}>
+              <MonitorSmartphoneIcon />
+              Install the app
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={() =>
               signOut(undefined, { onSuccess: () => navigate("/sign-in") })

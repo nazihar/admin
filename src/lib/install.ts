@@ -20,8 +20,8 @@ function change(next: InstallEvent | null) {
 /** The event comes once, and can come before the first screen is there. */
 export function listenForInstall() {
   window.addEventListener("beforeinstallprompt", (event) => {
-    // On a phone our own offer takes the place of the browser's.
-    if (window.matchMedia("(max-width: 767px)").matches) event.preventDefault()
+    // Our own buttons take the place of the browser's banner.
+    event.preventDefault()
     change(event as InstallEvent)
   })
   window.addEventListener("appinstalled", () => change(null))

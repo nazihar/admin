@@ -15,7 +15,7 @@ import {
 } from "@/lib/news-api"
 import type { OwnNotifications } from "../../shared/notifications"
 
-/** Opens over any page, from the tray and the user menu. */
+/** Opens over any page, from the bell and the page with all notifications. */
 export function OwnNotificationsDrawer() {
   const { value, page } = usePageDrawer("notifications")
   if (value === null) return null
