@@ -21,22 +21,36 @@ export const dayResults = [
 ] as const
 export type DayResult = (typeof dayResults)[number]
 
+/** Approved work outside the office for part of a day. */
+export type OutsidePart = {
+  requestId: string
+  place: WorkPlace
+  /** Such as "09:00". */
+  startedAt: string
+  endedAt: string
+}
+
 export type AttendanceDay = {
   date: string
   result: DayResult
   /** Such as "08:59". The last one is empty when there was only one punch. */
   firstAt: string | null
   lastAt: string | null
+  /** The earliest first. They count together with the time in the office. */
+  parts: OutsidePart[]
   /** Minutes after the start of the shift, if that is late. */
   lateMinutes: number | null
   /** Today, once it is too late to come on time: no punch yet. */
   isNotIn: boolean
-  /** Minutes from the first punch to the last. */
+  /**
+   * From the first punch to the last, together with the parts outside. Time
+   * that is in both counts once. Empty if nothing is known.
+   */
   minutes: number | null
   /** Approved leave on this day. */
   leave: { typeName: string; halfDay: HalfDay | null } | null
   holiday: string | null
-  /** An approved correction, which takes the place of the punches. */
+  /** An approved request about the hours or the place of the whole day. */
   correctedBy: string | null
 }
 
@@ -96,6 +110,20 @@ const samePunchMinutes = 5
 export const minutesOf = (clock: string) =>
   Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
 
+/** The minutes that any of these times cover. */
+function coveredMinutes(times: { startedAt: string; endedAt: string }[]) {
+  let covered = 0
+  let until = 0
+  for (const { startedAt, endedAt } of times.toSorted((one, other) =>
+    one.startedAt.localeCompare(other.startedAt)
+  )) {
+    const end = minutesOf(endedAt)
+    covered += Math.max(0, end - Math.max(until, minutesOf(startedAt)))
+    until = Math.max(until, end)
+  }
+  return covered
+}
+
 /** Late is only a mark, so it shows on a day that is otherwise fine. */
 export const isLate = ({ result, lateMinutes }: AttendanceDay) =>
   (result === "present" || result === "open") && lateMinutes !== null
@@ -105,6 +133,7 @@ export function judgeDay({
   date,
   firstAt,
   lastAt,
+  parts,
   times,
   leave,
   holiday,
@@ -116,7 +145,7 @@ export function judgeDay({
   correctedBy,
 }: Pick<
   AttendanceDay,
-  "date" | "firstAt" | "leave" | "holiday" | "correctedBy"
+  "date" | "firstAt" | "parts" | "leave" | "holiday" | "correctedBy"
 > & {
   lastAt: string | null
   times: ShiftTimes
@@ -125,13 +154,20 @@ export function judgeDay({
   isOpen: boolean
   /** Such as "10:15", only for today and while its punches arrive. */
   timeNow: string | null
-  /** Approved work outside the office, where nobody can punch. */
+  /** Approved work outside the office for the whole day. */
   workedAt: WorkPlace | null
   /** Otherwise every working day without leave counts as present. */
   usesDevice: boolean
 }): AttendanceDay {
   const spent = firstAt && lastAt ? minutesOf(lastAt) - minutesOf(firstAt) : 0
-  const minutes = spent >= samePunchMinutes ? spent : null
+  const hasLeft = spent >= samePunchMinutes
+  const worked = [
+    ...(firstAt && lastAt && hasLeft
+      ? [{ startedAt: firstAt, endedAt: lastAt }]
+      : []),
+    ...parts,
+  ]
+  const minutes = worked.length > 0 ? coveredMinutes(worked) : null
   const isWorkday = !isWeekend && holiday === null
   const isFullLeave = leave !== null && leave.halfDay === null
 
@@ -147,6 +183,18 @@ export function judgeDay({
     const late = minutesOf(time) - minutesOf(times.startsAt)
     return late > times.graceMinutes ? late : null
   }
+  // A day can start outside the office. Until it is over, only a punch shows
+  // that it started, because a part can still be ahead.
+  const startedAt =
+    firstAt === null && isOpen
+      ? null
+      : ([firstAt, ...parts.map((part) => part.startedAt)]
+          .filter((time) => time !== null)
+          .sort()
+          .at(0) ?? null)
+  const isOutside = parts.some(
+    (part) => timeNow !== null && part.startedAt <= timeNow
+  )
 
   function result(): DayResult {
     if (isFullLeave) return "leave"
@@ -155,19 +203,22 @@ export function judgeDay({
     if (workedAt) return workedAt
     if (!usesDevice) return "present"
     if (isOpen) return "open"
-    if (firstAt === null) return "absent"
-    if (minutes === null) return "missing"
+    if (minutes === null) return firstAt === null ? "absent" : "missing"
     // With half a day of leave, only the other half was left to work.
-    return leave || minutes >= times.fullDayHours * 60 ? "present" : "half"
+    if (leave || minutes >= times.fullDayHours * 60) return "present"
+    // With only one punch, there may have been more than these hours.
+    return firstAt !== null && !hasLeft ? "missing" : "half"
   }
 
   return {
     date,
     result: result(),
     firstAt,
-    lastAt: minutes === null ? null : lastAt,
-    lateMinutes: minutesLate(firstAt),
-    isNotIn: firstAt === null && isOpen && minutesLate(timeNow) !== null,
+    lastAt: hasLeft ? lastAt : null,
+    parts,
+    lateMinutes: minutesLate(startedAt),
+    isNotIn:
+      firstAt === null && isOpen && !isOutside && minutesLate(timeNow) !== null,
     minutes,
     leave,
     holiday,

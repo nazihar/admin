@@ -2298,6 +2298,42 @@ test("asking for a day at a client's office", async ({
   await expectNoSidewaysScroll(page)
 })
 
+test("asking for part of a day outside the office", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  // Each width uses another person, because both share the database.
+  const number = testInfo.project.name === "phone" ? 2 : 6
+  await page
+    .context()
+    .addCookies([
+      { name: "sample-person", value: `sample-${number}`, url: baseURL },
+    ])
+  await page.goto("/requests?new=visit")
+  await expect(page.getByLabel(/^Last day/)).toBeVisible()
+  await page.getByLabel("How much of the day?").click()
+  await page.getByRole("option", { name: "Part of the day" }).click()
+  await expect(page.getByLabel(/^Last day/)).toHaveCount(0)
+  await setDate(
+    page.getByLabel("Day", { exact: true }),
+    addDays(officeToday(), 8)
+  )
+  await page.getByLabel("From").fill("09:00")
+  await page.getByLabel("To", { exact: true }).fill("11:00")
+  await page.getByLabel("Reason").fill("Meeting at a client's office")
+  await expectNoSidewaysScroll(page)
+  await page.getByRole("button", { name: "Send request" }).click()
+  await expect(page).toHaveURL(/\/requests\/.+/)
+  const drawer = page.getByRole("dialog", {
+    name: "Office visit or field work",
+  })
+  await expect(drawer.getByText("9:00 am to 11:00 am")).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await drawer.getByRole("button", { name: "Withdraw" }).click()
+  await page.getByRole("button", { name: "Withdraw request" }).click()
+  await expect(drawer.getByText("Withdrawn", { exact: true })).toBeVisible()
+})
+
 test("HR enters leave and corrects a day for someone", async ({
   page,
 }, testInfo) => {

@@ -8,6 +8,7 @@ const day: AttendanceDay = {
   result: "present",
   firstAt: "09:20",
   lastAt: "17:50",
+  parts: [],
   lateMinutes: 20,
   isNotIn: false,
   minutes: 510,
@@ -34,6 +35,38 @@ it("describes a day in words", () => {
     const correctedBy = "a request"
     expect(describeDay({ ...noPunches, result, correctedBy })).toBe("Approved")
   }
+})
+
+it("names the parts of a day in their order", () => {
+  const part = (startedAt: string, endedAt: string) => ({
+    requestId: "a request",
+    startedAt,
+    endedAt,
+  })
+  const office = {
+    ...day,
+    firstAt: "09:00",
+    lastAt: "13:00",
+    lateMinutes: null,
+    minutes: 480,
+    parts: [{ ...part("16:00", "20:00"), place: "home" as const }],
+  }
+  expect(describeDay(office)).toBe(
+    "Office 9:00 am to 1:00 pm, Home 4:00 pm to 8:00 pm. 8 h in all"
+  )
+  const meeting = {
+    ...office,
+    firstAt: "11:05",
+    lastAt: null,
+    minutes: 120,
+    parts: [{ ...part("09:00", "11:00"), place: "visit" as const }],
+  }
+  expect(describeDay(meeting)).toBe(
+    "Field work 9:00 am to 11:00 am, punched at 11:05 am. 2 h in all"
+  )
+  expect(describeDay({ ...meeting, firstAt: null })).toBe(
+    "Field work 9:00 am to 11:00 am. 2 h in all"
+  )
 })
 
 it("shows late only on a day that is otherwise fine", () => {

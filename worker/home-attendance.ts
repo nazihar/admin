@@ -121,10 +121,13 @@ const hasApprovedTimes = ({ correctedBy, result }: AttendanceDay) =>
  * Before today, also a day that nobody can judge yet: the device works, so no
  * more punches will come for it.
  */
-const isIncomplete = ({ result, lastAt }: AttendanceDay) =>
+const isIncomplete = ({ result, firstAt, lastAt, parts }: AttendanceDay) =>
   result === "missing" ||
   result === "absent" ||
-  (result === "open" && lastAt === null)
+  (result === "open" &&
+    lastAt === null &&
+    // Work outside the office needs no punch.
+    (firstAt !== null || parts.length === 0))
 
 /** Whether a request for a change or for leave on a day waits. */
 async function askedDays(

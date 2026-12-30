@@ -1,4 +1,4 @@
-import { gte } from "drizzle-orm"
+import { eq, gte } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest"
 
 import { addSampleData, sampleSignIn } from "../db/sample-data"
@@ -154,11 +154,101 @@ it.each(["home", "visit"])(
     await expect(
       send({ ...elsewhere, date: addDays(today, 31) })
     ).rejects.toMatchObject({ code: "invalid", fields: ["date"] })
-    await expect(
-      send({ ...times, kind, date: addDays(day, 1) })
-    ).rejects.toMatchObject({ code: "invalid" })
   }
 )
+
+it("adds part of a day outside to the time in the office", async () => {
+  await addPunches(db, await actor(hr), {
+    punches: [["3", `${day} 13:40:00`]],
+  })
+  const home = {
+    kind: "home",
+    date: day,
+    startedAt: "16:00",
+    endedAt: "20:00",
+    note: "Sample reason",
+  }
+  const meeting = {
+    ...home,
+    kind: "visit",
+    startedAt: "09:00",
+    endedAt: "09:40",
+  }
+  const id = await send(home)
+  // Other parts and the hours in the office can be asked for beside it.
+  const early = await send(meeting)
+  const forgotten = await send()
+  for (const other of [
+    { ...home, startedAt: "19:00", endedAt: "21:00" },
+    { ...meeting, startedAt: "09:30", endedAt: "10:00" },
+    { kind: "visit", date: day, note: "All day" },
+    times,
+  ]) {
+    await expect(send(other)).rejects.toMatchObject({ code: "already_pending" })
+  }
+  expect(await getRequest(db, await actor(lead), id, today)).toMatchObject({
+    startedAt: "16:00",
+    endedAt: "20:00",
+    day: { result: "half" },
+  })
+  await decide(forgotten, lead, false)
+
+  await decide(id)
+  expect(await dayNow()).toMatchObject({ result: "half", parts: [] })
+  await decide(id, hr)
+  expect(await dayNow()).toMatchObject({
+    result: "present",
+    minutes: 480,
+    lateMinutes: 40,
+    correctedBy: null,
+  })
+  await approveFully(early)
+  expect(await dayNow()).toMatchObject({
+    minutes: 520,
+    lateMinutes: null,
+    parts: [
+      { place: "visit", startedAt: "09:00", endedAt: "09:40" },
+      { requestId: id, place: "home", startedAt: "16:00", endedAt: "20:00" },
+    ],
+  })
+
+  // A later answer for the same time takes its place, and other days stay.
+  await approveFully(await send({ ...home, endedAt: "17:00" }))
+  expect(await dayNow()).toMatchObject({ result: "half", minutes: 340 })
+  expect(await dayNow("2026-03-03")).toMatchObject({ parts: [] })
+
+  // Corrected hours of the office count together with the parts.
+  await approveFully(await send({ ...times, endedAt: "15:00" }))
+  expect(await dayNow()).toMatchObject({ result: "present", minutes: 420 })
+  // A whole day elsewhere counts more than its parts.
+  await approveFully(await send({ kind: "home", date: day, note: "All day" }))
+  expect(await dayNow()).toMatchObject({ result: "home" })
+  await db
+    .delete(punches)
+    .where(eq(punches.punchedAt, new Date(`${day}T07:40:00Z`)))
+})
+
+it("refuses a part without both times, or on several days", async () => {
+  const part = {
+    kind: "visit",
+    date: day,
+    startedAt: "09:00",
+    endedAt: "11:00",
+    note: "Sample client",
+  }
+  for (const [change, field] of [
+    [{ endedAt: undefined }, "endedAt"],
+    [{ startedAt: undefined }, "startedAt"],
+    [{ endedAt: "09:00" }, "endedAt"],
+    [{ endsOn: addDays(day, 1) }, "endsOn"],
+  ] as const) {
+    await expect(send({ ...part, ...change })).rejects.toMatchObject({
+      code: "invalid",
+      fields: [field],
+    })
+  }
+  await send({ ...part, date: addDays(today, 30) })
+})
 
 it("covers several days outside the office in one request", async () => {
   // From a Tuesday to a Sunday, with the weekend in between.

@@ -35,6 +35,7 @@ import {
   type AttendanceMonth,
   type AttendanceReportPart,
   type AttendanceTeam,
+  type OutsidePart,
 } from "../shared/attendance"
 import {
   entryOn,
@@ -46,7 +47,13 @@ import type { CorrectionKind } from "../shared/requests"
 import { officeTime, officeTimeZone } from "../shared/today"
 import { requireHr, type Actor } from "./actor"
 import { getAttendanceSettings } from "./attendance-settings"
-import { daysWithin, touchesDays, waitingCorrections } from "./corrections"
+import {
+  daysWithin,
+  isPart,
+  overlap,
+  touchesDays,
+  waitingCorrections,
+} from "./corrections"
 import { currentJobs } from "./current"
 import type { Database } from "./database"
 import { openRecord, type Context } from "./editing"
@@ -220,10 +227,12 @@ export async function findDays(
       const corrected = new Map(
         corrections
           .get(id)
-          ?.flatMap((correction) =>
+          ?.filter((correction) => !isPart(correction))
+          .flatMap((correction) =>
             daysWithin(correction, first, last).map((day) => [day, correction])
           )
       )
+      const parts = partsByDate(corrections.get(id) ?? [])
       const days = dates
         .filter(
           (date) =>
@@ -242,6 +251,7 @@ export async function findDays(
           return judgeDay({
             date,
             ...hoursOf(own.get(date), correction),
+            parts: parts.get(date) ?? [],
             times: timesOn(shifts.get(shiftId)!, date),
             leave: leave
               ? {
@@ -272,6 +282,40 @@ export async function findDays(
 
 const placeOf = (kind: CorrectionKind | undefined) =>
   kind === undefined || kind === "times" ? null : kind
+
+type Correction = Pick<
+  typeof attendanceCorrections.$inferSelect,
+  "requestId" | "kind" | "date" | "startedAt" | "endedAt"
+>
+
+/**
+ * The approved parts of days outside the office, the earliest first. A later
+ * answer takes the place of parts that it overlaps, so a wrong time can be
+ * corrected. Expects the oldest answer first.
+ */
+function partsByDate(corrections: Correction[]) {
+  const byDate = new Map<string, OutsidePart[]>()
+  const found = corrections.filter(isPart)
+  for (const [index, part] of found.entries()) {
+    const isReplaced = found
+      .slice(index + 1)
+      .some((later) => later.date === part.date && overlap(later, part))
+    if (isReplaced) continue
+    const { requestId, kind, date, startedAt, endedAt } = part
+    const parts = byDate.get(date) ?? []
+    parts.push({
+      requestId,
+      place: kind,
+      startedAt: startedAt.slice(0, 5),
+      endedAt: endedAt.slice(0, 5),
+    })
+    byDate.set(date, parts)
+  }
+  for (const parts of byDate.values()) {
+    parts.sort((one, other) => one.startedAt.localeCompare(other.startedAt))
+  }
+  return byDate
+}
 
 /** Approved times take the place of the punches. */
 function hoursOf(

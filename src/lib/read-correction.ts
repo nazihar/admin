@@ -8,12 +8,13 @@ export function readCorrection(
   kind: CorrectionKind
 ): NewCorrection {
   const shared = { date: readText(form, "date"), note: readText(form, "note") }
-  return kind === "times"
-    ? {
-        kind,
-        startedAt: readText(form, "startedAt"),
-        endedAt: readText(form, "endedAt") || null,
-        ...shared,
-      }
+  const startedAt = readText(form, "startedAt")
+  const endedAt = readText(form, "endedAt")
+  if (kind === "times") {
+    return { kind, startedAt, endedAt: endedAt || null, ...shared }
+  }
+  // The form asks for times only for part of a day.
+  return startedAt
+    ? { kind, startedAt, endedAt, ...shared }
     : { kind, endsOn: readText(form, "endsOn") || undefined, ...shared }
 }

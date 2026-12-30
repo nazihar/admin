@@ -181,12 +181,16 @@ function CorrectionInfo({
   day,
   status,
   dueOn,
+  correction,
 }: CorrectionDetails) {
   const rows = [
     date === endsOn
       ? ["Day", `${weekdays[new Date(date).getUTCDay()]}, ${formatDate(date)}`]
       : ["Days", formatLeave({ startsOn: date, endsOn, halfDay: null })],
-    ["Worked", startedAt && formatWorked(startedAt, endedAt)],
+    [
+      correction === "times" ? "Worked" : "Part of the day",
+      startedAt && formatWorked(startedAt, endedAt),
+    ],
     [
       "This day now",
       status === "pending" && day && (

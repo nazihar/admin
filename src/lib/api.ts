@@ -390,6 +390,8 @@ export type NewCorrection = {
 } & (
   | { kind: "times"; startedAt: string; endedAt: string | null }
   | { kind: WorkPlace; endsOn?: string }
+  /** Part of a single day. */
+  | { kind: WorkPlace; startedAt: string; endedAt: string }
 )
 
 /** The same as for leave. */

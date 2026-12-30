@@ -14,6 +14,7 @@ const judge = (day: Partial<Parameters<typeof judgeDay>[0]>) =>
     date: "2026-03-01",
     firstAt: null,
     lastAt: null,
+    parts: [],
     times,
     leave: null,
     holiday: null,
@@ -87,6 +88,121 @@ describe("a day", () => {
       lastAt: "17:35",
     })
     expect(judge(at("09:05"))).toMatchObject({ minutes: null, lastAt: null })
+  })
+})
+
+describe("part of a day outside the office", () => {
+  const out = (
+    startedAt: string,
+    endedAt: string,
+    place = "visit" as const
+  ) => ({
+    requestId: `${startedAt} request`,
+    place,
+    startedAt,
+    endedAt,
+  })
+  const withParts = (...parts: ReturnType<typeof out>[]) => ({ parts })
+
+  it.each([
+    [
+      "a meeting before the office",
+      { ...at("11:00", "18:00"), ...withParts(out("09:00", "11:00")) },
+      ["present", 540, null],
+    ],
+    [
+      "a meeting after the office",
+      { ...at("09:00", "16:00"), ...withParts(out("16:00", "18:00")) },
+      ["present", 540, null],
+    ],
+    [
+      "home after the office",
+      { ...at("09:00", "13:00"), ...withParts(out("16:00", "20:00")) },
+      ["present", 480, null],
+    ],
+    [
+      "time in both, which counts once",
+      { ...at("10:00", "14:00"), ...withParts(out("09:00", "11:00")) },
+      ["half", 300, null],
+    ],
+    [
+      "a meeting during the time in the office",
+      { ...at("09:00", "14:00"), ...withParts(out("10:00", "12:00")) },
+      ["half", 300, null],
+    ],
+    [
+      "two parts",
+      {
+        ...at("11:00", "13:00"),
+        ...withParts(out("09:00", "10:30"), out("17:00", "19:30")),
+      },
+      ["present", 360, null],
+    ],
+    [
+      "a short meeting alone",
+      withParts(out("09:00", "11:00")),
+      ["half", 120, null],
+    ],
+    [
+      "a long part alone",
+      withParts(out("09:00", "15:00")),
+      ["present", 360, null],
+    ],
+    [
+      "a first part after the late limit",
+      { ...at("12:00", "18:00"), ...withParts(out("10:00", "12:00")) },
+      ["present", 480, 60],
+    ],
+    [
+      "a late punch before a later part",
+      { ...at("09:30", "16:00"), ...withParts(out("16:00", "18:00")) },
+      ["present", 510, 30],
+    ],
+    [
+      "only one punch",
+      { ...at("11:00"), ...withParts(out("09:00", "11:00")) },
+      ["missing", 120, null],
+    ],
+    [
+      "only one punch, but a full day outside",
+      { ...at("09:00"), ...withParts(out("10:00", "16:00")) },
+      ["present", 360, null],
+    ],
+    [
+      "half a day of leave",
+      { leave: morning, ...withParts(out("16:00", "18:00")) },
+      ["present", 120, null],
+    ],
+    [
+      "a whole day at home",
+      { ...home, ...withParts(out("10:00", "11:00")) },
+      ["home", 60, null],
+    ],
+    [
+      "a weekend",
+      { isWeekend: true, ...withParts(out("10:00", "11:00")) },
+      ["weekend", 60, null],
+    ],
+  ])("counts %s", (_words, day, expected) => {
+    const { result, minutes, lateMinutes } = judge(day)
+    expect([result, minutes, lateMinutes]).toEqual(expected)
+  })
+
+  it("doesn't call someone late or not in because of it today", () => {
+    const today = (timeNow: string, day: Parameters<typeof judge>[0]) => {
+      const judged = judge({ isOpen: true, timeNow, ...day })
+      return [judged.result, judged.lateMinutes, judged.isNotIn]
+    }
+    const early = withParts(out("09:00", "11:00"))
+    expect(today("09:30", early)).toEqual(["open", null, false])
+    expect(today("11:30", { ...at("11:10"), ...early })).toEqual([
+      "open",
+      null,
+      false,
+    ])
+    // Nobody was anywhere yet.
+    const evening = withParts(out("16:00", "18:00"))
+    expect(today("09:30", evening)).toEqual(["open", null, true])
   })
 })
 

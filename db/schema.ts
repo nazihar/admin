@@ -574,9 +574,9 @@ export const attendanceCorrections = pgTable(
     /** The first day, and the only one for "times". */
     date: date().notNull(),
     endsOn: date("ends_on").notNull(),
-    /** For "times" only. */
+    /** Always for "times". For work elsewhere, only for part of one day. */
     startedAt: time("started_at", { precision: 0 }),
-    /** Empty if the day wasn't over. Then the last punch counts. */
+    /** For "times", empty if the day wasn't over. Then the last punch counts. */
     endedAt: time("ended_at", { precision: 0 }),
     note: text().notNull(),
   },
@@ -588,7 +588,7 @@ export const attendanceCorrections = pgTable(
     ),
     check(
       "attendance_corrections_times",
-      sql`case when ${table.kind} = 'times' then ${table.startedAt} is not null and (${table.endedAt} is null or ${table.startedAt} < ${table.endedAt}) else ${table.startedAt} is null and ${table.endedAt} is null end`
+      sql`case when ${table.kind} = 'times' then ${table.startedAt} is not null and (${table.endedAt} is null or ${table.startedAt} < ${table.endedAt}) when ${table.startedAt} is null then ${table.endedAt} is null else ${table.endedAt} is not null and ${table.startedAt} < ${table.endedAt} and ${table.date} = ${table.endsOn} end`
     ),
   ]
 )

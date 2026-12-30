@@ -190,12 +190,13 @@ function Days({
   const firstToChange = addDays(officeToday(), -daysBack)
 
   /** Opens the request about the day, or the form to send one. */
-  function linkOf({ date, correctedBy }: AttendanceDay) {
-    const requestId = waiting[date] ?? correctedBy
-    if (requestId) return `/requests/${requestId}`
-    return changePath && date >= firstToChange
-      ? `${changePath}?date=${date}`
-      : null
+  function linkOf({ date, correctedBy, parts, result }: AttendanceDay) {
+    const toChange =
+      changePath && date >= firstToChange ? `${changePath}?date=${date}` : null
+    // Approved work outside doesn't bring back a punch.
+    if (result === "missing" && toChange && !waiting[date]) return toChange
+    const requestId = waiting[date] ?? correctedBy ?? parts.at(-1)?.requestId
+    return requestId ? `/requests/${requestId}` : toChange
   }
 
   const wordsOf = (day: AttendanceDay) => {

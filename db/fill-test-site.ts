@@ -1329,7 +1329,16 @@ export async function addPunchesUntil(db: Database, now: Date): Promise<void> {
       attendanceCorrections,
       eq(attendanceCorrections.requestId, requests.id)
     )
-    .where(inArray(requests.status, ["pending", "approved"]))
+    .where(
+      and(
+        inArray(requests.status, ["pending", "approved"]),
+        // Someone who is outside for part of a day punches like on any other.
+        or(
+          eq(attendanceCorrections.kind, "times"),
+          isNull(attendanceCorrections.startedAt)
+        )
+      )
+    )
 
   const rows: (typeof punches.$inferInsert)[] = []
   for (const { id, joiningDate, deviceNumber } of people) {
