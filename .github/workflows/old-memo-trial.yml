@@ -1,0 +1,89 @@
+name: Old memo app, trial
+
+# Tries the move with the real old memos on the test site, and takes them away
+# again. See docs/old-memo-app.md.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to do on the test site
+        type: choice
+        options:
+          - Rehearse with made-up memos, and remove them
+          - Check the real memos, without a change
+          - Move the real memos to the test site
+          - Remove them from the test site
+
+permissions:
+  contents: read
+
+concurrency:
+  # Not while the site is being published.
+  group: test-site
+
+jobs:
+  trial:
+    name: ${{ inputs.what }}
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: local-only
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      OLD_DATABASE_URL: postgres://postgres:local-only@localhost:5432/postgres
+      OLD_FILES: ${{ github.workspace }}/../copy/files
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fetch a copy from a made-up server
+        if: startsWith(inputs.what, 'Rehearse')
+        run: |
+          OLD_SERVER=$(scripts/old-server/made-up-server.sh "$RUNNER_TEMP/server")
+          export OLD_SERVER
+          scripts/old-server/fetch-copy.sh "$GITHUB_WORKSPACE/../copy"
+      - name: Fetch the copy from the old server
+        if: startsWith(inputs.what, 'Check') || startsWith(inputs.what, 'Move')
+        run: scripts/old-server/fetch-copy.sh "$GITHUB_WORKSPACE/../copy"
+        env:
+          OLD_SERVER: ${{ secrets.OLD_SERVER }}
+      - name: Do it on the test site
+        run: |
+          trial() { npx tsx db/run-old-memo-trial.ts "$1"; }
+          case $WHAT in
+            Rehearse*)
+              # Earlier made-up memos would count as moved already.
+              trial remove
+              trial check
+              trial move | tee "$RUNNER_TEMP/moved"
+              trial remove | tee "$RUNNER_TEMP/removed"
+              grep -qx "  memos: 7" "$RUNNER_TEMP/moved"
+              grep -qx "  memos: 7" "$RUNNER_TEMP/removed"
+              grep -qx "  peopleWithoutName: 0" "$RUNNER_TEMP/removed"
+              ;;
+            Check*) trial check ;;
+            Move*) trial move ;;
+            Remove*) trial remove ;;
+          esac
+        env:
+          WHAT: ${{ inputs.what }}
+          # A rehearsal never removes the real ones.
+          MADE_UP: ${{ startsWith(inputs.what, 'Rehearse') }}
+          TEST_ADMIN_EMAIL: ${{ secrets.TEST_ADMIN_EMAIL }}
+          # Only if the owner has another address in the old app.
+          OLD_APP_EMAIL: ${{ startsWith(inputs.what, 'Rehearse') && 'person1@example.com' || secrets.OLD_APP_EMAIL }}
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          ID_ENCRYPTION_KEY: ${{ secrets.TEST_ID_KEY }}
+          FILES_ADDRESS: ${{ secrets.TEST_FILES_ADDRESS }}
+          FILES_KEY_ID: ${{ secrets.TEST_FILES_KEY_ID }}
+          FILES_KEY: ${{ secrets.TEST_FILES_KEY }}
