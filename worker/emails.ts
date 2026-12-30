@@ -10,7 +10,7 @@ import {
   users,
 } from "../db/schema"
 import { appName } from "../shared/brand"
-import { formatLeave } from "../shared/format-date"
+import { formatLeave, formatWorked } from "../shared/format-date"
 import { addDays } from "../shared/leave-days"
 import type { NewsKind } from "../shared/notifications"
 import type { SuggestSection } from "../shared/suggestions"
@@ -137,8 +137,11 @@ async function describe(db: Database, requestId: string) {
   }
   if (kind === "attendance_correction") {
     const { kind: how, date: startsOn, endsOn } = correction!
+    const { startedAt, endedAt } = correction!
     const days = formatLeave({ startsOn, endsOn, halfDay: null })
-    const detail = `${correctionLabels[how]}, ${days}`
+    const hours =
+      how !== "times" && startedAt && `, ${formatWorked(startedAt, endedAt)}`
+    const detail = `${correctionLabels[how]}, ${days}${hours || ""}`
     return { ...request, ...newsWords[how], detail, startsOn: null }
   }
   const detail = suggestSectionLabels[section as SuggestSection]

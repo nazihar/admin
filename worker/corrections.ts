@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gte, lte, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -9,7 +9,7 @@ import {
 } from "../db/schema"
 import { daysToCorrect, daysToEnter } from "../shared/attendance"
 import { addDays } from "../shared/leave-days"
-import type { CorrectionSummary } from "../shared/requests"
+import type { CorrectionSummary, WorkPlace } from "../shared/requests"
 import { officeToday } from "../shared/today"
 import type { Actor } from "./actor"
 import { approversOf, canDecideForTeam } from "./approvers"
@@ -54,9 +54,26 @@ const newCorrection = z.discriminatedUnion("kind", [
       kind: z.enum(["home", "visit"]),
       /** Left out for a single day. */
       endsOn: z.iso.date().optional(),
+      /** Both only for part of a single day. */
+      startedAt: clock.optional(),
+      endedAt: clock.optional(),
       ...shared,
     })
-    .refine(({ date, endsOn = date }) => date <= endsOn, { path: ["endsOn"] }),
+    .refine(({ date, endsOn = date }) => date <= endsOn, { path: ["endsOn"] })
+    .refine(
+      ({ date, endsOn = date, startedAt }) => !startedAt || date === endsOn,
+      {
+        path: ["endsOn"],
+      }
+    )
+    .refine(({ startedAt, endedAt }) => startedAt || !endedAt, {
+      path: ["startedAt"],
+    })
+    .refine(
+      ({ startedAt, endedAt }) =>
+        !startedAt || (endedAt && startedAt < endedAt),
+      { path: ["endedAt"] }
+    ),
 ])
 
 const lastDayOf = (correction: z.infer<typeof newCorrection>) =>
@@ -91,17 +108,46 @@ export function daysWithin(
   return days
 }
 
-/** Pending requests of one person for days between two dates, by date. */
-export async function waitingCorrections(
+type CorrectedHours = Pick<
+  typeof attendanceCorrections.$inferSelect,
+  "kind" | "startedAt" | "endedAt"
+>
+type PartHours = { kind: WorkPlace; startedAt: string; endedAt: string }
+
+/** Whether it is about part of a day elsewhere, next to the office. */
+export const isPart = <T extends CorrectedHours>(
+  correction: T
+): correction is T & PartHours =>
+  correction.kind !== "times" && correction.startedAt !== null
+
+/** Whether two parts of one day have any time in common. */
+export const overlap = (one: PartHours, other: PartHours) =>
+  one.startedAt < other.endedAt && other.startedAt < one.endedAt
+
+/**
+ * Whether two requests for one day can't both wait for an answer. The hours in
+ * the office and parts of the day elsewhere go together.
+ */
+function clash(one: CorrectedHours, other: CorrectedHours): boolean {
+  if (isPart(one) && isPart(other)) return overlap(one, other)
+  if (isPart(one)) return other.kind !== "times"
+  if (isPart(other)) return one.kind !== "times"
+  return true
+}
+
+const findWaiting = (
   db: Database,
   employeeId: string,
   from: string,
   to: string
-): Promise<Record<string, string>> {
-  const rows = await db
+) =>
+  db
     .select({
+      kind: attendanceCorrections.kind,
       date: attendanceCorrections.date,
       endsOn: attendanceCorrections.endsOn,
+      startedAt: attendanceCorrections.startedAt,
+      endedAt: attendanceCorrections.endedAt,
       id: requests.id,
     })
     .from(requests)
@@ -116,6 +162,19 @@ export async function waitingCorrections(
         touchesDays(from, to)
       )
     )
+    .orderBy(asc(requests.createdAt))
+
+/**
+ * Pending requests of one person for days between two dates, by date. The
+ * newest one, if several parts of a day wait.
+ */
+export async function waitingCorrections(
+  db: Database,
+  employeeId: string,
+  from: string,
+  to: string
+): Promise<Record<string, string>> {
+  const rows = await findWaiting(db, employeeId, from, to)
   return Object.fromEntries(
     rows.flatMap(({ id, ...days }) =>
       daysWithin(days, from, to).map((day) => [day, id])
@@ -180,6 +239,9 @@ export async function enterCorrection(
   })
 }
 
+/** As the database gives a time back, so that both can be compared. */
+const inFull = (time: string | null | undefined) => (time ? `${time}:00` : null)
+
 /** Checks a correction for a person whose record is locked, and saves it. */
 async function saveCorrection(
   db: Database,
@@ -200,8 +262,13 @@ async function saveCorrection(
   }
   if (endsOn > last) throw new Refusal("invalid", ["endsOn"])
   requireEnd(correction, today)
-  const waiting = await waitingCorrections(db, person.id, date, endsOn)
-  if (Object.keys(waiting).length > 0) {
+  const hours = {
+    kind,
+    startedAt: inFull(correction.startedAt),
+    endedAt: inFull(correction.endedAt),
+  }
+  const waiting = await findWaiting(db, person.id, date, endsOn)
+  if (waiting.some((other) => clash(hours, other))) {
     throw new Refusal("already_pending", ["date"])
   }
 

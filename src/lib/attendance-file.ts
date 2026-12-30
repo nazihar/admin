@@ -1,5 +1,5 @@
 import type { AttendanceReportPart } from "../../shared/attendance"
-import { statusOf } from "./attendance-words"
+import { describePart, statusOf } from "./attendance-words"
 import { weekdays } from "./format"
 import { statuses } from "./status"
 
@@ -46,7 +46,7 @@ export function reportSheets(people: People) {
     },
     {
       sheet: "Days",
-      widths: [14, 32, 14, 14, 18, 24, 10, 10, 10, 14],
+      widths: [14, 32, 14, 14, 18, 24, 10, 10, 36, 10, 14],
       rows: [
         [
           "Employee ID",
@@ -57,6 +57,7 @@ export function reportSheets(people: People) {
           "Leave or holiday",
           "First",
           "Last",
+          "Outside the office",
           "Hours",
           "Minutes late",
         ],
@@ -76,6 +77,7 @@ export function reportSheets(people: People) {
                 : (day.holiday ?? ""),
               day.firstAt ?? "",
               day.lastAt ?? "",
+              day.parts.map(describePart).join(", "),
               day.minutes === null ? "" : hours(day.minutes),
               day.lateMinutes ?? "",
             ])

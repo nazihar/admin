@@ -46,8 +46,8 @@ export type LeaveSummary = TeamRequest & {
   daysChangedAt: string | null
 }
 /**
- * "times" says when someone worked. "home" and "visit" say that they worked
- * somewhere else, where nobody can punch.
+ * "times" says when someone was in the office. "home" and "visit" say that
+ * they worked somewhere else, where nobody can punch.
  */
 export type CorrectionKind = "times" | "home" | "visit"
 /** Where someone worked instead of the office. */
@@ -58,7 +58,7 @@ export type CorrectionSummary = TeamRequest & {
   /** The first day, and the only one for "times". */
   date: string
   endsOn: string
-  /** Such as "09:00". Only for "times". */
+  /** Such as "09:00". Elsewhere, only for part of a single day. */
   startedAt: string | null
   /** Also empty if the day wasn't over yet. */
   endedAt: string | null

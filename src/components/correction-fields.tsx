@@ -28,6 +28,11 @@ const kindItems = Object.entries(correctionLabels).map(([value, label]) => ({
   label,
 }))
 
+const lengthItems = [
+  { value: "whole", label: "Whole day" },
+  { value: "part", label: "Part of the day" },
+]
+
 /** What changes on a day, and why. */
 export function CorrectionFields({
   kind,
@@ -56,9 +61,12 @@ export function CorrectionFields({
   /** Who can read the reason besides HR. */
   readers: string
 }) {
-  const canLast = kind !== "times"
+  const isElsewhere = kind !== "times"
+  const [length, setLength] = useState("whole")
+  const isPart = isElsewhere && length === "part"
+  const canLast = isElsewhere && !isPart
   const [day, setDay] = useState(dayInput.value ?? dayInput.defaultValue)
-  const isToday = day === officeToday()
+  const canStayOpen = kind === "times" && day === officeToday()
 
   return (
     <FormSection title="Change">
@@ -74,6 +82,34 @@ export function CorrectionFields({
             </SelectTrigger>
             <SelectContent>
               {kindItems.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+      )}
+      {isElsewhere && (
+        <FormField
+          id="length"
+          label="How much of the day?"
+          help={
+            isPart
+              ? "Enter only the time outside the office. Punches count by themselves."
+              : undefined
+          }
+        >
+          <Select
+            items={lengthItems}
+            value={length}
+            onValueChange={(value) => value && setLength(value)}
+          >
+            <SelectTrigger id="length" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {lengthItems.map(({ value, label }) => (
                 <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>
@@ -108,7 +144,7 @@ export function CorrectionFields({
           required
         />
       </FormField>
-      {canLast && (
+      {canLast ? (
         <FormField
           id="endsOn"
           label="Last day (optional)"
@@ -121,17 +157,22 @@ export function CorrectionFields({
         >
           <DateInput id="endsOn" name="endsOn" min={firstDay} max={lastDay} />
         </FormField>
-      )}
-      {kind === "times" && (
+      ) : (
         <>
-          <FormField id="startedAt" label="Started at">
+          <FormField id="startedAt" label={isPart ? "From" : "Started at"}>
             <Input id="startedAt" name="startedAt" type="time" required />
           </FormField>
           <FormField
             id="endedAt"
-            label={isToday ? "Finished at (optional)" : "Finished at"}
+            label={
+              isPart
+                ? "To"
+                : canStayOpen
+                  ? "Finished at (optional)"
+                  : "Finished at"
+            }
             help={
-              isToday
+              canStayOpen
                 ? "Leave it empty while the day isn't over. The last punch counts."
                 : undefined
             }
@@ -145,7 +186,7 @@ export function CorrectionFields({
               id="endedAt"
               name="endedAt"
               type="time"
-              required={!isToday}
+              required={!canStayOpen}
             />
           </FormField>
         </>
