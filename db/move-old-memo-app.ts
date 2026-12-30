@@ -756,7 +756,11 @@ export async function movePasswords(
       continue
     }
     try {
-      const authUserId = await movePassword(accounts, auth, { email, name, hash })
+      const authUserId = await movePassword(accounts, auth, {
+        email,
+        name,
+        hash,
+      })
       await db.update(users).set({ authUserId }).where(eq(users.id, id))
       result.moved++
     } catch {
