@@ -37,11 +37,36 @@ if ! ssh -i "$work/key" -p "$port" -o IdentitiesOnly=yes -o BatchMode=yes \
   exit 1
 fi
 
-mkdir -p "$folder"
-tar -xf "$work/copy.tar" -C "$folder" --no-same-owner
-# Without the rules between tables, because only some of them came.
-docker run --rm -i --network host --env OLD_DATABASE_URL postgres:18 sh -c \
-  'pg_restore --no-owner --no-acl --exit-on-error --section pre-data --section data --dbname "$OLD_DATABASE_URL"' \
-  < "$folder/database.dump"
-rm "$folder/database.dump"
+# Database errors can repeat the values, and GitHub also shows the log of its
+# database at the end.
+postgres() {
+  docker run --rm -i --network host --env OLD_DATABASE_URL postgres:18 sh -c "$1"
+}
+restore() {
+  mkdir -p "$folder"
+  tar -xf "$work/copy.tar" -C "$folder" --no-same-owner
+  postgres 'psql "$OLD_DATABASE_URL" -qXv ON_ERROR_STOP=1 -f -' <<< "
+    alter system set log_min_messages = panic;
+    alter system set log_min_error_statement = panic;
+    select pg_reload_conf();
+    create table account (user_id text, provider_id text, password text);"
+  # Without the rules between tables, because only some of them came.
+  postgres 'pg_restore --no-owner --no-acl --exit-on-error --section pre-data --section data --dbname "$OLD_DATABASE_URL"' \
+    < "$folder/database.dump"
+  postgres 'psql "$OLD_DATABASE_URL" -qXv ON_ERROR_STOP=1 -c "copy account from stdin"' \
+    < "$folder/passwords"
+}
+# On its own, because "set -e" doesn't work inside a condition.
+set +e
+(
+  set -e
+  restore
+) > /dev/null 2> "$work/messages"
+status=$?
+set -e
+rm -f "$folder/database.dump" "$folder/passwords"
+if [ "$status" -ne 0 ]; then
+  echo "::error::The copy came, but its database couldn't be opened."
+  exit 1
+fi
 echo "Fetched $(find "$folder/files" -type f | wc -l) files and the database, $(stat -c %s "$work/copy.tar") bytes."

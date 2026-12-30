@@ -16,6 +16,9 @@ on:
   pull_request:
     paths:
       - scripts/old-server/**
+      - db/move-old-memo-app.ts
+      - db/old-memo-app.ts
+      - db/make-local-site.ts
       - db/run-old-memo-app.ts
       - db/make-old-memo-app.ts
       - .github/workflows/old-memo-app.yml
@@ -31,7 +34,7 @@ jobs:
     timeout-minutes: 10
     concurrency:
       # Not while the site is being published.
-      group: test-site
+      group: ${{ github.event_name == 'pull_request' && github.ref || 'test-site' }}
     services: &postgres
       postgres:
         image: postgres:18
@@ -70,9 +73,29 @@ jobs:
             echo "::error::The key still works"
             exit 1
           fi
-      - run: npx tsx db/run-old-memo-app.ts
+      # With an empty site, because the test site can have these memos already.
+      - name: Check that everything came
+        run: |
+          docker run --rm --network host postgres:18 psql "$OLD_DATABASE_URL" -qc "create database site"
+          npx tsx db/make-local-site.ts
+          npx tsx db/run-old-memo-app.ts | tee "$RUNNER_TEMP/result"
+          grep -qx "  memos: 7" "$RUNNER_TEMP/result"
         env:
-          ONLY_CHECK: ${{ github.event_name == 'pull_request' }}
+          ONLY_CHECK: "true"
+          WITHOUT_PASSWORDS: "true"
+          OLD_FILES: ${{ runner.temp }}/copy/files
+          TEST_DATABASE_URL: postgres://postgres:local-only@localhost:5432/site
+          DATABASE_URL: postgres://postgres:local-only@localhost:5432/site
+          # Made up, because a check sends no files.
+          ID_ENCRYPTION_KEY: made-up key for tests, long enough to be accepted
+          FILES_ADDRESS: https://files.example
+          FILES_KEY_ID: made-up
+          FILES_KEY: made-up
+      - name: Move it to the test site
+        if: github.event_name != 'pull_request'
+        run: npx tsx db/run-old-memo-app.ts
+        env:
+          WITHOUT_PASSWORDS: "true"
           OLD_FILES: ${{ runner.temp }}/copy/files
           DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
           ID_ENCRYPTION_KEY: ${{ secrets.TEST_ID_KEY }}
@@ -111,7 +134,6 @@ jobs:
       group: production
     services: *postgres
     env:
-      # Holds both the copy of the old app and, before it, the check of the backup.
       LOCAL_URL: postgres://postgres:local-only@localhost:5432
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,7 +146,7 @@ jobs:
       - run: npm ci
       - name: Copy the live database before anything changes
         if: startsWith(inputs.what, 'Move')
-        run: scripts/backup.sh make "before-old-memos-$GITHUB_RUN_NUMBER"
+        run: scripts/backup.sh make "before-old-memos-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BACKUP_KEY: ${{ secrets.ID_KEY }}

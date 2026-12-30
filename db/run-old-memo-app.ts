@@ -28,9 +28,11 @@ let client: Client | undefined
 let hasMoved = false
 try {
   const isCheck = process.env.ONLY_CHECK === "true"
-  // Empty on the test site, where everyone can read the made-up password.
-  const authUrl = process.env.NEON_AUTH_URL
-  const auth = authUrl ? neonAuth(authUrl, env("AUTH_ORIGIN")) : null
+  // Not on the test site, where everyone can read the made-up password.
+  const auth =
+    process.env.WITHOUT_PASSWORDS === "true"
+      ? null
+      : neonAuth(env("NEON_AUTH_URL"), env("AUTH_ORIGIN"))
   const context = {
     store: neonFiles({
       address: env("FILES_ADDRESS"),

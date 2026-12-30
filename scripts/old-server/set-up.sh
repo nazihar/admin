@@ -18,17 +18,30 @@ keys="$HOME/.ssh/authorized_keys"
 say() { echo "$*" >&2; }
 stop() { say "$*"; exit 1; }
 
+has_key() { [ -f "$keys" ] && grep -aq ' memo-copy$' "$keys"; }
+
+# Leaves every other key as it is, byte for byte.
 remove() {
-  if [ -f "$keys" ]; then
+  if has_key; then
+    rest="$keys.without-memo-copy"
+    status=0
+    LC_ALL=C grep -av ' memo-copy$' "$keys" > "$rest" || status=$?
+    lines=$(LC_ALL=C grep -ac ' memo-copy$' "$keys")
+    # 1 means that no other key was there.
+    if [ "$status" -gt 1 ] ||
+      [ "$(awk 'END { print NR }' "$rest")" -ne "$(($(awk 'END { print NR }' "$keys") - lines))" ]; then
+      rm -f "$rest"
+      stop "$keys couldn't be read, so nothing was changed."
+    fi
     # Written over, so that the file keeps its owner and rights.
-    rest=$(grep -v ' memo-copy$' "$keys" || true)
-    printf '%s' "${rest:+$rest
-}" > "$keys"
+    cat "$rest" > "$keys"
+    rm "$rest"
   fi
   rm -rf "$own"
 }
 
 if [ "${1:-}" = remove ]; then
+  has_key || stop "This user has no such key. Run this as the user who made it."
   remove
   say "The key is gone."
   exit 0
@@ -39,7 +52,14 @@ fi
 (cd "$memo" && docker compose exec -T db true && docker compose exec -T minio true) < /dev/null > /dev/null 2>&1 ||
   stop "The old memo app isn't running, or this user can't use docker."
 
+# The port that this connection came in on.
+port=$(echo "${SSH_CONNECTION:-}" | cut -d ' ' -f 4)
+host_key=$(cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub 2> /dev/null) ||
+  stop "This server has no ed25519 key of its own. Run: sudo ssh-keygen -A"
+
 remove
+# Nothing stays behind if a step fails.
+trap remove EXIT
 mkdir -p "$own" "$HOME/.ssh"
 
 # What the key runs, whatever someone asks for with it.
@@ -63,11 +83,17 @@ trap clean EXIT
 # Without sessions, codes and everything else that doesn't move.
 docker compose exec -T db sh -c 'pg_dump --format custom --no-owner --no-acl \
   --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
-  --table "public.\"user\"" --table public.account \
+  --table "public.\"user\"" \
   --table public.user_signatures --table public.memos \
   --table public.memo_versions --table public.memo_version_users \
   --table public.memo_attachments --table public.memo_version_attachments' \
   > "$work/database.dump"
+
+# Only the passwords, and nothing that opens accounts at Microsoft or Google.
+docker compose exec -T db sh -c 'psql --username "$POSTGRES_USER" \
+  --dbname "$POSTGRES_DB" --quiet --no-psqlrc --command "copy (
+    select user_id, provider_id, password from account
+    where provider_id = '"'credential'"') to stdout"' > "$work/passwords"
 
 bucket=$(sed -n 's/^S3_BUCKET=//p' .env | tail -n 1 | tr -d "\"'\r")
 docker compose exec -T -e BUCKET="${bucket:-memo}" -e INSIDE="$inside" minio sh -c '
@@ -83,7 +109,7 @@ docker compose exec -T -e BUCKET="${bucket:-memo}" -e INSIDE="$inside" minio sh 
   mc alias remove memo-copy > /dev/null'
 docker compose cp "minio:$inside" "$work/files" > /dev/null
 
-tar -C "$work" -cf - database.dump files >&3
+tar -C "$work" -cf - database.dump passwords files >&3
 SEND
 
 ssh-keygen -q -t ed25519 -N "" -C memo-copy -f "$own/key"
@@ -91,9 +117,6 @@ ssh-keygen -q -t ed25519 -N "" -C memo-copy -f "$own/key"
 if [ -s "$keys" ] && [ -n "$(tail -c 1 "$keys")" ]; then echo >> "$keys"; fi
 echo "restrict,command=\"sh $own/send-copy.sh $memo\" $(cat "$own/key.pub")" >> "$keys"
 
-# The port that this connection came in on.
-port=$(echo "${SSH_CONNECTION:-}" | cut -d ' ' -f 4)
-host_key=$(cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub)
 say "Save this as the secret OLD_SERVER in GitHub. Don't send it to anyone:"
 say ""
 {
@@ -106,3 +129,4 @@ say ""
 echo
 # It is needed only in GitHub.
 rm "$own/key"
+trap - EXIT
