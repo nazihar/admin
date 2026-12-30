@@ -67,3 +67,5 @@ After:
    ```
 
 8. Let the old address forward to this app. Keep the old server and its `backups` folder until everyone has worked here for some weeks.
+
+None of this code is part of the app: nobody who uses it loads it. It stays in the repository after the move, for reference (the owner's decision, 30 December 2026).
