@@ -86,10 +86,25 @@ async function readUsage() {
     const filesProject = env("FILES_PROJECT")
     if (filesProject && env("FILES_NEON_API_KEY")) {
       await read("The data sent by file storage", async () => {
+        const key = env("FILES_NEON_API_KEY")
+        const id = await databaseProject()
         const project = await neonProject(
-          filesProject === "shared" ? await databaseProject() : filesProject,
-          env("FILES_NEON_API_KEY")
-        )
+          filesProject === "shared" ? id : filesProject,
+          key
+        ).catch(async (error: unknown) => {
+          // Neon says only "not found" when the two don't belong together.
+          const isOthers = await neonProject(id, key).then(
+            () => true,
+            () => false
+          )
+          throw new Error(
+            isOthers
+              ? "FILES_NEON_API_KEY is a key of the database's project"
+              : !/^[a-z]+(-[a-z]+)+-[a-z0-9]+$/.test(filesProject)
+                ? "FILES_PROJECT doesn't look like the id of a project"
+                : `${(error as Error).message}, so FILES_PROJECT and FILES_NEON_API_KEY may not belong to the same project`
+          )
+        })
         readings.neon_files_transfer = project.data_transfer_bytes
       })
     } else {

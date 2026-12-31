@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator"
 import { Client } from "pg"
 
 import type { Database } from "../worker/database"
-import { userRoles, users } from "./schema"
+import { activityLog, roleEnum, userRoles, users } from "./schema"
 
 export const migrationsFolder = "db/migrations"
 
@@ -76,11 +76,65 @@ export async function addFirstAdmin(
       .insert(users)
       .values({ email })
       .returning({ userId: users.id })
-    // Someone has to add the first people before there is an HR person.
-    await tx.insert(userRoles).values([
-      { userId, role: "hr" },
-      { userId, role: "admin" },
-    ])
+    // Someone has to do all of the work until there are other people for it.
+    await tx
+      .insert(userRoles)
+      .values(roleEnum.enumValues.map((role) => ({ userId, role })))
   })
   return true
+}
+
+/**
+ * Gives the first login the roles it doesn't have yet, because nobody can
+ * change their own. Only until its roles have changed once, by this or by an
+ * admin, so a later release can't bring back a role that was taken away.
+ */
+export async function giveFirstAdminEveryRole(
+  db: Database,
+  email: string
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [first] = await tx
+      .select({ id: users.id, employeeId: users.employeeId })
+      .from(users)
+      .innerJoin(userRoles, eq(userRoles.userId, users.id))
+      .where(
+        and(
+          hasEmail(email),
+          eq(userRoles.role, "admin"),
+          isNull(users.disabledAt)
+        )
+      )
+      .for("update", { of: users })
+    if (!first) return false
+
+    const changes = await tx.$count(
+      activityLog,
+      and(
+        eq(activityLog.action, "user.roles_changed"),
+        eq(sql`${activityLog.details}->>'userId'`, first.id)
+      )
+    )
+    if (changes > 0) return false
+
+    const from = (
+      await tx.select().from(userRoles).where(eq(userRoles.userId, first.id))
+    ).map(({ role }) => role)
+    const missing = roleEnum.enumValues.filter((role) => !from.includes(role))
+    if (missing.length === 0) return false
+
+    await tx
+      .insert(userRoles)
+      .values(missing.map((role) => ({ userId: first.id, role })))
+    await tx.insert(activityLog).values({
+      action: "user.roles_changed",
+      employeeId: first.employeeId,
+      details: {
+        userId: first.id,
+        from: from.sort(),
+        to: [...from, ...missing].sort(),
+      },
+    })
+    return true
+  })
 }
