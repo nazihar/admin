@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto"
+import { readFile } from "node:fs/promises"
 
 import {
   bucketAddress,
@@ -98,7 +99,7 @@ async function prepareFiles() {
     )
     check(
       "the site's own rules let its pages reach it",
-      await isAllowed(site, bucket)
+      await isAllowed(bucket)
     )
   } finally {
     await store.remove(id)
@@ -106,11 +107,19 @@ async function prepareFiles() {
   check("a removed file is gone", (await store.sizeOf(id)) === null)
 }
 
-/** Browsers follow the Content-Security-Policy in public/_headers. */
-async function isAllowed(site: string, address: string): Promise<boolean> {
-  const { headers } = await fetch(site)
-  const policy = headers.get("Content-Security-Policy") ?? ""
-  const [, allowed = ""] = /connect-src ([^;]+)/.exec(policy) ?? []
+/**
+ * Browsers follow the Content-Security-Policy in public/_headers. It is read
+ * from the file, because a release checks this before its screens are published,
+ * and at the first release nothing answers at the address yet.
+ */
+async function isAllowed(address: string): Promise<boolean> {
+  const rules = await readFile(
+    new URL("../public/_headers", import.meta.url),
+    "utf8"
+  )
+  // The first policy is the one for every page.
+  const [, allowed = ""] =
+    /Content-Security-Policy:.*?connect-src ([^;\n]+)/.exec(rules) ?? []
   const { origin, hostname } = new URL(address)
   return allowed.split(" ").some((source) => {
     const [, end] = /^https:\/\/\*(\..+)$/.exec(source) ?? []
