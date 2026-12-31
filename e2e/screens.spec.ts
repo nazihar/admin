@@ -4134,10 +4134,14 @@ test("a date is chosen from a calendar on a computer", async ({ page }) => {
   const last = page.getByLabel("Last day", { exact: true })
   await page.getByRole("button", { name: "Send request" }).click()
   await expect(page.locator("#startsOn-problem")).toHaveText("Choose a date.")
-  await setDate(first, addDays(today, 1))
+  // Not the first of a month: the calendar shows one month, and the day before
+  // has to be in it.
+  const tomorrow = addDays(today, 1)
+  const start = tomorrow.endsWith("-01") ? addDays(today, 2) : tomorrow
+  await setDate(first, start)
   await expect(page.locator("#startsOn-problem")).toHaveCount(0)
   await last.click()
   await expect(
-    calendar.locator(`td[data-day="${today}"] button`)
+    calendar.locator(`td[data-day="${addDays(start, -1)}"] button`)
   ).toBeDisabled()
 })
