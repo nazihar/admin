@@ -14,7 +14,7 @@ const babul = { code: "NG-0002", fullName: "Babul Example" }
 
 const memo = (changes: Partial<MemoSummary>): MemoSummary => ({
   id: "1",
-  number: "NZ/MEMO/2026/0001",
+  number: "NG/MEMO/2026/0001",
   subject: "Two printers",
   status: "waiting",
   kind: "sign",

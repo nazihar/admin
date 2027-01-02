@@ -1624,7 +1624,7 @@ export const memos = pgTable(
   "memos",
   {
     id: uuid().primaryKey().defaultRandom(),
-    /** Such as NZ/MEMO/2026/0001, from the first publishing on. */
+    /** Such as NG/MEMO/2026/0001, from the first publishing on. */
     number: text().unique(),
     /** Of the last published version. */
     subject: text().notNull(),

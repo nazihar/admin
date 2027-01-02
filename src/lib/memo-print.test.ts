@@ -36,7 +36,7 @@ const versionWith = (changes: Partial<MemoVersion>): MemoVersion => ({
   ...changes,
 })
 const memo = {
-  number: "NZ/MEMO/2026/0001",
+  number: "NG/MEMO/2026/0001",
   events: [],
 } as unknown as MemoDetails
 
@@ -120,6 +120,6 @@ async function onePage() {
 
 it("names the file after the memo", () => {
   expect(printName(memo, versionWith({}))).toBe(
-    "NZ-MEMO-2026-0001 version 2.pdf"
+    "NG-MEMO-2026-0001 version 2.pdf"
   )
 })

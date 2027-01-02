@@ -639,7 +639,7 @@ test("a memo goes from its writer to everyone who signs it", async ({
   await expect(other.getByAltText(`Signature of ${name}`)).toBeVisible()
 
   await other.getByRole("button", { name: "Print or download" }).click()
-  const printed = other.getByRole("dialog", { name: /^NZ-MEMO-.* version 2/ })
+  const printed = other.getByRole("dialog", { name: /^NG-MEMO-.* version 2/ })
   const waiting = other.waitForEvent("download")
   await printed.getByRole("link", { name: "Download" }).click()
   const file = await (await waiting).path()
@@ -741,7 +741,7 @@ test("a memo is approved without a signature, or signed on paper", async ({
   await page.goto(address)
   await expect(page.getByText("Waiting for signed paper")).toBeVisible()
   await page.getByRole("button", { name: "Print", exact: true }).click()
-  const printed = page.getByRole("dialog", { name: /^NZ-MEMO-/ })
+  const printed = page.getByRole("dialog", { name: /^NG-MEMO-/ })
   await expect(printed.getByText(/^To sign on paper/)).toBeVisible()
   await page.keyboard.press("Escape")
   expect(await fits(page)).toBe(true)
@@ -992,7 +992,7 @@ test("a template fills in new memos, and so does an earlier memo", async ({
 
   await writer.getByRole("link", { name: "More for this page" }).click()
   await writer.getByRole("button", { name: "Use again" }).click()
-  await expect(writer.getByText(/^From your memo NZ\/MEMO/)).toBeVisible()
+  await expect(writer.getByText(/^From your memo NG\/MEMO/)).toBeVisible()
   await expect(writer.getByLabel("Subject")).toHaveValue(
     "Internet bill for May"
   )

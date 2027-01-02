@@ -261,7 +261,7 @@ it("goes from one signature to the next until it is approved", async () => {
     canPrepare: false,
   })
   expect(published.number).toMatch(
-    new RegExp(`^NZ/MEMO/${today.slice(0, 4)}/\\d{4}$`)
+    new RegExp(`^NG/MEMO/${today.slice(0, 4)}/\\d{4}$`)
   )
   expect(published.versions[0].steps.map(({ status }) => status)).toEqual([
     "signed",

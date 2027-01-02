@@ -61,7 +61,7 @@ const task = (values: Partial<TaskSummary>): TaskSummary => ({
 
 const memo = (values: Partial<MemoSummary>): MemoSummary => ({
   id: "memo",
-  number: "NZ/MEMO/2026/0001",
+  number: "NG/MEMO/2026/0001",
   subject: "New chairs",
   status: "waiting",
   kind: "sign",
