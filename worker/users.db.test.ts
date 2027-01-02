@@ -100,11 +100,11 @@ beforeAll(async () => {
 })
 
 it("is for admins only", async () => {
-  const { id } = await entry("NZ-0009")
+  const { id } = await entry("NG-0009")
   for (const person of [hr, colleague]) {
     expect((await send(person, "GET", "/users")).status).toBe(403)
     expect((await send(person, "POST", `/users/${id}`)).status).toBe(403)
-    expect(await change("NZ-0002", { roles: ["hr"] }, person)).toBe(403)
+    expect(await change("NG-0002", { roles: ["hr"] }, person)).toBe(403)
     const email = { email: "other@example.com" }
     expect(
       (await send(person, "PUT", `/users/${id}/email`, email)).status
@@ -115,14 +115,14 @@ it("is for admins only", async () => {
 it("lists logins, without people who have left", async () => {
   await db.insert(users).values({ email: "outside-admin@example.com" })
   const everyone = await list()
-  expect(everyone.map(({ code }) => code)).not.toContain("NZ-0007")
-  expect(await entry("NZ-0001")).toMatchObject({
+  expect(everyone.map(({ code }) => code)).not.toContain("NG-0007")
+  expect(await entry("NG-0001")).toMatchObject({
     login: "active",
     roles: ["hr"],
     isMe: false,
   })
-  expect(await entry("NZ-0006")).toMatchObject({ isMe: true })
-  expect(await entry("NZ-0009")).toMatchObject({ login: "none", roles: [] })
+  expect(await entry("NG-0006")).toMatchObject({ isMe: true })
+  expect(await entry("NG-0009")).toMatchObject({ login: "none", roles: [] })
   expect(everyone.at(-1)).toMatchObject({
     code: null,
     name: "outside-admin@example.com",
@@ -131,9 +131,9 @@ it("lists logins, without people who have left", async () => {
 })
 
 it("gives a login once", async () => {
-  const { id } = await entry("NZ-0009")
+  const { id } = await entry("NG-0009")
   expect((await send(admin, "POST", `/users/${id}`)).status).toBe(204)
-  expect(await entry("NZ-0009")).toMatchObject({
+  expect(await entry("NG-0009")).toMatchObject({
     login: "invited",
     email: "person9@example.com",
   })
@@ -141,31 +141,31 @@ it("gives a login once", async () => {
 })
 
 it("cuts access at once, and can give it back", async () => {
-  expect(await change("NZ-0002", { disabled: true })).toBe(204)
+  expect(await change("NG-0002", { disabled: true })).toBe(204)
   expect((await send(colleague, "GET", "/me")).status).toBe(401)
   expect((await lastLog()).action).toBe("user.disabled")
 
-  expect(await change("NZ-0002", { disabled: false })).toBe(204)
+  expect(await change("NG-0002", { disabled: false })).toBe(204)
   expect((await send(colleague, "GET", "/me")).status).toBe(200)
 })
 
 it("changes roles and writes down both sets", async () => {
-  expect(await change("NZ-0002", { roles: ["hr", "hr"] })).toBe(204)
-  expect((await entry("NZ-0002")).roles).toEqual(["hr"])
+  expect(await change("NG-0002", { roles: ["hr", "hr"] })).toBe(204)
+  expect((await entry("NG-0002")).roles).toEqual(["hr"])
   expect(await lastLog()).toMatchObject({
     action: "user.roles_changed",
     details: { from: [], to: ["hr"] },
   })
 
-  expect(await change("NZ-0002", { roles: ["owner"] })).toBe(422)
-  expect(await change("NZ-0002", { roles: [] })).toBe(204)
-  expect((await entry("NZ-0002")).roles).toEqual([])
+  expect(await change("NG-0002", { roles: ["owner"] })).toBe(422)
+  expect(await change("NG-0002", { roles: [] })).toBe(204)
+  expect((await entry("NG-0002")).roles).toEqual([])
 })
 
 it("refuses changes to one's own login", async () => {
-  expect(await change("NZ-0006", { roles: ["admin", "hr"] })).toBe(403)
-  expect(await change("NZ-0006", { disabled: true })).toBe(403)
-  const { id } = await entry("NZ-0006")
+  expect(await change("NG-0006", { roles: ["admin", "hr"] })).toBe(403)
+  expect(await change("NG-0006", { disabled: true })).toBe(403)
+  const { id } = await entry("NG-0006")
   const email = { email: "other@example.com" }
   expect((await send(admin, "PUT", `/users/${id}/email`, email)).status).toBe(
     403
@@ -210,6 +210,6 @@ it("an admin who becomes an employee keeps their login and roles", async () => {
   })
 
   expect((await send(admin, "POST", `/users/${added.id}`)).status).toBe(204)
-  expect(await entry("NZ-0010")).toMatchObject({ email, roles: ["admin"] })
+  expect(await entry("NG-0010")).toMatchObject({ email, roles: ["admin"] })
   expect((await list()).filter((user) => user.email === email)).toHaveLength(1)
 })

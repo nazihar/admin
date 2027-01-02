@@ -67,7 +67,7 @@ const columns: (ImportColumn & {
     field: "holderNumber",
     header: "Given to (employee ID)",
     kind: "code",
-    help: "Who has it now, such as NZ-0001, or only the number",
+    help: "Who has it now, such as NG-0001, or only the number",
     value: ({ holder }) => holder?.code ?? null,
   },
   {

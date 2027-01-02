@@ -8,8 +8,8 @@ import {
 
 describe("employee codes", () => {
   it("pads short numbers and keeps every digit of long ones", () => {
-    expect(formatEmployeeCode(7)).toBe("NZ-0007")
-    expect(formatEmployeeCode(12345)).toBe("NZ-12345")
+    expect(formatEmployeeCode(7)).toBe("NG-0007")
+    expect(formatEmployeeCode(12345)).toBe("NG-12345")
   })
 
   it("reads the same number with or without zeros", () => {
@@ -17,7 +17,7 @@ describe("employee codes", () => {
     expect(parseEmployeeNumber(" 0007 ")).toBe(7)
   })
 
-  it.each(["", "0", "000", "-1", "1.5", "NZ-1", "12a", "1000000000"])(
+  it.each(["", "0", "000", "-1", "1.5", "NG-1", "12a", "1000000000"])(
     "refuses %j",
     (text) => expect(parseEmployeeNumber(text)).toBeNull()
   )

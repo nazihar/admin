@@ -19,7 +19,7 @@ import {
 } from "./task-at-once"
 
 const today = "2026-12-28"
-const me = { name: "Ayesha Sample", code: "NZ-0001" }
+const me = { name: "Ayesha Sample", code: "NG-0001" }
 
 function task(changes: Partial<TaskSummary> = {}): TaskSummary {
   const { status = "todo", needsCheck = false } = changes

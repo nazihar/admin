@@ -65,27 +65,27 @@ it("shows HR everyone's dates, but not planned changes about themselves", async 
   expect(
     upcoming.map(({ kind, date, employee }) => [kind, date, employee.code])
   ).toEqual([
-    ["probation_ends", "2026-11-20", "NZ-0003"],
-    ["status_change", "2026-12-10", "NZ-0005"],
-    ["contract_ends", "2026-12-20", "NZ-0002"],
+    ["probation_ends", "2026-11-20", "NG-0003"],
+    ["status_change", "2026-12-10", "NG-0005"],
+    ["contract_ends", "2026-12-20", "NG-0002"],
   ])
 })
 
 it("shows others only their own dates and their team's", async () => {
   const codes = async (person: number) =>
     (await homeOf(person)).upcoming.map(({ employee }) => employee.code)
-  expect(await codes(teamMember)).toEqual(["NZ-0003"])
+  expect(await codes(teamMember)).toEqual(["NG-0003"])
   // Nobody learns here that a manager is about to leave.
-  expect(await codes(manager)).toEqual(["NZ-0003"])
+  expect(await codes(manager)).toEqual(["NG-0003"])
   expect(await codes(admin)).toEqual([])
 })
 
 it("lists incomplete records for HR only", async () => {
   const { incomplete } = await homeOf(hr)
   const codes = incomplete!.map(({ employee }) => employee.code)
-  expect(codes).toContain("NZ-0003")
-  expect(codes).not.toContain("NZ-0001")
-  expect(codes).not.toContain("NZ-0007")
+  expect(codes).toContain("NG-0003")
+  expect(codes).not.toContain("NG-0001")
+  expect(codes).not.toContain("NG-0007")
 
   for (const person of [teamMember, manager, admin]) {
     const home = await homeOf(person)
@@ -99,7 +99,7 @@ it("stops asking for emergency contacts once they are added", async () => {
     {
       db,
       actor: (await findActor(db, sampleSignIn(teamMember), today))!,
-      code: "NZ-0003",
+      code: "NG-0003",
       today,
     },
     [{ name: "Sample", relationship: "Sister", phone: "01000 000009" }]

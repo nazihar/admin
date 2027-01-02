@@ -121,18 +121,18 @@ it("adds everyone, with managers from the file or from before", async () => {
 
   const record = async (code: string) =>
     (await send(hr, "GET", code)).body as EmployeeRecord
-  const first = await record("NZ-0101")
+  const first = await record("NG-0101")
   expect(first.job.current).toMatchObject({
     department: "IT",
     designation: "Tester",
-    manager: { code: "NZ-0102" },
+    manager: { code: "NG-0102" },
   })
   expect(first.personal?.religion).toBe("Sample religion")
   expect(first.employmentDates?.current?.status).toBe("confirmed")
-  const second = await record("NZ-0102")
+  const second = await record("NG-0102")
   expect(second.job.current).toMatchObject({
     designation: "Tester",
-    manager: { code: "NZ-0005" },
+    manager: { code: "NG-0005" },
   })
 })
 
@@ -222,6 +222,6 @@ it("checks and saves answers to HR's own fields", async () => {
     ((await send(hr, "GET", code)).body as EmployeeRecord).customFields?.find(
       ({ name }) => name === "Shirt size"
     )?.value
-  expect(await answer("NZ-0120")).toBe("XL")
-  expect(await answer("NZ-0121")).toBeNull()
+  expect(await answer("NG-0120")).toBe("XL")
+  expect(await answer("NG-0121")).toBeNull()
 })

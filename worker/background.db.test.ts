@@ -36,7 +36,7 @@ async function send(
   body?: unknown
 ) {
   const response = await app.request(
-    `/api/employees/NZ-0003${path}`,
+    `/api/employees/NG-0003${path}`,
     {
       method,
       headers: {
@@ -142,7 +142,7 @@ describe("HR notes", () => {
     expect(entry).toMatchObject({ action: "hr_note.added", details: {} })
 
     expect((await record(hr)).hrNotes).toMatchObject([
-      { ...note, author: { name: "Ayesha Sample", code: "NZ-0001" } },
+      { ...note, author: { name: "Ayesha Sample", code: "NG-0001" } },
     ])
     for (const person of others) {
       expect(await record(person)).not.toHaveProperty("hrNotes")

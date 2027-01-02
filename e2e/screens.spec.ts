@@ -109,26 +109,26 @@ for (const path of [
   "/employees/new",
   "/employees/import",
   "/employees/export",
-  "/employees/NZ-0008",
-  "/employees/NZ-0008?tab=job",
-  "/employees/NZ-0008?tab=documents",
-  "/employees/NZ-0008?tab=notes",
-  "/employees/NZ-0008/edit/work",
-  "/employees/NZ-0008/edit/photo",
-  "/employees/NZ-0008/edit/emergency-contacts",
-  "/employees/NZ-0008/edit/job",
-  "/employees/NZ-0008/edit/official-ids",
-  "/employees/NZ-0008/edit/background",
-  "/employees/NZ-0008/edit/consent",
-  "/employees/NZ-0008/edit/note",
-  "/employees/NZ-0008/edit/document",
-  "/employees/NZ-0008/leave",
-  "/employees/NZ-0008/leave/correct",
-  "/employees/NZ-0008/leave/new",
-  "/employees/NZ-0008/attendance/change",
+  "/employees/NG-0008",
+  "/employees/NG-0008?tab=job",
+  "/employees/NG-0008?tab=documents",
+  "/employees/NG-0008?tab=notes",
+  "/employees/NG-0008/edit/work",
+  "/employees/NG-0008/edit/photo",
+  "/employees/NG-0008/edit/emergency-contacts",
+  "/employees/NG-0008/edit/job",
+  "/employees/NG-0008/edit/official-ids",
+  "/employees/NG-0008/edit/background",
+  "/employees/NG-0008/edit/consent",
+  "/employees/NG-0008/edit/note",
+  "/employees/NG-0008/edit/document",
+  "/employees/NG-0008/leave",
+  "/employees/NG-0008/leave/correct",
+  "/employees/NG-0008/leave/new",
+  "/employees/NG-0008/attendance/change",
   "/settings/letters",
   "/settings/letters/new",
-  "/employees/NZ-0008/letters/new",
+  "/employees/NG-0008/letters/new",
   "/equipment",
   "/equipment/new",
   "/equipment/import",
@@ -372,12 +372,12 @@ test("opening a person from anywhere on their row", async ({
   await page.goto("/employees")
   const row =
     testInfo.project.name === "phone"
-      ? page.getByRole("listitem").filter({ hasText: "NZ-0003" })
-      : page.getByRole("row").filter({ hasText: "NZ-0003" })
+      ? page.getByRole("listitem").filter({ hasText: "NG-0003" })
+      : page.getByRole("row").filter({ hasText: "NG-0003" })
   const box = (await row.boundingBox())!
   await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2)
 
-  await expect(page).toHaveURL("/employees/NZ-0003")
+  await expect(page).toHaveURL("/employees/NG-0003")
   await expect(
     page.getByRole("heading", { name: "Champa Testwala", level: 1 })
   ).toBeVisible()
@@ -454,7 +454,7 @@ test("choosing an employee number", async ({ page }) => {
 
   await expect(number).toHaveValue(/^[0-9]{4}$/)
   await number.fill("3")
-  await expect(page.getByText("NZ-0003 is already used.")).toBeVisible()
+  await expect(page.getByText("NG-0003 is already used.")).toBeVisible()
   await number.fill("250")
   await expect(page.getByText("is already used")).toHaveCount(0)
 })
@@ -483,7 +483,7 @@ test("adding an employee", async ({ page, baseURL }, testInfo) => {
   ).toBeChecked()
   await page.getByRole("button", { name: "Add employee" }).click()
 
-  await expect(page).toHaveURL(`/employees/NZ-${number}`)
+  await expect(page).toHaveURL(`/employees/NG-${number}`)
   await expect(
     page.getByRole("heading", { name: "Jamal Tryout", level: 1 })
   ).toBeVisible()
@@ -500,7 +500,7 @@ test("adding an employee", async ({ page, baseURL }, testInfo) => {
 
   // Nothing happened to this person yet, so the record can go again.
   await page.context().clearCookies({ name: "sample-person" })
-  await page.goto(`/employees/NZ-${number}?tab=job`)
+  await page.goto(`/employees/NG-${number}?tab=job`)
   await page.getByRole("button", { name: "Delete", exact: true }).click()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Delete record" }).click()
@@ -511,7 +511,7 @@ test("adding an employee", async ({ page, baseURL }, testInfo) => {
 
 test("editing a record", async ({ page }, testInfo) => {
   // Each screen size changes a different person.
-  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  const code = testInfo.project.name === "phone" ? "NG-0002" : "NG-0004"
   await page.goto(`/employees/${code}`)
 
   await page.getByRole("link", { name: "Edit: Personal details" }).click()
@@ -532,7 +532,7 @@ test("editing a record", async ({ page }, testInfo) => {
 })
 
 test("planning a job change and cancelling it", async ({ page }, testInfo) => {
-  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  const code = testInfo.project.name === "phone" ? "NG-0002" : "NG-0004"
   await page.goto(`/employees/${code}`)
   await page.getByRole("tab", { name: "Job" }).click()
   await page.getByRole("link", { name: "Change: Job history" }).click()
@@ -555,7 +555,7 @@ test("planning a job change and cancelling it", async ({ page }, testInfo) => {
 test("saving, showing and removing an official ID", async ({
   page,
 }, testInfo) => {
-  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  const code = testInfo.project.name === "phone" ? "NG-0002" : "NG-0004"
   await page.goto(`/employees/${code}/edit/official-ids`)
   await page.getByLabel("NID number").fill("123")
   await page.getByRole("button", { name: "Save changes" }).click()
@@ -582,7 +582,7 @@ test("saving, showing and removing an official ID", async ({
 })
 
 test("background, consent and HR notes", async ({ page }, testInfo) => {
-  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  const code = testInfo.project.name === "phone" ? "NG-0002" : "NG-0004"
   const record = `/employees/${code}`
   await page.goto(`${record}/edit/background`)
   await page.getByRole("button", { name: "Add education" }).click()
@@ -631,7 +631,7 @@ test("suggesting a change, and HR deciding", async ({
       ])
 
   await signInAs(number)
-  await page.goto(`/employees/NZ-000${number}`)
+  await page.goto(`/employees/NG-000${number}`)
   await page
     .getByRole("link", { name: "Suggest a change: Personal details" })
     .click()
@@ -655,7 +655,7 @@ test("suggesting a change, and HR deciding", async ({
   await page.getByRole("button", { name: "Send to HR" }).click()
   await expect(drawer.getByText("Withdrawn", { exact: true })).toBeVisible()
 
-  await page.goto(`/employees/NZ-000${number}/edit/personal`)
+  await page.goto(`/employees/NG-000${number}/edit/personal`)
   await page
     .getByRole("textbox", { name: "Spouse's name" })
     .fill("Sample Spose")
@@ -679,7 +679,7 @@ test("suggesting a change, and HR deciding", async ({
     await drawer.getByRole("button", { name: "Approve" }).click()
     await confirmApproval(page)
     await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
-    await page.goto(`/employees/NZ-000${number}`)
+    await page.goto(`/employees/NG-000${number}`)
     await expect(page.getByText("Sample Spouse")).toBeVisible()
   } else {
     await drawer.getByRole("button", { name: "Refuse" }).click()
@@ -704,7 +704,7 @@ test("changing one's own contacts and photo at once", async ({
       url: "http://localhost:4173",
     },
   ])
-  await page.goto(`/employees/NZ-000${number}`)
+  await page.goto(`/employees/NG-000${number}`)
   await page.getByRole("link", { name: "Edit: Personal contact" }).click()
   await page.getByLabel("Second mobile").fill("01000 000777")
   await expectNoSidewaysScroll(page)
@@ -747,7 +747,7 @@ test("sending a document, and HR opening and accepting it", async ({
   const drawer = page.getByRole("dialog")
 
   await signInAs(number)
-  await page.goto(`/employees/NZ-000${number}?tab=documents`)
+  await page.goto(`/employees/NG-000${number}?tab=documents`)
   await page.getByRole("link", { name: "Send to HR: Files" }).click()
   const file = drawer.getByLabel("File")
   await file.setInputFiles({
@@ -776,7 +776,7 @@ test("sending a document, and HR opening and accepting it", async ({
   await page.goto("/")
   await page.getByRole("button", { name: /^Notifications/ }).click()
   await page
-    .locator(`a[href^="/employees/NZ-000${number}/documents/"]`)
+    .locator(`a[href^="/employees/NG-000${number}/documents/"]`)
     .first()
     .click()
   await expect(drawer.getByRole("img", { name: "nid.jpg" })).toBeVisible()
@@ -817,7 +817,7 @@ test("suggesting education, and HR approving", async ({
       ])
 
   await signInAs(number)
-  await page.goto(`/employees/NZ-000${number}`)
+  await page.goto(`/employees/NG-000${number}`)
   await page.getByRole("link", { name: "Suggest a change: Background" }).click()
   await page.getByRole("button", { name: "Add education" }).click()
   await page.getByLabel("Qualification").fill("Sample diploma")
@@ -834,7 +834,7 @@ test("suggesting education, and HR approving", async ({
   await drawer.getByRole("button", { name: "Approve" }).click()
   await confirmApproval(page)
   await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
-  await page.goto(`/employees/NZ-000${number}`)
+  await page.goto(`/employees/NG-000${number}`)
   await expect(page.getByText("Sample diploma")).toBeVisible()
 })
 
@@ -889,7 +889,7 @@ test("managing the department list", async ({ page }, testInfo) => {
 test("a custom field appears on the record", async ({ page }, testInfo) => {
   const isPhone = testInfo.project.name === "phone"
   const name = isPhone ? "Shirt size" : "Locker size"
-  const record = `/employees/${isPhone ? "NZ-0002" : "NZ-0004"}`
+  const record = `/employees/${isPhone ? "NG-0002" : "NG-0004"}`
   await openSettings(page, "Custom fields")
   await page.getByRole("link", { name: "Add custom field" }).first().click()
   await page.getByLabel("Name", { exact: true }).fill(name)
@@ -976,7 +976,7 @@ test("setting up leave", async ({ page, baseURL }, testInfo) => {
 
 test("correcting a leave balance", async ({ page, baseURL }, testInfo) => {
   const number = testInfo.project.name === "phone" ? 2 : 4
-  await page.goto(`/employees/NZ-000${number}`)
+  await page.goto(`/employees/NG-000${number}`)
   await openMore(page)
   await page.getByRole("link", { name: "Open: Leave" }).click()
   await openMore(page)
@@ -1085,6 +1085,8 @@ test("requesting leave, and the manager deciding", async ({
   await signInAs(isPhone ? 3 : 6)
   await page.goto(address)
   await page.goto("/away")
+  // It opens with this month, which can already be the right one.
+  await expect(page.getByRole("grid")).toBeVisible()
   const grid = page.getByRole("grid", { name: monthName(day) })
   if (!(await grid.isVisible())) {
     await page.getByRole("button", { name: /Next Month/ }).click()
@@ -1108,13 +1110,13 @@ test("employees can change only what is theirs to change", async ({
   await page
     .context()
     .addCookies([{ name: "sample-person", value: "sample-3", url: baseURL }])
-  await page.goto("/employees/NZ-0003")
+  await page.goto("/employees/NG-0003")
   await expect(page.getByText("Personal details")).toBeVisible()
   await expect(
     page.getByRole("link", { name: /^(Edit|Change|Suggest a change):/ })
   ).toHaveCount(4)
 
-  await page.goto("/employees/NZ-0003/edit/work")
+  await page.goto("/employees/NG-0003/edit/work")
   await expect(page.getByText("Not available to you")).toBeVisible()
 })
 
@@ -1132,7 +1134,7 @@ test("a colleague sees the directory without private details", async ({
   await expect(page.getByRole("button", { name: "Status" })).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Add employee" })).toHaveCount(0)
 
-  await page.goto("/employees/NZ-0003")
+  await page.goto("/employees/NG-0003")
   await expect(page.getByText("person3@example.com")).toBeVisible()
   await expect(page.getByText("Personal details")).toHaveCount(0)
   await expect(page.getByText("Employment type")).toHaveCount(0)
@@ -1214,7 +1216,7 @@ test("every kind of request from the top bar, over any page", async ({
 
   await page.goto("/leave")
   await choose("Change to my details")
-  await expect(page).toHaveURL(/\/employees\/NZ-\d+$/)
+  await expect(page).toHaveURL(/\/employees\/NG-\d+$/)
   await expect(drawer).toHaveCount(0)
 })
 
@@ -1360,7 +1362,7 @@ test("the home page leads to a record that needs details", async ({ page }) => {
   await expect(page).toHaveURL("/")
   await records.click()
   await drawer.getByRole("link", { name: /Champa Testwala/ }).click()
-  await expect(page).toHaveURL("/employees/NZ-0003")
+  await expect(page).toHaveURL("/employees/NG-0003")
 
   if (isPhoneSize())
     await page.getByRole("link", { name: "Back to Employees" }).click()
@@ -1399,7 +1401,7 @@ test("importing people from Excel", async ({ page }, testInfo) => {
     ),
   })
   const person = (number: number, changes = {}) => ({
-    "Employee ID": `NZ-0${number}`,
+    "Employee ID": `NG-0${number}`,
     "Full name": `Imported Sample ${number}`,
     "Company email": `import${number}@example.com`,
     "Primary mobile": "01000 000000",
@@ -1474,12 +1476,12 @@ test("importing equipment from Excel, and exporting it", async ({
       ).arrayBuffer()
     ),
   })
-  await page.getByLabel("Excel file").setInputFiles(await excel("NZ-0777"))
+  await page.getByLabel("Excel file").setInputFiles(await excel("NG-0777"))
   await expect(
     page.getByText("Row 2: Given to (employee ID) is not someone who works")
   ).toBeVisible()
   await expectNoSidewaysScroll(page)
-  await page.getByLabel("Excel file").setInputFiles(await excel("NZ-0003"))
+  await page.getByLabel("Excel file").setInputFiles(await excel("NG-0003"))
   await expect(page.getByText(`Type of ${mark}`)).toBeVisible()
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Import 1 item" }).click()
@@ -1493,7 +1495,7 @@ test("importing equipment from Excel, and exporting it", async ({
   const rows = await readSheet(await readFile(await (await file).path()))
   expect(rows).toHaveLength(2)
   expect(rows[1]).toEqual(
-    expect.arrayContaining([85000, "NZ-0003", "Champa Testwala"])
+    expect.arrayContaining([85000, "NG-0003", "Champa Testwala"])
   )
 })
 
@@ -1542,7 +1544,7 @@ test("exporting requests to Excel", async ({ page }, testInfo) => {
   const days = testInfo.project.name === "phone" ? 20 : 21
   const date = addDays(officeToday(), -days)
   const entered = await page.request.post(
-    "/api/employees/NZ-0004/attendance-corrections",
+    "/api/employees/NG-0004/attendance-corrections",
     { data: { kind: "home", date, note: "Sample" } }
   )
   expect(entered.ok()).toBe(true)
@@ -1583,7 +1585,7 @@ test("exporting people to Excel", async ({ page }) => {
   const [headers, first] = await readSheet(await readFile(await file.path()))
   expect(headers).toContain("Primary mobile")
   expect(headers).not.toContain("Religion")
-  expect(first.slice(0, 2)).toEqual(["NZ-0001", "Ayesha Sample"])
+  expect(first.slice(0, 2)).toEqual(["NG-0001", "Ayesha Sample"])
 })
 
 test("an admin switches a login off and on, and gives a role", async ({
@@ -1638,7 +1640,7 @@ test("an admin switches a login off and on, and gives a role", async ({
   await expect(page.getByText("Changed the roles: Admin")).toHaveCount(0)
   await filterBy(page, "Kind", "Settings")
 
-  await filterBy(page, "Person", /NZ-0003/)
+  await filterBy(page, "Person", /NG-0003/)
   await expect(page.getByText("Changed the roles: Admin")).toHaveCount(0)
   await expectNoSidewaysScroll(page)
   await resetFilters(page)
@@ -1713,7 +1715,7 @@ test("a phone has a bar at the bottom, and a way back instead of it", async ({
   await page.getByRole("link", { name: "Employees" }).last().click()
   await expect(page).toHaveURL("/employees")
   await listRow(page, "Dipu").getByRole("link").first().click()
-  await expect(page).toHaveURL("/employees/NZ-0004")
+  await expect(page).toHaveURL("/employees/NG-0004")
   await expect(bar).toBeHidden()
   await expect(
     page.getByRole("button", { name: /^Notifications/ })
@@ -1754,13 +1756,13 @@ test("another page starts at the top, and going back returns", async ({
   const before = await top()
 
   await link.click()
-  await expect(page).toHaveURL("/employees/NZ-0008")
+  await expect(page).toHaveURL("/employees/NG-0008")
   await expect(page.getByRole("tab", { name: "Profile" })).toBeVisible()
   expect(await top()).toBe(0)
 
   // A drawer leaves the page behind it where it is.
   const edit = page.locator(
-    'a[href="/employees/NZ-0008/edit/emergency-contacts"]'
+    'a[href="/employees/NG-0008/edit/emergency-contacts"]'
   )
   await edit.evaluate((button) => button.scrollIntoView({ block: "center" }))
   await expect.poll(top).toBeGreaterThan(50)
@@ -1768,7 +1770,7 @@ test("another page starts at the top, and going back returns", async ({
   await edit.click()
   await expect(page.getByRole("dialog")).toBeVisible()
   await page.keyboard.press("Escape")
-  await expect(page).toHaveURL("/employees/NZ-0008")
+  await expect(page).toHaveURL("/employees/NG-0008")
   expect(await top()).toBe(onRecord)
 
   // Reloading loads everything again, so the place is only there later.
@@ -1776,13 +1778,13 @@ test("another page starts at the top, and going back returns", async ({
   await expect.poll(top).toBe(onRecord)
 
   await page.goBack()
-  await expect(page).toHaveURL("/employees/NZ-0008")
+  await expect(page).toHaveURL("/employees/NG-0008")
   await page.goBack()
   await expect(title("Employees")).toBeVisible()
   await expect.poll(top).toBe(before)
 
   // An address that someone types is another page too.
-  await page.goto("/employees/NZ-0008")
+  await page.goto("/employees/NG-0008")
   await expect(page.getByRole("tab", { name: "Profile" })).toBeVisible()
   expect(await top()).toBe(0)
   await page.goBack()
@@ -1806,14 +1808,14 @@ test("finding someone in everyone's leave balances", async ({ page }) => {
   expect(file.suggestedFilename()).toBe("leave-balances.xlsx")
   // Only what the filters leave.
   const rows = await readSheet(await readFile(await file.path()))
-  expect(rows.slice(1).map(([id]) => id)).toEqual(["NZ-0008"])
+  expect(rows.slice(1).map(([id]) => id)).toEqual(["NG-0008"])
   await page.getByRole("link", { name: /Hasan/ }).click()
-  await expect(page).toHaveURL("/employees/NZ-0008/leave")
+  await expect(page).toHaveURL("/employees/NG-0008/leave")
 })
 
 test("importing leave balances from Excel", async ({ page }, testInfo) => {
   // Each width changes someone else, because both share the database.
-  const number = testInfo.project.name === "phone" ? "NZ-0004" : "NZ-0008"
+  const number = testInfo.project.name === "phone" ? "NG-0004" : "NG-0008"
   await page.goto("/leave/team")
   await openMore(page)
   await page.getByRole("link", { name: "Import" }).click()
@@ -1904,7 +1906,7 @@ test("setting up shifts", async ({ page }, testInfo) => {
   await answer(page, "Cancel the change")
   await expect(page.getByText("10:00 am to 4:00 pm.")).toBeHidden()
 
-  const code = testInfo.project.name === "phone" ? "NZ-0004" : "NZ-0008"
+  const code = testInfo.project.name === "phone" ? "NG-0004" : "NG-0008"
   await page.goto(`/employees/${code}/edit/attendance`)
   await page.getByLabel("Device number").fill(code.slice(-1))
   const shift = page.getByRole("combobox", { name: "Shift", exact: true })
@@ -1925,10 +1927,13 @@ test("setting up shifts", async ({ page }, testInfo) => {
     .getByRole("checkbox", { name: "Doesn't use the attendance device" })
     .click()
   await expectDate(page.getByLabel("Doesn't use it from"), /\d/)
+  await setDate(page.getByLabel("Doesn't use it from"), "2026-02-01")
   await expectNoSidewaysScroll(page)
   await page.getByRole("button", { name: "Save changes" }).click()
   await expect(page.getByText("Doesn't use it from")).toBeVisible()
+  // This month can start with a weekend, and have no working day so far.
   await page.goto(`/employees/${code}/attendance`)
+  await page.getByRole("button", { name: "Previous month" }).click()
   await expect(
     listRow(page, "Doesn't use the attendance device").first()
   ).toBeVisible()
@@ -2037,7 +2042,7 @@ test("importing punches and matching a number", async ({ page }, testInfo) => {
     page.getByRole("link", { name: `Number ${number}` })
   ).toBeHidden()
 
-  const code = isPhone ? "NZ-0003" : "NZ-0005"
+  const code = isPhone ? "NG-0003" : "NG-0005"
   await page.goto(`/employees/${code}/edit/attendance`)
   await expect(page.getByLabel("Device number")).toHaveValue(number)
   await page.getByLabel("Device number").fill("")
@@ -2068,10 +2073,11 @@ test("seeing one's own days, and a manager the team's", async ({
     await page.getByRole("option", { name: option }).click()
   }
   await choose("Year", String(Number(year) - 1))
-  await choose("Month", "December")
+  await choose("Month", "January")
   await expect(
     page.getByText("No days are counted in this month")
   ).toBeVisible()
+  await choose("Month", "December")
   await choose("Year", year)
   await expect(page.getByRole("combobox", { name: "Month" })).toContainText(
     monthName(new Date(`${year}-${month}-01`)).split(" ")[0]
@@ -2107,7 +2113,7 @@ test("seeing one's own days, and a manager the team's", async ({
   await expect(row).toContainText("9:25 am to 6:05 pm")
 
   await row.click()
-  await expect(page).toHaveURL("/employees/NZ-0006/attendance")
+  await expect(page).toHaveURL("/employees/NG-0006/attendance")
   await expectNoSidewaysScroll(page)
 })
 
@@ -2243,7 +2249,7 @@ test("asking to correct a day, and the manager deciding", async ({
   await confirmApproval(page)
   await expect(drawer.getByText("Approved", { exact: true })).toBeVisible()
 
-  await page.goto("/employees/NZ-0006/attendance")
+  await page.goto("/employees/NG-0006/attendance")
   if (date.slice(0, 7) !== today.slice(0, 7)) {
     await page.getByRole("button", { name: "Previous month" }).click()
   }
@@ -2338,7 +2344,7 @@ test("HR enters leave and corrects a day for someone", async ({
   page,
 }, testInfo) => {
   // Each width has its own person, because both share the database.
-  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  const code = testInfo.project.name === "phone" ? "NG-0002" : "NG-0004"
   const today = officeToday()
   let date = addDays(today, 60)
   while ([5, 6].includes(new Date(date).getUTCDay())) date = addDays(date, 1)
@@ -2401,7 +2407,7 @@ test("the monthly attendance report", async ({ page }) => {
     await readFile(await (await download).path())
   )
   expect(headers.slice(0, 3)).toEqual(["Employee ID", "Full name", "Present"])
-  expect(first[0]).toBe("NZ-0001")
+  expect(first[0]).toBe("NG-0001")
 })
 
 test("changing the template for people who leave", async ({
@@ -2805,7 +2811,7 @@ test("asking for equipment, and getting it from IT", async ({
 
 test("writing a letter from a template", async ({ page }, testInfo) => {
   // Each width takes another person, because both share the database.
-  const code = testInfo.project.name === "phone" ? "NZ-0008" : "NZ-0004"
+  const code = testInfo.project.name === "phone" ? "NG-0008" : "NG-0004"
   await page.goto(`/employees/${code}`)
   await page.getByRole("tab", { name: "Documents" }).click()
   await page.getByRole("link", { name: "Write: Letters" }).click()
@@ -2932,7 +2938,7 @@ test("an admin manages the record of someone in HR", async ({
   await context.addCookies([
     { name: "sample-person", value: "sample-6", url: "http://localhost:4173" },
   ])
-  await page.goto("/employees/NZ-0001")
+  await page.goto("/employees/NG-0001")
   await openMore(page)
   await expect(page.getByRole("link", { name: "Edit photo" })).toBeVisible()
   await page.keyboard.press("Escape")
@@ -2943,19 +2949,19 @@ test("an admin manages the record of someone in HR", async ({
     "leave/correct",
     "letters/new",
   ]) {
-    await page.goto(`/employees/NZ-0001/${form}`)
+    await page.goto(`/employees/NG-0001/${form}`)
     await expect(page.locator("main form, [role=dialog] form")).toBeVisible()
     await expectNoSidewaysScroll(page)
   }
 
-  await page.goto("/employees/NZ-0002")
+  await page.goto("/employees/NG-0002")
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
   await expect(page.getByRole("link", { name: "Edit photo" })).toHaveCount(0)
 })
 
 test("HR adds a photo and removes it", async ({ page }, testInfo) => {
   // The two sizes run at the same moment, so each has its own person.
-  const code = testInfo.project.name === "phone" ? "NZ-0002" : "NZ-0004"
+  const code = testInfo.project.name === "phone" ? "NG-0002" : "NG-0004"
   await page.goto(`/employees/${code}`)
   await openMore(page)
   await page.getByRole("link", { name: "Edit photo" }).click()
@@ -3279,7 +3285,7 @@ test("the bell lists what others did until it is read, and a page keeps it", asy
       data: {
         title,
         details: null,
-        person: `NZ-000${person}`,
+        person: `NG-000${person}`,
         team: null,
         dueOn: null,
         priority: "medium",
@@ -3783,7 +3789,7 @@ test("a manager sees the tasks of the team, and gives one", async ({
   page,
 }, testInfo) => {
   const title = `Call the client on the ${testInfo.project.name}`
-  await page.goto("/tasks/team/new?person=NZ-0008")
+  await page.goto("/tasks/team/new?person=NG-0008")
   const form = page.getByRole("dialog", { name: "New task" })
   await form.getByLabel("Task", { exact: true }).fill(title)
   await form.getByRole("button", { name: "Give task" }).click()
@@ -3892,7 +3898,7 @@ test("a task that repeats comes back, and the list goes to Excel", async ({
 test("the filters of tasks are still there after a task", async ({
   page,
 }, testInfo) => {
-  await page.goto("/tasks/team/new?person=NZ-0008")
+  await page.goto("/tasks/team/new?person=NG-0008")
   const title = "Sort the old invoices"
   const form = page.getByRole("dialog", { name: "New task" })
   await form.getByLabel("Task", { exact: true }).fill(title)

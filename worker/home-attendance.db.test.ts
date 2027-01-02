@@ -51,7 +51,7 @@ beforeAll(async () => {
   await db.update(officeSettings).set({ attendanceStartsOn: "2026-03-01" })
   for (const person of [member, admin]) {
     await saveAttendanceSetup(
-      { db, actor: await actor(hr), code: `NZ-000${person}`, today },
+      { db, actor: await actor(hr), code: `NG-000${person}`, today },
       { deviceNumber: String(person) }
     )
   }

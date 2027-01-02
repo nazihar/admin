@@ -8,6 +8,7 @@ import {
   jobHistory,
   leaveEntries,
   leaveTypes,
+  officeSettings,
   userRoles,
   users,
 } from "../db/schema"
@@ -26,7 +27,10 @@ import { correctBalance, getEmployeeLeave } from "./leave"
 
 const { db, close } = await freshDatabase()
 afterAll(close)
-beforeAll(() => addSampleData(db))
+beforeAll(async () => {
+  await addSampleData(db)
+  await db.update(officeSettings).set({ leaveStartsOn: "2026-12-01" })
+})
 
 const today = "2026-12-25"
 const [hr, colleague, manager, admin] = [1, 2, 5, 6]
@@ -108,7 +112,7 @@ it("is for HR only, and never for one's own record", async () => {
       code: "not_allowed",
     })
   }
-  await expect(remove("NZ-0001")).rejects.toMatchObject({ code: "not_allowed" })
+  await expect(remove("NG-0001")).rejects.toMatchObject({ code: "not_allowed" })
 })
 
 it.each<[string, () => Promise<unknown>]>([

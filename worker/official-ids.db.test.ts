@@ -57,11 +57,11 @@ async function send(
 }
 
 const save = (person: number, body: unknown) =>
-  send(person, "PATCH", "NZ-0003/officialIds", body)
+  send(person, "PATCH", "NG-0003/officialIds", body)
 const reveal = (person: number, field = "nid") =>
-  send(person, "POST", `NZ-0003/officialIds/${field}/reveal`)
+  send(person, "POST", `NG-0003/officialIds/${field}/reveal`)
 const saved = async (person: number) =>
-  ((await send(person, "GET", "NZ-0003")).body as EmployeeRecord).officialIds
+  ((await send(person, "GET", "NG-0003")).body as EmployeeRecord).officialIds
 const lastLog = async () => {
   const [entry] = await db
     .select()
@@ -107,7 +107,7 @@ it("HR and the person can see the number, and each look is logged", async () => 
 })
 
 it("HR can't change their own", async () => {
-  const response = await send(hr, "PATCH", "NZ-0001/officialIds", {
+  const response = await send(hr, "PATCH", "NG-0001/officialIds", {
     nid: "1234567890",
   })
   expect(response.status).toBe(403)

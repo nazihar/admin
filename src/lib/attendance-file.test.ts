@@ -20,7 +20,7 @@ const day: AttendanceDay = {
 it("makes a sheet of totals and a sheet of days, oldest first", () => {
   const [totals, days] = reportSheets([
     {
-      employee: { code: "NZ-0002", fullName: "Sample Person" },
+      employee: { code: "NG-0002", fullName: "Sample Person" },
       department: "IT",
       days: [
         {
@@ -48,7 +48,7 @@ it("makes a sheet of totals and a sheet of days, oldest first", () => {
       totals: { present: 1, absent: 0, leave: 1, missing: 0, late: 1 },
     },
   ])
-  const who = ["NZ-0002", "Sample Person"]
+  const who = ["NG-0002", "Sample Person"]
   expect(totals.rows.slice(1)).toEqual([[...who, 1, 0, 1, 0, 1, 8.5]])
   expect(days.rows.slice(1)).toEqual([
     [

@@ -64,7 +64,7 @@ const templates = async () =>
   (await send(hr, "GET", "/letter-templates")).body as LetterTemplate[]
 const templateCalled = async (name: string) =>
   (await templates()).find((template) => template.name === name)!
-const path = "/employees/NZ-0003/letters"
+const path = "/employees/NG-0003/letters"
 const draft = async (name: string) =>
   send(hr, "POST", `${path}/draft`, {
     templateId: (await templateCalled(name)).id,
@@ -106,12 +106,12 @@ it("is for HR only", async () => {
       ...[one, one],
     ])
   }
-  const own = (await send(3, "GET", "/employees/NZ-0003")).body
+  const own = (await send(3, "GET", "/employees/NG-0003")).body
   expect(own).not.toHaveProperty("letters")
 })
 
 it("lets an admin write, open and remove a letter of someone in HR", async () => {
-  const about = "/employees/NZ-0001/letters"
+  const about = "/employees/NG-0001/letters"
   const { status, body } = await send(admin, "POST", about, letter)
   expect(status).toBe(201)
   const { id } = body as { id: string }
@@ -159,14 +159,14 @@ it("saves a letter, logs each view, and removes it", async () => {
   const opened = (await send(hr, "GET", `/letters/${id}`)).body as LetterDetails
   expect(opened).toMatchObject({
     ...letter,
-    employee: { code: "NZ-0003" },
-    writtenBy: { name: "Ayesha Sample", code: "NZ-0001" },
+    employee: { code: "NG-0003" },
+    writtenBy: { name: "Ayesha Sample", code: "NG-0001" },
   })
   expect(await lastAction()).toMatchObject({ action: "letter.viewed" })
 
   const listed = async () =>
     (
-      (await send(hr, "GET", "/employees/NZ-0003")).body as EmployeeRecord
+      (await send(hr, "GET", "/employees/NG-0003")).body as EmployeeRecord
     ).letters?.map((one) => one.id)
   expect(await listed()).toContain(id)
   expect((await send(hr, "DELETE", `/letters/${id}`)).status).toBe(204)
@@ -175,7 +175,7 @@ it("saves a letter, logs each view, and removes it", async () => {
 })
 
 it("doesn't let HR write a letter about themselves", async () => {
-  const own = "/employees/NZ-0001/letters"
+  const own = "/employees/NG-0001/letters"
   expect((await send(hr, "POST", own, letter)).status).toBe(403)
 })
 

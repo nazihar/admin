@@ -57,10 +57,10 @@ it("has only work details unless HR asks for more", async () => {
   expect(everyone).toHaveLength(7)
   expect(Object.keys(everyone[2])).toEqual(["work"])
   expect(everyone[2].work).toMatchObject({
-    code: "NZ-0003",
+    code: "NG-0003",
     department: "IT",
     status: "probation",
-    managerCode: "NZ-0005",
+    managerCode: "NG-0005",
   })
 })
 
@@ -78,7 +78,7 @@ it("keeps religion apart from the other personal details", async () => {
 
 it("can include people who have left", async () => {
   const codes = (await people(["left"])).map(({ work }) => work.code)
-  expect(codes).toContain("NZ-0007")
+  expect(codes).toContain("NG-0007")
 })
 
 it("logs each export", async () => {

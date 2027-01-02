@@ -1,9 +1,6 @@
 import type { SheetData } from "read-excel-file/universal-single-thread"
 
-import {
-  employeeCodePrefix,
-  parseEmployeeNumber,
-} from "../../shared/employee-code"
+import { parseEmployeeNumber } from "../../shared/employee-code"
 import type { CustomField } from "../../shared/custom-fields"
 import { employmentTypes } from "../../shared/employment"
 import type { ImportProblem } from "../../shared/import-result"
@@ -37,7 +34,7 @@ const mainColumns: ImportColumn[] = [
     header: "Employee ID",
     required: true,
     kind: "code",
-    help: "Such as NZ-0001, or only the number",
+    help: "Such as NG-0001, or only the number",
   },
   {
     field: "fullName",
@@ -232,13 +229,12 @@ export function readPeople(
   return { ...file, people }
 }
 
-/** Takes "NZ-0007" and "7". */
-export function readCode(text: string): number | string {
-  const digits = text.toUpperCase().startsWith(employeeCodePrefix)
-    ? text.slice(employeeCodePrefix.length)
-    : text
-  return parseEmployeeNumber(digits) ?? text
-}
+/**
+ * Takes "NG-0007", "NG0007" as people may write it, and "7". Lists that were
+ * filled in earlier can still have the old "NZ-0007".
+ */
+export const readCode = (text: string): number | string =>
+  parseEmployeeNumber(text.replace(/^N[GZ]-?/i, "")) ?? text
 
 /** What can't be read is sent as it is, and the server names the problem. */
 function readCell({ kind, choices }: ImportColumn, cell: unknown): unknown {

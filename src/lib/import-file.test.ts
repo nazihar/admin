@@ -6,6 +6,7 @@ import {
   columnsWith,
   describeProblem,
   importColumns,
+  readCode,
   readPeople,
 } from "./import-file"
 
@@ -26,7 +27,7 @@ describe("reading a file", () => {
         "Primary mobile",
       ],
       [
-        "nz-0007",
+        "ng-0007",
         5,
         new Date("2024-02-01T00:00:00Z"),
         "9/8/1990",
@@ -120,3 +121,13 @@ it("says which row and column has a problem", () => {
     describeProblem({ row: 1, field: "number", code: "taken" }, [2, 4])
   ).toBe("Row 4: Employee ID is already used by someone else.")
 })
+
+it.each(["NG-0007", "ng-7", "NG0007", "NZ-0007", "0007", "7"])(
+  "reads the employee ID %j",
+  (text) => expect(readCode(text)).toBe(7)
+)
+
+it.each(["NG-", "XX-0007", "NG-7a", "NG--7"])(
+  "leaves %j for the server to refuse",
+  (text) => expect(readCode(text)).toBe(text)
+)

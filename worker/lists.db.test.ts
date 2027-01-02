@@ -123,7 +123,7 @@ it("keeps a renamed or switched off entry on the records that use it", async () 
     name: "Technology",
     active: false,
   })
-  const { body } = await send(hr, "GET", "/employees/NZ-0003")
+  const { body } = await send(hr, "GET", "/employees/NG-0003")
   expect((body as EmployeeRecord).job.current?.department).toBe("Technology")
 })
 

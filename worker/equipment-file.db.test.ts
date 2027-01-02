@@ -77,7 +77,7 @@ it("adds everything with new types, and gives it to people", async () => {
   const drones = all.filter(({ type }) => type === "Drone")
   expect(drones.find(({ tag }) => tag === "D-1")).toMatchObject({
     price: 85000,
-    holder: { code: "NZ-0003" },
+    holder: { code: "NG-0003" },
     givenOn: "2026-01-05",
     status: "given",
   })

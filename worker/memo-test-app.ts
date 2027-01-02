@@ -20,7 +20,7 @@ export const first = 4
 export const second = 2
 export const admin = 6
 export const other = 8
-export const code = (person: number) => `NZ-000${person}`
+export const code = (person: number) => `NG-000${person}`
 
 export const password = "made-up password"
 const refuse = () => Promise.reject(new Error("Not part of this test"))

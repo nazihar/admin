@@ -84,7 +84,7 @@ it("starts with common office hours for everyone", async () => {
       ],
     },
   ])
-  expect(await setupOf("NZ-0002")).toEqual({
+  expect(await setupOf("NG-0002")).toEqual({
     deviceNumber: null,
     shifts: [],
     usualShift: "Office hours",
@@ -103,15 +103,15 @@ it("is for HR only, and never for their own record", async () => {
       ["PATCH", `/shifts/${usualShiftId}`, { name: "Late", active: true }],
       ["PUT", `/shifts/${usualShiftId}/times`, hours],
       ["DELETE", `/shifts/${usualShiftId}/times/2030-01-01`],
-      ["PUT", "/employees/NZ-0004/attendance-setup", setup],
+      ["PUT", "/employees/NG-0004/attendance-setup", setup],
     ] as const) {
       // An admin needs the shifts for the record of someone in HR.
       const expected = person === 6 && method === "GET" ? 200 : 403
       expect((await send(person, method, path, body)).status).toBe(expected)
     }
-    expect(await setupOf("NZ-0004", person)).toBeUndefined()
+    expect(await setupOf("NG-0004", person)).toBeUndefined()
   }
-  const own = "/employees/NZ-0001/attendance-setup"
+  const own = "/employees/NG-0001/attendance-setup"
   expect((await send(hr, "PUT", own, setup)).status).toBe(403)
 })
 
@@ -185,26 +185,26 @@ it("saves a person's device number and dated shifts", async () => {
   const save = (code: string, body: unknown) =>
     send(hr, "PUT", `/employees/${code}/attendance-setup`, body)
 
-  await save("NZ-0002", {
+  await save("NG-0002", {
     deviceNumber: "0012",
     shift: { id, effectiveFrom: "2026-03-01" },
   })
-  expect(await setupOf("NZ-0002")).toMatchObject({
+  expect(await setupOf("NG-0002")).toMatchObject({
     deviceNumber: "12",
     shifts: [{ effectiveFrom: "2026-03-01", shiftId: id, name: "Field team" }],
   })
 
-  expect(await save("NZ-0003", { deviceNumber: "12" })).toMatchObject({
+  expect(await save("NG-0003", { deviceNumber: "12" })).toMatchObject({
     status: 409,
     body: { fields: ["deviceNumber"] },
   })
   const early = { id, effectiveFrom: "2020-01-01" }
   expect(
-    await save("NZ-0003", { deviceNumber: null, shift: early })
+    await save("NG-0003", { deviceNumber: null, shift: early })
   ).toMatchObject({ status: 409, body: { fields: ["effectiveFrom"] } })
 
-  await save("NZ-0002", { deviceNumber: null })
-  expect(await setupOf("NZ-0002")).toMatchObject({
+  await save("NG-0002", { deviceNumber: null })
+  expect(await setupOf("NG-0002")).toMatchObject({
     deviceNumber: null,
     shifts: [{ shiftId: id }],
   })

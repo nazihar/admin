@@ -34,9 +34,11 @@ const setup = async (code: string, body: unknown) =>
 
 beforeAll(async () => {
   await addSampleData(db)
-  await db.update(officeSettings).set({ attendanceStartsOn: "2026-03-02" })
+  await db
+    .update(officeSettings)
+    .set({ attendanceStartsOn: "2026-03-02", leaveStartsOn: "2026-03-02" })
   await db.insert(holidays).values({ date: "2026-03-05", name: "Sample day" })
-  await setup("NZ-0003", { deviceNumber: "3" })
+  await setup("NG-0003", { deviceNumber: "3" })
   await addPunches(db, await actor(hr), {
     punches: [
       ["3", "2026-03-01 09:00:00"],
@@ -52,7 +54,7 @@ beforeAll(async () => {
 })
 
 it("works out each day from punches, holidays and the weekend", async () => {
-  const { days, totals, shift } = await month(3, "NZ-0003")
+  const { days, totals, shift } = await month(3, "NG-0003")
   expect(
     days.map(({ date, result, firstAt }) => [date.slice(8), result, firstAt])
   ).toEqual([
@@ -91,7 +93,7 @@ it("fills days with approved leave only", async () => {
     note: null,
   })
   const resultOf = async () =>
-    (await month(3, "NZ-0003")).days.find(({ date }) => date === "2026-03-04")
+    (await month(3, "NG-0003")).days.find(({ date }) => date === "2026-03-04")
   expect(await resultOf()).toMatchObject({ result: "absent", leave: null })
   for (const person of [lead, 1]) {
     await decideLeave(db, await actor(person), id, { approve: true }, today)
@@ -110,11 +112,11 @@ it("uses the shift the person had on each day", async () => {
     graceMinutes: 0,
     fullDayHours: 2,
   })
-  await setup("NZ-0003", {
+  await setup("NG-0003", {
     deviceNumber: "3",
     shift: { id, effectiveFrom: "2026-03-03" },
   })
-  const { days, shift } = await month(3, "NZ-0003")
+  const { days, shift } = await month(3, "NG-0003")
   expect(shift?.name).toBe("Late start")
   expect(days.find(({ date }) => date === "2026-03-03")).toMatchObject({
     result: "present",
@@ -125,7 +127,7 @@ it("uses the shift the person had on each day", async () => {
 it("counts days as present for someone who doesn't use the device", async () => {
   const results = async () =>
     Object.fromEntries(
-      (await month(2, "NZ-0002")).days.map(({ date, result }) => [
+      (await month(2, "NG-0002")).days.map(({ date, result }) => [
         date.slice(8),
         result,
       ])
@@ -133,7 +135,7 @@ it("counts days as present for someone who doesn't use the device", async () => 
   expect(await results()).toMatchObject({ "03": "absent", "10": "open" })
 
   const use = (usesDevice: boolean, effectiveFrom: string) =>
-    setup("NZ-0002", {
+    setup("NG-0002", {
       deviceNumber: null,
       deviceUse: { usesDevice, effectiveFrom },
     })
@@ -161,7 +163,7 @@ it("leaves out days before joining and after leaving", async () => {
     {
       db,
       actor: await actor(hr, "2026-07-20"),
-      code: "NZ-0007",
+      code: "NG-0007",
       today: "2026-07-20",
     },
     { month: "2026-07" }
@@ -171,10 +173,10 @@ it("leaves out days before joining and after leaving", async () => {
 
 it("shows a month only to the person, their manager and HR", async () => {
   for (const person of [3, lead, hr]) {
-    expect((await month(person, "NZ-0003")).employee.code).toBe("NZ-0003")
+    expect((await month(person, "NG-0003")).employee.code).toBe("NG-0003")
   }
   for (const person of [2, 6]) {
-    await expect(month(person, "NZ-0003")).rejects.toThrow(Refusal)
+    await expect(month(person, "NG-0003")).rejects.toThrow(Refusal)
   }
 })
 
@@ -184,8 +186,8 @@ it("shows managers their own team, and HR everyone", async () => {
       await getAttendanceTeam(db, await actor(person), today, { date })
     ).people.map(({ employee, day }) => [employee.code, day.result])
   expect(await team(lead)).toEqual([
-    ["NZ-0003", "present"],
-    ["NZ-0006", "absent"],
+    ["NG-0003", "present"],
+    ["NG-0006", "absent"],
   ])
   expect(await team(hr)).toHaveLength(8)
   expect(await team(2)).toEqual([])
@@ -201,7 +203,7 @@ it("reports the month of everyone, for HR only", async () => {
   const { people, next } = await report(hr)
   expect(next).toBeNull()
   expect(people).toHaveLength(8)
-  const own = await month(3, "NZ-0003")
+  const own = await month(3, "NG-0003")
   expect(people[2]).toEqual({
     employee: own.employee,
     department: "IT",
@@ -210,7 +212,7 @@ it("reports the month of everyone, for HR only", async () => {
   })
   expect(
     (await report(hr, 6)).people.map(({ employee }) => employee.code)
-  ).toEqual(["NZ-0007", "NZ-0008"])
+  ).toEqual(["NG-0007", "NG-0008"])
   for (const person of [2, lead, 6]) {
     await expect(report(person)).rejects.toThrow(Refusal)
   }

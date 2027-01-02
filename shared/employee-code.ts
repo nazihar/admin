@@ -1,9 +1,9 @@
-// Employee IDs: "NZ-" is fixed and HR chooses the number after it.
+// Employee IDs: "NG-" is fixed and HR chooses the number after it.
 
-export const employeeCodePrefix = "NZ-"
+export const employeeCodePrefix = "NG-"
 const largestNumber = 999_999_999
 
-/** 1 becomes NZ-0001. Numbers after 9999 simply get longer. */
+/** 1 becomes NG-0001. Numbers after 9999 simply get longer. */
 export function formatEmployeeCode(number: number): string {
   return employeeCodePrefix + String(number).padStart(4, "0")
 }

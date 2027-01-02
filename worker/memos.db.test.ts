@@ -99,7 +99,7 @@ const manager = 5
 const admin = 6
 const gone = 7
 const other = 8
-const code = (person: number) => `NZ-000${person}`
+const code = (person: number) => `NG-000${person}`
 const today = officeToday()
 
 async function send<T = unknown>(
