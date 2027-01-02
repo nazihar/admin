@@ -63,7 +63,7 @@ export const latestOf = ({ versions }: MemoDetails) =>
 export const openWords = (count: number) =>
   count === 1 ? "1 comment is still open" : `${count} comments are still open`
 
-/** Such as "NZ/MEMO/2026/0001, version 2". */
+/** Such as "NG/MEMO/2026/0001, version 2". */
 export const numberWithVersion = ({
   number,
   version,

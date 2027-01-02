@@ -102,7 +102,7 @@ export async function printMemo({
   })
 }
 
-/** Such as "NZ-MEMO-2026-0001 version 2.pdf". */
+/** Such as "NG-MEMO-2026-0001 version 2.pdf". */
 export const printName = (
   { number }: MemoDetails,
   { version }: MemoVersion

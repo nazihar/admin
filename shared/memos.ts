@@ -50,7 +50,7 @@ export const smallestBox = { width: 0.08, height: 0.03 }
 
 export type MemoSummary = {
   id: string
-  /** Such as NZ/MEMO/2026/0001. Empty until it is published. */
+  /** Such as NG/MEMO/2026/0001. Empty until it is published. */
   number: string | null
   subject: string
   status: MemoStatus
@@ -275,7 +275,7 @@ export type MemoMark = {
 }
 
 export const memoNumber = (year: number, count: number) =>
-  `NZ/MEMO/${year}/${String(count).padStart(4, "0")}`
+  `NG/MEMO/${year}/${String(count).padStart(4, "0")}`
 
 /** Someone's signature: a PNG that you can see through. */
 export const largestSignature = 200 * 1024

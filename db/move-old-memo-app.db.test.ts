@@ -207,7 +207,7 @@ it("moves everything once, without telling anyone", async () => {
 it("keeps an approved memo as it was signed", async () => {
   const memo = await open(writer, "Old memo: fire safety training")
   expect(memo).toMatchObject({
-    number: "NZ/MEMO/2026/0001",
+    number: "NG/MEMO/2026/0001",
     status: "approved",
     at: "2026-11-04T04:00:00.000Z",
     versions: [{ version: 1, outcome: "approved" }],
