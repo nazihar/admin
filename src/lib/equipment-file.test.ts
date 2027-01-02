@@ -12,7 +12,7 @@ const laptop: ExportedEquipment = {
   tag: "014",
   serialNumber: null,
   status: "given",
-  holder: { code: "NZ-0003", fullName: "Champa Testwala" },
+  holder: { code: "NG-0003", fullName: "Champa Testwala" },
   location: null,
   shared: false,
   givenOn: "2026-01-05",

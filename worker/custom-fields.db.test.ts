@@ -56,10 +56,10 @@ const field = async (name: string) =>
   )!
 const answersFor = async (person: number) =>
   (
-    (await send(person, "GET", "/employees/NZ-0003")).body as EmployeeRecord
+    (await send(person, "GET", "/employees/NG-0003")).body as EmployeeRecord
   ).customFields?.map(({ name, value }) => [name, value])
 const answer = async (name: string, value: string | null, person = hr) =>
-  send(person, "PATCH", "/employees/NZ-0003/customFields", {
+  send(person, "PATCH", "/employees/NG-0003/customFields", {
     [(await field(name)).id]: value,
   })
 

@@ -61,7 +61,7 @@ afterAll(close)
 
 const [hr, babul, champa, dipu, manager, admin] = [1, 2, 3, 4, 5, 6]
 const today = officeToday()
-const codeOf = (person: number) => `NZ-000${person}`
+const codeOf = (person: number) => `NG-000${person}`
 const actor = async (person: number) =>
   (await findActor(db, sampleSignIn(person), today))!
 const as = async (person: number, code = codeOf(person)) => ({

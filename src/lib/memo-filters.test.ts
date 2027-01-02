@@ -9,8 +9,8 @@ import {
   type MemoFilters,
 } from "./memo-filters"
 
-const ayesha = { code: "NZ-0001", fullName: "Ayesha Sample" }
-const babul = { code: "NZ-0002", fullName: "Babul Example" }
+const ayesha = { code: "NG-0001", fullName: "Ayesha Sample" }
+const babul = { code: "NG-0002", fullName: "Babul Example" }
 
 const memo = (changes: Partial<MemoSummary>): MemoSummary => ({
   id: "1",
@@ -43,8 +43,8 @@ it("finds memos by number and subject", () => {
 })
 
 it("finds memos by person, also whoever signs next", () => {
-  expect(found({ people: ["NZ-0001"] })).toEqual(["1"])
-  expect(found({ people: ["NZ-0002"] })).toEqual(["1", "2"])
+  expect(found({ people: ["NG-0001"] })).toEqual(["1"])
+  expect(found({ people: ["NG-0002"] })).toEqual(["1", "2"])
   expect(peopleIn(memos)).toEqual([ayesha, babul])
 })
 

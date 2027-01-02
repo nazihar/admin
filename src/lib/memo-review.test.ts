@@ -14,7 +14,7 @@ import {
   type MarkChange,
 } from "./memo-review"
 
-const ayesha = { name: "Ayesha Sample", code: "NZ-0001" }
+const ayesha = { name: "Ayesha Sample", code: "NG-0001" }
 const admin = { name: "admin@example.com", code: null }
 
 const mark = (changes: Partial<MemoMark>): MemoMark => ({

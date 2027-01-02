@@ -119,7 +119,7 @@ async function newLeave(status: "pending" | "approved") {
   const [person] = await db
     .select({ id: employees.id })
     .from(employees)
-    .where(eq(employees.code, "NZ-0003"))
+    .where(eq(employees.code, "NG-0003"))
   const [user] = await db.select({ id: users.id }).from(users).limit(1)
   const isDecided = status === "approved"
   const [{ id }] = await db
@@ -245,11 +245,11 @@ it("the files of a task follow the task, and stay out of the log", async () => {
     .select({ id: users.id })
     .from(users)
     .innerJoin(employees, eq(employees.id, users.employeeId))
-    .where(eq(employees.code, "NZ-0003"))
+    .where(eq(employees.code, "NG-0003"))
   const [doer] = await db
     .select({ id: employees.id })
     .from(employees)
-    .where(eq(employees.code, "NZ-0005"))
+    .where(eq(employees.code, "NG-0005"))
   const [{ id }] = await db
     .insert(tasks)
     .values({
@@ -284,7 +284,7 @@ it("a repeating task shares the files of its giver with the next one", async () 
   const given = await send<{ id: string }>(manager, "POST", "/tasks", {
     title: "Fill in the sample form",
     details: null,
-    person: "NZ-0003",
+    person: "NG-0003",
     team: null,
     dueOn: officeToday(),
     priority: "medium",

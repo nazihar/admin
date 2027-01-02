@@ -12,9 +12,9 @@ const task = (values: Partial<TaskSummary>): TaskSummary => ({
   status: "todo",
   priority: "medium",
   dueOn: null,
-  assignee: { code: "NZ-1", fullName: "Sara Islam" },
+  assignee: { code: "NG-1", fullName: "Sara Islam" },
   team: null,
-  giver: { name: "Abdul Karim", code: "NZ-2" },
+  giver: { name: "Abdul Karim", code: "NG-2" },
   needsCheck: false,
   isPrivate: false,
   repeats: null,
@@ -74,5 +74,5 @@ test("tasks are found by title, person, status, due date and priority", () => {
   expect(find({ priorities: ["medium"] })).toEqual(["1"])
   expect(find({ dues: ["No date"] })).toEqual(["1"])
   expect(find({ dues: ["Overdue"] })).toEqual([])
-  expect(find({ people: ["NZ-9"] })).toEqual([])
+  expect(find({ people: ["NG-9"] })).toEqual([])
 })

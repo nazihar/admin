@@ -36,7 +36,7 @@ const app = createApp({
 
 // 1 is HR and manages 2, 5 and 8. 5 manages 3 and 6.
 const [hr, babul, champa, dipu, esha, farid] = [1, 2, 3, 4, 5, 6]
-const codeOf = (person: number) => `NZ-000${person}`
+const codeOf = (person: number) => `NG-000${person}`
 const today = officeToday()
 
 async function send(

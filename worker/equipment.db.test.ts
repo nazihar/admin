@@ -105,7 +105,7 @@ it("is for IT and HR, and admins only look", async () => {
     send(person, "PATCH", `/equipment/${id}`, { name: "Sample Book 15" })
   expect((await change(admin)).status).toBe(403)
   expect((await change(itPerson)).status).toBe(204)
-  const giving = { person: "NZ-0002", date: today }
+  const giving = { person: "NG-0002", date: today }
   const giveAs = (person: number) =>
     send(person, "POST", `/equipment/${id}/give`, giving)
   expect((await giveAs(admin)).status).toBe(403)
@@ -113,7 +113,7 @@ it("is for IT and HR, and admins only look", async () => {
 })
 
 it("gives IT no other access than anyone else", async () => {
-  const { body } = await send(itPerson, "GET", "/employees/NZ-0003")
+  const { body } = await send(itPerson, "GET", "/employees/NG-0003")
   expect(body).toMatchObject({ relation: "other" })
   for (const section of ["equipment", "personal", "leave", "officialIds"]) {
     expect(body).not.toHaveProperty(section)
@@ -139,7 +139,7 @@ it("is closed to everyone else", async () => {
       }),
       await send(person, "PATCH", `/equipment/${id}`, { name: "Other" }),
       await send(person, "POST", `/equipment/${id}/give`, {
-        person: "NZ-0002",
+        person: "NG-0002",
         date: today,
       }),
       await send(person, "POST", `/equipment/${id}/return`, {
@@ -161,19 +161,19 @@ it("keeps the history as it moves from one person to the next", async () => {
     history: [],
   })
 
-  expect((await give(id, "NZ-0003", daysAgo(20))).status).toBe(204)
-  expect((await give(id, "NZ-0002")).status).toBe(409)
+  expect((await give(id, "NG-0003", daysAgo(20))).status).toBe(204)
+  expect((await give(id, "NG-0002")).status).toBe(409)
   expect((await takeBack(id, daysAgo(21))).status).toBe(422)
   expect((await takeBack(id, addDays(today, 1))).status).toBe(422)
   expect((await takeBack(id, daysAgo(10), "No charger")).status).toBe(204)
   expect((await takeBack(id)).status).toBe(409)
 
   // Not before it came back.
-  expect((await give(id, "NZ-0002", daysAgo(11))).status).toBe(422)
-  expect((await give(id, "NZ-0002", daysAgo(10))).status).toBe(204)
+  expect((await give(id, "NG-0002", daysAgo(11))).status).toBe(422)
+  expect((await give(id, "NG-0002", daysAgo(10))).status).toBe(204)
   const { status, holder, history } = await read(id)
   expect(status).toBe("given")
-  expect(holder?.code).toBe("NZ-0002")
+  expect(holder?.code).toBe("NG-0002")
   expect(
     history.map(({ person, givenOn, returnedOn, note }) => [
       person.code,
@@ -182,17 +182,17 @@ it("keeps the history as it moves from one person to the next", async () => {
       note,
     ])
   ).toEqual([
-    ["NZ-0002", daysAgo(10), null, null],
-    ["NZ-0003", daysAgo(20), daysAgo(10), "No charger"],
+    ["NG-0002", daysAgo(10), null, null],
+    ["NG-0003", daysAgo(20), daysAgo(10), "No charger"],
   ])
 })
 
 it("refuses people who left, and HR's own equipment", async () => {
   const id = idOf(await add())
-  expect((await give(id, "NZ-0007")).status).toBe(422)
-  expect((await give(id, "NZ-0404")).status).toBe(422)
-  expect((await give(id, "NZ-0001")).status).toBe(403)
-  expect((await give(id, "NZ-0002", addDays(today, 1))).status).toBe(422)
+  expect((await give(id, "NG-0007")).status).toBe(422)
+  expect((await give(id, "NG-0404")).status).toBe(422)
+  expect((await give(id, "NG-0001")).status).toBe(403)
+  expect((await give(id, "NG-0002", addDays(today, 1))).status).toBe(422)
 })
 
 const change = (id: string, changes: Record<string, unknown>, person = hr) =>
@@ -209,7 +209,7 @@ const repair = (changes: Record<string, unknown> = {}) => ({
 
 it("retires or sells only what nobody has", async () => {
   const id = idOf(await add())
-  await give(id, "NZ-0002")
+  await give(id, "NG-0002")
   for (const state of ["retired", "sold"]) {
     expect(await change(id, { state })).toEqual({
       status: 422,
@@ -220,22 +220,22 @@ it("retires or sells only what nobody has", async () => {
   for (const state of ["retired", "sold"]) {
     expect((await change(id, { state })).status).toBe(204)
     expect((await read(id)).status).toBe(state)
-    expect((await give(id, "NZ-0002")).status).toBe(409)
+    expect((await give(id, "NG-0002")).status).toBe(409)
   }
   expect((await change(id, { state: "in_use" })).status).toBe(204)
-  expect((await give(id, "NZ-0002")).status).toBe(204)
+  expect((await give(id, "NG-0002")).status).toBe(204)
 })
 
 it("keeps who had it when it is lost", async () => {
   const id = idOf(await add())
-  await give(id, "NZ-0004", daysAgo(3))
+  await give(id, "NG-0004", daysAgo(3))
   // Nobody ends what they have themselves.
   expect((await change(id, { state: "lost" }, itPerson)).status).toBe(403)
   expect((await change(id, { state: "lost" })).status).toBe(204)
   expect(await read(id)).toMatchObject({
     status: "lost",
     holder: null,
-    history: [{ person: { code: "NZ-0004" }, returnedOn: today, note: "Lost" }],
+    history: [{ person: { code: "NG-0004" }, returnedOn: today, note: "Lost" }],
   })
 })
 
@@ -247,9 +247,9 @@ it("never gives shared things to one person", async () => {
     status: "shared",
     location: "2nd floor",
   })
-  expect((await give(id, "NZ-0002")).status).toBe(409)
+  expect((await give(id, "NG-0002")).status).toBe(409)
   await change(id, { shared: false })
-  expect((await give(id, "NZ-0002")).status).toBe(204)
+  expect((await give(id, "NG-0002")).status).toBe(204)
   expect((await change(id, { shared: true })).status).toBe(422)
 })
 
@@ -261,14 +261,14 @@ it("keeps repairs with their costs, one at a time", async () => {
   for (const person of [admin, ...others]) {
     expect((await save({}, person)).status).toBe(403)
   }
-  await give(id, "NZ-0002", daysAgo(9))
+  await give(id, "NG-0002", daysAgo(9))
   expect((await save()).status).toBe(204)
   expect(await save()).toMatchObject({ body: { error: "already_pending" } })
   // It stays with whoever has it.
   const going = await read(id)
   expect(going).toMatchObject({
     status: "repair",
-    holder: { code: "NZ-0002" },
+    holder: { code: "NG-0002" },
     repairs: [{ endedOn: null }],
   })
   expect((await change(id, { state: "lost" })).status).toBe(422)
@@ -288,7 +288,7 @@ it("keeps repairs with their costs, one at a time", async () => {
   expect((await send(hr, "PUT", wrong, repair())).status).toBe(404)
   // While it is in repair, nobody gets it.
   await send(hr, "POST", `/equipment/${other}/repairs`, repair())
-  expect((await give(other, "NZ-0002")).status).toBe(409)
+  expect((await give(other, "NG-0002")).status).toBe(409)
 })
 
 it("tells IT about warranties that end soon, and HR without IT", async () => {
@@ -316,10 +316,10 @@ it("tells IT about warranties that end soon, and HR without IT", async () => {
 
 it("shows prices only to those who see all equipment", async () => {
   const id = idOf(await add({ name: "Priced", price: 85000 }))
-  await give(id, "NZ-0003")
+  await give(id, "NG-0003")
   expect((await read(id)).price).toBe(85000)
   for (const person of [3, 5]) {
-    const { body } = await send(person, "GET", "/employees/NZ-0003")
+    const { body } = await send(person, "GET", "/employees/NG-0003")
     expect(JSON.stringify(body)).toContain("Priced")
     expect(JSON.stringify(body)).not.toContain("85000")
   }
@@ -344,9 +344,9 @@ it("refuses a sticker number twice and an unknown type", async () => {
 
 it("shows on the record to the person, their manager and HR", async () => {
   const id = idOf(await add({ name: "Sample Phone" }))
-  await give(id, "NZ-0003")
+  await give(id, "NG-0003")
   const seen = async (person: number) =>
-    ((await send(person, "GET", "/employees/NZ-0003")).body as EmployeeRecord)
+    ((await send(person, "GET", "/employees/NG-0003")).body as EmployeeRecord)
       .equipment
   for (const person of [hr, 3, 5]) {
     expect(await seen(person)).toMatchObject([
@@ -363,7 +363,7 @@ it("shows in the project of someone who leaves", async () => {
     const id = idOf(
       await send(hr, "POST", `/templates/${template.id}/start`, {
         name: "Leaving",
-        person: "NZ-0003",
+        person: "NG-0003",
         date: today,
         members: [],
         isOpen: false,

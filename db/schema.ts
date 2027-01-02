@@ -124,12 +124,12 @@ export const employees = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     /** Chosen by HR. People who leave keep their row, so it is never reused. */
     number: integer().notNull().unique(),
-    /** NZ-0001. Numbers after 9999 simply get longer. */
+    /** NG-0001. Numbers after 9999 simply get longer. */
     code: text()
       .notNull()
       .unique()
       .generatedAlwaysAs(
-        sql`'NZ-' || lpad(number::text, greatest(4, length(number::text)), '0')`
+        sql`'NG-' || lpad(number::text, greatest(4, length(number::text)), '0')`
       ),
     fullName: text("full_name").notNull(),
     nameBangla: text("name_bangla"),

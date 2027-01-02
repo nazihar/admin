@@ -8,8 +8,8 @@ import type { TaskSummary } from "../../shared/tasks"
 import { findUrgent } from "./urgent"
 
 const today = "2026-03-10"
-const sara = { code: "NZ-0001", fullName: "Sara Islam" }
-const karim = { code: "NZ-0002", fullName: "Abdul Karim" }
+const sara = { code: "NG-0001", fullName: "Sara Islam" }
+const karim = { code: "NG-0002", fullName: "Abdul Karim" }
 
 const home: Home = { notices: [], upcoming: [], awayToday: [], myMissing: [] }
 const nothing = { isHr: false, home, requests: [], tasks: [], memos: [] }
@@ -44,7 +44,7 @@ const task = (values: Partial<TaskSummary>): TaskSummary => ({
   dueOn: today,
   assignee: sara,
   team: null,
-  giver: { name: "Abdul Karim", code: "NZ-0002" },
+  giver: { name: "Abdul Karim", code: "NG-0002" },
   needsCheck: false,
   isPrivate: false,
   repeats: null,

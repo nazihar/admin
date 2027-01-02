@@ -338,7 +338,7 @@ it("gives the equipment and finishes the request at once", async () => {
   const { body } = await send(it4, "GET", `/equipment/${equipmentId}`)
   expect(body as EquipmentDetails).toMatchObject({
     status: "given",
-    holder: { code: "NZ-0003" },
+    holder: { code: "NG-0003" },
   })
 })
 
@@ -366,8 +366,8 @@ it("takes a repair only for what the person has", async () => {
   const theirs = await addEquipment()
   const give = (id: string, person: string) =>
     send(hr, "POST", `/equipment/${id}/give`, { person, date: today })
-  await give(mine, "NZ-0003")
-  await give(theirs, "NZ-0002")
+  await give(mine, "NG-0003")
+  await give(theirs, "NG-0002")
   const repair = (equipmentId: string) =>
     ask(employee, { kind: "repair", equipmentId })
   expect((await repair(theirs)).status).toBe(422)
@@ -416,7 +416,7 @@ it("leaves out old closed requests until IT asks for them", async () => {
   const [{ id: employeeId }] = await db
     .select({ id: employees.id })
     .from(employees)
-    .where(eq(employees.code, `NZ-000${employee}`))
+    .where(eq(employees.code, `NG-000${employee}`))
   await db.insert(officeRequests).values(
     Array.from({ length: 201 }, () => ({
       employeeId,
@@ -453,8 +453,8 @@ it("exports who approved and answered, for whoever does IT's work", async () => 
   expect(body).toMatchObject([
     {
       request: { id, status: "refused" },
-      managerApproval: { by: { code: "NZ-0005" } },
-      answer: { by: { code: "NZ-0004" } },
+      managerApproval: { by: { code: "NG-0005" } },
+      answer: { by: { code: "NG-0004" } },
     },
   ])
   expect(JSON.stringify(body)).not.toContain("Private words")

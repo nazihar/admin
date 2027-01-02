@@ -55,7 +55,7 @@ const approveFully = async (id: string) => {
 }
 const month = async () =>
   getAttendanceMonth(
-    { db, actor: await actor(asker), code: "NZ-0003", today },
+    { db, actor: await actor(asker), code: "NG-0003", today },
     { month: "2026-03" }
   )
 const dayNow = async (date = day) =>
@@ -65,7 +65,7 @@ beforeAll(async () => {
   await addSampleData(db)
   await db.update(officeSettings).set({ attendanceStartsOn: "2026-02-20" })
   await saveAttendanceSetup(
-    { db, actor: await actor(hr), code: "NZ-0003", today },
+    { db, actor: await actor(hr), code: "NG-0003", today },
     { deviceNumber: "3" }
   )
   await addPunches(db, await actor(hr), {
@@ -122,7 +122,7 @@ it("can leave out the end of today, where the last punch counts", async () => {
     ],
   })
   const { days } = await getAttendanceMonth(
-    { db, actor: await actor(asker), code: "NZ-0003", today: tomorrow },
+    { db, actor: await actor(asker), code: "NG-0003", today: tomorrow },
     { month: "2026-03" }
   )
   expect(days.find(({ date }) => date === today)).toMatchObject({
@@ -356,7 +356,7 @@ it("goes to the manager, and then to HR, and nobody else can open it", async () 
 it("lets HR correct a day for others at once", async () => {
   const enter = async (person: number, about: number, body: object = times) =>
     enterCorrection(
-      { db, actor: await actor(person), code: `NZ-000${about}`, today },
+      { db, actor: await actor(person), code: `NG-000${about}`, today },
       body
     )
   const id = await enter(hr, asker)

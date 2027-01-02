@@ -78,7 +78,7 @@ it("saves only the differences, and only when asked", async () => {
   const { history } = await getEmployeeLeave({
     db,
     actor: await actor(2),
-    code: "NZ-0002",
+    code: "NG-0002",
     today,
   })
   expect(

@@ -39,7 +39,7 @@ const app = createApp({
 const hr = 1
 const employee = 3
 const admin = 6
-const record = "/employees/NZ-0003"
+const record = "/employees/NG-0003"
 
 async function send<T = unknown>(
   person: number,
@@ -174,7 +174,7 @@ it("a document from the person waits until HR accepts it", async () => {
 })
 
 it("people in HR can't accept their own, but an admin can", async () => {
-  const own = "/employees/NZ-0001"
+  const own = "/employees/NG-0001"
   const { id } = await add(hr, newDocument(), own)
   const accept = (person: number) =>
     send(person, "POST", `${own}/documents/${id}/accept`)
@@ -203,7 +203,7 @@ it("shows a file only after all of it has arrived", async () => {
 
 it("a document can't be reached through someone else's record", async () => {
   const { id } = await add(hr)
-  const path = `/employees/NZ-0005/documents/${id}/open`
+  const path = `/employees/NG-0005/documents/${id}/open`
   expect((await send(5, "POST", path)).status).toBe(404)
   await remove(hr, id)
 })
@@ -227,7 +227,7 @@ it("refuses other types, large files and wrong names", async () => {
 })
 
 it("counts files that were never sent, and tries a failed one again", async () => {
-  const path = "/employees/NZ-0005/documents"
+  const path = "/employees/NG-0005/documents"
   const start = (document = newDocument()) =>
     send<Upload>(5, "POST", path, document)
 

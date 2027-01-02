@@ -66,7 +66,7 @@ const repeatItems = [
   ...taskRepeats.map((value) => ({ value, label: taskRepeatLabels[value] })),
 ]
 
-/** Someone's employee ID, or a team such as "hr". IDs start with "NZ-". */
+/** Someone's employee ID, or a team such as "hr". IDs start with "NG-". */
 const teamOf = (doer: string | null): TaskTeam | null =>
   taskTeams.find((team) => team === doer) ?? null
 const whoIs = (doer: string | null) => {

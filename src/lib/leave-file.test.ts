@@ -36,7 +36,7 @@ it("skips empty cells and rows, and names other columns", () => {
       [
         ["employee id", "Notes", "SICK LEAVE"],
         [null, null, null],
-        ["nz-0002", "x", "3.5"],
+        ["ng-0002", "x", "3.5"],
         [3, null, null],
         ["?", null, "many"],
       ],

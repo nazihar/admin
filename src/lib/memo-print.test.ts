@@ -10,7 +10,7 @@ const point =
 const step = (position: number, changes: Partial<MemoStep> = {}): MemoStep => ({
   id: String(position),
   position,
-  person: { code: `NZ-${position}`, fullName: "Ayesha Sample" },
+  person: { code: `NG-${position}`, fullName: "Ayesha Sample" },
   designation: "Accounts Officer",
   box: { page: 1, x: 0.1, y: 0.8, width: 0.2, height: 0.1 },
   status: "signed",

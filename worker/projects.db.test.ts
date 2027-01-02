@@ -29,7 +29,7 @@ const app = createApp({
 
 // 1 is HR and manages 2, 5 and 8. 5 manages 3 and 6. 6 is an admin.
 const [hr, babul, champa, dipu, esha, farid, , hasan] = [1, 2, 3, 4, 5, 6, 7, 8]
-const codeOf = (person: number) => `NZ-000${person}`
+const codeOf = (person: number) => `NG-000${person}`
 
 async function send(
   person: number,
@@ -246,7 +246,7 @@ describe("changing a project", () => {
     expect(await statusOf(champa, "PATCH", at, { name: "Mine" })).toBe(403)
     expect(await statusOf(dipu, "PATCH", at, { name: "Mine" })).toBe(404)
     expect(await statusOf(babul, "PATCH", at, { name: " " })).toBe(422)
-    expect(await statusOf(babul, "PATCH", at, { members: ["NZ-0007"] })).toBe(
+    expect(await statusOf(babul, "PATCH", at, { members: ["NG-0007"] })).toBe(
       422
     )
     expect(

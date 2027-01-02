@@ -82,7 +82,7 @@ it("shows a request to its sender and HR, and to nobody else", async () => {
   ])
   expect((await lists(employee)).toDecide).toEqual([])
   expect((await lists(hr)).toDecide).toMatchObject([
-    { id, employee: { code: "NZ-0003" }, section: "personal" },
+    { id, employee: { code: "NG-0003" }, section: "personal" },
   ])
   for (const person of [colleague, manager, admin]) {
     expect(await lists(person)).toMatchObject({
@@ -118,7 +118,7 @@ it("shows the values, and logs HR looking at them", async () => {
 it("tells HR when the record changed after the request was sent", async () => {
   const [{ id }] = (await lists(employee)).mine
   await app.request(
-    "/api/employees/NZ-0003/personal",
+    "/api/employees/NG-0003/personal",
     {
       method: "PATCH",
       headers: {
@@ -145,7 +145,7 @@ it("tells HR when the record changed after the request was sent", async () => {
   ).toBe(204)
   expect(await details(employee, id)).toMatchObject({
     status: "approved",
-    decidedBy: { name: "Ayesha Sample", code: "NZ-0001" },
+    decidedBy: { name: "Ayesha Sample", code: "NG-0001" },
   })
   expect((await lists(hr)).decided.map((r) => r.id)).toEqual([id])
 })
@@ -174,7 +174,7 @@ it("sends HR's own request to another HR person or an admin", async () => {
   expect(await details(hr, id)).toMatchObject({
     status: "refused",
     reason: "Please check it",
-    decidedBy: { name: "Farid Specimen", code: "NZ-0006" },
+    decidedBy: { name: "Farid Specimen", code: "NG-0006" },
   })
 })
 
@@ -235,7 +235,7 @@ it("exports other people's requests for HR, without values or reasons", async ()
   expect(answered).toMatchObject({
     request: { status: "refused" },
     managerApproval: null,
-    answer: { by: { code: "NZ-0001" } },
+    answer: { by: { code: "NG-0001" } },
   })
   expect(JSON.stringify(answered)).not.toMatch(/Secret|Private/)
 

@@ -99,7 +99,7 @@ it("shows a notice to everyone, new until they open it", async () => {
       ...notice,
       isShown: true,
       changedAt: null,
-      writtenBy: { code: "NZ-0001" },
+      writtenBy: { code: "NG-0001" },
     })
   }
 

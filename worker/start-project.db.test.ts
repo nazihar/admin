@@ -45,7 +45,7 @@ const app = createApp({
 
 // 1 is HR and manages 2, 5 and 8. 5 manages 3 and 6. 6 is an admin.
 const [hr, babul, champa, dipu, esha, farid] = [1, 2, 3, 4, 5, 6]
-const codeOf = (person: number) => `NZ-000${person}`
+const codeOf = (person: number) => `NG-000${person}`
 const today = officeToday()
 
 async function send(
@@ -214,7 +214,7 @@ describe("when someone leaves", () => {
   it("works out who does what, and logs it", async () => {
     const project = await projectAs(hr, id)
     expect(project).toMatchObject({
-      name: "leaving NZ-0003",
+      name: "leaving NG-0003",
       kind: "leaving",
       isOwner: true,
       isOpen: false,
@@ -353,7 +353,7 @@ describe("when someone leaves", () => {
     })
     expect((await startFor(champa, "joining")).status).toBe(201)
     expect(
-      (await start(hr, await templateFor("leaving"), { person: "NZ-0404" }))
+      (await start(hr, await templateFor("leaving"), { person: "NG-0404" }))
         .status
     ).toBe(422)
   })
@@ -472,7 +472,7 @@ it("keeps it from someone in HR who leaves", async () => {
   )
   // All of HR handles the others.
   const babuls = (await send(esha, "GET", "/projects")).body as ProjectSummary[]
-  expect(babuls.map(({ name }) => name)).toContain("leaving NZ-0002")
+  expect(babuls.map(({ name }) => name)).toContain("leaving NG-0002")
 })
 
 it("suggests people who join or leave soon to HR", async () => {

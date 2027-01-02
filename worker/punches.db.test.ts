@@ -41,7 +41,7 @@ const punchesOf = async (code: string) =>
   ).map(({ at }) => at.toISOString())
 
 it("saves each punch once, in the office's time", async () => {
-  await setNumber("NZ-0002", "2")
+  await setNumber("NG-0002", "2")
   const list: [string, string][] = [
     ["2", "2026-03-01 09:01:30"],
     ["002", "2026-03-01 18:00:00"],
@@ -53,7 +53,7 @@ it("saves each punch once, in the office's time", async () => {
   expect(await add([...list, ["2", "2026-03-02 09:00:00"]])).toEqual({
     added: 1,
   })
-  expect(await punchesOf("NZ-0002")).toEqual([
+  expect(await punchesOf("NG-0002")).toEqual([
     "2026-03-01T03:01:30.000Z",
     "2026-03-01T12:00:00.000Z",
     "2026-03-02T03:00:00.000Z",
@@ -79,28 +79,28 @@ it("lists numbers that nobody has, until HR gives them to someone", async () => 
   ])
   // Not HR's own, not number 2 who has one, and not number 7 who left.
   expect(people.map(({ code }) => code)).toEqual([
-    "NZ-0003",
-    "NZ-0004",
-    "NZ-0005",
-    "NZ-0006",
-    "NZ-0008",
+    "NG-0003",
+    "NG-0004",
+    "NG-0005",
+    "NG-0006",
+    "NG-0008",
   ])
 
-  await setNumber("NZ-0003", "77")
-  expect(await punchesOf("NZ-0003")).toHaveLength(1)
+  await setNumber("NG-0003", "77")
+  expect(await punchesOf("NG-0003")).toHaveLength(1)
   expect((await unknown()).numbers).toEqual([])
 })
 
 it("keeps the punches when a number changes, unless it was a mistake", async () => {
-  await setNumber("NZ-0003", "78", false)
-  expect(await punchesOf("NZ-0003")).toEqual([])
-  await setNumber("NZ-0004", "77")
-  expect(await punchesOf("NZ-0004")).toHaveLength(1)
+  await setNumber("NG-0003", "78", false)
+  expect(await punchesOf("NG-0003")).toEqual([])
+  await setNumber("NG-0004", "77")
+  expect(await punchesOf("NG-0004")).toHaveLength(1)
 
   // The number goes to someone new, and the past stays with the first person.
-  await setNumber("NZ-0004", null)
-  await setNumber("NZ-0005", "77")
+  await setNumber("NG-0004", null)
+  await setNumber("NG-0005", "77")
   await add([["77", "2026-03-05 09:00:00"]])
-  expect(await punchesOf("NZ-0004")).toHaveLength(1)
-  expect(await punchesOf("NZ-0005")).toHaveLength(1)
+  expect(await punchesOf("NG-0004")).toHaveLength(1)
+  expect(await punchesOf("NG-0005")).toHaveLength(1)
 })

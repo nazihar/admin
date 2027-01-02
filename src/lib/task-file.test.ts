@@ -11,7 +11,7 @@ const task: TaskSummary = {
   dueOn: "2026-03-10",
   assignee: null,
   team: "it",
-  giver: { name: "Abdul Karim", code: "NZ-2" },
+  giver: { name: "Abdul Karim", code: "NG-2" },
   needsCheck: false,
   isPrivate: false,
   repeats: "month",

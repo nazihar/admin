@@ -79,7 +79,7 @@ describe("signing in", () => {
       // Nobody is in IT.
       handlesOffice: true,
       writesMemos: false,
-      employee: { code: "NZ-0001", fullName: "Ayesha Sample" },
+      employee: { code: "NG-0001", fullName: "Ayesha Sample" },
     })
   })
 
@@ -107,20 +107,20 @@ describe("the list", () => {
     const people = await read<EmployeeSummary[]>(hr, "/employees")
 
     expect(people).toHaveLength(8)
-    expect(people.find(({ code }) => code === "NZ-0007")?.status).toBe("left")
+    expect(people.find(({ code }) => code === "NG-0007")?.status).toBe("left")
   })
 
   it("shows colleagues work details only", async () => {
     const people = await read<EmployeeSummary[]>(colleague, "/employees")
 
-    expect(people.map(({ code }) => code)).not.toContain("NZ-0007")
+    expect(people.map(({ code }) => code)).not.toContain("NG-0007")
     // Their own status is the only one they see.
     expect(
       people.filter((person) => "status" in person).map(({ code }) => code)
-    ).toEqual(["NZ-0002"])
+    ).toEqual(["NG-0002"])
     expect(people[2]).toEqual({
       id: expect.any(String) as string,
-      code: "NZ-0003",
+      code: "NG-0003",
       fullName: "Champa Testwala",
       companyEmail: "person3@example.com",
       workPhone: null,
@@ -150,11 +150,11 @@ describe("a record", () => {
       "customFields",
       "equipment",
     ].sort()
-    expect(await sectionsFor(hr, "NZ-0003")).toEqual(
+    expect(await sectionsFor(hr, "NG-0003")).toEqual(
       [...all, "hrNotes", "letters", "attendanceSetup", "canDelete"].sort()
     )
-    expect(await sectionsFor(teamMember, "NZ-0003")).toEqual(all)
-    expect(await sectionsFor(manager, "NZ-0003")).toEqual(
+    expect(await sectionsFor(teamMember, "NG-0003")).toEqual(all)
+    expect(await sectionsFor(manager, "NG-0003")).toEqual(
       [
         ...publicSections,
         "employmentDates",
@@ -163,19 +163,19 @@ describe("a record", () => {
       ].sort()
     )
     for (const person of [colleague, admin]) {
-      expect(await sectionsFor(person, "NZ-0003")).toEqual(
+      expect(await sectionsFor(person, "NG-0003")).toEqual(
         [...publicSections].sort()
       )
     }
   })
 
   it("hides the employment type and job history from colleagues", async () => {
-    const { job } = await record(colleague, "NZ-0003")
+    const { job } = await record(colleague, "NG-0003")
 
     expect(job.current).toMatchObject({ department: "IT" })
     expect(job.current).not.toHaveProperty("employmentType")
     expect(job).not.toHaveProperty("history")
-    expect((await record(manager, "NZ-0003")).job.current).toHaveProperty(
+    expect((await record(manager, "NG-0003")).job.current).toHaveProperty(
       "employmentType",
       "permanent"
     )
@@ -183,16 +183,16 @@ describe("a record", () => {
 
   it("shows the leaving reason to HR only", async () => {
     expect(
-      (await record(hr, "NZ-0007")).employmentDates?.current?.leavingReason
+      (await record(hr, "NG-0007")).employmentDates?.current?.leavingReason
     ).toBe("Sample reason")
     expect(
-      (await record(teamMember, "NZ-0003")).employmentDates?.current
+      (await record(teamMember, "NG-0003")).employmentDates?.current
     ).not.toHaveProperty("leavingReason")
   })
 
   it("hides people who have left from everyone but HR", async () => {
-    expect((await as(colleague, "/employees/NZ-0007")).status).toBe(404)
-    expect((await as(hr, "/employees/NZ-9999")).status).toBe(404)
+    expect((await as(colleague, "/employees/NG-0007")).status).toBe(404)
+    expect((await as(hr, "/employees/NG-9999")).status).toBe(404)
   })
 
   it("logs HR opening private details, but not people opening their own", async () => {
@@ -200,11 +200,11 @@ describe("a record", () => {
     const views = () =>
       db.select().from(activityLog).where(eq(activityLog.employeeId, id))
 
-    await record(8, "NZ-0008")
-    await record(colleague, "NZ-0008")
+    await record(8, "NG-0008")
+    await record(colleague, "NG-0008")
     expect(await views()).toHaveLength(0)
 
-    await record(hr, "NZ-0008")
+    await record(hr, "NG-0008")
     expect(await views()).toMatchObject([
       {
         action: "employee.viewed",
@@ -235,13 +235,13 @@ describe("a record", () => {
       status: "left",
     })
 
-    const seenByHr = await record(hr, "NZ-0003")
+    const seenByHr = await record(hr, "NG-0003")
     expect(seenByHr.job.history).toHaveLength(2)
     expect(seenByHr.employmentDates?.history).toHaveLength(2)
     expect(seenByHr.job.current?.department).toBe("IT")
 
     for (const person of [teamMember, manager]) {
-      const seen = await record(person, "NZ-0003")
+      const seen = await record(person, "NG-0003")
       expect(JSON.stringify(seen)).not.toContain("2999")
       expect(seen.employmentDates?.current?.status).toBe("probation")
     }
@@ -288,16 +288,16 @@ describe("adding an employee", () => {
   it("saves the record, even for a joining date in the future", async () => {
     const response = await send(hr, await form())
     expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({ code: "NZ-0120" })
+    expect(await response.json()).toEqual({ code: "NG-0120" })
 
-    expect(await record(hr, "NZ-0120")).toMatchObject({
+    expect(await record(hr, "NG-0120")).toMatchObject({
       identity: { fullName: "Imran Trial" },
       personalContact: { primaryMobile: "01000 000120" },
       job: {
         joiningDate: "2999-02-01",
         current: {
           employmentType: "contract",
-          manager: { code: "NZ-0005", fullName: "Esha Demo" },
+          manager: { code: "NG-0005", fullName: "Esha Demo" },
         },
       },
       employmentDates: { current: { status: "probation" } },
@@ -325,7 +325,7 @@ describe("adding an employee", () => {
       fields: ["companyEmail"],
     })
     // Nothing of a refused record is kept.
-    expect((await as(hr, "/employees/NZ-0500")).status).toBe(404)
+    expect((await as(hr, "/employees/NG-0500")).status).toBe(404)
   })
 
   it("names the fields that are wrong", async () => {
@@ -403,7 +403,7 @@ describe("adding an employee", () => {
       fields: ["companyEmail"],
     })
     // Nothing of a refused record is kept.
-    expect((await as(hr, "/employees/NZ-0132")).status).toBe(404)
+    expect((await as(hr, "/employees/NG-0132")).status).toBe(404)
 
     expect((await send(hr, await form(person))).status).toBe(201)
     expect(await loginsOf(owner.email)).toEqual([owner])

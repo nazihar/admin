@@ -63,9 +63,9 @@ it("is for admins only", async () => {
 it("names what was looked at, but not what a status became", async () => {
   const { entries } = await page()
   expect(entries[0]).toMatchObject({
-    actor: { name: "Ayesha Sample", code: "NZ-0001" },
+    actor: { name: "Ayesha Sample", code: "NG-0001" },
     action: "official_id.revealed",
-    employee: { code: "NZ-0001" },
+    employee: { code: "NG-0001" },
     about: ["nid"],
   })
   expect(entries[1]).toMatchObject({ action: "status.changed", about: [] })
@@ -92,13 +92,13 @@ it("filters by one or more kinds", async () => {
 it("offers everyone for the filter, also people who left", async () => {
   const response = await get(admin, "/people")
   const people = (await response.json()) as { code: string }[]
-  expect(people.map(({ code }) => code)).toContain("NZ-0007")
+  expect(people.map(({ code }) => code)).toContain("NG-0007")
   expect((await get(2, "/people")).status).toBe(403)
 })
 
 it("filters by person and by day in the office", async () => {
-  expect((await page("?person=NZ-0001")).entries).toHaveLength(50)
-  expect((await page("?person=NZ-0002")).entries).toEqual([])
+  expect((await page("?person=NG-0001")).entries).toHaveLength(50)
+  expect((await page("?person=NG-0002")).entries).toEqual([])
 
   const [admins] = await db
     .select()
@@ -118,7 +118,7 @@ it("filters by person and by day in the office", async () => {
   const count = async (query: string) => (await page(query)).entries.length
   expect(await count("?from=2026-05-01&to=2026-05-01")).toBe(1)
   expect(await count("?from=2026-05-01&to=2026-05-02")).toBe(2)
-  expect(await count("?to=2026-05-02&person=NZ-0006")).toBe(2)
-  expect(await count("?to=2026-05-02&person=NZ-0001")).toBe(0)
+  expect(await count("?to=2026-05-02&person=NG-0006")).toBe(2)
+  expect(await count("?to=2026-05-02&person=NG-0001")).toBe(0)
   expect((await get(admin, "?from=soon")).status).toBe(422)
 })

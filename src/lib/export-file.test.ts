@@ -5,7 +5,7 @@ import { exportRows } from "./export-file"
 
 const person: ExportedPerson = {
   work: {
-    code: "NZ-0001",
+    code: "NG-0001",
     fullName: "Ayesha Sample",
     nameBangla: null,
     companyEmail: "person1@example.com",

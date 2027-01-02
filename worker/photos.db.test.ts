@@ -28,7 +28,7 @@ const env = {
 
 const hr = 1
 const colleague = 2
-const code = "NZ-0003"
+const code = "NG-0003"
 
 const jpeg = (last: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, last])
 const save = (person: number, photo: Uint8Array<ArrayBuffer> | null) =>

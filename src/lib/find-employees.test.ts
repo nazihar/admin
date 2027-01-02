@@ -23,10 +23,10 @@ const person = (
 })
 
 const people = [
-  person("NZ-0001", "Ayesha Sample", "HR Manager", "HR", "confirmed"),
-  person("NZ-0002", "Champa Testwala", "Software Engineer", "IT", "probation"),
-  person("NZ-0003", "Farid Specimen", "Support Engineer", "IT", "confirmed"),
-  person("NZ-0004", "Gita Mockup", null, null),
+  person("NG-0001", "Ayesha Sample", "HR Manager", "HR", "confirmed"),
+  person("NG-0002", "Champa Testwala", "Software Engineer", "IT", "probation"),
+  person("NG-0003", "Farid Specimen", "Support Engineer", "IT", "confirmed"),
+  person("NG-0004", "Gita Mockup", null, null),
 ]
 
 const codes = (filters: Partial<Filters>) =>
@@ -43,11 +43,11 @@ describe("findEmployees", () => {
   })
 
   it("matches words in any order, ignoring capitals", () => {
-    expect(codes({ search: "ENGINEER champa" })).toEqual(["NZ-0002"])
+    expect(codes({ search: "ENGINEER champa" })).toEqual(["NG-0002"])
   })
 
   it("matches an employee ID", () => {
-    expect(codes({ search: "nz-0003" })).toEqual(["NZ-0003"])
+    expect(codes({ search: "ng-0003" })).toEqual(["NG-0003"])
   })
 
   it("matches an email address, a work phone and a designation", () => {
@@ -56,7 +56,7 @@ describe("findEmployees", () => {
     const isFound = (filters: Partial<Filters>) =>
       findEmployees([reachable], { search: "", departments: [], ...filters })
         .length === 1
-    expect(isFound({ search: "nz-0001@example.com" })).toBe(true)
+    expect(isFound({ search: "ng-0001@example.com" })).toBe(true)
     expect(isFound({ search: "01700" })).toBe(true)
     expect(isFound({ search: "manager" })).toBe(true)
     expect(isFound({ locations: ["Dhaka"] })).toBe(true)
@@ -74,7 +74,7 @@ describe("findEmployees", () => {
         departments: ["IT"],
         statuses: ["probation"],
       })
-    ).toEqual(["NZ-0002"])
+    ).toEqual(["NG-0002"])
     expect(codes({ departments: ["HR"], statuses: ["left"] })).toEqual([])
   })
 })

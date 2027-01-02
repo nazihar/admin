@@ -86,7 +86,7 @@ const codeOf = (work: Promise<unknown>) =>
     }
   )
 const casual = async (person: number, on = today) => {
-  const code = `NZ-000${person}`
+  const code = `NG-000${person}`
   const { balances } = await getEmployeeLeave({
     db,
     actor: await actor(person, on),
@@ -156,7 +156,7 @@ it("goes to HR after the manager, and only HR can finish it", async () => {
   expect(await details(teamMember)).toMatchObject({
     status: "pending",
     waitingFor: "hr",
-    managerApproval: { by: { code: "NZ-0005" } },
+    managerApproval: { by: { code: "NG-0005" } },
     canDecide: false,
     dueOn: addDays(today, 7),
   })
@@ -166,7 +166,7 @@ it("goes to HR after the manager, and only HR can finish it", async () => {
   expect(await details(teamMember)).toMatchObject({
     status: "refused",
     waitingFor: null,
-    managerApproval: { by: { code: "NZ-0005" } },
+    managerApproval: { by: { code: "NG-0005" } },
   })
 })
 
@@ -375,7 +375,7 @@ it("splits a leave over the new year between both balances", async () => {
 it("checks the balance again when it is approved", async () => {
   const id = await ask(colleague, "2027-07-04", "2027-07-08")
   await correctBalance(
-    { db, actor: await actor(hr), code: "NZ-0002", today },
+    { db, actor: await actor(hr), code: "NG-0002", today },
     { typeId: await typeId("Casual leave"), left: 1, note: "Sample" }
   )
   expect(await codeOf(decide(hr, id))).toBe("not_enough_days")
@@ -395,7 +395,7 @@ it("checks the balance again when it is approved", async () => {
   expect(details).toMatchObject({
     status: "refused",
     reason: "No days left",
-    decidedBy: { name: "Ayesha Sample", code: "NZ-0001" },
+    decidedBy: { name: "Ayesha Sample", code: "NG-0001" },
     canCancel: false,
   })
 })
@@ -465,19 +465,19 @@ it("shows who is away to the team, and the type only to some", async () => {
   const second = await ask(admin, "2027-10-04")
 
   const all = [
-    ["NZ-0003", "Casual leave", false],
-    ["NZ-0006", "Casual leave", true],
+    ["NG-0003", "Casual leave", false],
+    ["NG-0006", "Casual leave", true],
   ]
   expect(await month(hr)).toEqual(all)
   expect(await month(manager)).toEqual(all)
   expect(await month(teamMember)).toEqual([all[0]])
-  expect(await month(admin)).toEqual([["NZ-0003", null, false], all[1]])
+  expect(await month(admin)).toEqual([["NG-0003", null, false], all[1]])
   expect(await month(colleague)).toEqual([])
 
   const details = async (person: number) =>
     getLeaveDetails(db, await actor(person), second, today)
   expect((await details(manager)).alsoAway).toEqual([
-    { code: "NZ-0003", fullName: "Champa Testwala" },
+    { code: "NG-0003", fullName: "Champa Testwala" },
   ])
   expect(await details(admin)).not.toHaveProperty("alsoAway")
 })
@@ -557,7 +557,7 @@ it("gives back only days that were taken, also after the weekend changed", async
 it("lets HR enter leave for others, but nobody for themselves", async () => {
   const enter = async (person: number, about: number, startsOn: string) =>
     enterLeave(
-      { db, actor: await actor(person), code: `NZ-000${about}`, today },
+      { db, actor: await actor(person), code: `NG-000${about}`, today },
       {
         typeId: await typeId("Casual leave"),
         startsOn,
@@ -618,7 +618,7 @@ it("shows the balance of the year in which the leave falls", async () => {
     const context = {
       db,
       actor: await actor(admin, on),
-      code: "NZ-0006",
+      code: "NG-0006",
       today: on,
     }
     const { balances } = await getEmployeeLeave(context, { year })

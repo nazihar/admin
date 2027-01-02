@@ -155,7 +155,7 @@ try {
   const accounts = drizzle({ client: site })
   try {
     step = "move the old app"
-    const codes = ["NZ-0003", "NZ-0004", "NZ-0002", "NZ-0008"]
+    const codes = ["NG-0003", "NG-0004", "NG-0002", "NG-0008"]
     for (const [index, code] of codes.entries()) {
       await db
         .update(employees)
@@ -205,7 +205,7 @@ try {
         note: null,
         kind: "sign",
         box,
-        approvers: [{ person: "NZ-0002", box: { ...box, x: 0.5 } }],
+        approvers: [{ person: "NG-0002", box: { ...box, x: 0.5 } }],
         copied: [],
       }
     )

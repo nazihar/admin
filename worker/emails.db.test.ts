@@ -315,7 +315,7 @@ describe("who gets an email", () => {
     expect(await waiting()).toEqual([])
 
     await editPart(
-      { db, actor: await actor(hr), today, code: "NZ-0002" },
+      { db, actor: await actor(hr), today, code: "NG-0002" },
       "work",
       {
         companyEmail: address(colleague),
@@ -383,7 +383,7 @@ describe("who gets an email", () => {
       .from(leaveTypes)
       .where(eq(leaveTypes.name, "Casual leave"))
     await enterLeave(
-      { db, actor: await actor(hr), code: "NZ-0003", today },
+      { db, actor: await actor(hr), code: "NG-0003", today },
       {
         typeId,
         startsOn: "2027-02-01",
@@ -702,7 +702,7 @@ describe("sending", () => {
       90
     )
     expect(settingsNow.refused).toEqual([
-      { name: "Ayesha Sample", code: "NZ-0001" },
+      { name: "Ayesha Sample", code: "NG-0001" },
     ])
   })
 

@@ -5,7 +5,7 @@ import { listWords, missingIn, subjectFrom, type Signer } from "./memo-draft"
 const box = { page: 2, x: 0.1, y: 0.1, width: 0.2, height: 0.1 }
 const signer = (changes: Partial<Signer>): Signer => ({
   key: "1",
-  person: "NZ-0002",
+  person: "NG-0002",
   name: "Babul Example",
   designation: "Accounts Officer",
   box,

@@ -44,7 +44,7 @@ const app = createApp({
 // 1 is HR and manages 2, 5 and 8. 5 manages 3 and 6. 6 is an admin.
 const [hr, babul, champa, dipu, esha, farid] = [1, 2, 3, 4, 5, 6]
 const today = officeToday()
-const codeOf = (person: number) => `NZ-000${person}`
+const codeOf = (person: number) => `NG-000${person}`
 
 async function send(
   person: number,
@@ -212,10 +212,10 @@ describe("giving a task", () => {
       task({}),
       task({ person: codeOf(champa), team: "it" }),
       // Someone who left, and someone who doesn't exist.
-      task({ person: "NZ-0007" }),
-      task({ person: "NZ-0404" }),
+      task({ person: "NG-0007" }),
+      task({ person: "NG-0404" }),
       task({ person: codeOf(champa), title: " " }),
-      task({ person: codeOf(champa), followers: ["NZ-0007"] }),
+      task({ person: codeOf(champa), followers: ["NG-0007"] }),
     ]
     for (const body of wrong) {
       expect((await send(babul, "POST", "", body)).status).toBe(422)

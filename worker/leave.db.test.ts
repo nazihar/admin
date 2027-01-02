@@ -24,7 +24,7 @@ const teamMember = 3
 const manager = 5
 const thisYear = new Date().getFullYear()
 
-const open = async (person: number, today: string, code = "NZ-0003") => {
+const open = async (person: number, today: string, code = "NG-0003") => {
   const actor = await findActor(db, sampleSignIn(person), today)
   return { db, actor: actor!, code, today }
 }
@@ -40,7 +40,7 @@ const correct = async (
   name: string,
   left: number,
   person = hr,
-  code = "NZ-0003"
+  code = "NG-0003"
 ) =>
   correctBalance(await open(person, "2028-03-01", code), {
     typeId: await typeId(name),
@@ -92,9 +92,9 @@ it("does not give days from before the start date", async () => {
   const [person] = await db
     .update(employees)
     .set({ joiningDate: "2015-08-01" })
-    .where(eq(employees.code, "NZ-0004"))
+    .where(eq(employees.code, "NG-0004"))
     .returning()
-  await getEmployeeLeave(await open(hr, "2026-09-01", "NZ-0004"))
+  await getEmployeeLeave(await open(hr, "2026-09-01", "NG-0004"))
   const grants = await db
     .select({ days: leaveEntries.days })
     .from(leaveEntries)
@@ -138,7 +138,7 @@ it("lets only HR correct a balance, and never their own", async () => {
   for (const person of [teamMember, manager, 6]) {
     expect(await correct("Casual leave", 50, person)).toBe("not_allowed")
   }
-  expect(await correct("Casual leave", 50, hr, "NZ-0001")).toBe("not_allowed")
+  expect(await correct("Casual leave", 50, hr, "NG-0001")).toBe("not_allowed")
 })
 
 it("gives everyone the difference when a yearly type changes", async () => {
@@ -153,7 +153,7 @@ it("gives everyone the difference when a yearly type changes", async () => {
 })
 
 it("gives new people casual leave for the months left, and full sick leave", async () => {
-  const code = "NZ-0002"
+  const code = "NG-0002"
   const join = async (joiningDate: string) =>
     editPart(await open(hr, `${thisYear}-12-31`, code), "work", { joiningDate })
   const left = async (year = thisYear) => {
